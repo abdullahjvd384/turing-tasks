@@ -169,9 +169,11 @@ stated parametric model", which strong models do well.
 
 ## 7. Status / next steps (update this section as you go)
 
-*Repo layout (2026-10-06):* the task now lives at `tasks/hawkes-branching-inference/`,
+*Repo layout (2026-10-06):* the task now lives at `tasks/task-381730/`,
 flattened from `task-381730/tasks/mathematical-sciences/statistics/…`. The platform only sees
-the folder **contents** at upload, so the local path does not matter.
+the folder **contents** at upload, so the local path does not matter. Repo convention: one
+folder per platform task ID (`tasks/task-<id>/`). The slug `hawkes-branching-inference` stays only
+in `task.toml` (`name = "terminal-bench-science/hawkes-branching-inference"`).
 
 - [ ] Finish the 60-replicate calibration (`calibrate.py`), fix the tolerances in
       `tests/test_state.py`, and rewrite `authoring/evidence/calibration.md` and

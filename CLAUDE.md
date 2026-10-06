@@ -2,6 +2,12 @@
 
 Read `docs/PROJECT_LOG.md` first: it records every decision, validator message and fix so far.
 
+## Repo convention
+
+Each task lives at `tasks/task-<platform id>/` (e.g. `tasks/task-381730/`), directly holding the
+upload contents. The descriptive slug lives only inside `task.toml`
+(`name = "terminal-bench-science/<slug>"`, e.g. `hawkes-branching-inference`).
+
 ## Hard rules (from Turing guidelines, Data Quality doc, validator and auto-reviewer)
 
 - **`instruction.md` is written by the author (Abdullah), not by AI.** An AI-text detector runs on

@@ -4,7 +4,7 @@
 contain; it is not a draft. Keep it to about one page of prose. Do not explain standard Hawkes
 theory, do not name a method, and do not mention the U-shape of the background.
 
-File: `tasks/hawkes-branching-inference/instruction.md`
+File: `tasks/task-381730/instruction.md`
 Keep the first line (the `<!-- harbor-canary ... -->` comment) as it is.
 
 ## A. The data (inputs)
