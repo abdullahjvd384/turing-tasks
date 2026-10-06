@@ -166,6 +166,23 @@ stated parametric model", which strong models do well.
   - Candidate tolerances: **A 0.10, ρ 0.07, f 0.10**.
   - The per-session-background mistake became milder (passes ~25%), so it is no longer claimed
     as a reliable trap.
+- Final calibration (2026-10-06): 60 replicates × 9 specs × 5 estimators = 540 datasets. It was
+  interrupted by a power-off at 394 and resumed: `calibrate.py` now skips finished pairs.
+  - **Final tolerances: A 0.10, ρ 0.075, f 0.12.**
+  - Oracle worst case on the hidden datasets (360 fits): 0.084 / 0.062 / 0.105, passing
+    **100%** of replicates.
+  - exp_kernel: the best case on hidden datasets 1, 2, 3, 5, 6 is ρ 0.085–0.111. It passes
+    **0%**, and its bias is always negative (−0.06 to −0.13 median).
+  - const and gaps_ignored: 0%.
+  - per_session: 40%, so it is now an *informational* control (expected "—").
+- Final verification: all 15 controls matched their expected reward (exp_kernel = 0 with 10/25
+  checks failing; EM and piecewise-linear variants = 1; all exploits = 0; isolation probe = 1).
+  - Harbor oracle ×5 = 5/5 (job 2026-10-06__20-52-27).
+  - nop = 0.
+  - Offline: build 139 s, oracle 27 s with no network.
+- Ops note: after a reboot, Docker Desktop does not auto-start. Start it first (its WSL
+  integration needs ~1 min); otherwise every docker/harbor call fails with "docker could not be
+  found in this WSL 2 distro".
 
 ## 7. Status / next steps (update this section as you go)
 
@@ -175,12 +192,11 @@ the folder **contents** at upload, so the local path does not matter. Repo conve
 folder per platform task ID (`tasks/task-<id>/`). The slug `hawkes-branching-inference` stays only
 in `task.toml` (`name = "terminal-bench-science/hawkes-branching-inference"`).
 
-- [ ] Finish the 60-replicate calibration (`calibrate.py`), fix the tolerances in
-      `tests/test_state.py`, and rewrite `authoring/evidence/calibration.md` and
-      `calibration_table.md`.
-- [ ] `run_controls.py` (15 controls) → all as expected; update the README control table.
-- [ ] Harbor oracle ×5 + nop; offline run; update `runs.md`.
-- [ ] README Verification numbers (tolerances, calibration table).
+- [x] Finish the 60-replicate calibration, set the tolerances (0.10 / 0.075 / 0.12), and
+      rewrite `calibration.md` and `calibration_table.md`.
+- [x] `run_controls.py`: all 15 controls as expected; README control table filled.
+- [x] Harbor oracle ×5 (5/5) + nop (0); offline run; `runs.md` rewritten.
+- [x] README Difficulty and Verification rewritten with v2 numbers.
 - [ ] Author: review the edited kernel paragraph in `instruction.md` (paragraph 3) and disclose
       the AI edits on the submission form.
 - [ ] `task.toml`: `author_organization = "turing"` → consider "Turing";

@@ -14,6 +14,7 @@ Estimators:
 
 usage: python calibrate.py <task_dir> <out.jsonl> <rep_start> <rep_end> [n_procs]
        CALIB_SPECS=hidden/dataset_4,...  restricts the parameter sets
+       Re-running with the same out.jsonl resumes: finished (spec, rep) pairs are skipped.
 """
 import json
 import os
@@ -94,7 +95,18 @@ if __name__ == "__main__":
     out_path, r0, r1 = sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
     nproc = int(sys.argv[5]) if len(sys.argv) > 5 else 4
     only = [x for x in os.environ.get("CALIB_SPECS", "").split(",") if x]
-    jobs = [(name, rep) for rep in range(r0, r1) for name in G.SPECS if not only or name in only]
+    done = set()                                   # resume: skip replicates already in the output
+    if os.path.exists(out_path):
+        with open(out_path) as fh:
+            for line in fh:
+                try:
+                    r = json.loads(line)
+                    done.add((r["spec"], r["rep"]))
+                except (ValueError, KeyError):
+                    pass
+    jobs = [(name, rep) for rep in range(r0, r1) for name in G.SPECS
+            if (not only or name in only) and (name, rep) not in done]
+    print(f"{len(done)} replicates already done, {len(jobs)} to run", flush=True)
     with Pool(nproc) as pool, open(out_path, "a") as fh:
         for res in pool.imap_unordered(one, jobs):
             fh.write(json.dumps(res) + "\n"); fh.flush()

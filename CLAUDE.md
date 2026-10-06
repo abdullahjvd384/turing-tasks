@@ -36,6 +36,8 @@ upload contents. The descriptive slug lives only inside `task.toml`
 - Harbor runs in WSL Ubuntu-24.04 (`~/.local/bin/harbor`). From Git Bash call it via a script
   file: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash /mnt/c/.../script.sh`
   (`wsl.exe` expands `$VARS` itself and kills long *silent* commands → stream output).
+- After a reboot Docker Desktop does **not** auto-start: start it and wait ~1 min until
+  `docker info` works inside Ubuntu.
 - Harbor preflight runs `docker info` with a 10 s timeout; Docker Desktop's resource saver makes
   the first call slow → run `docker info` 2–3 times first.
 - Run Harbor from `~/hawkes-runs` so `jobs/` never lands inside the task folder.
@@ -50,4 +52,5 @@ verifier (as unprivileged user `runner`, in place, per-dataset private workdir, 
 processes killed between datasets) on 6 hidden datasets. Scored: branching matrix entries,
 spectral radius (recomputed), endogenous fractions — absolute-error tolerances in
 `tests/test_state.py`. Traps: intraday seasonality, outages, heavy-tailed (truncated power-law)
-reaction kernels.
+reaction kernels. Final tolerances (v2): A 0.10, rho 0.075, f 0.12 (60-replicate calibration;
+oracle 100%, single-exponential kernel 0%).
