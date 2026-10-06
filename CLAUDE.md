@@ -30,6 +30,8 @@ upload contents. The descriptive slug lives only inside `task.toml`
 - **The task must break at least one frontier model** (`pass5RewardValidation`); if every model
   passes, add *scientific* difficulty, never formatting tricks or oracle-only tolerances.
 - Keep the GitHub repo **private** (hidden data + solutions).
+- **Commit hygiene:** several tasks (and sessions) share this repo. Stage only the paths of the
+  task you are working on (`git add tasks/task-<id> docs/...`), never `git add -A`.
 
 ## Environment gotchas (Windows host)
 
