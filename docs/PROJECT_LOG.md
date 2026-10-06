@@ -1,0 +1,197 @@
+# Project log — TB-Science task #381730 (`hawkes-branching-inference`)
+
+Author: Abdullah Javed (abdullah.j5@turing.com) · Turing eval platform, project "Terminal Bench
+Science" (projectId 198), batch `mathematical-sciences-2` (batchId 3661).
+Work done with Claude Code, 2026-10-05 → 2026-10-06. This file records every step, decision,
+error and fix so the work can be continued on any machine.
+
+---
+
+## 1. Understanding the project (resources)
+
+Sources studied (all in `docs/resources/`):
+
+- **TB Science Trainer guidelines v2.docx**: the authoring guide. It covers the five deliverables
+  (instruction, environment, solution, verifier, README) and the seven "before you begin"
+  questions. It also gives the folder layout `tasks/<domain>/<field>/<name>`, the `task.toml`
+  fields, the network policy (agent `public`, verifier `no-network`), the instruction rules, the
+  tests and reward rules, the README sections (Difficulty / Reference solution / Verification),
+  and the oracle/nop testing.
+- **[Terminal-Bench-Science] Data Quality.docx**: the reviewers' rubric. It has 28 pass/fail
+  quality dimensions, including:
+  - an AI-text detector on `instruction.md`;
+  - an agent timeout ≤ 18000;
+  - 5 oracle runs;
+  - negative controls (nop, constant, permuted, weak baseline);
+  - ≥ 2 positive variants;
+  - ≥ 3 exploit attempts;
+  - an enumeration of contested conventions;
+  - held-out grading inputs;
+  - `authoring/provenance` and `authoring/evidence`.
+- **tutorial_harbor.mp4** (29 min; not in git because it is 310 MB). The transcript is in
+  `docs/resources/tutorial_transcript.md`. The workflow it shows:
+  1. Install Harbor, Docker and WSL.
+  2. Run `harbor tasks init`.
+  3. Fill the instruction (no AI), `task.toml`, `environment/`, `solution/` (`solve.sh` →
+     python), `tests/` (separate Dockerfile + `test.sh` → `reward.txt` 1/0) and the README.
+  4. Run `harbor run -p . -a oracle` (expect 1) and `-a nop` (expect 0).
+  5. Upload the folder to eval.turing.com → Save → Submit (validation + auto-reviewer).
+- Approved examples: https://github.com/harbor-framework/terminal-bench-science/tree/main/tasks
+  (70 tasks, 18 in mathematical-sciences).
+
+### Conflicts between sources and how they were resolved
+
+| Topic | Guidelines v2 | Video | Data Quality | **What actually applies** |
+|---|---|---|---|---|
+| canary lines | keep | remove | — | **remove**: Turing's upload validator rejects them |
+| `[metadata]` | required | "not needed" | required (author fields) | **fill everything** |
+| `authoring/` folder | forbidden | — | expected | **allowed**: the validator lists it as optional |
+| agent timeout | 18000 example | 28800 example | ≤ 18000 | **18000** |
+| `test.sh` installing uv/pytest | forbidden | template does it | forbidden | **bake into tests/Dockerfile** |
+
+## 2. Choosing the idea
+
+The claimed slot was empty, because the trainer supplies the idea. The domain was fixed to
+**mathematical-sciences**, and the author's background is **statistics and probability**
+(probability theory, mathematical statistics, stochastic processes, statistical modelling).
+Four ideas were proposed:
+
+1. Hawkes processes with a nonstationary background;
+2. extreme-value return levels with declustering;
+3. a branching-process R/k with under-ascertainment;
+4. a hidden semi-Markov model.
+
+None of these overlapped the 70 approved tasks. The author chose **Idea 1**, framed as
+**stock-market order flow**. The method for finding ideas is written up in
+[IDEA_GENERATION.md](IDEA_GENERATION.md).
+
+## 3. Tooling installed (home PC)
+
+- WSL2 had only the `docker-desktop` distro → installed **Ubuntu-24.04**, created user `abdul`
+  (default), and enabled systemd.
+- **uv 0.12.23**, **Harbor 0.24.0** in `~/.local/bin`.
+- Docker Desktop **WSL integration** for Ubuntu-24.04, enabled via
+  `%APPDATA%\Docker\settings-store.json` (backup `.bak`).
+- A scratch Python venv for analysis (numpy, scipy, numba, pandas, faster-whisper,
+  imageio-ffmpeg).
+
+## 4. Prototype (go/no-go)
+
+Simulated 3 instruments × 20 sessions with a U-shaped intraday background and outages, then
+compared fits over 40 replicates:
+
+| Fit | Error in ρ | Error in f |
+|---|---|---|
+| Correct (shared time-of-day background) | ≤ 0.05 | ≤ 0.07 |
+| Constant background (naive) | +0.42 | +0.44 |
+| Per-session fine background | collapses to 0 | collapses to 0 |
+
+Result: the trap is real (the Filimonov–Sornette "reflexivity" bias), so the idea went ahead.
+
+## 5. Building the task (v1)
+
+- `harbor tasks init terminal-bench-science/hawkes-branching-inference --include-canary-strings
+  --metadata-template task-template.toml -p tasks/mathematical-sciences/statistics/`
+- **Deliverable is a program** (`/root/estimator/estimate.py --data-dir --output`). It is run
+  by the verifier on **6 hidden datasets** (the Data Quality doc requires held-out inputs) with
+  3 dev datasets shipped.
+- Generator: `authoring/provenance/generate_data.py`. It uses the cluster representation and
+  fixed seeds, so the truth is known by construction, including the realised parent labels used
+  for the endogenous fraction.
+- Oracle v1: exponential-kernel MLE, shared piecewise-constant background with AIC over 13/26/52
+  bins, likelihood over recorded windows only, mean kernel delay bounded at 5 min.
+- Bugs found and fixed while building:
+  - spurious slow kernels mimicked the background → added the kernel-timescale assumption;
+  - a zero-excitation dataset was very noisy → raised its event count;
+  - the verifier could not read the data files because the dropped-privilege process kept
+    root's group → fixed with `extra_groups=[]`.
+- Calibration v1: 900 replicates. Tolerances were A 0.15 / ρ 0.12 / f 0.16.
+- Controls: 11, later 14.
+- Harbor oracle ×5 = 5/5, nop = 0, offline run OK.
+- `instruction.md` was written by the author. Claude made 4 factual fixes: defined `s`, stated
+  six hidden datasets, separated dev resources from grading limits, and stated absolute error.
+
+## 6. Platform feedback and fixes (chronological)
+
+### 6.1 Upload validator (run #15595)
+1–2. **Folder nested one level too deep.** The folder itself had been uploaded → upload its
+     *contents*. Also deleted `.gitignore` ("nothing else" is allowed at the root).
+3. **`events.csv` exists in both `environment/` and `tests/` with different content.** The
+   validator compares data files by basename → hidden files renamed to `hidden_events.csv`,
+   `hidden_sessions.csv`, `hidden_outages.csv` in `tests/data/hidden_k/`. The verifier copies
+   them to the standard names.
+4. **Canary markers present** → removed from all 22 files.
+
+### 6.2 Auto-reviewer #424272 (4 fails)
+1. **Instruction writing:** "2 CPUs / 4 GB" was narration → sentence deleted.
+2. **Execution contract:** the verifier copied the estimator elsewhere → it now runs **in
+   place** at `/root/estimator/estimate.py`.
+3. **Tests coverage:** "exactly these keys" was not enforced → the contract test now rejects
+   extra keys.
+4. **Trust boundary:**
+   - symlinks in the artifact could expose `/tests` → no copying, links never followed or
+     re-permissioned;
+   - background processes could survive → kill **all** `runner` processes after every dataset,
+     and each dataset gets a private workdir;
+   - new controls added: `symlink_truth` (0), `extra_key` (0), `lingering_process` (1).
+
+### 6.3 pass5RewardValidation (run #16367): **task too easy**
+Both `openai/gpt-6-sol [max]` and `anthropic/claude-opus-5-5 [low]` reached reward 1. The rule
+is that the task must break at least one model in at least one attempt.
+
+Diagnosis: the instruction gave the exponential kernel form, so the problem became "fit a
+stated parametric model", which strong models do well.
+
+**Fix (scientific, not cosmetic): heavy-tailed reaction-time kernels.**
+- The generator now draws child delays from a **truncated Lomax / power law** on [0, 600] s
+  (`c` = 1–10 s, `γ` = 0.4–0.9). This is realistic for order flow (Bacry, Dayri & Muzy 2012;
+  Hardiman, Bercot & Bouchaud 2013).
+- The instruction now says only that `g_j` is an unknown delay density, zero beyond 600 s,
+  depending only on the triggering instrument.
+- A single-exponential kernel, the natural choice, then **under-estimates** ρ by 0.06–0.14 and
+  f by ~0.08–0.15 on every dataset. A multi-timescale kernel recovers both to within ~0.05.
+- The oracle is now a **sum of exponentials on a fixed time-scale grid** (1, 4, 15, 60, 200 s),
+  with one L-BFGS start (4–12 s per dataset).
+- Hidden dataset 4 changed from zero excitation (too noisy: it forced loose tolerances) to
+  **weak excitation** (ρ = 0.22) with the steepest intraday profiles.
+- Positive variants rewritten:
+  - **EM / stochastic declustering** on a 5-scale grid (2–400 s);
+  - **L-BFGS** on a 6-scale grid with a piecewise-linear background.
+  Both scored ≤ 0.055 / 0.049 / 0.073 on the hidden data.
+- New negative control: **`exp_kernel`**, the old v1 oracle, kept in
+  `authoring/evidence/exp_kernel_estimator.py`. It must score 0.
+- Interim calibration (about 4 replicates per spec):
+  - oracle worst case: A 0.077, ρ 0.045, f 0.089;
+  - exp_kernel: fails 5/6 hidden datasets in every replicate.
+  - Candidate tolerances: **A 0.10, ρ 0.07, f 0.10**.
+  - The per-session-background mistake became milder (passes ~25%), so it is no longer claimed
+    as a reliable trap.
+
+## 7. Status / next steps (update this section as you go)
+
+- [ ] Finish the 60-replicate calibration (`calibrate.py`), fix the tolerances in
+      `tests/test_state.py`, and rewrite `authoring/evidence/calibration.md` and
+      `calibration_table.md`.
+- [ ] `run_controls.py` (15 controls) → all as expected; update the README control table.
+- [ ] Harbor oracle ×5 + nop; offline run; update `runs.md`.
+- [ ] README Verification numbers (tolerances, calibration table).
+- [ ] Author: review the edited kernel paragraph in `instruction.md` (paragraph 3) and disclose
+      the AI edits on the submission form.
+- [ ] `task.toml`: `author_organization = "turing"` → consider "Turing";
+      `relevant_experience` could mention statistics/probability background.
+- [ ] Re-upload the contents → Submit → check validator, auto-review and pass5 (needs ≥ 1
+      model failure).
+
+## 8. Lessons for the next task
+
+- Decide the grading and the **source of truth** before writing anything.
+- Prototype the trap first: measure the naive method's bias against the correct method's noise.
+- If the instruction must state the model, the model itself must not give away the solution.
+  Keep a **scientific crux unstated but discoverable** (here: the kernel shape).
+- Calibrate tolerances with ≥ 60–100 Monte Carlo replicates per hidden dataset, and keep the
+  oracle deterministic.
+- Treat the verifier as a security boundary: run agent code as an unprivileged user, in place,
+  never follow symlinks, kill stray processes, use private workdirs, and enforce the exact output
+  contract.
+- Expect three gates on eval.turing.com: **script validation → auto-review (28 quality
+  dimensions) → pass5 (must break a frontier model)**.

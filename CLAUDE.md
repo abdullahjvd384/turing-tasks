@@ -1,0 +1,47 @@
+# CLAUDE.md — Turing TB-Science tasks
+
+Read `docs/PROJECT_LOG.md` first: it records every decision, validator message and fix so far.
+
+## Hard rules (from Turing guidelines, Data Quality doc, validator and auto-reviewer)
+
+- **`instruction.md` is written by the author (Abdullah), not by AI.** An AI-text detector runs on
+  it and the submission form has an AI-assistance statement. Claude may: explain concepts,
+  provide the facts checklist, review a draft against the tests, and make *minimal factual*
+  corrections when asked (and say exactly what changed so it can be disclosed). Claude must not
+  draft the prose or make it "sound human".
+- **No `harbor-canary` lines anywhere** (Turing's upload validator rejects them, overriding the
+  guidelines doc).
+- **Upload the task folder contents** at the root: `environment/ tests/ solution/ task.toml
+  instruction.md` + optional `authoring/ README.md`. Nothing else (no `.gitignore`, no `jobs/`).
+- **No same-named data files with different content** in `environment/` and `tests/` (validator
+  compares by basename) → hidden grading files are named `hidden_*.csv`.
+- **Agent timeout 18000** (plain integer) and the instruction's last line must be exactly
+  `You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.`
+- Verifier: `network_mode = "no-network"`, `environment_mode = "separate"`, pytest 8.4.1 +
+  pytest-json-ctrf 0.3.5 baked into `tests/Dockerfile`, no installs in `test.sh`, binary reward.
+- Ground truth must be independent of the oracle (known by construction / analytic / published).
+- Tolerances come from Monte Carlo calibration, never from "whatever the oracle gets".
+- **The task must break at least one frontier model** (`pass5RewardValidation`); if every model
+  passes, add *scientific* difficulty, never formatting tricks or oracle-only tolerances.
+- Keep the GitHub repo **private** (hidden data + solutions).
+
+## Environment gotchas (Windows host)
+
+- Harbor runs in WSL Ubuntu-24.04 (`~/.local/bin/harbor`). From Git Bash call it via a script
+  file: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash /mnt/c/.../script.sh`
+  (`wsl.exe` expands `$VARS` itself and kills long *silent* commands → stream output).
+- Harbor preflight runs `docker info` with a 10 s timeout; Docker Desktop's resource saver makes
+  the first call slow → run `docker info` 2–3 times first.
+- Run Harbor from `~/hawkes-runs` so `jobs/` never lands inside the task folder.
+- Windows Python writes files with cp1252 by default → use `encoding="utf-8"` / `PYTHONUTF8=1`.
+- `run_controls.py` mounts each control read-only into the real verifier image; results go to
+  `authoring/evidence/control_results.json`.
+
+## Task #381730 quick facts
+
+Hawkes order-flow task; deliverable is a program `/root/estimator/estimate.py` run by the
+verifier (as unprivileged user `runner`, in place, per-dataset private workdir, all runner
+processes killed between datasets) on 6 hidden datasets. Scored: branching matrix entries,
+spectral radius (recomputed), endogenous fractions — absolute-error tolerances in
+`tests/test_state.py`. Traps: intraday seasonality, outages, heavy-tailed (truncated power-law)
+reaction kernels.
