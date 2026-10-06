@@ -9,7 +9,7 @@ project "Terminal Bench Science", projectId 198).
 
 | Task | Status | Folder |
 |---|---|---|
-| #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | in progress, see [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md) | [task-381730/](task-381730/) |
+| #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | in progress, see [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md) | [tasks/hawkes-branching-inference/](tasks/hawkes-branching-inference/) |
 
 ## Repository layout
 
@@ -26,7 +26,7 @@ project "Terminal Bench Science", projectId 198).
 │       ├── TB Science Trainer guidelines v2.docx
 │       ├── [Terminal-Bench-Science] Data Quality.docx
 │       └── tutorial_transcript.md   transcript + summary of tutorial_harbor.mp4 (video not in git)
-└── task-381730/tasks/mathematical-sciences/statistics/hawkes-branching-inference/
+└── tasks/hawkes-branching-inference/
     ├── instruction.md   task.toml   README.md
     ├── environment/   solution/   tests/
     └── authoring/      provenance (generator) + evidence (calibration, controls, runs)
@@ -53,7 +53,7 @@ project "Terminal Bench Science", projectId 198).
 ## Everyday commands (run inside Ubuntu)
 
 ```bash
-T=/mnt/c/<path-to-repo>/task-381730/tasks/mathematical-sciences/statistics/hawkes-branching-inference
+T=/mnt/c/<path-to-repo>/tasks/hawkes-branching-inference
 mkdir -p ~/hawkes-runs && cd ~/hawkes-runs          # keeps Harbor's jobs/ out of the task folder
 docker info >/dev/null                              # wake Docker first (Harbor preflight has a 10 s timeout)
 

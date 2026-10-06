@@ -169,6 +169,10 @@ stated parametric model", which strong models do well.
 
 ## 7. Status / next steps (update this section as you go)
 
+*Repo layout (2026-10-06):* the task now lives at `tasks/hawkes-branching-inference/`,
+flattened from `task-381730/tasks/mathematical-sciences/statistics/…`. The platform only sees
+the folder **contents** at upload, so the local path does not matter.
+
 - [ ] Finish the 60-replicate calibration (`calibrate.py`), fix the tolerances in
       `tests/test_state.py`, and rewrite `authoring/evidence/calibration.md` and
       `calibration_table.md`.
