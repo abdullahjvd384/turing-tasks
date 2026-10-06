@@ -184,6 +184,15 @@ stated parametric model", which strong models do well.
   integration needs ~1 min); otherwise every docker/harbor call fails with "docker could not be
   found in this WSL 2 distro".
 
+### 6.4 Auto-reviewer after v2: "Execution contract" fail (limit families)
+The verifier makes `/root/estimator/` (and the `--data-dir`) read-only for the runner, but the
+instruction did not say so. Code writing caches next to `estimate.py` would work in development
+and fail in grading. **Fix:** one sentence added to the execution paragraph of `instruction.md`:
+both directories are read-only during grading; write temp/cache files to the working directory
+(= `$HOME`) or `/tmp`. Verified with a probe in the real verifier image: cwd, `$HOME` and
+`/tmp` are writable; `/root/estimator` and data-dir give EACCES. *(This is an AI edit to the
+instruction, so disclose it.)*
+
 ## 7. Status / next steps (update this section as you go)
 
 *Repo layout (2026-10-06):* the task now lives at `tasks/task-381730/`,
