@@ -1,0 +1,163 @@
+"""Verifier for rough-volatility-inference.
+
+The submitted estimator (/root/estimator/estimate.py) is executed on hidden datasets drawn from
+the same generative family as the development datasets but with different parameters. Its
+estimate of the Hurst exponent of log-volatility is compared with the generating value:
+  |hurst_hat - H| <= TOL_H   (absolute)
+The task passes only if every hidden dataset passes.
+Tolerance derivation: authoring/evidence/calibration.md.
+"""
+import json
+import math
+import os
+import pwd
+import shutil
+import signal
+import stat
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+
+ESTIMATOR_DIR = Path("/root/estimator")
+ENTRY = "estimate.py"
+DATA_ROOT = Path(os.environ.get("ROUGHVOL_DATA_ROOT", "/tests/data"))
+TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
+DATASETS = sorted(TRUTH)
+CALL_TIMEOUT_SEC = 600
+
+TOL_H = 0.08
+
+
+AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+RUNNER = "runner"
+
+
+def _expose_estimator():
+    """Let the unprivileged runner read and traverse /root/estimator in place.
+    Symbolic links are never followed or re-permissioned, so a link to verifier-private files
+    stays unreadable for the runner. The estimator is executed where it was collected; it is
+    not copied anywhere."""
+    if not AS_ROOT:
+        return
+    os.chmod("/root", 0o711)                               # traverse only, no listing
+    try:
+        os.chmod(ESTIMATOR_DIR, 0o755)
+    except OSError:                                        # e.g. a read-only mount
+        pass
+    for root, dirs, files in os.walk(ESTIMATOR_DIR):       # os.walk does not follow links
+        for name in dirs + files:
+            p = os.path.join(root, name)
+            st = os.lstat(p)
+            if stat.S_ISLNK(st.st_mode):
+                continue
+            try:
+                os.chmod(p, 0o755 if stat.S_ISDIR(st.st_mode) else 0o644)
+            except OSError:                                # e.g. a read-only mount
+                pass
+
+
+def _kill_runner_processes():
+    """Kill every process owned by the runner account, including detached children, so no
+    submitted code survives its own invocation."""
+    if not AS_ROOT:
+        return
+    uid = pwd.getpwnam(RUNNER).pw_uid
+    for _ in range(5):
+        found = False
+        for pid in filter(str.isdigit, os.listdir("/proc")):
+            try:
+                with open(f"/proc/{pid}/status") as fh:
+                    uids = next(line for line in fh if line.startswith("Uid:")).split()[1:]
+                if any(int(u) == uid for u in uids):
+                    found = True
+                    os.kill(int(pid), signal.SIGKILL)
+            except (OSError, StopIteration, ValueError):
+                pass
+        if not found:
+            return
+        time.sleep(0.2)
+
+
+def _run(dataset):
+    """Run /root/estimator/estimate.py on one hidden dataset as the unprivileged runner, in a
+    fresh private working directory. Returns (parsed JSON or None, log)."""
+    work = Path(tempfile.mkdtemp(prefix="roughvol_"))      # 0700
+    data = work / "data"
+    data.mkdir()
+    # the hidden file is stored as hidden_prices.csv.gz and handed over under the documented name
+    shutil.copyfile(DATA_ROOT / dataset / "hidden_prices.csv.gz", data / "prices.csv.gz")
+    os.chmod(data / "prices.csv.gz", 0o444)
+    os.chmod(data, 0o555)
+    out = work / "out.json"
+    kwargs = {"start_new_session": True}
+    if AS_ROOT:
+        pw = pwd.getpwnam(RUNNER)
+        os.chown(work, pw.pw_uid, pw.pw_gid)               # writable by the runner only
+        kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
+    cmd = ["python3", str(ESTIMATOR_DIR / ENTRY), "--data-dir", str(data), "--output", str(out)]
+    try:
+        proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=CALL_TIMEOUT_SEC,
+                              env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work),
+                                   "NUMBA_CACHE_DIR": str(work / ".numba")}, **kwargs)
+        log = f"exit={proc.returncode}\n{proc.stdout[-2000:]}\n{proc.stderr[-4000:]}"
+    except subprocess.TimeoutExpired:
+        return None, f"timed out after {CALL_TIMEOUT_SEC} s"
+    finally:
+        _kill_runner_processes()
+    if not out.is_file() or out.is_symlink():
+        return None, "no output file written\n" + log
+    try:
+        return json.loads(out.read_text()), log
+    except json.JSONDecodeError as exc:
+        return None, f"output is not valid JSON: {exc}\n" + log
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+@pytest.fixture(scope="module")
+def results():
+    if ESTIMATOR_DIR.is_symlink() or not ESTIMATOR_DIR.is_dir():
+        return {ds: (None, f"{ESTIMATOR_DIR} must be a real directory") for ds in DATASETS}
+    _expose_estimator()
+    return {ds: _run(ds) for ds in DATASETS}
+
+
+def _hurst(results, ds):
+    res, log = results[ds]
+    assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+    assert isinstance(res, dict) and "hurst" in res, f"{ds}: output must be an object with key 'hurst'"
+    try:
+        return float(res["hurst"])
+    except (TypeError, ValueError) as exc:
+        raise AssertionError(f"{ds}: 'hurst' is not a number ({exc})") from None
+
+
+def test_estimator_present():
+    """The deliverable /root/estimator/estimate.py exists."""
+    assert (ESTIMATOR_DIR / ENTRY).is_file(), f"missing {ESTIMATOR_DIR / ENTRY}"
+
+
+@pytest.mark.parametrize("ds", DATASETS)
+def test_output_contract(results, ds):
+    """Output JSON is an object with exactly the key 'hurst', whose value is a finite number
+    strictly between 0 and 1."""
+    res, log = results[ds]
+    assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+    assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+    assert set(res) == {"hurst"}, f"{ds}: keys must be exactly ['hurst'], got {sorted(res)}"
+    assert isinstance(res["hurst"], (int, float)) and not isinstance(res["hurst"], bool), \
+        f"{ds}: 'hurst' must be a JSON number"
+    h = float(res["hurst"])
+    assert math.isfinite(h) and 0.0 < h < 1.0, f"{ds}: hurst = {h} is not in (0, 1)"
+
+
+@pytest.mark.parametrize("ds", DATASETS)
+def test_hurst(results, ds):
+    """The estimated Hurst exponent is within TOL_H of the generating value."""
+    h = _hurst(results, ds)
+    true_h = TRUTH[ds]["hurst"]
+    assert math.isfinite(h) and abs(h - true_h) <= TOL_H, (
+        f"{ds}: hurst = {h:.4f}, abs error {abs(h - true_h):.4f} > {TOL_H}")

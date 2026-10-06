@@ -1,0 +1,51 @@
+"""Tolerance calibration by Monte Carlo.
+
+For every parameter set in generate_data.SPECS, simulate replicates with fresh seeds (same
+parameters) and record each estimator's signed error H_hat - H. Estimators: variants.ESTIMATORS
+(reference solution, two positive variants, four flawed methods).
+
+usage: python calibrate.py <out.jsonl> <rep_start> <rep_end> [n_procs]
+       CALIB_SPECS=hidden/dataset_1,...  restricts the parameter sets
+"""
+import json
+import os
+import sys
+import time
+from multiprocessing import Pool
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "provenance"))
+import generate_data as G  # noqa: E402
+import variants as V       # noqa: E402
+
+
+def one(job):
+    name, rep = job
+    spec = G.SPECS[name]
+    sim = G.simulate(spec, np.random.default_rng(1_000_003 * (rep + 1) + spec["seed"]))
+    logp = np.log(sim["price"])
+    out = {"spec": name, "rep": rep, "H": spec["H"]}
+    for key, fn in V.ESTIMATORS.items():
+        t0 = time.time()
+        try:
+            out[key] = round(fn(logp) - spec["H"], 5)
+        except Exception as exc:          # recorded, never silently dropped
+            out[key] = None
+            out[f"{key}_error"] = repr(exc)[:200]
+        out[f"{key}_sec"] = round(time.time() - t0, 1)
+    return out
+
+
+if __name__ == "__main__":
+    out_path, r0, r1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+    nproc = int(sys.argv[4]) if len(sys.argv) > 4 else 4
+    only = [x for x in os.environ.get("CALIB_SPECS", "").split(",") if x]
+    jobs = [(name, rep) for rep in range(r0, r1) for name in G.SPECS if not only or name in only]
+    with Pool(nproc) as pool, open(out_path, "a", encoding="utf-8") as fh:
+        for res in pool.imap_unordered(one, jobs):
+            fh.write(json.dumps(res) + "\n")
+            fh.flush()
