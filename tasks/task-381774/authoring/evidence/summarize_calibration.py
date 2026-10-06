@@ -1,4 +1,4 @@
-"""Summarise calibrate.py output: per-spec signed-error mean/sd/p99/max and pass rates.
+"""Summarise calibrate.py output: per-spec signed-error mean/sd, |error| quantiles and pass rates.
 
 usage: python summarize_calibration.py calibration_runs.jsonl TOL_H [TOL_H ...]
 """
@@ -16,20 +16,35 @@ for r in rows:
     by[r["spec"]].append(r)
 print(f"replicates per spec: {min(len(v) for v in by.values())}-{max(len(v) for v in by.values())}; "
       f"estimator errors: {sum(1 for r in rows for k in r if k.endswith('_error'))}\n")
-print("| spec | H | " + " | ".join(keys) + " |")
-print("|---|---|" + "---|" * len(keys))
+
+print("| spec | H | method | signed error mean +/- s.d. | abs error p50 / p99 / max | "
+      + " | ".join(f"pass @ {t:g}" for t in tols) + " |")
+print("|---|---|---|---|---|" + "---|" * len(tols))
 for s in sorted(by):
-    cells = []
     for k in keys:
-        e = np.array([r[k] for r in by[s]], float)
-        cells.append(f"{np.nanmean(e):+.3f} ± {np.nanstd(e):.3f} (max {np.nanmax(np.abs(e)):.3f})")
-    print(f"| {s} | {by[s][0]['H']} | " + " | ".join(cells) + " |")
-print("\ncells: mean signed error ± s.d. (max |error|)\n")
+        e = np.array([np.nan if r[k] is None else r[k] for r in by[s]], float)
+        a = np.abs(e)
+        rates = " | ".join(f"{np.mean(np.nan_to_num(a, nan=np.inf) <= t):.0%}" for t in tols)
+        print(f"| {s} | {by[s][0]['H']} | {k} | {np.nanmean(e):+.3f} +/- {np.nanstd(e):.3f} | "
+              f"{np.nanpercentile(a, 50):.3f} / {np.nanpercentile(a, 99):.3f} / {np.nanmax(a):.3f} | {rates} |")
+
 reps = sorted({r["rep"] for r in rows})
 full = [rp for rp in reps if sum(1 for r in rows if r["rep"] == rp) == len(by)]
-for tol in tols:
-    print(f"tolerance {tol}: P(all {len(by)} hidden specs pass in a replicate, n={len(full)})")
-    for k in keys:
+print(f"\nP(all {len(by)} hidden specs pass in the same replicate), n = {len(full)} complete replicates\n")
+print("| method | " + " | ".join(f"tol {t:g}" for t in tols) + " |")
+print("|---|" + "---|" * len(tols))
+for k in keys:
+    cells = []
+    for tol in tols:
         ok = [all(r[k] is not None and abs(r[k]) <= tol for r in rows if r["rep"] == rp) for rp in full]
-        per = {s: np.mean([r[k] is not None and abs(r[k]) <= tol for r in by[s]]) for s in sorted(by)}
-        print(f"  {k:16s} {np.mean(ok):6.1%}   per spec: " + " ".join(f"{p:.0%}" for p in per.values()))
+        cells.append(f"{np.mean(ok):.1%}")
+    print(f"| {k} | " + " | ".join(cells) + " |")
+
+print("\nworst |error| over all hidden fits / smallest |error| on the spec where the bias shows")
+for k in keys:
+    worst = max(abs(r[k]) for r in rows if r[k] is not None)
+    # best case of a flawed method on its most-biased spec
+    spec_bias = {s: np.nanmean([abs(r[k]) for r in by[s] if r[k] is not None]) for s in by}
+    s_star = max(spec_bias, key=spec_bias.get)
+    best_on_star = min(abs(r[k]) for r in by[s_star] if r[k] is not None)
+    print(f"  {k:16s} worst {worst:.3f}   min |err| on {s_star} {best_on_star:.3f}")

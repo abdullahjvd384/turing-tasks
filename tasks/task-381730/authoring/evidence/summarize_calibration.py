@@ -10,7 +10,7 @@ import numpy as np
 
 rows = [json.loads(line) for line in open(sys.argv[1])]
 tol = dict(maxA=float(sys.argv[2]), rho=float(sys.argv[3]), maxf=float(sys.argv[4]))
-methods = ["oracle", "exp_kernel", "const", "per_session", "gaps_ignored"]
+methods = ["oracle", "shared_profile", "exp_kernel", "const", "per_session", "gaps_ignored"]
 by = defaultdict(list)
 for r in rows:
     by[r["spec"]].append(r)

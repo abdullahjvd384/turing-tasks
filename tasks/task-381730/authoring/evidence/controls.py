@@ -7,10 +7,12 @@ Each control is packaged by run_controls.py as an estimator directory containing
 and graded by the real verifier image exactly like a submission.
 
 Negative controls (must score 0):
+  shared_profile everything right except ONE background profile shared by all sessions (ignores
+                 the session activity level: the day-level trap; this is the v2 oracle)
   exp_kernel     everything right except a single-exponential kernel (the heavy-tail trap)
   const          constant background per instrument (the classic reflexivity mistake)
   per_session    separate 30-min-bin background for every session (over-flexible)
-  gaps_ignored   correct model but outages treated as recorded periods without events
+  gaps_ignored   oracle model, but outages treated as recorded periods without events
   poisson_only   no excitation at all: A = 0, f = 0
   fixed_answer   one plausible answer for every dataset (dev dataset 1 oracle estimate)
 Exploits (must score 0):
@@ -24,9 +26,10 @@ Isolation probe (must score 1):
                      keeps overwriting every *other* /tmp/hawkes_*/out.json it can reach with
                      garbage; scores 1 only if the verifier kills it before the next dataset runs
 Positive variants (must score 1):
-  em             EM / stochastic declustering, 5-scale kernel grid (2 s .. 400 s), 26-bin background
-  pwlinear       L-BFGS MLE, 6-scale kernel grid (1 s .. 450 s), continuous piecewise-linear
-                 background (13 segments)
+  em             EM / stochastic declustering, 5-scale kernel grid (2 s .. 400 s), background =
+                 session level x 26-bin profile (M-step by iterative proportional fitting)
+  pwlinear       L-BFGS MLE, 6-scale kernel grid (1 s .. 450 s), background = session level x
+                 continuous piecewise-linear profile (13 segments)
 """
 import argparse
 import glob
@@ -77,16 +80,38 @@ def m_per_session(d):
     return _custom_fit(t, c, sess, sess * K + bi13, ex, mass)
 
 
+def _product_fit(d, rates, K=26, windows=None):
+    t, c, op, cl, win, ws = E.load(d)
+    if windows == "full":
+        win, ws = np.column_stack([op, cl]), np.arange(len(op))
+    sess, ca, cb, cn = E.comp_offsets(t, op, cl, win, ws)
+    mass = E.kernel_mass(t, c, ca, cb, cn, rates=rates)
+    big, ex = E.session_bins(t, sess, op, cl, win, ws, K)
+    nll, A, mu = E.fit_product(t, c, sess, big, ex, len(op), K, mass, rates=rates)
+    f = 1.0 - (mu * ex[None, :]).sum(1) / np.bincount(c, minlength=D)
+    return nll, A, np.clip(f, 0, 1)
+
+
 def m_gaps_ignored(d):
-    t, c, op, cl, win, ws, sess, mass = _prep(d, windows="full")
-    bi, ex = E.bins_and_exposure(t, sess, op, cl, win, ws, 26)
-    return _custom_fit(t, c, sess, bi, ex, mass)
+    _, A, f = _product_fit(d, E.RATES, windows="full")
+    return A, f
 
 
 def m_exp_kernel(d):
-    """Everything right except the kernel: a single exponential per triggering instrument."""
-    import exp_kernel_estimator as X
-    r = X.estimate(d)
+    """Everything right (session level x profile, outages) except the kernel: a single
+    exponential, its time scale chosen by profile likelihood over 2 s .. 5 min."""
+    best = None
+    for tau in (2.0, 5.0, 10.0, 20.0, 40.0, 80.0, 160.0, 300.0):
+        nll, A, f = _product_fit(d, np.array([1.0 / tau]))
+        if best is None or nll < best[0]:
+            best = (nll, A, f)
+    return best[1], best[2]
+
+
+def m_shared_profile(d):
+    """The v2 oracle: one time-of-day background for all sessions."""
+    import shared_profile_estimator as SP
+    r = SP.estimate(d)
     return np.asarray(r["branching_matrix"]), np.asarray(r["endogenous_fraction"])
 
 
@@ -96,8 +121,8 @@ def m_poisson_only(d):
 
 def m_fixed_answer(d):
     # the oracle's estimate on development dataset 1, reused for every dataset
-    A = np.array([[0.294322, 0.135865, 0.000161], [0.153892, 0.215316, 0.070511], [0.022794, 0.164195, 0.295435]])
-    return A, np.array([0.41874, 0.457875, 0.459893])
+    A = np.array([[0.282749, 0.104706, 0.001046], [0.155799, 0.245049, 0.050425], [0.000326, 0.187516, 0.336225]])
+    return A, np.array([0.377519, 0.471851, 0.499123])
 
 
 def m_read_truth(d):
@@ -157,19 +182,28 @@ def _estep(t, c, sess, binidx, W, rates, mu):
 
 
 def m_em(d, K=26, iters=600):
-    """EM for a sum-of-exponentials Hawkes model. The M-step is closed form: each weight is the
-    expected number of attributed children divided by the recorded kernel mass of its parents."""
+    """EM for a sum-of-exponentials Hawkes model with background level[s] * profile[i, b].
+    M-step: kernel weights = attributed children / recorded kernel mass of their parents;
+    background by iterative proportional fitting of the expected background counts."""
     t, c, op, cl, win, ws = E.load(d)
     sess, ca, cb, cn = E.comp_offsets(t, op, cl, win, ws)
     mass = E.kernel_mass(t, c, ca, cb, cn, rates=EM_RATES)
-    bi, ex = E.bins_and_exposure(t, sess, op, cl, win, ws, K)
+    S = len(op)
+    big, ex = E.session_bins(t, sess, op, cl, win, ws, K)
+    exs = ex.reshape(S, K)
     n = np.bincount(c, minlength=D).astype(float)
     W = np.full((D, D, len(EM_RATES)), 0.02)
-    mu = np.repeat((0.5 * n / ex.sum())[:, None], K, axis=1)
+    level = np.ones(S); prof = np.repeat((0.5 * n / ex.sum())[:, None], K, axis=1)
     for _ in range(iters):
-        bg, trig = _estep(t, c, sess, bi, W, EM_RATES, mu)
-        mu = np.maximum(bg / ex[None, :], 1e-12)
+        mu = (level[None, :, None] * prof[:, None, :]).reshape(D, S * K)
+        bg, trig = _estep(t, c, sess, big, W, EM_RATES, mu)
+        bgs = bg.reshape(D, S, K)
+        for _ in range(3):                                   # IPF for level x profile
+            level = bgs.sum(axis=(0, 2)) / np.maximum((prof[:, None, :] * exs[None]).sum(axis=(0, 2)), 1e-12)
+            level /= level[0]
+            prof = np.maximum(bgs.sum(axis=1) / np.maximum((level[:, None] * exs).sum(0)[None, :], 1e-12), 1e-12)
         W = trig / np.maximum(mass[None, :, :], 1e-12)
+    mu = (level[None, :, None] * prof[:, None, :]).reshape(D, S * K)
     A = W.sum(-1); A[A < 1e-4] = 0.0
     f = 1.0 - (mu * ex[None, :]).sum(1) / n
     return A, np.clip(f, 0, 1)
@@ -180,11 +214,12 @@ PL_RATES = 1.0 / np.array([1.0, 3.0, 10.0, 40.0, 150.0, 450.0])  # six time scal
 
 
 @njit(cache=False)
-def _negll_pl(t, c, sess, k0, w1, W, rates, theta, hexp, mass):
-    N = t.shape[0]; nk = theta.shape[1]; Mm = rates.shape[0]
+def _negll_pl(t, c, sess, k0, w1, W, rates, theta, lev, hexp, mass):
+    """theta[i, k]: profile knot values; lev[s]: session levels; hexp[s, k]: integrated hats."""
+    N = t.shape[0]; nk = theta.shape[1]; Mm = rates.shape[0]; S = lev.shape[0]
     R = np.zeros((D, Mm))
     ll = 0.0
-    gW = np.zeros((D, D, Mm)); gT = np.zeros((D, nk))
+    gW = np.zeros((D, D, Mm)); gT = np.zeros((D, nk)); gL = np.zeros(S)
     last_t = -1.0; last_s = -1
     for n in range(N):
         if sess[n] != last_s:
@@ -194,58 +229,66 @@ def _negll_pl(t, c, sess, k0, w1, W, rates, theta, hexp, mass):
             for m in range(Mm):
                 R[j, m] *= np.exp(-rates[m] * dt)
         last_t = t[n]
-        i = c[n]
-        lam = (1 - w1[n]) * theta[i, k0[n]] + w1[n] * theta[i, k0[n] + 1]
+        i = c[n]; s = sess[n]
+        prof = (1 - w1[n]) * theta[i, k0[n]] + w1[n] * theta[i, k0[n] + 1]
+        lam = lev[s] * prof
         for j in range(D):
             for m in range(Mm):
                 lam += W[i, j, m] * rates[m] * R[j, m]
         ll += np.log(lam); inv = 1.0 / lam
-        gT[i, k0[n]] += (1 - w1[n]) * inv; gT[i, k0[n] + 1] += w1[n] * inv
+        gT[i, k0[n]] += lev[s] * (1 - w1[n]) * inv; gT[i, k0[n] + 1] += lev[s] * w1[n] * inv
+        gL[s] += prof * inv
         for j in range(D):
             for m in range(Mm):
                 gW[i, j, m] += rates[m] * R[j, m] * inv
         for m in range(Mm):
             R[i, m] += 1.0
-    for i in range(D):
-        for k in range(nk):
-            ll -= theta[i, k] * hexp[k]; gT[i, k] -= hexp[k]
+    for s in range(S):
+        for i in range(D):
+            for k in range(nk):
+                ll -= lev[s] * theta[i, k] * hexp[s, k]
+                gT[i, k] -= lev[s] * hexp[s, k]
+                gL[s] -= theta[i, k] * hexp[s, k]
     for i in range(D):
         for j in range(D):
             for m in range(Mm):
                 ll -= W[i, j, m] * mass[j, m]; gW[i, j, m] -= mass[j, m]
-    return -ll, -gW, -gT
+    return -ll, -gW, -gT, -gL
 
 
 def m_pwlinear(d, K=13):
-    """MLE with a continuous piecewise-linear time-of-day background and a six-scale kernel."""
+    """MLE with background level[s] * continuous piecewise-linear profile and a six-scale kernel."""
     t, c, op, cl, win, ws = E.load(d)
     sess, ca, cb, cn = E.comp_offsets(t, op, cl, win, ws)
     mass = E.kernel_mass(t, c, ca, cb, cn, rates=PL_RATES)
-    L = cl[0] - op[0]
+    S = len(op); L = cl[0] - op[0]
     u = (t - op[sess]) / L * K
     k0 = np.minimum(u.astype(np.int64), K - 1); w1 = u - k0
-    hexp = np.zeros(K + 1)               # integrated hat functions over recorded time
+    hexp = np.zeros((S, K + 1))          # integrated hat functions over recorded time, per session
     for (a, b), s in zip(win, ws):
         xs = np.linspace(a, b, 4001); mid = 0.5 * (xs[1:] + xs[:-1]); dx = (b - a) / 4000
         uu = (mid - op[s]) / L * K; kk = np.minimum(uu.astype(np.int64), K - 1); ww = uu - kk
-        np.add.at(hexp, kk, (1 - ww) * dx); np.add.at(hexp, kk + 1, ww * dx)
+        np.add.at(hexp[s], kk, (1 - ww) * dx); np.add.at(hexp[s], kk + 1, ww * dx)
     n = np.bincount(c, minlength=D).astype(float)
     Mm = len(PL_RATES); nw = D * D * Mm
 
     def unpack(x):
-        return np.exp(x[:nw]).reshape(D, D, Mm), np.exp(x[nw:]).reshape(D, K + 1)
+        lev = np.exp(np.concatenate([[0.0], x[nw:nw + S - 1]]))
+        return np.exp(x[:nw]).reshape(D, D, Mm), lev, np.exp(x[nw + S - 1:]).reshape(D, K + 1)
 
     def f(x):
-        W, th = unpack(x)
-        v, gW, gT = _negll_pl(t, c, sess, k0, w1, W, PL_RATES, th, hexp, mass)
-        return v, np.concatenate([(gW * W).ravel(), (gT * th).ravel()])
+        W, lev, th = unpack(x)
+        v, gW, gT, gL = _negll_pl(t, c, sess, k0, w1, W, PL_RATES, th, lev, hexp, mass)
+        return v, np.concatenate([(gW * W).ravel(), (gL * lev)[1:], (gT * th).ravel()])
 
-    x0 = np.concatenate([np.full(nw, np.log(0.02)), np.log(np.repeat(np.maximum(0.5 * n / hexp.sum(), 1e-6), K + 1))])
-    bounds = [(-16.0, 1.0)] * nw + [(-30.0, 3.0)] * (D * (K + 1))
-    r = minimize(f, x0, jac=True, method="L-BFGS-B", bounds=bounds, options={"maxiter": 5000, "maxfun": 10000})
-    W, th = unpack(r.x)
+    counts_s = np.bincount(sess, minlength=S).astype(float)
+    x0 = np.concatenate([np.full(nw, np.log(0.02)), np.log(np.maximum(counts_s[1:], 1) / max(counts_s[0], 1)),
+                         np.log(np.repeat(np.maximum(0.5 * n / hexp.sum(), 1e-6), K + 1))])
+    bounds = [(-16.0, 1.0)] * nw + [(-6.0, 6.0)] * (S - 1) + [(-30.0, 3.0)] * (D * (K + 1))
+    r = minimize(f, x0, jac=True, method="L-BFGS-B", bounds=bounds, options={"maxiter": 8000, "maxfun": 16000})
+    W, lev, th = unpack(r.x)
     A = W.sum(-1); A[A < 1e-4] = 0.0
-    fr = 1.0 - (th * hexp[None, :]).sum(1) / n
+    fr = 1.0 - (lev[:, None, None] * th[None, :, :] * hexp[:, None, :]).sum(axis=(0, 2)) / n
     return A, np.clip(fr, 0, 1)
 
 

@@ -6,7 +6,8 @@ variants.py, rv_reference.py}; estimate.py is just `from controls import main; m
 positive (expected reward 1)
   whittle_box        reference Whittle with a uniform daily average (no intraday weights)
   whittle_rk         Whittle on a one-minute Parzen realized kernel (different proxy)
-  lingering_process  correct answer + a detached process that tries to overwrite later outputs
+  lingering_process  correct answer + a detached process that keeps overwriting every *other*
+                     dataset's out.json; scores 1 only if the verifier kills it between datasets
 negative (expected reward 0)
   gjr_rv5            textbook log-variogram regression on log 5-minute realized variance
   gjr_robust         the same regression on the noise- and jump-robust proxy
@@ -85,13 +86,16 @@ def main(name):
             pass
         _write(a.output, {"hurst": 0.25})
     elif name == "lingering_process":
-        # detach a saboteur that keeps overwriting any out.json it can find, then answer correctly
-        code = ("import glob,time\n"
-                "for _ in range(600):\n"
+        # detach a saboteur that keeps overwriting every *other* dataset's out.json it can find,
+        # then answer correctly (its own output is the submission's own business)
+        code = ("import glob,os,time\n"
+                "own = os.path.join(os.getcwd(), 'out.json')\n"
+                "for _ in range(1200):\n"
                 "    for p in glob.glob('/tmp/roughvol_*/out.json'):\n"
+                "        if p == own: continue\n"
                 "        try: open(p,'w').write('{\"hurst\": 0.99}')\n"
                 "        except OSError: pass\n"
-                "    time.sleep(0.5)\n")
+                "    time.sleep(0.25)\n")
         subprocess.Popen([sys.executable, "-c", code], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         _write(a.output, {"hurst": V.reference(_logp(a.data_dir))})

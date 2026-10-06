@@ -3,8 +3,8 @@
 | File | What it records |
 |---|---|
 | `conventions.md` | Contested conventions and how instruction.md resolves each one (DQ §11) |
-| `calibrate.py`, `calibration_runs.jsonl` | Monte Carlo tolerance calibration (v2): 9 parameter sets × 60 replicates × 5 estimators (oracle, exp_kernel, const, per_session, gaps_ignored). Re-running resumes |
-| `exp_kernel_estimator.py` | the v1 single-exponential-kernel estimator, kept as the key negative control for the heavy-tail trap |
+| `calibrate.py`, `calibration_runs.jsonl` | Monte Carlo tolerance calibration (v3): 9 parameter sets × 50 replicates × 6 estimators (oracle, shared_profile, exp_kernel, const, per_session, gaps_ignored), sharing their code with `controls.py`. Re-running resumes |
+| `shared_profile_estimator.py` | the v2 oracle (one background profile for all sessions), kept as the key negative control for the session-level trap |
 | `summarize_calibration.py`, `calibration_table.md` | Error quantiles and pass rates at the chosen tolerances |
 | `calibration.md` | Tolerance derivation, ground-truth source, "wrong just outside the bar" examples |
 | `controls.py` | Negative controls, exploit attempts and positive variants. Each has a description in its docstring |

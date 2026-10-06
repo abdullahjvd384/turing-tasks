@@ -33,8 +33,8 @@ CALL_TIMEOUT_SEC = 600
 D = 3
 
 TOL_A = 0.10
-TOL_RHO = 0.075
-TOL_F = 0.12
+TOL_RHO = 0.07
+TOL_F = 0.10
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0

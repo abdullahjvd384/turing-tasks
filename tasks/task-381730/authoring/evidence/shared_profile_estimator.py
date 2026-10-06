@@ -1,6 +1,6 @@
-"""Flawed estimator kept as a control: the previous single-exponential-kernel MLE.
-Correct background handling and outages, but kernel = A*beta*exp(-beta*s), which cannot represent
-heavy-tailed reaction times and therefore under-estimates the branching ratio.
+"""Flawed estimator kept as a control: the v2 oracle.
+Correct kernel family (sum of exponentials) and outages, but ONE time-of-day background shared by
+all sessions. It ignores the session-to-session activity level and reads busy days as excitation.
 """
 import argparse
 import json
@@ -11,7 +11,10 @@ from numba import njit
 from scipy.optimize import minimize
 
 D = 3
-K_GRID = (13, 26, 52)       # candidate numbers of equal-width time-of-day bins (AIC-selected)
+K_GRID = (13, 26, 52)                                        # time-of-day bins, AIC-selected
+SCALES = np.array([1.0, 4.0, 15.0, 60.0, 200.0])             # kernel component time scales (s)
+RATES = 1.0 / SCALES
+M = len(RATES)
 
 
 def load(data_dir):
@@ -55,45 +58,59 @@ def comp_offsets(t, opens, closes, win, win_sess):
     return sess, ca, cb, cn
 
 
+def kernel_mass(t, c, ca, cb, cn, rates=RATES):
+    """mass[j, m]: total recorded mass of the m-th unit exponential summed over type-j events."""
+    mass = np.zeros((D, len(rates)))
+    for m, r in enumerate(rates):
+        I = np.zeros(len(t))
+        for w in range(ca.shape[1]):
+            act = cn > w
+            I[act] += np.exp(-r * ca[act, w]) - np.exp(-r * cb[act, w])
+        for j in range(D):
+            mass[j, m] = I[c == j].sum()
+    return mass
+
+
 @njit(cache=False)
-def negll(t, c, sess, binidx, A, beta, mu, exposure, ca, cb, cn):
-    N = t.shape[0]; nb = mu.shape[1]
-    R = np.zeros(D); S = np.zeros(D)
+def negll(t, c, sess, binidx, W, rates, mu, exposure, mass):
+    """W[i, j, m] >= 0 is the branching mass of component m from j to i (A = W.sum(-1))."""
+    N = t.shape[0]; nb = mu.shape[1]; Mm = rates.shape[0]
+    R = np.zeros((D, Mm))
     ll = 0.0
-    gA = np.zeros((D, D)); gB = np.zeros(D); gM = np.zeros((D, nb))
+    gW = np.zeros((D, D, Mm)); gM = np.zeros((D, nb))
     last_t = -1.0; last_s = -1
     for n in range(N):
-        if sess[n] != last_s:              # excitation does not survive the close
+        if sess[n] != last_s:                     # excitation does not survive the close
             for j in range(D):
-                R[j] = 0.0; S[j] = 0.0
+                for m in range(Mm):
+                    R[j, m] = 0.0
             last_s = sess[n]; last_t = t[n]
         dt = t[n] - last_t
         for j in range(D):
-            e = np.exp(-beta[j] * dt)
-            S[j] = e * (S[j] + dt * R[j]); R[j] = e * R[j]
+            for m in range(Mm):
+                R[j, m] *= np.exp(-rates[m] * dt)
         last_t = t[n]
         i = c[n]
         lam = mu[i, binidx[n]]
         for j in range(D):
-            lam += A[i, j] * beta[j] * R[j]
+            for m in range(Mm):
+                lam += W[i, j, m] * rates[m] * R[j, m]
         ll += np.log(lam)
         inv = 1.0 / lam
         gM[i, binidx[n]] += inv
         for j in range(D):
-            gA[i, j] += beta[j] * R[j] * inv
-            gB[j] += A[i, j] * (R[j] - beta[j] * S[j]) * inv
-        R[i] += 1.0
+            for m in range(Mm):
+                gW[i, j, m] += rates[m] * R[j, m] * inv
+        for m in range(Mm):
+            R[i, m] += 1.0
     for i in range(D):
         for b in range(nb):
             ll -= mu[i, b] * exposure[b]; gM[i, b] -= exposure[b]
-    for k in range(N):
-        j = c[k]; I = 0.0; dI = 0.0
-        for w in range(cn[k]):
-            ea = np.exp(-beta[j] * ca[k, w]); eb = np.exp(-beta[j] * cb[k, w])
-            I += ea - eb; dI += -ca[k, w] * ea + cb[k, w] * eb
-        for i in range(D):
-            ll -= A[i, j] * I; gA[i, j] -= I; gB[j] -= A[i, j] * dI
-    return -ll, -gA, -gB, -gM
+    for i in range(D):
+        for j in range(D):
+            for m in range(Mm):
+                ll -= W[i, j, m] * mass[j, m]; gW[i, j, m] -= mass[j, m]
+    return -ll, -gW, -gM
 
 
 def bins_and_exposure(t, sess, opens, closes, win, win_sess, K):
@@ -107,40 +124,44 @@ def bins_and_exposure(t, sess, opens, closes, win, win_sess, K):
     return binidx, exposure
 
 
-def fit(t, c, sess, binidx, exposure, ca, cb, cn, A0, tau0):
-    K = len(exposure)
-    rate0 = np.bincount(c, minlength=D) / exposure.sum()
+def fit(t, c, sess, binidx, exposure, mass, rates=RATES):
+    """MLE over (W, background); returns (negative log-likelihood, A, mu)."""
+    K = len(exposure); Mm = len(rates)
+    n = np.bincount(c, minlength=D).astype(float)
 
     def unpack(x):
-        return (np.exp(x[:D * D]).reshape(D, D), np.exp(x[D * D:D * D + D]),
-                np.exp(x[D * D + D:]).reshape(D, K))
+        return np.exp(x[:D * D * Mm]).reshape(D, D, Mm), np.exp(x[D * D * Mm:]).reshape(D, K)
 
     def f(x):
-        A, beta, mu = unpack(x)
-        v, gA, gB, gM = negll(t, c, sess, binidx, A, beta, mu, exposure, ca, cb, cn)
-        return v, np.concatenate([(gA * A).ravel(), gB * beta, (gM * mu).ravel()])
+        W, mu = unpack(x)
+        v, gW, gM = negll(t, c, sess, binidx, W, rates, mu, exposure, mass)
+        return v, np.concatenate([(gW * W).ravel(), (gM * mu).ravel()])
 
-    x0 = np.concatenate([np.full(D * D, np.log(A0)), np.full(D, -np.log(tau0)),
-                         np.log(np.repeat(np.maximum(rate0 * (1 - A0 * D), 1e-6), K))])
-    bounds = [(-14.0, 1.0)] * (D * D) + [(np.log(1 / 300.0), np.log(1.0))] * D + [(-30.0, 3.0)] * (D * K)
-    r = minimize(f, x0, jac=True, method="L-BFGS-B", bounds=bounds, options={"maxiter": 3000, "maxfun": 6000})
-    A, beta, mu = unpack(r.x)
-    A[A < 1e-5] = 0.0
-    return r.fun, A, beta, mu
+    best = None
+    for w0 in (0.03,):
+        x0 = np.concatenate([np.full(D * D * Mm, np.log(w0)),
+                             np.log(np.repeat(np.maximum(n * (1 - w0 * Mm * D) / exposure.sum(), 1e-6)[:, None], K, 1)).ravel()])
+        bounds = [(-16.0, 1.0)] * (D * D * Mm) + [(-30.0, 3.0)] * (D * K)
+        r = minimize(f, x0, jac=True, method="L-BFGS-B", bounds=bounds, options={"maxiter": 5000, "maxfun": 10000})
+        if best is None or r.fun < best.fun:
+            best = r
+    W, mu = unpack(best.x)
+    return best.fun, W.sum(-1), mu
 
 
 def estimate(data_dir):
     t, c, opens, closes, win, win_sess = load(data_dir)
     sess, ca, cb, cn = comp_offsets(t, opens, closes, win, win_sess)
+    mass = kernel_mass(t, c, ca, cb, cn)
     best = None
     for K in K_GRID:
         binidx, exposure = bins_and_exposure(t, sess, opens, closes, win, win_sess, K)
-        for A0, tau0 in ((0.1, 60.0), (0.3, 300.0)):
-            nll, A, beta, mu = fit(t, c, sess, binidx, exposure, ca, cb, cn, A0, tau0)
-            aic = 2 * nll + 2 * (D * D + D + D * K)
-            if best is None or aic < best[0]:
-                best = (aic, A, beta, mu, exposure)
-    _, A, beta, mu, exposure = best
+        nll, A, mu = fit(t, c, sess, binidx, exposure, mass)
+        aic = 2 * nll + 2 * (D * D * M + D * K)
+        if best is None or aic < best[0]:
+            best = (aic, A, mu, exposure)
+    _, A, mu, exposure = best
+    A = np.where(A < 1e-4, 0.0, A)
     n = np.bincount(c, minlength=D).astype(float)
     background = (mu * exposure[None, :]).sum(axis=1)
     frac = np.where(n > 0, 1.0 - background / np.maximum(n, 1.0), 0.0)

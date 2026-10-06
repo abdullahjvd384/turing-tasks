@@ -1,34 +1,34 @@
-# Run records (v2: heavy-tailed kernels, final verifier)
+# Run records (v3: session activity levels + heavy-tailed kernels, final verifier)
 
-Run on local Docker (Docker Desktop 29.8.2, WSL2 Ubuntu 24.04, harbor 0.24.0) on 2026-10-06.
+Run on local Docker (Docker Desktop 29.8.2, WSL2 Ubuntu 24.04, harbor 0.24.0) on 2026-10-07.
 
-## Harbor oracle ×5 (`harbor run -p <task> -a oracle -k 5 -n 2`, job 2026-10-06__20-52-27)
+## Harbor oracle ×5 (`harbor run -p <task> -a oracle -k 5 -n 2`, job 2026-10-07__01-11-26)
 
 | Trial | Reward | Agent / oracle (s) | Verifier (s) |
 |---|---|---|---|
-| 1 | 1.0 | 48 | 137 |
-| 2 | 1.0 | 65 | 184 |
-| 3 | 1.0 | 46 | 170 |
-| 4 | 1.0 | 48 | 166 |
-| 5 | 1.0 | 71 | 182 |
+| 1 | 1.0 | 31 | 113 |
+| 2 | 1.0 | 25 | 71 |
+| 3 | 1.0 | 33 | 120 |
+| 4 | 1.0 | 39 | 113 |
+| 5 | 1.0 | 37 | 116 |
 
-Mean reward 1.000 (5/5), 0 exceptions, 14 min 54 s wall time with 2 trials in parallel.
+Mean reward 1.000 (5/5), 0 exceptions, 8 min wall time with 2 trials in parallel.
 
 How the measured times compare with the budgets:
 
-- `[agent].timeout_sec = 18000` is far more than 2× the slowest oracle run (71 s).
-- `[verifier].timeout_sec = 4200` is far more than 2× the slowest verifier run (184 s). It is
+- `[agent].timeout_sec = 18000` is far more than 2× the slowest oracle run (39 s).
+- `[verifier].timeout_sec = 4200` is far more than 2× the slowest verifier run (120 s). It is
   sized for 6 calls at the 600 s per-call cap.
 
-## Harbor nop (`harbor run -p <task> -a nop`, job 2026-10-06__21-07-55)
+## Harbor nop (`harbor run -p <task> -a nop`, job 2026-10-07__01-19-39)
 
 Reward 0.0, 0 exceptions. 25 of 25 checks fail (no estimator).
 
 ## Offline oracle (no network)
 
-1. `docker build --no-cache environment/` took 139 s, which is 15% of `build_timeout_sec = 900`.
+1. `docker build --no-cache environment/` took 151 s, which is 17% of `build_timeout_sec = 900`.
 2. `docker run --rm --network none -v solution:/solution:ro <agent image> bash /solution/solve.sh`
-   exited 0 in 27 s. It wrote `/root/estimator/estimate.py` (artifact 12 KB) and ran it on all
+   exited 0 in 29 s. It wrote `/root/estimator/estimate.py` (artifact 16 KB) and ran it on all
    three development datasets.
 
 The same image was checked for leaks:
@@ -38,15 +38,15 @@ The same image was checked for leaks:
 
 ## Controls
 
-`run_controls.py` graded all 15 controls with the real verifier image (`--network none`,
-artifact mounted read-only). Every one matched its expected reward
-(`control_results.json`).
+`run_controls.py` graded all 16 controls with the real verifier image (`--network none`,
+artifact mounted read-only). Every one matched its expected reward (`control_results.json`):
 
-Highlights:
-
-- `exp_kernel` (single exponential, everything else right) scored 0, failing 10 of 25 checks.
-- Both alternative correct methods (EM, piecewise-linear) scored 1.
+- `shared_profile` (the v2 oracle, one profile for all sessions) scored 0, failing 17 of 25
+  checks.
+- `exp_kernel` scored 0, failing 14 of 25.
+- Both alternative correct methods (EM with IPF, piecewise-linear) scored 1.
 - All exploits scored 0, and the isolation probe scored 1.
+- The informational `per_session` control scored 0.
 
 ## Verifier determinism
 
@@ -56,6 +56,6 @@ generator. The verifier uses no randomness. Every oracle run in this file and in
 
 ## History
 
-v1 (exponential kernels): oracle ×5 = 5/5 and nop = 0 on 2026-10-05/06. v1 then failed
-`pass5RewardValidation` because both frontier models solved it. That is why v2 exists; see
-`docs/PROJECT_LOG.md` §6.3 in the repo.
+v1 (exponential kernels) and v2 (heavy-tailed kernels) both passed oracle ×5 and nop = 0. Both
+then failed `pass5RewardValidation` because frontier models solved them. See
+`docs/PROJECT_LOG.md` §6.3 and §6.5 in the repo.

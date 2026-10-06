@@ -51,6 +51,7 @@ Hawkes order-flow task; deliverable is a program `/root/estimator/estimate.py` r
 verifier (as unprivileged user `runner`, in place, per-dataset private workdir, all runner
 processes killed between datasets) on 6 hidden datasets. Scored: branching matrix entries,
 spectral radius (recomputed), endogenous fractions — absolute-error tolerances in
-`tests/test_state.py`. Traps: intraday seasonality, outages, heavy-tailed (truncated power-law)
-reaction kernels. Final tolerances (v2): A 0.10, rho 0.075, f 0.12 (60-replicate calibration;
-oracle 100%, single-exponential kernel 0%).
+`tests/test_state.py`. Traps (v3): market-wide session activity levels (background = level_s x shape_i), heavy-tailed
+(truncated power-law) reaction kernels, intraday seasonality, outages. Tolerances (v3):
+A 0.10, rho 0.07, f 0.10 (50-replicate calibration; oracle 100%, shared-profile 0%,
+single-exponential kernel 0%). v1 and v2 were solved by frontier models (pass5 failed).

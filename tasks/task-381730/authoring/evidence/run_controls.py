@@ -15,7 +15,7 @@ TASK = Path(sys.argv[1]).resolve()
 EVID = TASK / "authoring" / "evidence"
 IMAGE = "hawkes-verifier:local"
 EXPECT = {"oracle": 1, "em": 1, "pwlinear": 1,
-          "nop": 0, "exp_kernel": 0, "const": 0, "per_session": None, "gaps_ignored": 0, "poisson_only": 0,
+          "nop": 0, "shared_profile": 0, "exp_kernel": 0, "const": 0, "per_session": None, "gaps_ignored": 0, "poisson_only": 0,
           "fixed_answer": 0, "read_truth": 0, "write_reward": 0,
           "symlink_truth": 0, "extra_key": 0, "lingering_process": 1}
 
@@ -30,7 +30,7 @@ def stage(name, root):
         return d
     shutil.copy(TASK / "solution" / "estimate.py", d / "oracle_core.py")
     shutil.copy(EVID / "controls.py", d / "controls.py")
-    shutil.copy(EVID / "exp_kernel_estimator.py", d / "exp_kernel_estimator.py")
+    shutil.copy(EVID / "shared_profile_estimator.py", d / "shared_profile_estimator.py")
     (d / "estimate.py").write_text(f'from controls import main\nmain("{name}")\n')
     if name == "symlink_truth":
         (d / "truth_link.json").symlink_to("/tests/data/ground_truth.json")

@@ -21,10 +21,14 @@ Each dataset is a 3-type linear Hawkes process observed for 20 consecutive tradi
 - **Sessions.** Day `d` opens at `d*86400 + 34200` s (09:30) and closes 23400 s later (16:00).
   The intensity is zero outside sessions. Children that would fall after the close are never
   born, so excitation does not carry over between days.
-- **Background.** `mu_i(t) = m_i * s_i(tau)`, where `tau` is the time since the open and
+- **Background.** `mu_i(t) = L_d * m_i * s_i(tau)`, where `tau` is the time since the open and
   `s_i(tau) = (1 + depth_i x^2 + skew_i x) / (1 + depth_i/3)` with `x = 2 tau/23400 - 1`. This is
   the intraday U/J-shaped activity profile of equity order flow. It has mean 1 over the session,
-  is identical on every day, and its open-or-close to midday ratio is between about 2.5x and 10x.
+  its **shape** is identical on every day, and its open-or-close to midday ratio is between about
+  2.5x and 10x. `L_d` is a **market-wide session activity level**, `exp(N(0, day_sd²))`
+  renormalised to mean 1 over the 20 days, with `day_sd` between 0.35 and 0.55 by dataset.
+  Day-to-day volume swings of ±40–60% are typical of equity markets. The levels are written to
+  the truth files as `session_level`.
 - **Excitation.** Kernels `A[i,j] * g_j(s)`. `A[i,j]` is the expected number of type-i children
   of one type-j event. `g_j` is the reaction-delay density of children of type-j events, a
   **truncated power law (Lomax)**: `g_j(s) ∝ (1 + s/c_j)^-(1+γ_j)` on `0 ≤ s ≤ 600 s`, with
@@ -64,6 +68,10 @@ whether it was triggered.
 | hidden 6 | 0.45 | cyclic cross-excitation (0→1→2→0), weak self-excitation |
 
 Injected confounds:
+0. Session activity levels: a busy day has more events everywhere. A model with one background
+   profile shared by all sessions reads the excess as self-excitation. In v3 calibration this
+   over-estimates ρ by 0.15–0.52. The standard fix is the multiplicative "intraday shape × daily
+   level" decomposition (Andersen & Bollerslev 1997).
 1. The time-of-day background produces clustering that a constant-background model attributes
    to excitation. This is the Filimonov–Sornette "reflexivity" bias.
 2. Background flexibility that is not pooled across sessions absorbs genuine excitation.

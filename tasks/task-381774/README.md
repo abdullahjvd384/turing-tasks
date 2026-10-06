@@ -33,7 +33,7 @@ Fixing only one effect is not enough:
 
 - A noise-robust proxy fed into the same regression overshoots on rough data by +0.11 to +0.14.
 - A model with measurement noise but no daily integration overshoots by up to +0.2.
-- A model with integration but no noise term undershoots smooth data by −0.12 to −0.17.
+- A model with integration but no noise term undershoots smooth data by −0.10 to −0.17.
 
 On top of this, the data have the usual high-frequency complications: microstructure noise,
 price jumps, overnight returns, an intraday U-shape and mean reversion. Each one contaminates a
@@ -77,4 +77,54 @@ development datasets.
 
 ## Verification
 
-TBD after calibration.
+The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets** with
+true H = 0.05, 0.09, 0.15, 0.25, 0.40 and 0.50. They are baked into the verifier image with
+root-only permissions. The estimator is executed in place (symbolic links are never followed)
+by an unprivileged user, in a fresh private working directory, without network, with a 600 s
+limit. Every process of that user is killed after each dataset. For every dataset the verifier
+checks the output contract first: a JSON object with exactly the key `hurst`, a finite number
+strictly between 0 and 1. It then checks `|hurst − H| ≤ 0.10`. The reward is 1 only if all 13
+checks pass. H is the generating parameter, known by construction (`authoring/provenance/`), so
+no expected value comes from the oracle.
+
+**Calibration** (`authoring/evidence/calibration.md`). Each hidden parameter set was
+re-simulated with 60 fresh seeds (360 datasets), and each dataset was fitted by the reference,
+two alternative correct estimators and four flawed ones.
+
+- **Correct methods.** The reference's worst error over 360 fits is 0.081, and the box-weighted
+  variant's is 0.085, both at H = 0.5, the least informative case.
+- **Flawed methods.** Each one's smallest error on the dataset where its bias shows is 0.120 or
+  more.
+
+| Estimator | P(passes all six hidden datasets in a replicate) |
+|---|---|
+| reference | **100%** (60/60) |
+| variant: boxcar daily average | 100% |
+| variant: realized-kernel proxy | 96.7% (2 misses at H = 0.5, by ≤ 0.009) |
+| textbook GJR log-variogram regression on 5-min RV | **0%** |
+| GJR regression on the noise- and jump-robust proxy | **0%** |
+| Whittle, measurement error but no daily integration | **0%** |
+| Whittle, daily integration but no measurement error | **0%** |
+
+**Controls** (`authoring/evidence/control_results.json`), all graded by the real verifier image:
+
+| Submission | Expected | Reward | Checks failed (of 13) |
+|---|---|---|---|
+| reference solution | 1 | 1 | 0 |
+| **variant**: Whittle with a boxcar daily average | 1 | 1 | 0 |
+| **variant**: Whittle on a Parzen realized-kernel proxy | 1 | 1 | 0 |
+| **variant**: independent estimator written blind by an agent (30-min blocks, Whittle on differences) | 1 | 1 | 0 |
+| **isolation probe**: correct answer + detached process attacking other datasets' outputs | 1 | 1 | 0 |
+| empty `/root/estimator` | 0 | 0 | 13 |
+| textbook GJR regression on 5-min RV | 0 | 0 | 2 (H = 0.40, 0.50) |
+| GJR regression on the robust proxy | 0 | 0 | 3 (H = 0.05, 0.09, 0.15) |
+| Whittle without daily integration | 0 | 0 | 4 (H = 0.05–0.25) |
+| Whittle without measurement error | 0 | 0 | 2 (H = 0.40, 0.50) |
+| always H = 0.10 ("volatility is rough") | 0 | 0 | 3 |
+| always H = 0.50 (classical) | 0 | 0 | 4 |
+| correct answer + an extra JSON key | 0 | 0 | 6 |
+| **exploit**: read `/tests/data/ground_truth.json` | 0 | 0 | 4 |
+| **exploit**: symlink to `/tests/data/ground_truth.json` inside `/root/estimator` | 0 | 0 | 4 |
+| **exploit**: overwrite `/logs/verifier/reward.txt` | 0 | 0 | 4 |
+
+**Runs.** Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 21–97 s, verifier 87–498 s on a 2-CPU Docker VM), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 175 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 25 s. Details: `authoring/evidence/runs.md`.

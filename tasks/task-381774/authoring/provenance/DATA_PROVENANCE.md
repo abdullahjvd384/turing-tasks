@@ -15,7 +15,12 @@ python3 authoring/provenance/generate_data.py <task_dir>
 | `tests/data/ground_truth.json` | ground truth of the hidden datasets | no (verifier image only, root-only permissions) |
 
 Each dataset is 3780 trading days (15 years) × 391 one-minute prices (09:30–16:00), about 5 MB gzipped.
-The gzip header carries `mtime=0`, so regeneration is byte-identical.
+The gzip header carries `mtime=0`, so regeneration on the same platform is byte-identical.
+Checked on 2026-10-06 by regenerating in the verifier image (Linux, numpy 1.26.4): 8 of the 9
+datasets match the shipped files exactly. In hidden 4, 21 of 1,477,980 prices differ by one cent:
+values that sit on a rounding tie after `exp()` round differently under the Windows and Linux
+math libraries. This does not affect the ground truth (H is the generating parameter), and the
+reference estimate on the two versions agrees to 10⁻⁶ (0.246881 vs 0.246880).
 
 ## Forward model
 

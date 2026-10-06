@@ -193,6 +193,46 @@ both directories are read-only during grading; write temp/cache files to the wor
 `/tmp` are writable; `/root/estimator` and data-dir give EACCES. *(This is an AI edit to the
 instruction, so disclose it.)*
 
+### 6.5 pass5RewardValidation again (run #19780): v2 still too easy → v3
+Both models (gpt-6-sol max, claude-opus-5-5 low) reached reward 1 on v2.
+
+**Root-cause analysis.** No agent transcripts were available (no model API key locally). Our own
+alternative correct methods passing was the tell: v2 was still "estimate a fully stated model".
+Flexible-kernel MLE is standard practice, and agents can validate themselves on their own
+simulations. Three prototypes were run before changing anything:
+
+| Prototype | Idea | Result |
+|---|---|---|
+| feed latency | unknown per-instrument timestamp delays (0.5–3 s) | **weak**: the flexible kernel absorbs it; it only bit on hidden 6 → rejected |
+| slow / near-critical kernels | kernel mass at 1–10 min, ρ ≈ 0.82 | **no effect**: even a 100-s-max grid passes → rejected |
+| **day-level activity** | market-wide session level ±35–55% × the same intraday shape | **huge**: a shared profile over-estimates ρ by +0.14…+0.57 on every dataset, while shape × level is ≤ 0.05 → **adopted** |
+
+**v3 changes.**
+- Generator: `day_sd` per spec and a session level `L_d` (renormalised mean 1).
+- Oracle: `fit_product` with background `exp(lv_s + lp_ib)`, using AIC over 13/26/52 bins.
+- `instruction.md` (AI edit, disclose): the background sentence is now "Within a dataset, its
+  time-of-day shape is the same in every session, although the shape may differ between
+  instruments and between datasets; nothing is assumed about its overall level in each session.
+  This shape is smooth on timescales of an hour or longer."
+- Controls:
+  - new `shared_profile` (the v2 oracle) must score 0;
+  - `exp_kernel` now uses the day-level background with a profiled single exponential, to
+    isolate the kernel trap;
+  - `gaps_ignored` uses the day-level background;
+  - the EM variant uses IPF for level × profile;
+  - the piecewise-linear variant uses session levels;
+  - `exp_kernel_estimator.py` was removed and replaced by `shared_profile_estimator.py`.
+  `calibrate.py` now imports `controls.py`, so calibration and controls cannot drift.
+- Calibration v3: 50 replicates × 9 specs × 6 estimators.
+  - **Tolerances: A 0.10, ρ 0.07, f 0.10.**
+  - Oracle worst case 0.084 / 0.054 / 0.083, passing 100%.
+  - shared_profile, exp_kernel, const and gaps_ignored pass 0%; per_session 12%.
+- Final verification v3 (2026-10-07):
+  - all 16 controls as expected (shared_profile = 0 with 17/25 failing; exp_kernel = 0; both
+    variants = 1; exploits = 0; isolation probe = 1);
+  - Harbor oracle ×5 = 5/5 (job 2026-10-07__01-11-26), nop = 0;
+  - offline: build 151 s, oracle 29 s.
+
 ## 7. Status / next steps (update this section as you go)
 
 *Repo layout (2026-10-06):* the task now lives at `tasks/task-381730/`,

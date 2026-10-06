@@ -99,18 +99,47 @@ It ran in an isolated sandbox and was asked to validate by simulation.
   second volatility factor makes daily-frequency fOU fits biased ("rough vs multi-factor"
   debate).
 
-## 5. Status / next steps
+## 5. Final calibration (2026-10-06/07, home PC)
 
-- [ ] Final calibration (15 y, price fix): 6 hidden sets × 40 replicates → set `TOL_H` in
-      `tests/test_state.py`, write `calibration.md` and `calibration_table.md`.
-- [ ] `run_controls.py` (16 controls) → all as expected; README control table.
-- [ ] Task README (Difficulty / Reference solution / Verification).
-- [ ] Author writes `instruction.md` from `instruction-facts-checklist.md`.
-- [ ] Harbor oracle ×5 + nop + offline run. This needs WSL Ubuntu-24.04 + Harbor, which are
-      not installed on this machine.
+- Checked first that the 27 replicates already in `calibration_runs.jsonl` come from the current
+  code: hidden 1, rep 0 reproduces in the verifier image (−0.01971 vs −0.01973).
+- Extended to **60 replicates × 6 hidden sets × 7 estimators** (360 fits per estimator) in the
+  verifier image (pinned numpy 1.26.4 / scipy 1.13.1), 2 workers, about 95 min.
+  - `calibrate.py` now resumes (skips finished (spec, rep) pairs). This mattered: Docker Desktop
+    restarted the container once mid-run, and nothing was lost.
+- Result:
+  - reference worst |error| 0.081 and `whittle_box` worst 0.085, both on hidden 6 (H = 0.5,
+    s.d. 0.036);
+  - every flawed method fails ≥ 1 hidden set in 100% of replicates, and its smallest error on
+    its biased set is ≥ 0.120.
+- **`TOL_H = 0.10`** (was a 0.08 placeholder; the reference fails 0.08 in 1 of 60 replicates).
+  The realized-kernel variant passes 96.7% (2 misses on hidden 6, ≤ 0.109).
+- Oracle on the actual hidden files: +0.025, +0.016, +0.016, −0.003, +0.001, +0.011.
+- Data check: 8 of 9 shipped files are byte-identical to a Linux regeneration. In hidden 4, 21
+  prices differ by one cent (rounding ties, Windows vs Linux libm). The reference agrees to
+  1e-6, so the data was left unchanged and the difference is documented in DATA_PROVENANCE.md.
+- README Difficulty: the no-noise Whittle undershoots by −0.10 to −0.17 (was "−0.12").
+
+## 6. Status / next steps
+
+- [x] Final calibration: 6 hidden sets × 60 replicates → `TOL_H = 0.10`, `calibration.md`,
+      `calibration_table.md`, evidence `README.md`.
+- [x] `run_controls.py` (16 controls, run from WSL so the symlink exploit is real) → all as
+      expected; README control table. Fix on the way: the `lingering_process` saboteur had
+      lost the "skip own out.json" guard from #381730, so it sabotaged its own dataset (hidden 1)
+      in the instant before the verifier's kill → reward 0. Guard restored → reward 1.
+- [x] Task README: Verification written; Difficulty number fixed (−0.10 to −0.17).
+- [x] Harbor oracle ×5 = 5/5 (job 2026-10-07__00-32-34), nop = 0 (job 2026-10-07__01-03-22),
+      offline: `--no-cache` build 175 s, `solve.sh` with `--network none` 25 s, no leaks.
+      `authoring/evidence/runs.md` written.
+- [x] Author wrote `instruction.md`.
+- [ ] Author: add to `instruction.md` that `/root/estimator/` and the `--data-dir` are
+      read-only during grading, so temp/cache files must go to the working directory (`$HOME`)
+      or `/tmp`. The verifier enforces this (dirs 0755/0555 root-owned), and #381730 failed the
+      auto-reviewer's "Execution contract" check for exactly this omission (§6.4 of its log).
 - [ ] Upload the folder contents → validator → auto-review → pass5.
 
-## 6. Environment notes (this machine)
+## 7. Environment notes (this machine)
 
 - `.venv` (Python 3.11, pinned stack) for local runs; Docker Desktop for the verifier image.
 - Another Claude Code process repeatedly cleans this project's temp folder, which wiped sandboxes

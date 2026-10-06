@@ -1,7 +1,9 @@
 """Reference estimator: multivariate Hawkes MLE with
   * a nonparametric-in-shape kernel: each kernel is a non-negative mixture of exponentials on a
     fixed grid of time scales (1 s ... 5 min), so heavy-tailed reaction times are representable
-  * a time-of-day background shared across sessions (piecewise constant, bins chosen by AIC)
+  * a multiplicative background  mu_i(session s, time of day) = level_s * profile_i(bin):
+    a market-wide activity level per session times a per-instrument time-of-day shape that is
+    common to all sessions (piecewise constant, number of bins chosen by AIC)
   * the likelihood restricted to recorded time (sessions minus outages)
 
 usage: python3 estimate.py --data-dir DIR --output FILE.json
@@ -153,15 +155,59 @@ def fit(t, c, sess, binidx, exposure, mass, rates=RATES):
     return best.fun, W.sum(-1), mu
 
 
+def session_bins(t, sess, opens, closes, win, win_sess, K):
+    """Bin index session*K + time-of-day bin, and the recorded exposure of every (session, bin)."""
+    binidx, _ = bins_and_exposure(t, sess, opens, closes, win, win_sess, K)
+    S = len(opens)
+    exposure = np.zeros(S * K)
+    length = closes[0] - opens[0]
+    edges = np.linspace(0.0, length, K + 1)
+    for (a, b), s in zip(win, win_sess):
+        lo, hi = a - opens[s], b - opens[s]
+        exposure[s * K:(s + 1) * K] += np.clip(np.minimum(hi, edges[1:]) - np.maximum(lo, edges[:-1]), 0, None)
+    return sess * K + binidx, exposure
+
+
+def fit_product(t, c, sess, big, exposure, S, K, mass, rates=RATES):
+    """MLE with background exp(lv[s] + lp[i, b]) (lv[0] = 0); returns (nll, A, mu[D, S*K])."""
+    Mm = len(rates); nw = D * D * Mm
+    n = np.bincount(c, minlength=D).astype(float)
+    counts_s = np.bincount(sess, minlength=S).astype(float)
+    expo_s = exposure.reshape(S, K).sum(1)
+    rate_s = np.maximum(counts_s / np.maximum(expo_s, 1.0), 1e-6)
+
+    def unpack(x):
+        W = np.exp(x[:nw]).reshape(D, D, Mm)
+        lv = np.concatenate([[0.0], x[nw:nw + S - 1]])
+        lp = x[nw + S - 1:].reshape(D, K)
+        mu = np.exp(lv[None, :, None] + lp[:, None, :]).reshape(D, S * K)
+        return W, mu
+
+    def f(x):
+        W, mu = unpack(x)
+        v, gW, gM = negll(t, c, sess, big, W, rates, mu, exposure, mass)
+        gmu = (gM * mu).reshape(D, S, K)
+        return v, np.concatenate([(gW * W).ravel(), gmu.sum(axis=(0, 2))[1:], gmu.sum(axis=1).ravel()])
+
+    x0 = np.concatenate([np.full(nw, np.log(0.03)),
+                         np.log(rate_s[1:] / rate_s[0]),
+                         np.log(np.repeat(np.maximum(0.5 * n / exposure.sum(), 1e-6)[:, None], K, 1)).ravel()])
+    bounds = [(-16.0, 1.0)] * nw + [(-6.0, 6.0)] * (S - 1) + [(-30.0, 3.0)] * (D * K)
+    r = minimize(f, x0, jac=True, method="L-BFGS-B", bounds=bounds, options={"maxiter": 8000, "maxfun": 16000})
+    W, mu = unpack(r.x)
+    return r.fun, W.sum(-1), mu
+
+
 def estimate(data_dir):
     t, c, opens, closes, win, win_sess = load(data_dir)
     sess, ca, cb, cn = comp_offsets(t, opens, closes, win, win_sess)
     mass = kernel_mass(t, c, ca, cb, cn)
+    S = len(opens)
     best = None
     for K in K_GRID:
-        binidx, exposure = bins_and_exposure(t, sess, opens, closes, win, win_sess, K)
-        nll, A, mu = fit(t, c, sess, binidx, exposure, mass)
-        aic = 2 * nll + 2 * (D * D * M + D * K)
+        big, exposure = session_bins(t, sess, opens, closes, win, win_sess, K)
+        nll, A, mu = fit_product(t, c, sess, big, exposure, S, K, mass)
+        aic = 2 * nll + 2 * (D * D * M + (S - 1) + D * K)
         if best is None or aic < best[0]:
             best = (aic, A, mu, exposure)
     _, A, mu, exposure = best

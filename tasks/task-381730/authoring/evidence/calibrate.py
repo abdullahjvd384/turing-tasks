@@ -1,16 +1,17 @@
-"""Tolerance calibration by Monte Carlo.
+"""Tolerance calibration by Monte Carlo (v3).
 
 For every parameter set in generate_data.SPECS, re-simulate R independent replicates (fresh
 seeds, same parameters) and record, for each estimator, the errors against the realised truth:
-  max_ij |A_hat - A|, |rho(A_hat) - rho(A)|, max_i |f_hat_i - f_i|
+  max_ij |A_hat - A|, rho(A_hat) - rho(A) (signed), max_i |f_hat_i - f_i|
 
-Estimators:
-  oracle        solution/estimate.py (sum-of-exponentials kernel, shared time-of-day bins, AIC
-                over K, recorded windows)
-  exp_kernel    the same pipeline with a single-exponential kernel (exp_kernel_estimator.py)
-  const         oracle kernel, constant background per instrument
-  per_session   oracle kernel, separate 13-bin background for every session (over-flexible)
-  gaps_ignored  oracle model, outages treated as recorded time without events
+Estimators (implementations shared with controls.py, so calibration and controls cannot drift):
+  oracle          solution/estimate.py (session level x profile background, sum-of-exponentials
+                  kernel, recorded windows)
+  shared_profile  one background profile for all sessions (ignores session levels; v2 oracle)
+  exp_kernel      oracle background, single-exponential kernel (profiled time scale)
+  const           constant background per instrument
+  per_session     separate 13-bin background for every session
+  gaps_ignored    oracle model, outages treated as recorded time without events
 
 usage: python calibrate.py <task_dir> <out.jsonl> <rep_start> <rep_end> [n_procs]
        CALIB_SPECS=hidden/dataset_4,...  restricts the parameter sets
@@ -31,7 +32,8 @@ sys.path.insert(0, str(TASK / "solution"))
 sys.path.insert(0, str(TASK / "authoring" / "provenance"))
 sys.path.insert(0, str(TASK / "authoring" / "evidence"))
 import estimate as E                    # noqa: E402
-import exp_kernel_estimator as X        # noqa: E402
+sys.modules["oracle_core"] = E          # controls.py imports the oracle under this name
+import controls as C                    # noqa: E402
 import generate_data as G               # noqa: E402
 
 D = 3
@@ -42,12 +44,6 @@ def errors(A_hat, f_hat, A, f):
     return {"maxA": float(np.abs(A_hat - A).max()),
             "rho": float(np.max(np.abs(np.linalg.eigvals(A_hat))) - np.max(np.abs(np.linalg.eigvals(A)))),
             "maxf": float(np.abs(np.asarray(f_hat) - f).max())}
-
-
-def soe_fit(t, c, sess, binidx, exposure, mass):
-    _, A, mu = E.fit(t, c, sess, binidx, exposure, mass)
-    f = 1.0 - (mu * exposure[None, :]).sum(1) / np.bincount(c, minlength=D)
-    return A, np.clip(f, 0, 1)
 
 
 def one(job):
@@ -63,29 +59,8 @@ def one(job):
     try:
         r = E.estimate(str(path))
         out["oracle"] = errors(r["branching_matrix"], r["endogenous_fraction"], A_true, f_true)
-        r = X.estimate(str(path))
-        out["exp_kernel"] = errors(r["branching_matrix"], r["endogenous_fraction"], A_true, f_true)
-
-        t, c, op, cl, win, ws = E.load(str(path))
-        sess, ca, cb, cn = E.comp_offsets(t, op, cl, win, ws)
-        mass = E.kernel_mass(t, c, ca, cb, cn)
-        bi, ex = E.bins_and_exposure(t, sess, op, cl, win, ws, 1)
-        out["const"] = errors(*soe_fit(t, c, sess, bi, ex, mass), A_true, f_true)
-
-        K = 13
-        bi13, _ = E.bins_and_exposure(t, sess, op, cl, win, ws, K)
-        ex_ps = np.zeros(len(op) * K)
-        for s in range(len(op)):
-            sel = ws == s
-            _, e = E.bins_and_exposure(t[:1], np.array([0]), op[s:s + 1], cl[s:s + 1], win[sel],
-                                       np.zeros(sel.sum(), int), K)
-            ex_ps[s * K:(s + 1) * K] = e
-        out["per_session"] = errors(*soe_fit(t, c, sess, sess * K + bi13, ex_ps, mass), A_true, f_true)
-
-        full = np.column_stack([op, cl]); fws = np.arange(len(op))
-        s2, ca2, cb2, cn2 = E.comp_offsets(t, op, cl, full, fws)
-        bi2, ex2 = E.bins_and_exposure(t, s2, op, cl, full, fws, 26)
-        out["gaps_ignored"] = errors(*soe_fit(t, c, s2, bi2, ex2, E.kernel_mass(t, c, ca2, cb2, cn2)), A_true, f_true)
+        for name_m in ("shared_profile", "exp_kernel", "const", "per_session", "gaps_ignored"):
+            out[name_m] = errors(*C.METHODS[name_m](str(path)), A_true, f_true)
     finally:
         shutil.rmtree(path, ignore_errors=True)
     return out
