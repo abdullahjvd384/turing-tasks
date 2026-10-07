@@ -32,7 +32,7 @@ The grader will evaluate the program on six hidden datasets from the same data f
 
 Each execution has a 600-second wall-clock limit, runs without network access as an unprivileged user in a fresh working directory, and has access only to the Python standard library plus `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0`. Anything installed during development will not be available during grading.
 
-The program must not depend on files outside `/root/estimator/` and the supplied `--data-dir`.
+The program must not depend on files outside `/root/estimator/` and the supplied `--data-dir`. The `/root/estimator/` directory and the supplied `--data-dir` folder are read-only during grading, so any temporary or cache files must be written to the working directory (`$HOME`) or `/tmp`.
 
 For each hidden dataset, the submitted `hurst` value is compared with the true `H` using absolute error against a fixed tolerance. The result is pass/fail: every hidden dataset must satisfy the required tolerance for the task to pass. There is no partial credit. A numerical tolerance is used, but its value is not specified here.
 

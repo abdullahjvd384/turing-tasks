@@ -29,6 +29,11 @@ upload contents. The descriptive slug lives only inside `task.toml`
 - Tolerances come from Monte Carlo calibration, never from "whatever the oracle gets".
 - **The task must break at least one frontier model** (`pass5RewardValidation`); if every model
   passes, add *scientific* difficulty, never formatting tricks or oracle-only tolerances.
+  **Prove it before submitting:** run blind agent trials (an agent gets only instruction.md and
+  the dev data and is graded on the hidden sets by the real verifier), including a low-effort
+  one. If they all pass with margin, harden the science first. One failing rollout among the
+  ~10 pass5 rollouts is enough, so aim for a per-rollout failure rate of about 20% or more.
+  #381730 failed pass5 twice by skipping this.
 - Keep the GitHub repo **private** (hidden data + solutions).
 - **Commit hygiene:** several tasks (and sessions) share this repo. Stage only the paths of the
   task you are working on (`git add tasks/task-<id> docs/...`), never `git add -A`.
