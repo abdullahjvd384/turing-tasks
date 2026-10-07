@@ -1,17 +1,20 @@
-"""Tolerance calibration by Monte Carlo (v3).
+"""Tolerance calibration by Monte Carlo (v4).
 
 For every parameter set in generate_data.SPECS, re-simulate R independent replicates (fresh
 seeds, same parameters) and record, for each estimator, the errors against the realised truth:
   max_ij |A_hat - A|, rho(A_hat) - rho(A) (signed), max_i |f_hat_i - f_i|
 
 Estimators (implementations shared with controls.py, so calibration and controls cannot drift):
-  oracle          solution/estimate.py (session level x profile background, sum-of-exponentials
-                  kernel, recorded windows)
-  shared_profile  one background profile for all sessions (ignores session levels; v2 oracle)
+  oracle          solution/estimate.py (random-effect 15-min activity levels integrated out,
+                  shared profile, exact truncated-Lomax kernel, recorded windows)
+  fixed_effects   the same model with the ~1560 cell levels as free parameters (Neyman-Scott)
+  session_level   one free level per session x shared profile (the v3 oracle's background)
   exp_kernel      oracle background, single-exponential kernel (profiled time scale)
-  const           constant background per instrument
-  per_session     separate 13-bin background for every session
   gaps_ignored    oracle model, outages treated as recorded time without events
+  per_session     free levels on 30-min cells (milder fixed-effects variant)
+  re_expmix       positive variant: random-effect levels, exponential-mixture kernel
+  re_gamma        positive variant: gamma instead of lognormal random effects
+  CALIB_METHODS=oracle,fixed_effects,...  restricts the estimators (default: all of the above)
 
 usage: python calibrate.py <task_dir> <out.jsonl> <rep_start> <rep_end> [n_procs]
        CALIB_SPECS=hidden/dataset_4,...  restricts the parameter sets
@@ -37,6 +40,8 @@ import controls as C                    # noqa: E402
 import generate_data as G               # noqa: E402
 
 D = 3
+METHODS = [x for x in os.environ.get("CALIB_METHODS", "oracle,fixed_effects,session_level,exp_kernel,gaps_ignored,per_session,re_expmix,re_gamma").split(",") if x]
+assert METHODS[0] == "oracle"
 
 
 def errors(A_hat, f_hat, A, f):
@@ -59,7 +64,8 @@ def one(job):
     try:
         r = E.estimate(str(path))
         out["oracle"] = errors(r["branching_matrix"], r["endogenous_fraction"], A_true, f_true)
-        for name_m in ("shared_profile", "exp_kernel", "const", "per_session", "gaps_ignored"):
+        out["n_unrecorded"] = int(sim["n_unrecorded"])
+        for name_m in METHODS[1:]:
             out[name_m] = errors(*C.METHODS[name_m](str(path)), A_true, f_true)
     finally:
         shutil.rmtree(path, ignore_errors=True)

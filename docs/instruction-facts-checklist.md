@@ -16,14 +16,19 @@ Keep the first line (the `<!-- harbor-canary ... -->` comment) as it is.
 - [ ] `outages.csv` has columns `start`, `end` (seconds). These are recording outages inside sessions.
 - [ ] No ground truth is provided for the development datasets.
 
-## B. The model (needed so there is one correct answer)
+## B. The model (needed so there is one correct answer) — v4 (2026-10-07)
 
 - [ ] A three-type linear (multivariate) Hawkes process.
-- [ ] Kernel from instrument j to instrument i is `A[i][j] * beta_j * exp(-beta_j * s)`, so `A[i][j]` = **expected number of instrument-i events directly triggered by one instrument-j event** (row = triggered, column = triggering). One decay rate per triggering instrument.
-- [ ] Every kernel's mean delay `1/beta_j` is **at most 5 minutes**.
+- [ ] Kernel from instrument j to instrument i is `A[i][j] * g_j(s)`, `g_j` a probability density of the reaction delay that depends only on the triggering instrument j, so `A[i][j]` = **expected number of instrument-i events directly triggered by one instrument-j event** (row = triggered, column = triggering).
+- [ ] The family of `g_j` is stated exactly: proportional to `(1 + s/c_j) ** -(1 + gamma_j)` for `0 <= s <= 600` s, zero beyond, with unknown `c_j > 0` (seconds) and `gamma_j > 0`. Every triggered event occurs within 10 minutes of its trigger.
 - [ ] The intensity is zero outside sessions, and nothing is triggered across the overnight gap.
-- [ ] Background rate: deterministic, does not depend on past events, follows a time-of-day profile that is **the same in every session** (shape unknown, may differ between instruments and between datasets), and is smooth on timescales of an hour or longer.
+- [ ] Background rate: does **not** depend on past events (it is random, but independent of the history — do not call it "deterministic" any more). It is the **product of a time-of-day shape and an activity level**:
+  - the shape is the same in every session (may differ between instruments and between datasets) and is smooth on timescales of an hour or longer;
+  - the activity level of an instrument is constant over each **15-minute block** of a session (the 26 consecutive blocks starting at the open) and each level is an **independent draw from one lognormal distribution** whose parameters are unknown and the same for all blocks, sessions and instruments of a dataset. Independent of everything else, including the other levels.
+  - Do NOT say how large the swings are, do not say "random effects", "shrinkage", "marginal likelihood" or "integrate out".
 - [ ] Outages: the process keeps running (events occur and can trigger later events) but nothing is recorded.
+
+*(v3 wording that is now false: "The background arrival rate is deterministic ..." and "nothing is assumed about its overall level in each session". Claude replaced that paragraph with a minimal factual version on 2026-10-07 — rewrite it in your own words and disclose the AI edit on the submission form.)*
 
 ## C. The deliverable (execution contract)
 

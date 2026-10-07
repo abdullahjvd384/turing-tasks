@@ -10,7 +10,8 @@ import numpy as np
 
 rows = [json.loads(line) for line in open(sys.argv[1])]
 tol = dict(maxA=float(sys.argv[2]), rho=float(sys.argv[3]), maxf=float(sys.argv[4]))
-methods = ["oracle", "shared_profile", "exp_kernel", "const", "per_session", "gaps_ignored"]
+ALL = ["oracle", "fixed_effects", "session_level", "exp_kernel", "gaps_ignored", "per_session", "re_expmix", "re_gamma"]
+methods = [m for m in ALL if all(m in r for r in rows)]
 by = defaultdict(list)
 for r in rows:
     by[r["spec"]].append(r)

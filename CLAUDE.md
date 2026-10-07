@@ -58,7 +58,12 @@ Hawkes order-flow task; deliverable is a program `/root/estimator/estimate.py` r
 verifier (as unprivileged user `runner`, in place, per-dataset private workdir, all runner
 processes killed between datasets) on 6 hidden datasets. Scored: branching matrix entries,
 spectral radius (recomputed), endogenous fractions — absolute-error tolerances in
-`tests/test_state.py`. Traps (v3): market-wide session activity levels (background = level_s x shape_i), heavy-tailed
-(truncated power-law) reaction kernels, intraday seasonality, outages. Tolerances (v3):
-A 0.10, rho 0.07, f 0.10 (50-replicate calibration; oracle 100%, shared-profile 0%,
-single-exponential kernel 0%). v1 and v2 were solved by frontier models (pass5 failed).
+`tests/test_state.py`. **v4 (2026-10-07)** after three pass5 failures (v1, v2, v3 were all
+fully stated models whose direct MLE is correct): the background is `level[session, 15-min
+block, instrument] × shape_i(time of day)` with iid lognormal levels (stated in the
+instruction). The direct MLE (free level per cell, ~1560 nuisance parameters, ~13 events each)
+is the Neyman–Scott trap: ρ 0.05–0.13 too low. The oracle integrates the levels out (random
+effects, EM + quadrature) with the exact truncated-power-law kernel. Other traps kept:
+heavy-tailed kernels, intraday seasonality, outages. Controls: `fixed_effects` and
+`session_level` (the v3 oracle) must score 0. Blind agent trials (`authoring/evidence/
+blind_trials.md`) are mandatory before any upload.

@@ -245,6 +245,88 @@ contradicts the stated family.
 **Lesson:** under the Data Quality rubric, difficulty may come from *how hard it is to do the
 stated thing right*, never from leaving a verdict-changing modelling choice unstated.
 
+### 6.7 pass5RewardValidation a third time (run #21292): v3 still too easy → v4
+
+Every valid rollout of `openai/gpt-6-sol [max]` and `anthropic/claude-opus-5-5 [low]` reached
+reward 1 on v3, even at low reasoning effort.
+
+**Root cause (this time analysed properly).** v1, v2 and v3 each added a real scientific
+confound, but every confound was then *announced* in `instruction.md` (the reviewer requires
+that every verdict-changing modelling choice be stated). Once the generative model is fully
+stated, the task is "write the maximum-likelihood estimator of this model", and a frontier
+model does that correctly in one pass: it has the exact kernel family, the exact background
+structure and the exact outage semantics. An announced pitfall is no pitfall. The only way to
+break such a model while staying inside the rubric ("difficulty may come from how hard it is
+to do the stated thing right") is a stated model whose **natural MLE is wrong**.
+
+**v4: intraday activity regimes with a Neyman–Scott trap.** The background is now
+`level[session, 15-min block, instrument] × shape_i(time of day)`, where the levels are
+independent lognormal draws (log-sd 0.4–0.55 by dataset; the instruction states the block
+structure and the lognormal family, not the size). This is a stylised Cox–Hawkes model
+(stochastic activity regimes underneath the excitation), and the identification rests on the
+timescale separation between 15-minute cells and a 10-minute kernel. The trap:
+
+- the direct MLE of the stated model has one free parameter per cell: ~1560 nuisance
+  parameters with ~13 events each. That is the classic incidental-parameter problem: the free
+  levels absorb part of the excitation, the fitted kernel tail is cut short (γ̂ ≈ 1.5 instead
+  of 0.5–0.7), and ρ comes out **0.05–0.13 too low** (`fixed_effects` control);
+- the v3 approach (one level per session) reads the within-session regimes as self-excitation
+  and over-estimates ρ by **+0.05 to +0.45** (`session_level` control);
+- the consistent estimator integrates the levels out (random effects / marginal likelihood;
+  the oracle does it by quadrature on a log grid inside an EM). A gamma mixing distribution
+  (`re_gamma`) and a nonparametric exponential-mixture kernel (`re_expmix`) also pass, so the
+  verdict does not hinge on the reference's exact choices.
+
+Prototype (`.calib_tmp/v4proto/`, not in git): 4 replicates × 9 parameter sets with the exact
+kernel. Random effects: |Δρ| ≤ 0.041 (median ≈ +0.005, a small positive finite-sample bias from
+the tail/level confounding: with the true kernel fixed it halves); fixed effects: Δρ −0.047 to
+−0.131, failing 5 of 6 hidden sets; session level: +0.047 to +0.36. 30-minute cells gave a
+weaker trap (−0.04 to −0.09), so 15 minutes was kept.
+
+**Changes.**
+- `generate_data.py`: `lev_sd` per spec replaces `day_sd`; levels per (day, block,
+  instrument) with mean 1; `cell_level` written to the truth files. All nine datasets
+  regenerated (seeds unchanged).
+- `solution/estimate.py` rewritten: EM with latent parents and latent cell levels; exact
+  truncated-Lomax kernel fitted per triggering instrument (weighted lag histogram as the
+  sufficient statistic, 2-parameter profile maximisation); closed-form profile, level log-sd
+  and branching matrix; 81-point log grid for the level posterior. 20–60 s per dataset
+  (hidden 4, 34k events, ~100 s on a quiet machine).
+- `controls.py` rewritten (fixed_effects, session_level, shared_profile, const, exp_kernel
+  with random-effect background, gaps_ignored, per_session = 30-min fixed effects,
+  re_expmix, re_gamma, plus the unchanged exploits). `shared_profile_estimator.py` removed.
+- `instruction.md`: paragraph 4 (background) replaced by a minimal factual version stating
+  shape × level, the 15-minute blocks and the lognormal draws, and "does not depend on previous
+  events" instead of "deterministic". **AI edit — the author must rewrite it in their own
+  words and disclose it.** The facts are in `docs/instruction-facts-checklist.md` §B.
+- Blind agent trials added as a gate before any upload (see `authoring/evidence/blind_trials.md`).
+
+### 6.8 v4 outcome (2026-10-07): all platform checks passed
+
+Uploaded v4 and every gate passed: oracleValidation (run #22103), cheatTrialValidation
+(run #22126), Pass@1 eval (Terminus 2 – GPT/Opus/Qwen, version #5), and
+pass5RewardValidation (run #22563) with auto review #427697 "all checks passed". So at least
+one frontier rollout was broken.
+
+Local evidence at upload time:
+- Oracle on the real verifier image: reward 1, 25 of 25 checks.
+- Blind trials (`authoring/evidence/blind_trials.md`): Opus quick framing failed 7 of 25
+  (ρ 0.08–0.12 too low, MAP levels); Opus careful framing passed 25 of 25 (levels integrated
+  out). The Sonnet trial was stopped by the author before finishing.
+- Partial v4 calibration (`calibration_runs.jsonl`, 55 rows, 35 hidden-set fits per method,
+  stopped by the author): oracle worst errors 0.092 / 0.049 / 0.091 against the unchanged
+  tolerances 0.10 / 0.07 / 0.10; fixed_effects median Δρ −0.106 (17% of datasets pass);
+  session_level median +0.156; re_gamma 100%; re_expmix 91% of datasets.
+
+Known stale items (uploaded as is; fix if the task is ever reopened):
+- `README.md` Difficulty / Verification sections and `authoring/evidence/calibration.md`,
+  `calibration_table.md`, `runs.md` still describe v3.
+- `authoring/evidence/control_results.json` holds the v3 control results; the v4 controls in
+  `controls.py` were smoke-tested on dev dataset 1 but not graded by `run_controls.py`.
+- Harbor oracle ×5 / nop were not re-run locally for v4 (the platform's oracle validation
+  passed).
+- The instruction's background paragraph is the AI-edited version (disclose on the form).
+
 ## 7. Status / next steps (update this section as you go)
 
 *Repo layout (2026-10-06):* the task now lives at `tasks/task-381730/`,

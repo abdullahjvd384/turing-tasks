@@ -1,4 +1,4 @@
-"""Synthetic order-flow generator for hawkes-branching-inference.
+"""Synthetic order-flow generator for hawkes-branching-inference (v4).
 
 Generative model (per dataset, D = 3 instruments, 20 consecutive trading days):
 
@@ -11,11 +11,14 @@ Generative model (per dataset, D = 3 instruments, 20 consecutive trading days):
     Bouchaud 2013), and a single-exponential kernel does not represent it.
 
   * sessions: day d opens at d*86400 + 34200 s (09:30) and closes 23400 s later (16:00)
-  * mu_i(t) = L_d * m[i] * s_i(tau), tau = time since the open, with the intraday shape
+  * mu_i(t) = L[d, b, i] * m[i] * s_i(tau), tau = time since the open, with the intraday shape
       s_i(tau) = (1 + depth_i x^2 + skew_i x) / (1 + depth_i / 3),  x = 2 tau / 23400 - 1
-    (mean 1 over the session; the SHAPE is identical on every day) and a market-wide session
-    activity level L_d = exp(N(0, day_sd^2)), renormalised to mean 1 over the 20 days. Daily
-    volume swings of +-40-60% are typical of equity order flow.
+    (mean 1 over the session; the SHAPE is identical on every day) and an ACTIVITY LEVEL
+    L[d, b, i] that is constant over each 15-minute block b of session d (26 blocks per
+    session) and is drawn independently for every (day, block, instrument) from a lognormal
+    distribution with mean 1 and log-standard-deviation lev_sd (0.4-0.55 by dataset).
+    This is a stylised version of the intraday activity regimes of order flow (news,
+    liquidity shocks): a doubly stochastic (Cox) background on top of the Hawkes excitation.
   * intensity is zero outside sessions: children that would fall after the close are never born
   * outages: intervals inside sessions where events still happen (and still trigger children)
     but are not recorded
@@ -38,29 +41,32 @@ N_DAYS = 20
 DAY = 86400.0
 OPEN = 34200.0
 SESSION = 23400.0
+BLOCK = 900.0                                   # activity-level block (15 min)
+N_BLOCKS = int(SESSION / BLOCK)                 # 26 per session
 
 # ----------------------------------------------------------------------------- parameter specs
 # c, g: Lomax scale (s) and tail exponent of the reaction-time density of each triggering instrument.
+# lev_sd: log-standard-deviation of the (day, block, instrument) activity levels.
 SPECS = {
     # development datasets (shipped to the agent, truth NOT shipped)
-    "dev/dataset_1": dict(seed=11, day_sd=0.45, A=[[.30, .10, .00], [.15, .25, .05], [.00, .20, .30]], c=[2, 6, 3], g=[.5, .7, .6],
+    "dev/dataset_1": dict(seed=11, lev_sd=0.45, A=[[.30, .10, .00], [.15, .25, .05], [.00, .20, .30]], c=[2, 6, 3], g=[.5, .7, .6],
                           m=[.010, .008, .009], depth=[6, 5, 7], skew=[0, .5, -.5], outage_frac=.05),
-    "dev/dataset_2": dict(seed=12, day_sd=0.35, A=[[.50, .05, .05], [.05, .40, .10], [.10, .05, .45]], c=[1, 4, 8], g=[.4, .6, .8],
+    "dev/dataset_2": dict(seed=12, lev_sd=0.4, A=[[.50, .05, .05], [.05, .40, .10], [.10, .05, .45]], c=[1, 4, 8], g=[.4, .6, .8],
                           m=[.006, .007, .005], depth=[3, 4, 3], skew=[.8, 0, .3], outage_frac=.08),
-    "dev/dataset_3": dict(seed=13, day_sd=0.5, A=[[.25, .25, .00], [.00, .00, .00], [.20, .10, .20]], c=[3, 2, 5], g=[.6, .5, .7],
+    "dev/dataset_3": dict(seed=13, lev_sd=0.5, A=[[.25, .25, .00], [.00, .00, .00], [.20, .10, .20]], c=[3, 2, 5], g=[.6, .5, .7],
                           m=[.010, .015, .008], depth=[5, 8, 4], skew=[0, -.5, .6], outage_frac=.12),
     # hidden grading datasets (verifier image only)
-    "hidden/dataset_1": dict(seed=101, day_sd=0.5, A=[[.35, .05, .10], [.10, .30, .00], [.05, .15, .25]], c=[2, 5, 3], g=[.5, .7, .6],
+    "hidden/dataset_1": dict(seed=101, lev_sd=0.5, A=[[.35, .05, .10], [.10, .30, .00], [.05, .15, .25]], c=[2, 5, 3], g=[.5, .7, .6],
                              m=[.009, .008, .010], depth=[6, 4, 5], skew=[.3, -.3, 0], outage_frac=.06),
-    "hidden/dataset_2": dict(seed=102, day_sd=0.4, A=[[.60, .05, .00], [.05, .50, .05], [.00, .05, .55]], c=[1, 3, 8], g=[.4, .6, .8],
+    "hidden/dataset_2": dict(seed=102, lev_sd=0.4, A=[[.60, .05, .00], [.05, .50, .05], [.00, .05, .55]], c=[1, 3, 8], g=[.4, .6, .8],
                              m=[.005, .006, .005], depth=[4, 5, 6], skew=[0, .5, -.5], outage_frac=.05),
-    "hidden/dataset_3": dict(seed=103, day_sd=0.55, A=[[.30, .15, .00], [.20, .35, .00], [.00, .00, .00]], c=[4, 2, 6], g=[.55, .45, .7],
+    "hidden/dataset_3": dict(seed=103, lev_sd=0.55, A=[[.30, .15, .00], [.20, .35, .00], [.00, .00, .00]], c=[4, 2, 6], g=[.55, .45, .7],
                              m=[.008, .007, .015], depth=[5, 5, 9], skew=[0, 0, .4], outage_frac=.08),
-    "hidden/dataset_4": dict(seed=104, day_sd=0.45, A=[[.15, .00, .05], [.05, .15, .00], [.00, .05, .20]], c=[3, 2, 5], g=[.6, .5, .7],
+    "hidden/dataset_4": dict(seed=104, lev_sd=0.45, A=[[.15, .00, .05], [.05, .15, .00], [.00, .05, .20]], c=[3, 2, 5], g=[.6, .5, .7],
                              m=[.020, .017, .022], depth=[7, 6, 8], skew=[.5, 0, -.4], outage_frac=.06),
-    "hidden/dataset_5": dict(seed=105, day_sd=0.5, A=[[.30, .10, .00], [.10, .25, .10], [.00, .15, .30]], c=[6, 1.5, 3], g=[.8, .45, .6],
+    "hidden/dataset_5": dict(seed=105, lev_sd=0.5, A=[[.30, .10, .00], [.10, .25, .10], [.00, .15, .30]], c=[6, 1.5, 3], g=[.8, .45, .6],
                              m=[.010, .009, .008], depth=[3, 4, 3], skew=[.9, .9, .7], outage_frac=.15),
-    "hidden/dataset_6": dict(seed=106, day_sd=0.4, A=[[.05, .40, .00], [.00, .05, .40], [.40, .00, .05]], c=[1.5, 4, 10], g=[.45, .65, .9],
+    "hidden/dataset_6": dict(seed=106, lev_sd=0.4, A=[[.05, .40, .00], [.00, .05, .40], [.40, .00, .05]], c=[1.5, 4, 10], g=[.45, .65, .9],
                              m=[.010, .010, .010], depth=[6, 6, 6], skew=[0, 0, 0], outage_frac=.07),
 }
 
@@ -104,17 +110,19 @@ def make_outages(rng, frac):
 def simulate(spec, rng):
     A = np.asarray(spec["A"], float)
     m = np.asarray(spec["m"], float); depth = spec["depth"]; skew = spec["skew"]
-    level = np.exp(rng.normal(0.0, spec.get("day_sd", 0.0), N_DAYS))
-    level /= level.mean()                                   # market-wide session activity level
+    sd = spec.get("lev_sd", 0.0)
+    # activity level of every (day, block, instrument) cell: iid lognormal with mean 1
+    level = np.exp(sd * rng.normal(0.0, 1.0, (N_DAYS, N_BLOCKS, D)) - 0.5 * sd * sd)
     times, types, trig = [], [], []
     for d in range(N_DAYS):
         t0 = d * DAY + OPEN
         for i in range(D):
             grid = np.linspace(0, SESSION, 2001)
-            lam_max = level[d] * m[i] * shape(grid, depth[i], skew[i]).max() * 1.0001
+            lam_max = level[d, :, i].max() * m[i] * shape(grid, depth[i], skew[i]).max() * 1.0001
             n = rng.poisson(lam_max * SESSION)
             tau = rng.uniform(0, SESSION, n)
-            keep = rng.uniform(0, 1, n) < level[d] * m[i] * shape(tau, depth[i], skew[i]) / lam_max
+            blk = np.minimum((tau / BLOCK).astype(int), N_BLOCKS - 1)
+            keep = rng.uniform(0, 1, n) < level[d, blk, i] * m[i] * shape(tau, depth[i], skew[i]) / lam_max
             for x in np.sort(tau[keep]):
                 times.append(t0 + x); types.append(i); trig.append(False)
     frontier = list(range(len(times)))
@@ -151,8 +159,9 @@ def truth_record(spec, sim):
         "endogenous_fraction": f,
         "kernel": {"family": "truncated Lomax on [0, 600] s", "c": spec["c"], "gamma": spec["g"],
                    "mean_delay_s": [kernel_mean_delay(c, g) for c, g in zip(spec["c"], spec["g"])]},
-        "baseline_mean_rate": spec["m"], "session_level": np.round(sim["level"], 4).tolist(),
-        "day_sd": spec.get("day_sd", 0.0), "shape_depth": spec["depth"], "shape_skew": spec["skew"],
+        "baseline_mean_rate": spec["m"], "shape_depth": spec["depth"], "shape_skew": spec["skew"],
+        "level_block_s": BLOCK, "level_sd": spec.get("lev_sd", 0.0),
+        "cell_level": np.round(sim["level"], 4).tolist(),          # [day][block][instrument]
         "n_recorded": int(len(sim["times"])), "n_recorded_by_type": np.bincount(sim["types"], minlength=D).tolist(),
         "n_unrecorded": sim["n_unrecorded"], "outage_frac": spec["outage_frac"], "seed": spec["seed"],
     }
