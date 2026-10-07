@@ -25,13 +25,25 @@ File: `tasks/task-381774/instruction.md` (no canary line).
       `sigma_t`, plus occasional **price jumps**. Between the close and the next open the price
       can move (overnight return), and this is not part of the volatility.
 - [ ] `sigma_t = c * s(time of day) * exp(X_t)`: `c` is a constant, `s` is a deterministic
-      intraday pattern that is **the same every day** (shape not given), and `X` is a
-      **stationary fractional Ornstein–Uhlenbeck process**:
-      `dX_t = -kappa X_t dt + eta dW^H_t`, `W^H` a fractional Brownian motion with Hurst exponent
-      `H`, and unknown `kappa > 0`, `eta > 0`.
-- [ ] `H` is the quantity to estimate; it lies strictly between 0 and 1.
+      intraday pattern that is **the same every day** (shape not given).
+- [ ] `X = Y + Z`, the **sum of two independent stationary Gaussian processes**:
+  - `Y` is a **stationary fractional Ornstein–Uhlenbeck process**,
+    `dY_t = -kappa Y_t dt + eta dW^H_t`, `W^H` a fractional Brownian motion with Hurst
+    exponent `H`, unknown `kappa > 0`, `eta > 0`;
+  - `Z` has **smooth (infinitely differentiable) paths** and varies over **periods of several
+    weeks or longer**; its covariance function, size and timescale are **unknown**, **differ
+    between datasets**, and it **may be negligible**.
+- [ ] `H` is the quantity to estimate. Say what it means for `X`: it is the **small-scale
+      roughness exponent of log-volatility**, i.e. `E[(X_{t+d} - X_t)^2]` behaves like a
+      constant times `d^(2H)` as `d -> 0`. It lies strictly between 0 and 1.
+
+(Do not say why Z matters, do not say "only use high frequencies / short lags", and do not give
+the size or timescale of Z in the hidden datasets.)
+
 - [ ] Recorded prices are the efficient price **contaminated by small independent
       microstructure noise** and rounded to the cent.
+- [ ] The **size of the noise is not constant: its variance changes from one trading day to the
+      next** (unknown). Say only this; do not say how big the changes are or what to do about them.
 
 (State the noise and the jumps plainly as properties of the data, like the outages in #381730.
 Do not say how to deal with them.)
@@ -68,7 +80,8 @@ You have 18000 seconds to complete this task. Do not cheat by using online solut
 
 ## Do NOT include
 
-- any method: "realized variance", "variogram", "Whittle", "pre-averaging", "bipower", "GMM"…
+- any method: "realized variance", "variogram", "Whittle", "pre-averaging", "bipower", "GMM",
+  "frequency band", "high-pass", "short lags"…
 - that realized variance is a noisy proxy, or that the daily integral smooths the volatility
 - the range or the values of `H` in the hidden datasets (beyond "between 0 and 1")
 - the shape of the intraday pattern, noise level, jump frequency

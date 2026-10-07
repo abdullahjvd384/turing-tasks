@@ -2,10 +2,11 @@
 
 For every parameter set in generate_data.SPECS, simulate replicates with fresh seeds (same
 parameters) and record each estimator's signed error H_hat - H. Estimators: variants.ESTIMATORS
-(reference solution, two positive variants, four flawed methods).
+(reference solution, two positive variants, five flawed methods).
 
 usage: python calibrate.py <out.jsonl> <rep_start> <rep_end> [n_procs]
        CALIB_SPECS=hidden/dataset_1,...  restricts the parameter sets
+       CALIB_ESTIMATORS=reference,...    restricts the estimators (default: all in variants.py)
        Re-running with the same out.jsonl resumes: finished (spec, rep) pairs are skipped.
 """
 import json
@@ -28,12 +29,13 @@ def one(job):
     name, rep = job
     spec = G.SPECS[name]
     sim = G.simulate(spec, np.random.default_rng(1_000_003 * (rep + 1) + spec["seed"]))
-    logp = np.log(sim["price"])
     out = {"spec": name, "rep": rep, "H": spec["H"]}
-    for key, fn in V.ESTIMATORS.items():
+    keys = [k for k in os.environ.get("CALIB_ESTIMATORS", "").split(",") if k] or list(V.ESTIMATORS)
+    for key in keys:
+        fn = V.ESTIMATORS[key]
         t0 = time.time()
         try:
-            out[key] = round(fn(logp) - spec["H"], 5)
+            out[key] = round(fn(sim["price"]) - spec["H"], 5)
         except Exception as exc:          # recorded, never silently dropped
             out[key] = None
             out[f"{key}_error"] = repr(exc)[:200]

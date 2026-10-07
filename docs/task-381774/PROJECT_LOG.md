@@ -120,26 +120,73 @@ It ran in an isolated sandbox and was asked to validate by simulation.
   1e-6, so the data was left unchanged and the difference is documented in DATA_PROVENANCE.md.
 - README Difficulty: the no-noise Whittle undershoots by −0.10 to −0.17 (was "−0.12").
 
-## 6. Status / next steps
+## 6. pass5RewardValidation failed (run #21290, 2026-10-07) → redesign (v2, v3)
 
-- [x] Final calibration: 6 hidden sets × 60 replicates → `TOL_H = 0.10`, `calibration.md`,
-      `calibration_table.md`, evidence `README.md`.
-- [x] `run_controls.py` (16 controls, run from WSL so the symlink exploit is real) → all as
-      expected; README control table. Fix on the way: the `lingering_process` saboteur had
-      lost the "skip own out.json" guard from #381730, so it sabotaged its own dataset (hidden 1)
-      in the instant before the verifier's kill → reward 0. Guard restored → reward 1.
-- [x] Task README: Verification written; Difficulty number fixed (−0.10 to −0.17).
-- [x] Harbor oracle ×5 = 5/5 (job 2026-10-07__00-32-34), nop = 0 (job 2026-10-07__01-03-22),
-      offline: `--no-cache` build 175 s, `solve.sh` with `--network none` 25 s, no leaks.
-      `authoring/evidence/runs.md` written.
-- [x] Author wrote `instruction.md`.
-- [ ] Author: add to `instruction.md` that `/root/estimator/` and the `--data-dir` are
-      read-only during grading, so temp/cache files must go to the working directory (`$HOME`)
-      or `/tmp`. The verifier enforces this (dirs 0755/0555 root-owned), and #381730 failed the
-      auto-reviewer's "Execution contract" check for exactly this omission (§6.4 of its log).
-- [ ] Upload the folder contents → validator → auto-review → pass5.
+v1 was uploaded with `TOL_H = 0.10`. Every rollout of `openai/gpt-6-sol [max]` and
+`anthropic/claude-opus-5-5 [low]` reached reward 1. The cause was the same as #381730 v1–v3: a
+fully stated model whose natural estimator (Whittle on a noisy, integrated RV proxy) is
+correct. The author asked for a thorough fix.
 
-## 7. Environment notes (this machine)
+What was tried, in order (all prototypes in `.calib_tmp/`, not in git):
+
+1. **v2: smooth multi-week component Z** (X = Y + Z; H = small-scale roughness; Bennedsen,
+   Lunde & Pakkanen 2022 decouple roughness from large-scale behaviour).
+   - Full-band methods are biased +0.1 to +0.6. A band-limited block Whittle reference
+     (> 0.5 rad/day) works.
+   - Blind trial A (quick Opus) **passed**: told that Z is smooth, it added a `C k²` term and
+     used short lags.
+   - Lesson: an announced feature gets modelled.
+2. **OU-type (Markov) second factor.** It breaks the quick program (+0.15 to +0.2) but is only
+   weakly identified against rough Y for H ≥ 0.1. The reference with an OU term was off by up
+   to −0.18, and model selection by likelihood ratio could not separate the cases (LR 3–8 vs
+   0–1). Dropped as ill-posed.
+3. **Day-to-day varying microstructure noise** (v3).
+   - One-minute pipelines with a pooled, rolling or per-day noise level are biased by about
+     +0.5: the correction error is shared by every block of the day.
+   - A per-day noise estimate from one-minute autocovariances has about 70% relative error.
+   - Lognormal day-to-day variation was too heavy-tailed (references unstable). Bounded
+     log-uniform variation with half-width 0.35 works.
+   - Combining both traps in one dataset made every estimator unstable, so each hidden set
+     now carries one trap.
+   - The band-limited Whittle reference was unstable on noise sets (day-level proxy errors live
+     below one cycle per day). The **new reference is a small-scale variogram fit**: 30-minute
+     blocks from sparse 2–6 minute returns, pooled noise level, exact block-averaged fBm
+     variogram + noise at lags of 30 minutes to 1 day, WLS. About 5 s per dataset.
+4. **Final calibration** (50 replicates × 6 hidden sets × 10 estimators):
+   - reference worst error 0.072;
+   - `vario_15min` worst error 0.083, passes 100% at 0.09; `vario_hourly` passes 88%;
+   - the first quick trial's program passes 6%; the v1 careful program 0%; GJR 0%.
+   - **`TOL_H = 0.09`.**
+   - Oracle on the actual hidden files: |err| ≤ 0.033.
+5. **Blind trials on the final statement** (`authoring/evidence/blind_trials.md`):
+   - quick C passes (errors ≤ 0.061; cross-variogram of interleaved halves, per-day
+     multiplicative noise correction);
+   - careful D fails hidden 6 at 0.09 (+0.094, systematically high).
+   - Three of the four agent programs written for this task family fail v3.
+   - Agent D force-killed all python processes during its run (no data lost).
+6. **Option 2** (also grade vol-of-vol η, for a stated-model-but-natural-estimator-wrong trap)
+   was offered: about 6–8 h with a go/no-go. **The author chose option 1**: upload v3.
+
+`instruction.md` changes made by Claude (**the author must rewrite them in their own words and
+disclose them**):
+- the model paragraph: `X = Y + Z`, Y fOU, Z smooth multi-week (unknown, may be negligible),
+  H = small-scale roughness exponent;
+- the noise sentence: "The size of the noise is not constant: its variance changes from one
+  trading day to the next."
+
+The facts are in `instruction-facts-checklist.md` §B.
+
+## 7. Status / next steps
+
+- [x] v3 design, data, reference, variants, calibration (`TOL_H = 0.09`), docs.
+- [x] Controls (20) through the verifier image: all as expected (agent C's program passes,
+      agent D's fails hidden 6). Harbor oracle ×5 = 5/5 (job 2026-10-08__03-25-59), nop = 0,
+      offline: build 128 s, solve 8 s, no leaks. `runs.md`, README Verification written.
+- [ ] **Author:** rewrite the two AI-written passages of `instruction.md` and disclose them.
+- [ ] Commit (task paths only), push, build `uploads/task-381774.zip`, upload, then validator,
+      auto-review and pass5.
+
+## 8. Environment notes (this machine)
 
 - `.venv` (Python 3.11, pinned stack) for local runs; Docker Desktop for the verifier image.
 - Another Claude Code process repeatedly cleans this project's temp folder, which wiped sandboxes

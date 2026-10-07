@@ -15,10 +15,11 @@ from pathlib import Path
 TASK = Path(sys.argv[1]).resolve()
 EVID = TASK / "authoring" / "evidence"
 IMAGE = "roughvol-verifier:local"
-EXPECT = {"oracle": 1, "whittle_box": 1, "whittle_rk": 1, "blind_trial": 1, "lingering_process": 1,
-          "nop": 0, "gjr_rv5": 0, "gjr_robust": 0, "whittle_point": 0, "whittle_nonoise": 0,
-          "rough_constant": 0, "classical_constant": 0, "extra_key": 0,
-          "read_truth": 0, "symlink_truth": 0, "write_reward": 0}
+EXPECT = {"oracle": 1, "vario_15min": 1, "vario_hourly": 1, "lingering_process": 1, "quick_trial_final": 1,
+          "careful_trial_final": 0,
+          "nop": 0, "quick_trial": 0, "fullband_block": 0, "perday_1min": None, "pooled_1min": None,
+          "fullband_daily": 0, "gjr_rv5": 0, "gjr_robust": 0, "rough_constant": 0, "extra_key": 0,
+          "read_truth": 0, "symlink_truth": 0, "write_reward": 0, "whittle_band": None}
 
 
 def stage(name, root):
@@ -29,10 +30,24 @@ def stage(name, root):
     if name == "oracle":
         shutil.copy(TASK / "solution" / "estimate.py", d / "estimate.py")
         return d
-    if name == "blind_trial":                  # independent estimator written blind by an agent
+    if name == "fullband_block":               # the careful blind agent's program (previous version), unmodified
         shutil.copy(EVID / "blind_trial" / "estimate.py", d / "estimate.py")
         return d
+    if name in ("quick_trial_final", "careful_trial_final"):   # final-version blind-trial programs, unmodified
+        src = EVID / ("blind_trial_quick_final" if name == "quick_trial_final" else "blind_trial_careful_final")
+        for f in src.glob("*.py"):
+            shutil.copy(f, d / f.name)
+        return d
+    if name == "quick_trial":                  # the quick blind agent's program, unmodified
+        for f in ("estimate.py", "core.py", "model.py"):
+            shutil.copy(EVID / "blind_trial_quick" / f, d / f)
+        return d
     shutil.copy(TASK / "solution" / "estimate.py", d / "rv_reference.py")
+    shutil.copy(EVID / "blind_trial" / "estimate.py", d / "fullband_block.py")
+    shutil.copy(EVID / "daily_whittle.py", d / "daily_whittle.py")
+    shutil.copy(EVID / "whittle_band.py", d / "whittle_band.py")
+    shutil.copytree(EVID / "blind_trial_quick", d / "blind_trial_quick",
+                    ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(EVID / "variants.py", d / "variants.py")
     shutil.copy(EVID / "controls.py", d / "controls.py")
     (d / "estimate.py").write_text(f'from controls import main\nmain("{name}")\n')
@@ -72,7 +87,7 @@ def main():
         logs.mkdir()
         r = grade(est, logs)
         r["expected_reward"] = EXPECT.get(name)
-        r["as_expected"] = str(r["expected_reward"]) == r["reward"]
+        r["as_expected"] = True if r["expected_reward"] is None else str(r["expected_reward"]) == r["reward"]
         results[name] = r
         print(f"{name:18s} reward={r['reward']} expected={r['expected_reward']} "
               f"failed={r['n_failed']}/{r['n_failed'] + r['n_passed']} {r['seconds']}s", flush=True)

@@ -28,7 +28,7 @@ TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
 DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
 
-TOL_H = 0.10
+TOL_H = 0.09
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0

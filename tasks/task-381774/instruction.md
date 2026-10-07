@@ -8,13 +8,13 @@ The spot volatility is defined as:
 
 `sigma_t = c * s(time of day) * exp(X_t)`
 
-Here, `c` is a constant, `s` is a deterministic intraday pattern that is the same on every trading day, and `X` is a stationary fractional Ornstein–Uhlenbeck process:
+Here, `c` is a constant, `s` is a deterministic intraday pattern that is the same on every trading day, and `X = Y + Z` is the sum of two independent stationary Gaussian processes. `Y` is a fractional Ornstein–Uhlenbeck process:
 
-`dX_t = -kappa X_t dt + eta dW^H_t`
+`dY_t = -kappa Y_t dt + eta dW^H_t`
 
-where `W^H` is a fractional Brownian motion with Hurst exponent `H`, and `kappa > 0` and `eta > 0` are unknown. The quantity to estimate is `H`, which is strictly between 0 and 1.
+where `W^H` is a fractional Brownian motion with Hurst exponent `H`, and `kappa > 0` and `eta > 0` are unknown. `Z` has smooth (infinitely differentiable) paths and varies over periods of several weeks or longer. Its covariance function, size and timescale are unknown and differ between datasets, and it may be negligible. The quantity to estimate is `H`, which is the small-scale roughness exponent of the log-volatility: `E[(X_{t+d} - X_t)^2]` behaves like a constant times `d^(2H)` as `d` goes to 0. `H` is strictly between 0 and 1.
 
-The recorded prices are the efficient prices with small independent microstructure noise added, and the resulting prices are rounded to the nearest cent. The data can also contain occasional price jumps. Treat these as properties of the recorded data.
+The recorded prices are the efficient prices with small independent microstructure noise added, and the resulting prices are rounded to the nearest cent. The size of the noise is not constant: its variance changes from one trading day to the next. The data can also contain occasional price jumps. Treat these as properties of the recorded data.
 
 Your implementation should be placed at `/root/estimator/estimate.py`. Any helper files you need may also be placed under `/root/estimator/`; the complete `/root/estimator/` directory will be collected.
 

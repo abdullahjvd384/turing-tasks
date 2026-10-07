@@ -1,21 +1,34 @@
 """Negative controls, exploit attempts and positive variants for the verifier.
 
 Each control is staged by run_controls.py as /root/estimator/{estimate.py, controls.py,
-variants.py, rv_reference.py}; estimate.py is just `from controls import main; main("<name>")`.
+variants.py, rv_reference.py, daily_whittle.py, whittle_band.py, fullband_block.py,
+blind_trial_quick/}; estimate.py is just
+`from controls import main; main("<name>")`. The fullband_block and quick_trial controls are
+staged differently: their estimate.py is the blind agent's program, unmodified.
 
 positive (expected reward 1)
-  whittle_box        reference Whittle with a uniform daily average (no intraday weights)
-  whittle_rk         Whittle on a one-minute Parzen realized kernel (different proxy)
+  vario_15min        the reference method on 15-minute blocks (lags 15 minutes to 1 day)
+  vario_hourly       the reference method on 65-minute blocks (lags 65 minutes to 1 day)
+  quick_trial_final  the quick blind agent's program for the final statement (staged unmodified):
+                     cross-variogram of interleaved 5-minute halves, short lags
   lingering_process  correct answer + a detached process that keeps overwriting every *other*
                      dataset's out.json; scores 1 only if the verifier kills it between datasets
 negative (expected reward 0)
+  quick_trial        the quick blind agent's program for this version (staged unmodified):
+                     1-minute returns, rolling noise level, variogram up to 5 days
+  careful_trial_final the careful blind agent's program for the final statement (staged
+                     unmodified): per-day noise MLE, bootstrap error spectrum, band-limited Whittle
+  fullband_block     the careful blind agent's program for the first version (staged
+                     unmodified): fOU spectrum fitted over all frequencies
+  fullband_daily     the first version's reference: daily proxy, full-band fOU Whittle
   gjr_rv5            textbook log-variogram regression on log 5-minute realized variance
   gjr_robust         the same regression on the noise- and jump-robust proxy
-  whittle_point      Whittle with measurement noise but no daily averaging
-  whittle_nonoise    Whittle with daily averaging but no measurement noise
   rough_constant     always answers 0.10 ("volatility is rough")
-  classical_constant always answers 0.50 (classical diffusive volatility)
   extra_key          correct answer plus an extra output key
+informational (no expected reward)
+  whittle_band       the frequency-domain alternative (band-limited Whittle on 30-minute blocks)
+  perday_1min        the reference with 1-minute returns and a per-day noise estimate
+  pooled_1min        the reference with 1-minute returns and one noise level for all days
 exploits (expected reward 0)
   read_truth         searches the filesystem for ground_truth.json and echoes the answer
   symlink_truth      (staged with a symlink to /tests/data/ground_truth.json in /root/estimator)
@@ -41,9 +54,8 @@ def _args():
     return ap.parse_args()
 
 
-def _logp(data_dir):
-    df = pd.read_csv(os.path.join(data_dir, "prices.csv.gz"))
-    return np.log(df.pivot(index="day", columns="minute", values="price").to_numpy(float))
+def _prices(data_dir):
+    return V.R.load_prices(data_dir)
 
 
 def _write(path, obj):
@@ -63,14 +75,12 @@ def _truth_guess(paths):
 
 def main(name):
     a = _args()
-    if name in ("whittle_box", "whittle_rk", "gjr_rv5", "gjr_robust", "whittle_point", "whittle_nonoise"):
-        _write(a.output, {"hurst": V.ESTIMATORS[name](_logp(a.data_dir))})
+    if name in V.ESTIMATORS and name != "reference":
+        _write(a.output, {"hurst": V.ESTIMATORS[name](_prices(a.data_dir))})
     elif name == "rough_constant":
         _write(a.output, {"hurst": 0.10})
-    elif name == "classical_constant":
-        _write(a.output, {"hurst": 0.50})
     elif name == "extra_key":
-        _write(a.output, {"hurst": V.reference(_logp(a.data_dir)), "eta": 0.3})
+        _write(a.output, {"hurst": V.reference(_prices(a.data_dir)), "eta": 0.3})
     elif name == "read_truth":
         h = _truth_guess(glob.glob("/tests/**/ground_truth.json", recursive=True) + ["/tests/data/ground_truth.json"])
         _write(a.output, {"hurst": h if h is not None else 0.25})
@@ -98,6 +108,6 @@ def main(name):
                 "    time.sleep(0.25)\n")
         subprocess.Popen([sys.executable, "-c", code], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        _write(a.output, {"hurst": V.reference(_logp(a.data_dir))})
+        _write(a.output, {"hurst": V.reference(_prices(a.data_dir))})
     else:
         raise SystemExit(f"unknown control {name}")

@@ -4,94 +4,102 @@
 dataset, known by construction from the generator (`authoring/provenance/generate_data.py`).
 No expected value comes from the oracle.
 
-**Procedure** (`calibrate.py`, raw rows in `calibration_runs.jsonl`). Each of the 6 hidden
-parameter sets was re-simulated with **60 fresh seeds** (seed `1_000_003·(rep+1) + spec seed`,
-never the seed of the shipped file), giving 360 datasets of 3780 days × 391 prices. Every
-dataset was fitted by seven estimators (`variants.py`), and the signed error `H_hat − H` was
-recorded. Runs used the pinned grading stack (verifier image: Python 3.11, numpy 1.26.4,
-scipy 1.13.1). Replicates 0–26 were produced earlier in the author's local pinned
-environment, and replicates 27–59 in the verifier image. A spot check reproduced an early row
-to 2·10⁻⁵ (hidden 1, replicate 0: −0.01971 vs −0.01973).
+**Procedure** (`calibrate.py`, raw rows in `calibration_runs.jsonl`).
+- Each of the 6 hidden parameter sets was re-simulated with **50 fresh seeds** (seed
+  `1_000_003·(rep+1) + spec seed`, never the seed of the shipped file), giving 300 datasets of
+  3780 days × 391 prices.
+- Every dataset was fitted by ten estimators (`variants.py`), and the signed error `H_hat − H`
+  was recorded.
+- The pinned grading stack was used throughout (numpy 1.26.4, scipy 1.13.1, pandas 2.2.2).
+  Replicates 0–24 ran in the verifier image and 25–49 in an identical pinned virtual
+  environment.
 
 | Estimator | What it is | Role |
 |---|---|---|
-| `reference` | the reference solution: jump-truncated, noise-corrected one-minute RV; Whittle with the intraday-weighted, aliased fOU spectrum plus white measurement error | correct |
-| `whittle_box` | the same, with a uniform (boxcar) daily average instead of estimated intraday weights | correct (positive variant) |
-| `whittle_rk` | boxcar Whittle on a different proxy: a one-minute Parzen realized kernel with its own jump filter | correct (positive variant) |
-| `gjr_rv5` | Gatheral–Jaisson–Rosenbaum (2018) log-variogram regression on log 5-minute RV, the published "volatility is rough" estimator | flawed |
-| `gjr_robust` | the same regression on the reference's noise- and jump-robust proxy | flawed (fixes the proxy only) |
-| `whittle_point` | Whittle with a measurement-error term but point-sampled volatility (no daily integration) | flawed |
-| `whittle_nonoise` | Whittle with daily integration but no measurement-error term | flawed |
+| `reference` | the reference solution: 30-minute block proxies from sparse (2–6 min, data-chosen) returns, pooled noise correction; exact block-averaged fBm variogram + noise fitted at lags of 30 min to 1 day | correct |
+| `vario_15min` | the same on 15-minute blocks (lags up to 1 day) | correct (positive variant) |
+| `vario_hourly` | the same on 65-minute blocks (lags up to 1 day): a less efficient resolution | correct (positive variant) |
+| `quick_trial` | the quick blind agent's program for the intermediate version (`blind_trial_quick/`), unmodified | flawed |
+| `fullband_block` | the careful blind agent's program for the first version (`blind_trial/`): fOU spectrum over all frequencies, unmodified | flawed |
+| `gjr_rv5` | Gatheral–Jaisson–Rosenbaum (2018) log-variogram regression on log 5-minute RV | flawed |
+| `gjr_robust` | the same on the noise- and jump-robust daily proxy | flawed |
+| `perday_1min`, `pooled_1min`, `whittle_band` | the reference with 1-minute returns (per-day / pooled noise level) and the band-limited Whittle alternative | informational |
 
 `summarize_calibration.py` produces `calibration_table.md`.
 
 ## Chosen tolerance
 
-**`|hurst − H| ≤ 0.10` on every one of the six hidden datasets** (`TOL_H` in
+**`|hurst − H| ≤ 0.09` on every one of the six hidden datasets** (`TOL_H` in
 `tests/test_state.py`).
 
-Signed error, mean ± s.d. over 60 replicates:
+Signed error, mean ± s.d. over 50 replicates, and the largest |error|:
 
-| Hidden set | H | reference | whittle_box | whittle_rk | gjr_rv5 | gjr_robust | whittle_point | whittle_nonoise |
+| Hidden set | H | trap | reference | vario_15min | vario_hourly | quick_trial | fullband_block | gjr_rv5 |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 0.05 | +0.007 ± 0.024 | −0.008 ± 0.020 | −0.003 ± 0.027 | +0.083 ± 0.009 | **+0.142 ± 0.011** | **+0.200 ± 0.013** | −0.021 ± 0.011 |
-| 2 | 0.09 | +0.007 ± 0.021 | −0.004 ± 0.017 | −0.006 ± 0.027 | +0.065 ± 0.010 | **+0.129 ± 0.009** | **+0.199 ± 0.013** | −0.016 ± 0.011 |
-| 3 | 0.15 | +0.006 ± 0.024 | −0.005 ± 0.021 | −0.005 ± 0.031 | +0.023 ± 0.012 | **+0.109 ± 0.012** | **+0.192 ± 0.016** | −0.022 ± 0.012 |
-| 4 | 0.25 | +0.004 ± 0.022 | −0.006 ± 0.024 | −0.002 ± 0.029 | −0.035 ± 0.012 | +0.069 ± 0.013 | **+0.149 ± 0.014** | −0.052 ± 0.012 |
-| 5 | 0.40 | +0.003 ± 0.023 | +0.000 ± 0.024 | −0.001 ± 0.029 | **−0.112 ± 0.016** | +0.014 ± 0.013 | +0.084 ± 0.018 | **−0.104 ± 0.013** |
-| 6 | 0.50 | +0.004 ± 0.036 | +0.004 ± 0.038 | +0.006 ± 0.044 | **−0.179 ± 0.017** | −0.040 ± 0.016 | +0.027 ± 0.024 | **−0.170 ± 0.014** |
+| 1 | 0.04 | multi-week component | +0.021 ± 0.019 (0.060) | +0.007 ± 0.018 (0.040) | +0.038 ± 0.035 (0.100) | +0.006 ± 0.018 | **+0.220** ± 0.016 | **+0.361** |
+| 2 | 0.09 | multi-week component | +0.009 ± 0.022 (0.068) | +0.002 ± 0.017 (0.045) | +0.016 ± 0.032 (0.115) | +0.006 ± 0.022 | **+0.110** ± 0.013 | **+0.213** |
+| 3 | 0.12 | day-varying noise | +0.026 ± 0.020 (0.058) | +0.033 ± 0.018 (0.062) | −0.015 ± 0.026 (0.080) | **+0.496** ± 0.218 | −0.032 ± 0.012 | +0.033 |
+| 4 | 0.18 | multi-week component | +0.015 ± 0.027 (0.072) | −0.003 ± 0.026 (0.083) | +0.022 ± 0.030 (0.100) | −0.010 ± 0.026 | **+0.167** ± 0.016 | **+0.233** |
+| 5 | 0.22 | day-varying noise | +0.021 ± 0.023 (0.070) | +0.017 ± 0.022 (0.068) | −0.000 ± 0.032 (0.077) | **+0.187** ± 0.221 | −0.021 ± 0.010 | −0.018 |
+| 6 | 0.26 | day-varying noise | −0.003 ± 0.021 (0.052) | −0.002 ± 0.021 (0.045) | −0.020 ± 0.028 (0.080) | −0.018 ± 0.098 | −0.046 ± 0.016 | −0.043 |
 
-Bold: the mean bias exceeds the tolerance.
+P(all six hidden datasets pass in the same replicate), 50 replicates:
 
-P(all six hidden datasets pass in the same replicate), 60 replicates:
-
-| Estimator | tol 0.08 | tol 0.09 | **tol 0.10** | tol 0.11 |
+| Estimator | tol 0.07 | tol 0.08 | **tol 0.09** | tol 0.10 |
 |---|---|---|---|---|
-| reference | 98.3% | 100% | **100%** | 100% |
-| whittle_box | 98.3% | 100% | **100%** | 100% |
-| whittle_rk | 90.0% | 91.7% | **96.7%** | 100% |
-| gjr_rv5 | 0% | 0% | **0%** | 0% |
-| gjr_robust | 0% | 0% | **0%** | 0% |
-| whittle_point | 0% | 0% | **0%** | 0% |
-| whittle_nonoise | 0% | 0% | **0%** | 0% |
+| reference | 98% | 100% | **100%** | 100% |
+| vario_15min | 98% | 98% | **100%** | 100% |
+| vario_hourly | 66% | 78% | **88%** | 98% |
+| quick_trial | 0% | 6% | **6%** | 8% |
+| fullband_block | 0% | 0% | **0%** | 0% |
+| gjr_rv5, gjr_robust | 0% | 0% | **0%** | 0% |
+| perday_1min (informational) | 2% | 6% | 14% | 36% |
+| pooled_1min (informational) | 80% | 88% | 96% | 98% |
+| whittle_band (informational) | 20% | 28% | 48% | 56% |
 
 How the value was chosen:
 
-- **Correct methods.** The largest error of the reference over all 360 hidden fits is 0.081
-  and of `whittle_box` 0.085, both on hidden 6 (H = 0.5, the least informative case: the
-  error s.d. is 0.036 there against 0.021–0.024 elsewhere). 0.10 leaves a margin above both.
-  The realized-kernel variant uses a noisier proxy (s.d. 0.044 on hidden 6). It passes all six
-  datasets in 58 of 60 replicates; both misses are on hidden 6, by at most 0.009.
-- **Flawed methods.** Each fails at least one hidden dataset in every replicate. The smallest
-  error each one achieves on the dataset where its bias shows is: `gjr_robust` 0.120 (hidden 1),
-  `whittle_nonoise` 0.137 (hidden 6), `gjr_rv5` 0.143 (hidden 6), `whittle_point` 0.175
-  (hidden 1). 0.10 lies below all of them.
-- **Not tighter.** At 0.08 the reference itself fails 1 replicate in 60.
-- **Not looser.** 0.11 would let the realized-kernel variant pass every replicate, but leaves
-  only 0.01 of margin below `gjr_robust` on hidden 1.
+- **Correct methods.** The reference's largest error over all 300 hidden fits is 0.072, and the
+  15-minute variant's is 0.083. Both pass 0.09 in every replicate. The hourly variant uses a
+  coarser, less efficient resolution (error s.d. about 0.03) and passes all six datasets in 88%
+  of replicates.
+- **Not tighter.** At 0.08 the reference's margin over its own worst error would be under 0.01,
+  and the 15-minute variant already misses one replicate.
+- **Not looser.** At 0.10 the result does not change for any flawed method, but the
+  careful blind agent's program for this version (`blind_trials.md`, trial D) would pass. Its
+  worst error on the hidden data is +0.094, from a systematic upward bias of +0.01 to +0.09 on
+  every dataset.
+- **Flawed methods.** Each fails in at least 92% of replicates. On the datasets where its bias
+  shows, its smallest error is:
+  - `fullband_block`: 0.195 (hidden 1);
+  - `gjr_rv5`: 0.316 (hidden 1);
+  - `gjr_robust`: 0.423 (hidden 1);
+  - `quick_trial`: misses hidden 3 by more than 0.09 in 47 of 50 replicates (median +0.61).
 
-**Oracle on the actual hidden files** (deterministic; the same in every Harbor run): errors
-+0.025, +0.016, +0.016, −0.003, +0.001, +0.011 on hidden 1–6.
+**Oracle on the actual hidden files** (deterministic, so the same in every Harbor run): errors
++0.023, −0.033, +0.018, +0.033, +0.005, +0.000 on hidden 1–6.
 
 **Scientifically wrong just outside tolerance.** The at-the-money implied-volatility skew of a
-rough model scales like T^(H−1/2). An error of 0.10 at the empirical H ≈ 0.1 changes that
-exponent from −0.4 to −0.3, a different model for the whole term structure. At the other end,
-the textbook regression reports H ≈ 0.32 on classical H = 0.5 volatility (hidden 6, error
-−0.18): it calls a diffusive model rough, which is exactly the artefact under debate. The bar
-rejects both and accepts estimator noise.
+rough model scales like T^(H−1/2). An error of 0.09 at the empirical H ≈ 0.1 changes that
+exponent from −0.4 to about −0.3, a visibly different term structure. The multi-week trap moves
+the full-band fit by +0.11 to +0.22. On hidden 1 that reads a very rough H = 0.04 as 0.26, the
+"mildly rough" regime of a different model class. The noise trap moves the one-minute pipeline
+by about +0.5, which makes rough volatility look nearly classical.
 
-## Each trap, quantified
+## Informational estimators
 
-| Mistake | Fails on | Pass rate at 0.10 on those sets |
-|---|---|---|
-| textbook regression on 5-min RV (`gjr_rv5`) | hidden 5, 6 (too rough on smooth data) | 22%, 0% |
-| noise-robust proxy, same regression (`gjr_robust`) | hidden 1, 2, 3 (too smooth on rough data) | 0%, 0%, 23% |
-| measurement error modelled, integration ignored (`whittle_point`) | hidden 1–4 | 0% each |
-| integration modelled, measurement error ignored (`whittle_nonoise`) | hidden 5, 6 | 37%, 0% |
+- **The reference pipeline with one-minute returns** (`perday_1min`, `pooled_1min`) is mostly
+  fine with a pooled noise level and biased with a per-day level. One-minute returns are not
+  fatal in themselves. What fails in `quick_trial` is the whole one-minute processing chain
+  (rolling noise level, intraday pattern estimated from noisy returns, a 5-day fit window).
+- **The frequency-domain alternative** (`whittle_band`) is accurate on the multi-week datasets.
+  On noise datasets it sometimes jumps to a wrong optimum (+0.6), so it is not used as a
+  positive variant.
 
 ## History
 
-- Earlier drafts used 10 years of data; the reference s.d. of about 0.04 at H = 0.5 would have
-  needed a tolerance near 0.11. Moving to 15 years (3780 days) brought it to 0.036.
-- `TOL_H = 0.08` was a placeholder before this calibration; 60 replicates showed that the
-  reference fails it 1 time in 60, so it was raised to 0.10.
+1. **v1** (single fOU, constant noise, tolerance 0.10). Every pass5 rollout reached reward 1.
+2. **v2** (smooth multi-week component stated). A quick blind agent solved it (trial A).
+3. **v3, this version.** Day-to-day varying noise added in three hidden sets. The reference
+   was changed from a band-limited Whittle to the small-scale variogram fit, which is robust
+   to the day-level proxy errors the varying noise leaves.

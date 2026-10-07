@@ -1,129 +1,140 @@
 """Alternative estimators of H used for calibration and as verifier controls.
 
-Each takes a (days x 391) matrix of log prices and returns an estimate of H.
+Each takes a (days x 391) matrix of prices and returns an estimate of H, the small-scale
+roughness exponent of log-volatility X = Y + Z (Y rough fOU, Z smooth multi-week component).
+The microstructure-noise level changes from day to day in some datasets.
 
+correct (should pass):
+  reference      the reference solution (solution/estimate.py): 30-minute block proxies from
+                 sparse returns, exact block-averaged variogram fitted at lags of 30 min to 1 day
+  vario_15min    the same on 15-minute blocks (lags 15 min to 1 day)
+  vario_hourly   the same on 65-minute blocks (lags 65 min to 1 day)
 flawed (should fail):
+  quick_trial    the quick blind agent's program for this version (1-minute returns, rolling
+                 21-day noise level, variogram up to 5 days with a smooth-component term),
+                 unmodified
+  fullband_block the careful blind agent's program for the first version (30-minute blocks,
+                 fOU spectrum fitted over all frequencies), unmodified
+  perday_1min    the reference with 1-minute returns and a per-day noise estimate
+  pooled_1min    the reference with 1-minute returns and one noise level for all days
+  fullband_daily the first version's reference: daily proxy, full-band fOU Whittle
   gjr_rv5        Gatheral-Jaisson-Rosenbaum (2018) log-variogram regression on log 5-minute RV
-                 (the textbook "volatility is rough" estimator, as published)
-  gjr_robust     the same regression on the reference noise- and jump-robust proxy
-                 (fixes the proxy, ignores its measurement error and the daily averaging)
-  whittle_point  Whittle with a measurement-noise term but a *point-sampled* fOU (no daily averaging)
-  whittle_nonoise Whittle with daily averaging but no measurement-noise term
-positive variants (should pass):
-  whittle_box    reference Whittle with a uniform (boxcar) daily average instead of the
-                 estimated intraday weights
-  whittle_rk     boxcar Whittle on a different proxy: a one-minute Parzen realized kernel with its
-                 own jump filter
+  gjr_robust     the same regression on the noise- and jump-robust daily proxy
+informational (reported, not used as a trap):
+  whittle_band   the frequency-domain alternative: Whittle likelihood of the aliased block-averaged
+                 fOU spectrum restricted to frequencies above 0.5 rad/day (correct on the
+                 multi-week sets, but unstable when the noise level changes from day to day)
 """
+import importlib
+import importlib.util
 import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.optimize import minimize
 
-try:                                   # staged verifier controls ship the reference as rv_reference.py
-    import rv_reference as E
-except ImportError:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "solution"))
-    import estimate as E  # noqa: E402
+HERE = Path(__file__).resolve().parent
 
 
-def _vario(y, L):
-    return np.array([np.mean((y[l:] - y[:-l]) ** 2) for l in range(1, L + 1)])
+def _load(staged, repo_path):
+    """controls are staged with the modules next to variants.py; in the repo they live elsewhere"""
+    try:
+        return importlib.import_module(staged)
+    except ImportError:
+        spec = importlib.util.spec_from_file_location(staged, repo_path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[staged] = mod
+        spec.loader.exec_module(mod)
+        return mod
 
 
-def gjr(y, L=20):
+R = _load("rv_reference", HERE.parents[1] / "solution" / "estimate.py")
+B = _load("fullband_block", HERE / "blind_trial" / "estimate.py")
+D = _load("daily_whittle", HERE / "daily_whittle.py")
+W = _load("whittle_band", HERE / "whittle_band.py")
+sys.path.insert(0, str(HERE / "blind_trial_quick"))          # its helpers are core.py / model.py
+QE = _load("quick_trial", HERE / "blind_trial_quick" / "estimate.py")
+
+
+# ---------------------------------------------------------------- correct
+def reference(P):
+    return float(R.estimate_from_prices(P))
+
+
+def vario_15min(P):
+    return float(R.estimate_from_prices(P, k=26, max_lag=26))
+
+
+def vario_hourly(P):
+    return float(R.estimate_from_prices(P, k=6, max_lag=6))
+
+
+# ---------------------------------------------------------------- flawed
+def quick_trial(P):
+    load = QE.load
+    QE.load = lambda path: P
+    try:
+        return float(QE.estimate("unused"))
+    finally:
+        QE.load = load
+
+
+def fullband_block(P):
+    return float(B.estimate_from_prices(P)[0])
+
+
+def _perday(rc, P, use):
+    return np.maximum(-(rc[:, 1:] * rc[:, :-1]).mean(1), 0.0), (float("nan"), float("nan"))
+
+
+def perday_1min(P):
+    saved = R.noise_model
+    R.noise_model = _perday
+    try:
+        return float(R.estimate_from_prices(P, q_choices=(1,)))
+    finally:
+        R.noise_model = saved
+
+
+def pooled_1min(P):
+    return float(R.estimate_from_prices(P, q_choices=(1,)))
+
+
+def fullband_daily(P):
+    y, w = D.daily_proxy(np.log(P))
+    return float(D.whittle(y, w)[0])
+
+
+def _gjr(y, L=20):
     lags = np.arange(1, L + 1)
-    return float(np.polyfit(np.log(lags), np.log(_vario(y, L)), 1)[0] / 2)
+    vario = np.array([np.mean((y[m:] - y[:-m]) ** 2) for m in lags])
+    return float(np.polyfit(np.log(lags), np.log(vario), 1)[0] / 2)
 
 
-def gjr_rv5(logp):
-    r5 = np.diff(logp[:, ::5], axis=1)
-    rv = (r5 ** 2).sum(axis=1)
-    return gjr(np.log(np.maximum(rv, 1e-12)))
+def gjr_rv5(P):
+    r5 = np.diff(np.log(P)[:, ::5], axis=1)
+    return _gjr(np.log(np.maximum((r5 ** 2).sum(axis=1), 1e-12)))
 
 
-def gjr_robust(logp):
-    y, _ = E.daily_proxy(logp)
-    return gjr(y)
+def gjr_robust(P):
+    y, _ = D.daily_proxy(np.log(P))
+    return _gjr(y)
 
 
-def _whittle_custom(y, transfer_fn, noise=True):
-    y = y - y.mean()
-    n = len(y)
-    per = np.abs(np.fft.rfft(y)) ** 2 / (2 * np.pi * n)
-    lam = 2 * np.pi * np.arange(len(per)) / n
-    per, lam = per[1:-1], lam[1:-1]
-    om = lam[:, None] + 2 * np.pi * np.arange(-E.N_ALIAS, E.N_ALIAS + 1)[None, :]
-    om = np.where(om == 0, 1e-12, om)
-    tr = transfer_fn(om)
-
-    def f(th):
-        H, eta, kappa = th[0], np.exp(th[1]), np.exp(th[2])
-        s2 = np.exp(th[3]) if noise else 0.0
-        sx = eta ** 2 * E.c_h(H) * np.abs(om) ** (1 - 2 * H) / (om ** 2 + kappa ** 2) * tr
-        return 4 * sx.sum(axis=1) + s2 / (2 * np.pi)
-
-    obj = lambda th: np.mean(np.log(f(th)) + per / f(th))
-    bounds = [(0.01, 0.95), (-5.0, 1.5), (np.log(1e-4), np.log(2.0))] + ([(-12.0, 1.0)] if noise else [])
-    best = None
-    for H0 in (0.07, 0.2, 0.4):
-        x0 = [H0, np.log(0.3), np.log(0.02)] + ([np.log(0.01)] if noise else [])
-        r = minimize(obj, x0, method="L-BFGS-B", bounds=bounds)
-        if best is None or r.fun < best.fun:
-            best = r
-    return float(best.x[0])
-
-
-def whittle_point(logp):
-    y, _ = E.daily_proxy(logp)
-    return _whittle_custom(y, lambda om: np.ones_like(om))
-
-
-def whittle_nonoise(logp):
-    y, _ = E.daily_proxy(logp)
-    return _whittle_custom(y, lambda om: np.sinc(om / (2 * np.pi)) ** 2, noise=False)
-
-
-def whittle_box(logp):
-    y, _ = E.daily_proxy(logp)
-    return _whittle_custom(y, lambda om: np.sinc(om / (2 * np.pi)) ** 2)
-
-
-# ---------------------------------------------------------------- realized-kernel Whittle (positive variant)
-def _parzen(x):
-    x = np.abs(x)
-    return np.where(x <= 0.5, 1 - 6 * x ** 2 + 6 * x ** 3, np.where(x <= 1, 2 * (1 - x) ** 3, 0.0))
-
-
-def realized_kernel(logp, bandwidth=12):
-    """Parzen realized kernel on one-minute returns (Barndorff-Nielsen et al. 2008), after zeroing
-    returns larger than 6 x (day scale x minute-of-day scale) as jumps."""
-    r = np.diff(logp, axis=1)
-    day = np.median(np.abs(r), axis=1, keepdims=True)
-    mod = np.median(np.abs(r) / day, axis=0, keepdims=True)
-    r = np.where(np.abs(r) > 6 * day * mod, 0.0, r)
-    rk = (r ** 2).sum(axis=1)
-    for h in range(1, bandwidth + 1):
-        rk = rk + 2 * _parzen(h / (bandwidth + 1)) * (r[:, h:] * r[:, :-h]).sum(axis=1)
-    return np.log(np.maximum(rk, 0.25 * (r ** 2).sum(axis=1)))
-
-
-def whittle_rk(logp):
-    return _whittle_custom(realized_kernel(logp), lambda om: np.sinc(om / (2 * np.pi)) ** 2)
-
-
-def reference(logp):
-    y, w = E.daily_proxy(logp)
-    return float(E.whittle(y, w)[0])
+# ---------------------------------------------------------------- informational
+def whittle_band(P):
+    return float(W.estimate_from_prices(P)[0])
 
 
 ESTIMATORS = {
     "reference": reference,
-    "whittle_box": whittle_box,
-    "whittle_rk": whittle_rk,
+    "vario_15min": vario_15min,
+    "vario_hourly": vario_hourly,
+    "quick_trial": quick_trial,
+    "fullband_block": fullband_block,
+    "perday_1min": perday_1min,
+    "pooled_1min": pooled_1min,
+    "fullband_daily": fullband_daily,
     "gjr_rv5": gjr_rv5,
     "gjr_robust": gjr_robust,
-    "whittle_point": whittle_point,
-    "whittle_nonoise": whittle_nonoise,
+    "whittle_band": whittle_band,
 }
