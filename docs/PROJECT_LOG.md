@@ -233,6 +233,18 @@ simulations. Three prototypes were run before changing anything:
   - Harbor oracle ×5 = 5/5 (job 2026-10-07__01-11-26), nop = 0;
   - offline: build 151 s, oracle 29 s.
 
+### 6.6 Auto-reviewer after v3: "Contested conventions resolved" fail
+The kernel family was withheld ("its shape is not given"). The reviewer ruled it a
+verdict-changing, unpinned convention: a single exponential is a reasonable reading and fails.
+**Fix:** `instruction.md` now states the family exactly as generated: `g_j(s)` proportional to
+`(1 + s / c_j) ** -(1 + gamma_j)` for `0 <= s <= 600`, zero beyond, unknown `c_j, gamma_j > 0`.
+This is an AI edit to the instruction, so disclose it. Data, grader and tolerances are unchanged,
+so no recalibration was needed. The main difficulty remains the session-level trap, which is
+independent of the kernel. The exp_kernel control still scores 0, now as a model that
+contradicts the stated family.
+**Lesson:** under the Data Quality rubric, difficulty may come from *how hard it is to do the
+stated thing right*, never from leaving a verdict-changing modelling choice unstated.
+
 ## 7. Status / next steps (update this section as you go)
 
 *Repo layout (2026-10-06):* the task now lives at `tasks/task-381730/`,

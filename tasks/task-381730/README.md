@@ -23,7 +23,8 @@ median spectral-radius errors over 50 replicates per hidden dataset:
 2. **Heavy-tailed reaction times.** Kernels are truncated power laws: most reactions arrive
    within seconds, with a tail out to 10 minutes (Bacry, Dayri & Muzy 2012; Hardiman, Bercot &
    Bouchaud 2013). A single-exponential kernel misses the tail and under-estimates ρ by **0.06
-   to 0.15**. Only the 10-minute support is stated.
+   to 0.15**. The instruction states the truncated power-law family; fitting it, or any kernel flexible
+   enough to hold seconds and minutes at once, is required.
 3. **Intraday seasonality.** A constant background over-estimates ρ by 0.24–0.70. This is the
    Filimonov–Sornette "reflexivity" bias.
 4. **Recording outages.** Events keep happening, and keep triggering, while nothing is
