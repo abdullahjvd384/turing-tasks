@@ -190,6 +190,18 @@ The facts are in `instruction-facts-checklist.md` §B.
 - [ ] Commit (task paths only), push, build `uploads/task-381774.zip`, upload, then validator,
       auto-review and pass5.
 
+### 7.1 Auto-review "Writing quality and form" FAIL (Check 1, expert voice)
+
+The reviewer flagged narration and repetition. The reviewed text also contained a realized-variance
+paragraph, `$$` equations and κ_i / η_i that are **not** in the repo's instruction.md: that copy
+was edited outside the repo. Fixed in the repo version by deleting sentences only (no new prose):
+- "In other words, one trading day runs from 09:30 to 16:00, while the overnight period does not
+  advance the volatility clock." (repeats the volatility-clock sentence);
+- "Treat these as properties of the recorded data." (filler);
+- "There is no partial credit." (repeats the pass/fail rule);
+- "Do not rely on information that is not available through the supplied data or files under
+  /root/estimator/." (repeats the "must not depend on files outside ..." sentence).
+
 ## 8. Environment notes (this machine)
 
 - `.venv` (Python 3.11, pinned stack) for local runs; Docker Desktop for the verifier image.
