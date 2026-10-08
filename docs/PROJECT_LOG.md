@@ -341,8 +341,8 @@ v4 had passed every automated gate (pass5 #22563: models broke). A human reviewe
 
 Also added `tools/make_upload.py` (project-wide): it builds `uploads/task-<id>.zip` and refuses
 uploads with `authoring/`, caches, canary markers, personal info in `task.toml`, an unprotected
-`test.sh`, or a wrong closing line. Run against all tasks on 2026-10-08: 381774 and 381775 still
-contain `authoring/` (and 381774 still has personal info and the unprotected `test.sh`).
+`test.sh`, or a wrong closing line. Run against all tasks on 2026-10-08: 381774 still contained
+`authoring/`, personal info and the unprotected `test.sh` (fixed the same day).
 
 ## 7. Status / next steps (task #381730, updated 2026-10-08 11:30)
 
@@ -375,7 +375,12 @@ contain `authoring/` (and 381774 still has personal info and the unprotected `te
 
 Project-wide (2026-10-08): #381774 was brought in line on request (authoring/ → `dev/task-381774/`,
 `task.toml` personal info, protected `test.sh`, `reward_daemon` control); see
-`docs/task-381774/PROJECT_LOG.md`. #381775 still contains `authoring/` (not touched).
+`docs/task-381774/PROJECT_LOG.md`.
+
+**#381775 (2026-10-08):** the earlier draft was discarded by the author and was never committed to
+this repo (no folder, files or history). The slot is empty and reserved for a new idea; its
+folders (`tasks/task-381775/`, `dev/task-381775/`, `docs/task-381775/`) will be created once the
+idea is finalised.
 
 ## 8. Lessons for the next task
 
