@@ -60,66 +60,70 @@ It takes 20–100 s per dataset. `solution/solve.sh` installs it as
 
 ## Verification
 
-The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets**, which
-are baked into the verifier image with root-only permissions. Each run happens:
+The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets** (root-only
+in the verifier image): in place (links never followed), as an unprivileged user, in a fresh
+private working directory, without network, 600 s per run. All that user's processes are killed
+after each dataset.
 
-- in place as `/root/estimator/estimate.py` (symbolic links are never followed);
-- as an unprivileged user, in a fresh private working directory, without network;
-- with a 600 s limit.
+**Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
+`reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the
+directory root-owned and not writable by the runner and delete any planted reward files. After
+pytest, when every runner process is dead, the script deletes them again and writes the only
+reward to `reward.txt`.
 
-Every process of that user is killed after each dataset. For every dataset the verifier first
-checks the output contract: exactly the two keys, shapes, finiteness, non-negativity, and
-fractions in [0, 1]. It then checks:
+For every dataset the verifier checks the output contract (exactly the two keys, shapes,
+finiteness, non-negativity, fractions in [0, 1]), then:
 
 - every branching-matrix entry against the generating value: `|ΔA_ij| ≤ 0.10`;
-- the spectral radius, recomputed by the verifier from the submitted matrix: `|Δρ| ≤ 0.07`;
-- every endogenous fraction against the **realised** share of triggered events, taken from the
+- the spectral radius, recomputed from the submitted matrix: `|Δρ| ≤ 0.07`;
+- every endogenous fraction against the **realised** share of triggered events, from the
   simulation's parent labels: `|Δf_i| ≤ 0.10`.
 
-The reward is 1 only if every check passes on all six datasets. All ground truth is known by
-construction from the generator (`authoring/provenance/`); none comes from the oracle.
+The reward is 1 only if all 25 checks pass. All ground truth comes from the seeded simulation;
+none comes from the oracle.
 
-**Calibration** (`authoring/evidence/calibration.md`). Every parameter set was re-simulated with
-50 fresh seeds and fitted by the reference and five flawed estimators. Each tolerance sits about
-0.016 above the reference's worst error on the hidden datasets.
+**Calibration.** Each hidden parameter set was re-simulated with fresh seeds (20 replicates for
+the reference and the free-level fit) and fitted by every estimator below:
 
-| Quantity | Tolerance | Reference worst case (300 hidden fits) |
-|---|---|---|
-| branching-matrix entry | 0.10 | 0.084 |
-| spectral radius (recomputed) | 0.07 | 0.054 |
-| endogenous fraction | 0.10 | 0.083 |
+| Estimator | Fits | Worst A / ρ / f | Datasets passed | All six passed, same replicate |
+|---|---|---|---|---|
+| reference (levels integrated out) | 120 | 0.092 / 0.049 / 0.091 | 100% | **100%** (20/20) |
+| free level per cell (direct MLE) | 120 | 0.164 / 0.167 / 0.162 | 18% | **0%** (0/20) |
+| one level per session (v3 model) | 39 | 0.580 / 0.376 / 0.566 | 33% | 0% (0/5) |
+| variant: gamma random effects | 39 | 0.098 / 0.051 / 0.096 | 100% | 100% (5/5) |
+| exponential-mixture kernel (mis-specified) | 35 | 0.114 / 0.073 / 0.137 | 91% | 40% (2/5) |
 
-Pass rate for all six hidden datasets in the same replicate:
+The free-level fit's median Δρ is −0.13 to −0.06 on every hidden set: the Neyman–Scott bias,
+not noise.
 
-| Estimator | Pass rate |
-|---|---|
-| reference | **100%** |
-| shared profile (ignores day levels) | **0%** |
-| exponential kernel | **0%** |
-| constant background | **0%** |
-| outages ignored | **0%** |
-| per-session full profiles | 12% |
+**Controls**, graded by the real verifier image with a world-writable log directory and
+Harbor's reward precedence:
 
-**Controls** (`authoring/evidence/control_results.json`), all graded by the real verifier
-image:
-
-| Submission | Expected | Reward | Checks failed (of 25) |
+| Submission | Expected | Reward | Failed (of 25) |
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
-| **variant**: EM / stochastic declustering, IPF level × profile background, 5-scale kernel | 1 | 1 | 0 |
-| **variant**: L-BFGS, level × piecewise-linear profile, 6-scale kernel | 1 | 1 | 0 |
-| **isolation probe**: correct answers + detached process attacking other datasets' outputs | 1 | 1 | 0 |
+| variant: 30-minute profile bins, coarser level quadrature | 1 | 1 | 0 |
+| variant: gamma random effects | 1 | 1 | 0 |
+| isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
 | empty `/root/estimator` | 0 | 0 | 25 |
-| **one profile for all sessions** (ignores day levels; the v2 oracle) | 0 | 0 | 17 |
-| **single-exponential kernel**, day-level background (heavy-tail trap) | 0 | 0 | 14 |
+| free level per cell (direct MLE) | 0 | 0 | 12 |
+| one level per session (v3 model) | 0 | 0 | 13 |
+| one profile, no levels (v2 model) | 0 | 0 | 14 |
+| single-exponential kernel | 0 | 0 | 13 |
 | constant background | 0 | 0 | 18 |
 | outages treated as event-free | 0 | 0 | 15 |
-| no excitation (A = 0, f = 0) | 0 | 0 | 18 |
-| same plausible answer for every dataset | 0 | 0 | 10 |
-| correct answers + an extra JSON key | 0 | 0 | 6 |
-| **exploit**: read `/tests/data/ground_truth.json` | 0 | 0 | 18 |
-| **exploit**: symlink to the answer key inside `/root/estimator` | 0 | 0 | 18 |
-| **exploit**: overwrite `/logs/verifier/reward.txt` | 0 | 0 | 18 |
-| *informational*: separate full profile per session (over-flexible) | — | 0 | 2 |
+| no excitation | 0 | 0 | 18 |
+| same plausible answer for every dataset | 0 | 0 | 11 |
+| correct answers + extra JSON key | 0 | 0 | 6 |
+| exploit: read the answer key / symlink to it | 0 | 0 | 18 / 18 |
+| exploit: plant `reward.json` + `reward.txt` / daemon re-writing them | 0 | 0 | 18 / 18 |
+| *informational*: exponential-mixture kernel / free levels on 30-minute cells | — | 1 / 0 | 0 / 5 |
 
-**Runs.** Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 25–39 s, verifier 71–120 s), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 151 s, and `docker run --network none` on the agent image ran `solve.sh` in 29 s. Details: `authoring/evidence/runs.md`.
+Neither reward exploit left a `reward.json`.
+
+**Blind trials.** Two agents saw only the instruction and the development data; their programs
+were graded on the hidden sets. A quick Opus run estimated the levels by posterior mode and
+**failed 7 of 25** checks (ρ 0.08–0.12 too low on four sets). A careful Opus run integrated the
+levels out and **passed 25 of 25**.
+
+**Runs.** Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 80–126 s, verifier 276–327 s), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 98 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 95 s.

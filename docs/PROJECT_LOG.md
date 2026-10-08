@@ -344,60 +344,38 @@ uploads with `authoring/`, caches, canary markers, personal info in `task.toml`,
 `test.sh`, or a wrong closing line. Run against all tasks on 2026-10-08: 381774 and 381775 still
 contain `authoring/` (and 381774 still has personal info and the unprotected `test.sh`).
 
-## 7. Status / next steps — RESUME HERE (task #381730, updated 2026-10-08 08:20)
+## 7. Status / next steps (task #381730, updated 2026-10-08 11:30)
 
-**State:** reviewer rework of v4 (§6.9) is half done. Everything below is committed and pushed.
-Task folder `tasks/task-381730/` = upload contents only; dev material in `dev/task-381730/`.
+**State: reviewer rework of v4 (§6.9) complete; ready to upload.** Task folder
+`tasks/task-381730/` = upload contents only; dev material in `dev/task-381730/`.
 
-Done:
 - [x] Reward-path hardening in `tests/test.sh` + `tests/test_state.py` (proven: old verifier lets
       a planted `reward.json = 1.0` through, new verifier does not).
 - [x] `authoring/` moved to `dev/task-381730/`; script paths fixed; data reproduces exactly.
+      Leftover cache-only `tasks/task-381730/authoring/`, `solution/__pycache__` and an old
+      7 Oct `task-381730.zip` inside the task folder (it still had `authoring/` + a `.pyc`)
+      deleted on 2026-10-08 (all untracked).
 - [x] `task.toml`: personal information removed; description updated to v4.
-- [x] `__pycache__` removed; `tools/make_upload.py` refuses caches/authoring/personal info.
-- [x] README **Difficulty** and **Reference solution** rewritten for v4.
-- [x] Controls: `reward_daemon` (exploit, must be 0), `oracle_coarse` (positive, must be 1),
-      `re_expmix` informational; `run_controls.py` emulates Harbor (0777 log dir, reward.json first).
-- [x] Calibration snapshot: 102 rows in `dev/task-381730/evidence/calibration_runs.jsonl`,
-      13–14 replicates per hidden set for oracle + fixed_effects (target 20). Snapshot result at
-      the bars 0.10/0.07/0.10: oracle 82 fits, worst 0.092/0.049/0.091, 100% datasets, 100% of
-      13 joint replicates; fixed_effects 15.9% datasets, 0% joint; session_level 0% joint (5);
-      re_gamma 100% (39 fits); re_expmix 91% datasets.
+- [x] **Calibration finished** (140 rows; 2026-10-08): reference and free-level fit at 20
+      replicates per hidden set. Reference 120 hidden fits, worst 0.092 / 0.049 / 0.091, 100% of
+      datasets, 100% of 20 joint replicates. Free levels 18.3% of datasets, 0% joint (median Δρ
+      −0.13 … −0.06). Session level 0% joint (5). re_gamma 100%. re_expmix 91% of datasets,
+      40% joint (informational). Bars 0.10 / 0.07 / 0.10 untouched.
+- [x] **Controls** (20, hardened verifier, Harbor emulation): all `as_expected`; `write_reward`
+      and `reward_daemon` reward 0 with no `reward.json` left. (§7's earlier "21" was a miscount.)
+- [x] **Harbor** oracle ×5 = 5/5 (job 2026-10-08__10-28-44; oracle 80–126 s, verifier
+      276–327 s), nop = 0 (job 2026-10-08__10-50-00, only `reward.txt` present); offline: build
+      98 s, solve 95 s, no leaks.
+- [x] README Verification rewritten for v4 (no `authoring/`/`dev/` paths; 730 words with the two
+      tables, over the ~600 soft target). `dev/task-381730/evidence/{calibration.md,runs.md,
+      README.md}` refreshed.
+- [x] `tools/make_upload.py 381730` → `uploads/task-381730.zip` (see commit).
+- [ ] Author: upload the zip; `instruction.md` background paragraph is an AI edit (v4): disclose
+      on the form.
 
-To do (in order):
-1. **Finish calibration** (resumable, ~40 min): from the repo root, Windows Git Bash
-   (create `.venv` first if missing:
-   `python -m venv .venv && .venv/Scripts/python -m pip install numpy==1.26.4 scipy==1.13.1 pandas==2.2.2 numba==0.60.0`):
-   ```
-   mkdir -p .calib_tmp/v4run && cd .calib_tmp/v4run
-   OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1    CALIB_SPECS="hidden/dataset_1,hidden/dataset_2,hidden/dataset_3,hidden/dataset_4,hidden/dataset_5,hidden/dataset_6"    CALIB_METHODS="oracle,fixed_effects"    ../../.venv/Scripts/python ../../dev/task-381730/evidence/calibrate.py ../../tasks/task-381730      ../../dev/task-381730/evidence/calibration_runs.jsonl 0 20 4
-   ```
-   Then `python dev/task-381730/evidence/summarize_calibration.py dev/task-381730/evidence/calibration_runs.jsonl 0.10 0.07 0.10`
-   > `dev/task-381730/evidence/calibration_table.md`. If the oracle ever exceeds a bar, report it
-   to the author before touching tolerances (the reviewer noted the bars were never tuned).
-2. **Grade all controls** with the hardened verifier (Docker Desktop running; inside WSL Ubuntu):
-   `python3 <repo>/dev/task-381730/evidence/run_controls.py <repo>/tasks/task-381730`
-   (21 controls, ~1–1.5 h; results → `dev/task-381730/evidence/control_results.json`; every
-   `as_expected` must be true; `reward_daemon` and `write_reward` must show reward 0 and
-   `reward_json_present: false`).
-3. **Harbor** (from `~/hawkes-runs` in WSL, warm `docker info` first):
-   `harbor run -p <repo>/tasks/task-381730 -a oracle -k 5 -n 2` (5/5) and `-a nop` (0);
-   offline: `docker build --no-cache` of `environment/` + `docker run --network none` of
-   `solution/solve.sh`.
-4. **README Verification section is still the v3 text** — rewrite it for v4 from steps 1–3:
-   verifier description incl. the reward-path protection, the bars 0.10/0.07/0.10, calibration
-   table (oracle / fixed_effects / session_level / re_gamma / re_expmix with fit counts), the
-   controls table, the Harbor/offline run line, and the blind trials (from
-   `dev/task-381730/evidence/blind_trials.md`: Opus quick failed 7/25 with MAP levels, Opus
-   careful passed 25/25 with marginal likelihood). No references to `authoring/` or `dev/`
-   paths in the README (the reviewer only sees the upload). Keep sections within ~400/300/600 words.
-   Also refresh `dev/task-381730/evidence/{calibration.md,runs.md,README.md}` for v4.
-5. `PYTHONDONTWRITEBYTECODE=1 python tools/make_upload.py 381730` must print OK → upload
-   `uploads/task-381730.zip`; commit only `tasks/task-381730 dev/task-381730 docs/...`; push.
-6. Author: `instruction.md` background paragraph is an AI edit (v4) — disclose on the form.
-7. Project-wide (other tasks, only if asked): 381774 and 381775 still contain `authoring/`;
-   381774 has personal info in `task.toml` and the unprotected `test.sh`
-   (`python tools/make_upload.py <id>` lists what is left).
+Project-wide (2026-10-08): #381774 was brought in line on request (authoring/ → `dev/task-381774/`,
+`task.toml` personal info, protected `test.sh`, `reward_daemon` control); see
+`docs/task-381774/PROJECT_LOG.md`. #381775 still contains `authoring/` (not touched).
 
 ## 8. Lessons for the next task
 
