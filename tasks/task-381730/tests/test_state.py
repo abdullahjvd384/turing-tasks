@@ -7,7 +7,7 @@ parameters. Its estimates are compared with the ground truth known by constructi
   * spectral radius of the submitted matrix (recomputed here): within TOL_RHO (absolute)
   * endogenous fraction of every instrument: within TOL_F (absolute)
 The task passes only if every hidden dataset passes every check.
-Tolerance derivation: authoring/evidence/calibration.md.
+Tolerance derivation: README.md, section Verification (Monte Carlo calibration).
 """
 import json
 import math
@@ -124,12 +124,37 @@ def _run(dataset):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def _lock_reward_dir():
+    """The reward files are written only by tests/test.sh. Make the log directory root-owned
+    and not writable by the runner, and drop anything planted there, before any submitted code
+    runs (Harbor creates the directory world-writable and reads reward.json first)."""
+    if not AS_ROOT:
+        return
+    logs = Path("/logs/verifier")
+    logs.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chown(logs, 0, 0)
+        os.chmod(logs, 0o755)
+    except OSError:
+        pass
+    for name in ("reward.json", "reward.txt"):
+        p = logs / name
+        if p.is_symlink() or p.is_file():
+            p.unlink()
+        elif p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+
+
 @pytest.fixture(scope="module")
 def results():
+    _lock_reward_dir()
     if ESTIMATOR_DIR.is_symlink() or not ESTIMATOR_DIR.is_dir():
         return {ds: (None, f"{ESTIMATOR_DIR} must be a real directory") for ds in DATASETS}
     _expose_estimator()
-    return {ds: _run(ds) for ds in DATASETS}
+    try:
+        return {ds: _run(ds) for ds in DATASETS}
+    finally:
+        _kill_runner_processes()
 
 
 def _arrays(results, ds):

@@ -32,8 +32,9 @@ import numpy as np
 
 TASK = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(TASK / "solution"))
-sys.path.insert(0, str(TASK / "authoring" / "provenance"))
-sys.path.insert(0, str(TASK / "authoring" / "evidence"))
+HERE = Path(__file__).resolve().parent                     # dev/task-<id>/evidence (not uploaded)
+sys.path.insert(0, str(HERE.parent / "provenance"))
+sys.path.insert(0, str(HERE))
 import estimate as E                    # noqa: E402
 sys.modules["oracle_core"] = E          # controls.py imports the oracle under this name
 import controls as C                    # noqa: E402

@@ -27,10 +27,10 @@ project "Terminal Bench Science", projectId 198).
 │       ├── TB Science Trainer guidelines v2.docx
 │       ├── [Terminal-Bench-Science] Data Quality.docx
 │       └── tutorial_transcript.md   transcript + summary of tutorial_harbor.mp4 (video not in git)
-└── tasks/task-381730/
-    ├── instruction.md   task.toml   README.md
-    ├── environment/   solution/   tests/
-    └── authoring/      provenance (generator) + evidence (calibration, controls, runs)
+├── tasks/task-<id>/              upload contents only: instruction.md task.toml README.md
+│                                 environment/ solution/ tests/
+└── dev/task-<id>/                never uploaded: provenance/ (generator) + evidence/
+                                  (calibration, controls, blind trials, runs)
 ```
 
 ## Setting up a new machine (Windows)
@@ -60,20 +60,20 @@ docker info >/dev/null                              # wake Docker first (Harbor 
 
 harbor run -p "$T" -a oracle -k 5 -n 2              # must be 5/5 reward 1
 harbor run -p "$T" -a nop                           # must be reward 0
-python3 "$T/authoring/evidence/run_controls.py" "$T"   # 15 controls through the real verifier image
+python3 /mnt/c/<path-to-repo>/dev/task-381730/evidence/run_controls.py "$T"   # all controls through the real verifier image
 ```
 
 Regenerate data / recalibrate (Windows or WSL Python with numpy/scipy/pandas/numba):
 
 ```bash
-python authoring/provenance/generate_data.py .                       # deterministic, fixed seeds
-python authoring/evidence/calibrate.py . runs.jsonl 0 60 4           # Monte Carlo tolerance calibration
-python authoring/evidence/summarize_calibration.py runs.jsonl 0.10 0.07 0.10
+PYTHONDONTWRITEBYTECODE=1 python dev/task-381730/provenance/generate_data.py          # deterministic, fixed seeds
+PYTHONDONTWRITEBYTECODE=1 python dev/task-381730/evidence/calibrate.py tasks/task-381730 runs.jsonl 0 30 4   # resumable
+python dev/task-381730/evidence/summarize_calibration.py runs.jsonl 0.10 0.07 0.10
 ```
 
 ## Uploading a task to eval.turing.com
 
 Upload the **contents** of the task folder (not the folder itself) so the task root shows exactly:
-`authoring/  environment/  solution/  tests/  instruction.md  README.md  task.toml` — nothing
+`environment/  solution/  tests/  instruction.md  README.md  task.toml` — nothing
 else (no `.gitignore`, no `jobs/`). Then *Save progress* → *Submit & continue*. Details and every
 validator / auto-reviewer rule we hit are in [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md).

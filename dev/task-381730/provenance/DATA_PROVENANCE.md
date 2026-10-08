@@ -4,13 +4,13 @@ All data in this task is **synthetic**, produced by `generate_data.py` in this f
 fixed seeds. No external or licensed data is used. Regenerate everything with:
 
 ```
-python3 authoring/provenance/generate_data.py <task_dir>
+python3 dev/task-381730/provenance/generate_data.py   # writes tasks/task-381730/{environment,tests}/data
 ```
 
 | Output | Contents | Visible to agent |
 |---|---|---|
 | `environment/data/dataset_{1,2,3}/` | development datasets (`events.csv`, `sessions.csv`, `outages.csv`) | yes |
-| `authoring/provenance/dev_truth.json` | ground truth of the development datasets | no (not in any image) |
+| `dev/task-381730/provenance/dev_truth.json` | ground truth of the development datasets | no (not in any image) |
 | `tests/data/hidden_{1..6}/` | hidden grading datasets (`hidden_events.csv`, `hidden_sessions.csv`, `hidden_outages.csv`; the verifier hands them to the estimator under the standard names) | no (verifier image only, root-only permissions) |
 | `tests/data/ground_truth.json` | ground truth of the hidden datasets | no (verifier image only, root-only permissions) |
 

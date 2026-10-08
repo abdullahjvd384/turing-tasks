@@ -1,6 +1,6 @@
 # hawkes-branching-inference
 
-Write an estimator that recovers the branching matrix and endogenous fractions of three-instrument order-flow Hawkes processes with an intraday background and recording outages, graded on hidden datasets.
+Write an estimator that recovers the branching matrix and endogenous fractions of three-instrument order-flow Hawkes processes with heavy-tailed reaction delays, randomly varying intraday activity levels and recording outages, graded on hidden datasets.
 
 ## Difficulty
 
@@ -10,53 +10,53 @@ multivariate Hawkes process and reading off the branching matrix and its spectra
 data are 20 trading sessions of event times for three related instruments. The deliverable is
 an estimator, graded on six unseen datasets from the same family.
 
-Real order flow has four features, and each one biases a textbook fit. The numbers below are
-median spectral-radius errors over 50 replicates per hidden dataset:
+The background is stated precisely: a per-instrument time-of-day shape times an **activity
+level** that is constant on each 15-minute block and drawn independently from one lognormal
+distribution. Market activity really does come in such regimes. The crux is that the obvious
+estimator for this stated model is wrong:
 
-1. **Day-to-day activity levels: the central crux.** Market-wide volume differs by ±35–55%
-   between days, while the intraday *shape* repeats. A model with one background profile for
-   all sessions reads busy days as self-excitation. It over-estimates ρ by **+0.14 to +0.57**,
-   and on some datasets reports a near-critical market where the true ρ is 0.45. The expert
-   model is the multiplicative intraday-shape × daily-level decomposition (Andersen &
-   Bollerslev 1997). The instruction says only that the shape is shared and that nothing is
-   assumed about each session's level.
-2. **Heavy-tailed reaction times.** Kernels are truncated power laws: most reactions arrive
-   within seconds, with a tail out to 10 minutes (Bacry, Dayri & Muzy 2012; Hardiman, Bercot &
-   Bouchaud 2013). A single-exponential kernel misses the tail and under-estimates ρ by **0.06
-   to 0.15**. The instruction states the truncated power-law family; fitting it, or any kernel flexible
-   enough to hold seconds and minutes at once, is required.
-3. **Intraday seasonality.** A constant background over-estimates ρ by 0.24–0.70. This is the
-   Filimonov–Sornette "reflexivity" bias.
-4. **Recording outages.** Events keep happening, and keep triggering, while nothing is
-   recorded. Treating outages as quiet periods over-estimates ρ by 0.06–0.58.
+1. **Incidental parameters (the central crux).** Fitting the levels as free parameters gives
+   about 1,560 nuisance parameters with about 13 events each. This is the Neyman–Scott
+   incidental-parameter problem. The free levels absorb part of the clustering, the fitted
+   kernel tail is cut short, and the spectral radius comes out **0.06–0.13 too low** on every
+   hidden dataset. Shrinking the levels (posterior-mode or MAP estimates) does not fix it: a blind
+   agent trial that did so failed with ρ 0.07–0.12 too low. The consistent estimator treats the
+   levels as **random effects and integrates them out** of the likelihood.
+2. **Ignoring the regimes.** One level per session, the approach that solved the previous
+   version, reads the 15-minute regimes as self-excitation and over-estimates ρ by up to 0.3.
+3. **Heavy-tailed reaction times.** The kernel is a truncated power law (stated). A
+   single-exponential kernel misses the minutes-long tail and under-estimates ρ.
+4. **Recording outages.** Events keep happening, and keep triggering, while nothing is recorded.
+   Treating outages as quiet periods inflates ρ.
 
-Biases 1 and 2 have opposite signs, so a partly-correct model cannot rely on them cancelling
-across six structurally different datasets. Every flawed fit runs without complaint and gives a
-plausible answer. Earlier versions without the day-level effect were solved by frontier models.
-The data are synthetic, with the confounds injected so the truth is known. Market-microstructure
-researchers and quantitative-finance statisticians do this analysis, and the same issues arise
-in ETAS aftershock models and neural spike trains.
+Every flawed fit runs without complaint and gives a plausible answer. No ground truth is
+shipped, so an agent can only catch the bias by simulating the stated model and checking its own
+estimator. Biases 1 and 2 have opposite signs, so partial fixes do not cancel across six
+structurally different datasets. In two blind trials with the same model (README, Verification),
+a quick implementation failed and a careful one passed. The data are synthetic, so the truth is
+known. This is work for market-microstructure researchers and statisticians who fit
+doubly-stochastic point processes.
 
 ## Reference solution
 
-`solution/estimate.py` maximises the exact multivariate Hawkes log-likelihood with a
-**multi-timescale kernel**: each `A[i,j] * g_j(s)` is a non-negative mixture of exponentials on a fixed
-grid of time scales (1, 4, 15, 60 and 200 s). That family can represent near-immediate
-reactions and a minutes-long tail together, and `A[i,j]` is the total mixture mass:
+`solution/estimate.py` runs an EM algorithm for the stated model:
 
-- **Background.** Multiplicative: `μ_i(session s, time of day) = level_s × profile_i(bin)`. There
-  is a market-wide activity level for every session, and a piecewise-constant time-of-day shape
-  per instrument that is **shared by all sessions**. This is the intraday-shape × daily-level
-  decomposition. The number of equal-width bins (13, 26 or 52) is chosen by AIC.
-- **Recorded windows only.** The compensator, both for the background and for each event's
-  kernel, is integrated only over recorded time: session time minus outages. Excitation is
-  reset at every close.
-- **Optimisation.** Gradients come from an O(N·D·M) recursion, and L-BFGS-B runs on
-  log-parameters (a non-negative mixture is a positivity-constrained, smooth problem).
-- **Endogenous fraction.** `f_i = 1 − ∫ μ_i over recorded time (all sessions) / N_i`.
+- **Latent variables.** Each event's parent (background or an earlier event) and each
+  15-minute cell's activity level.
+- **Levels integrated out.** The posterior of each cell's level is computed on an 81-point
+  log-grid quadrature under a lognormal prior. Its log-sd is re-estimated in every M-step, so the
+  levels are never point-estimated.
+- **Kernel.** The exact truncated power law per triggering instrument. `(c_j, γ_j)` are
+  maximised from a weighted lag histogram, which is the sufficient statistic of the E-step.
+- **Background shape.** A 26-bin (15-minute) time-of-day profile per instrument, shared by all
+  sessions. The branching matrix and the profile have closed-form M-steps.
+- **Recorded time only.** Compensators are integrated only over recorded time (sessions minus
+  outages), and excitation is reset at each close.
+- **Endogenous fraction.** One minus the expected number of background events (posterior
+  levels × profile × recorded exposure) divided by the recorded count.
 
-`solution/solve.sh` installs this file as `/root/estimator/estimate.py` and runs it on the
-three development datasets.
+It takes 20–100 s per dataset. `solution/solve.sh` installs it as
+`/root/estimator/estimate.py` and runs it on the development data.
 
 ## Verification
 

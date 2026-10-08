@@ -327,6 +327,23 @@ Known stale items (uploaded as is; fix if the task is ever reopened):
   passed).
 - The instruction's background paragraph is the AI-edited version (disclose on the form).
 
+### 6.9 Human reviewer feedback on v4 (2026-10-08) and the rework
+
+v4 had passed every automated gate (pass5 #22563: models broke). A human reviewer then raised:
+
+| # | Finding | Scope | Fix |
+|---|---|---|---|
+| 1 | **Trust boundary:** Harbor makes `/logs/verifier` 0777 and reads `reward.json` before `reward.txt`; a do-nothing submission could plant `reward.json = 1.0`. Our "blocked" claim only checked `reward.txt`. | project-wide | `tests/test.sh` chowns/chmods `/logs/verifier` to root 0755 and `rm -rf`s `reward.json`/`reward.txt`/`ctrf.json` before pytest, and again after pytest (when every runner process is dead), then writes the only reward. `test_state.py` also locks the dir before any submitted code runs and kills runner processes in a `finally`. **Proven:** with the old verifier a `reward_daemon` submission leaves `reward.json = 1.0` (Harbor would award 1); with the new one `reward.json` is absent, `reward.txt = 0`, dir 0755. `run_controls.py` now emulates Harbor (0777 log dir, `reward.json` precedence). |
+| 2 | `authoring/` must not be uploaded (validator flags it). | project-wide | Moved to `dev/task-381730/{provenance,evidence}` (kept in git, never uploaded); script paths updated; generator verified to reproduce the data byte-for-byte. |
+| 3 | No personal information in `task.toml`. | project-wide | `authors = []`; `author_name/email/organization/profile` and `relevant_experience` emptied. Description updated to v4. |
+| 4 | Stray `__pycache__/*.pyc` embedding local paths. | project-wide | Deleted. Root cause: calibration imports `solution/estimate.py`, which writes a cache next to it. Use `PYTHONDONTWRITEBYTECODE=1`; `tools/make_upload.py` refuses any cache. |
+| 5 | Reviewer docs described v3; v4 evidence was 32 fits and no graded v4 controls. | this task | README Difficulty / Reference solution / Verification rewritten for v4 with the evidence inline. v4 calibration deepened (oracle vs fixed effects to 20 replicates per hidden set). All controls re-graded with the hardened verifier (new: `reward_daemon` exploit, `oracle_coarse` positive variant; `re_expmix` reclassified informational because its kernel is deliberately mis-specified). Harbor oracle ×5 + nop + offline re-run. |
+
+Also added `tools/make_upload.py` (project-wide): it builds `uploads/task-<id>.zip` and refuses
+uploads with `authoring/`, caches, canary markers, personal info in `task.toml`, an unprotected
+`test.sh`, or a wrong closing line. Run against all tasks on 2026-10-08: 381774 and 381775 still
+contain `authoring/` (and 381774 still has personal info and the unprotected `test.sh`).
+
 ## 7. Status / next steps (update this section as you go)
 
 *Repo layout (2026-10-06):* the task now lives at `tasks/task-381730/`,

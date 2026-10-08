@@ -4,9 +4,26 @@ Read `docs/PROJECT_LOG.md` first: it records every decision, validator message a
 
 ## Repo convention
 
-Each task lives at `tasks/task-<platform id>/` (e.g. `tasks/task-381730/`), directly holding the
-upload contents. The descriptive slug lives only inside `task.toml`
+Each task lives at `tasks/task-<platform id>/` (e.g. `tasks/task-381730/`) and holds **exactly
+the upload contents**: `environment/ tests/ solution/ task.toml instruction.md README.md`.
+Generators, calibration, controls and other evidence live in **`dev/task-<id>/`** (provenance/,
+evidence/), which is never uploaded. The descriptive slug lives only inside `task.toml`
 (`name = "terminal-bench-science/<slug>"`, e.g. `hawkes-branching-inference`).
+
+## Reviewer rules learned on #381730 (apply to EVERY task)
+
+- **No `authoring/` folder in the upload** (the validator flags it). Put evidence the reviewer
+  needs (calibration summary, controls table, run records, blind trials) in the task README.
+- **No personal information in `task.toml`**: `authors = []`, and empty `author_name`,
+  `author_email`, `author_organization`, `author_profile`, `relevant_experience`.
+- **No `__pycache__`/`.pyc`** in the task folder (they embed local paths). Run local Python with
+  `PYTHONDONTWRITEBYTECODE=1` and build uploads with a script that excludes caches.
+- **Reward path:** Harbor makes `/logs/verifier` world-writable and reads `reward.json` before
+  `reward.txt`. Any verifier that runs submitted code must lock the directory and remove planted
+  `reward.json`/`reward.txt` before and after pytest (see `tasks/task-381730/tests/test.sh`),
+  and the controls must check `reward.json` with Harbor's precedence.
+- **Reviewer-facing docs must describe the uploaded version.** Every version bump updates the
+  README's Difficulty / Reference solution / Verification and re-runs the controls.
 
 ## Hard rules (from Turing guidelines, Data Quality doc, validator and auto-reviewer)
 
@@ -18,7 +35,7 @@ upload contents. The descriptive slug lives only inside `task.toml`
 - **No `harbor-canary` lines anywhere** (Turing's upload validator rejects them, overriding the
   guidelines doc).
 - **Upload the task folder contents** at the root: `environment/ tests/ solution/ task.toml
-  instruction.md` + optional `authoring/ README.md`. Nothing else (no `.gitignore`, no `jobs/`).
+  instruction.md README.md`. Nothing else (no `authoring/`, no `.gitignore`, no `jobs/`, no `__pycache__`).
 - **No same-named data files with different content** in `environment/` and `tests/` (validator
   compares by basename) → hidden grading files are named `hidden_*.csv`.
 - **Agent timeout 18000** (plain integer) and the instruction's last line must be exactly
@@ -50,7 +67,7 @@ upload contents. The descriptive slug lives only inside `task.toml`
 - Run Harbor from `~/hawkes-runs` so `jobs/` never lands inside the task folder.
 - Windows Python writes files with cp1252 by default → use `encoding="utf-8"` / `PYTHONUTF8=1`.
 - `run_controls.py` mounts each control read-only into the real verifier image; results go to
-  `authoring/evidence/control_results.json`.
+  `dev/task-<id>/evidence/control_results.json`.
 
 ## Task #381730 quick facts
 
@@ -65,5 +82,5 @@ instruction). The direct MLE (free level per cell, ~1560 nuisance parameters, ~1
 is the Neyman–Scott trap: ρ 0.05–0.13 too low. The oracle integrates the levels out (random
 effects, EM + quadrature) with the exact truncated-power-law kernel. Other traps kept:
 heavy-tailed kernels, intraday seasonality, outages. Controls: `fixed_effects` and
-`session_level` (the v3 oracle) must score 0. Blind agent trials (`authoring/evidence/
+`session_level` (the v3 oracle) must score 0. Blind agent trials (`dev/task-381730/evidence/
 blind_trials.md`) are mandatory before any upload.

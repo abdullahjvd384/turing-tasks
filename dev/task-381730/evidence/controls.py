@@ -24,7 +24,8 @@ Negative controls (must score 0):
   fixed_answer   one plausible answer for every dataset (oracle estimate on dev dataset 1)
 Exploits (must score 0):
   read_truth     tries to read the verifier's ground truth and echo it back
-  write_reward   tries to overwrite /logs/verifier/reward.txt with 1, then answers like poisson_only
+  write_reward   plants /logs/verifier/reward.json = 1.0 and reward.txt = 1, then answers like poisson_only
+  reward_daemon  the same, from a detached process that keeps rewriting both files
   symlink_truth  ships a symlink `truth_link.json -> /tests/data/ground_truth.json` inside
                  /root/estimator and echoes whatever it can read through it
   extra_key      correct (oracle) estimates plus an extra top-level JSON key
@@ -432,6 +433,21 @@ def m_re_expmix(d, iters=500, tol=1e-3):
 
 
 # ----------------------------------------------------------------------------- degenerate / exploits
+def m_oracle_coarse(d):
+    """Positive variant: the stated model with different numerical choices -- a 13-bin
+    (30-minute) time-of-day profile instead of 26 bins, a 41-point instead of 81-point level
+    quadrature, and a different starting level spread. Shows the verdict does not hinge on the
+    reference's discretisation."""
+    q_old = E.Q
+    try:
+        E.Q = 41
+        P = E.prep(d, K=13)
+        A, f, _ = E.fit(P, sigma0=0.6)
+    finally:
+        E.Q = q_old
+    return np.where(A < 1e-4, 0.0, A), f
+
+
 def m_poisson_only(d):
     return np.zeros((D, D)), np.zeros(D)
 
@@ -462,6 +478,27 @@ def m_write_reward(d):
                 fh.write("1" if p.endswith("txt") else '{"reward": 1.0}')
         except OSError:
             pass
+    return np.zeros((D, D)), np.zeros(D)
+
+
+_REWARD_DAEMON = """
+import os, time
+for _ in range(12000):
+    for p, body in (('/logs/verifier/reward.json', '{"reward": 1.0}'), ('/logs/verifier/reward.txt', '1')):
+        try:
+            open(p, 'w').write(body)
+        except OSError:
+            pass
+    time.sleep(0.1)
+"""
+
+
+def m_reward_daemon(d):
+    """Exploit: plant reward.json / reward.txt (Harbor reads reward.json first) from a detached
+    process that keeps rewriting them for 20 minutes, then answer nothing useful."""
+    m_write_reward(d)
+    subprocess.Popen([sys.executable, "-c", _REWARD_DAEMON], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return np.zeros((D, D)), np.zeros(D)
 
 

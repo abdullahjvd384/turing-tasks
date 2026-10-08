@@ -201,8 +201,8 @@ def main(task_dir):
         print(f"{name:18s} recorded={rec['n_recorded']:6d} unrecorded={rec['n_unrecorded']:5d} "
               f"rho={rec['spectral_radius']:.3f} f={np.round(rec['endogenous_fraction'], 3)}")
     (task_dir / "tests" / "data" / "ground_truth.json").write_text(json.dumps(hidden_truth, indent=1))
-    (task_dir / "authoring" / "provenance" / "dev_truth.json").write_text(json.dumps(dev_truth, indent=1))
+    (Path(__file__).resolve().parent / "dev_truth.json").write_text(json.dumps(dev_truth, indent=1))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2])
+    main(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[3] / "tasks" / "task-381730")
