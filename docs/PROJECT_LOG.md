@@ -377,10 +377,10 @@ Project-wide (2026-10-08): #381774 was brought in line on request (authoring/ â†
 `task.toml` personal info, protected `test.sh`, `reward_daemon` control); see
 `docs/task-381774/PROJECT_LOG.md`.
 
-**#381775 (2026-10-08):** the earlier draft was discarded by the author and was never committed to
-this repo (no folder, files or history). The slot is empty and reserved for a new idea; its
-folders (`tasks/task-381775/`, `dev/task-381775/`, `docs/task-381775/`) will be created once the
-idea is finalised.
+**#381775 (2026-10-08):** the earlier draft was discarded by the author and never committed. The
+slot now holds `joint-model-association` (joint longitudinal-survival model with delayed entry);
+see `docs/task-381775/PROJECT_LOG.md` for its own log. Folders: `tasks/task-381775/`,
+`dev/task-381775/`, `docs/task-381775/`.
 
 ## 8. Lessons for the next task
 
