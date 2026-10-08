@@ -78,8 +78,9 @@ dissipation or neural firing rates.
    `g_H(m) = ((m+1)^(2H+2) − 2m^(2H+2) + |m−1|^(2H+2) − 2) / ((2H+1)(2H+2))`,
 
    which is the exact variogram of unit-block averages of a process with variogram `|t|^(2H)`.
-   H is fitted by weighted least squares. For each H on a 0.0025 grid, A and s² ≥ 0 are solved
-   in closed form.
+   H is fitted by weighted least squares. For each H on a 0.0025 grid, A > 0 and s² ≥ 0 are
+   solved in closed form. If no H admits such a fit, non-negative least squares is used instead.
+   The estimate always comes from the data, with no constant fallback.
 
 The **key insights**:
 - H is a small-scale property. It is read off scales of minutes to a day, where neither the

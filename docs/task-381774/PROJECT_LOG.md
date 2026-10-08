@@ -202,6 +202,17 @@ was edited outside the repo. Fixed in the repo version by deleting sentences onl
 - "Do not rely on information that is not available through the supplied data or files under
   /root/estimator/." (repeats the "must not depend on files outside ..." sentence).
 
+### 7.2 Auto-review: "Writing quality" Check 7(d) and "Genuine solution" FAIL
+
+- **instruction.md:** math was written as inline code. Converted to `$ ... $` and two `$$` blocks
+  (σ_t definition, fOU SDE). No wording changed; names, paths, the command and the `hurst` key
+  stay as code.
+- **solution/estimate.py:** `fit_hurst` had a constant fallback (`best else 0.25`), which is
+  forbidden even if unused. Replaced by non-negative least squares over the H grid when no H
+  admits an unconstrained fit. It never triggered: the six calibration rows with H_hat = 0.25
+  all had admissible fits (0.25 is a grid point), and the oracle outputs on the hidden files are
+  identical. The oracle control scores reward 1.
+
 ## 8. Environment notes (this machine)
 
 - `.venv` (Python 3.11, pinned stack) for local runs; Docker Desktop for the verifier image.

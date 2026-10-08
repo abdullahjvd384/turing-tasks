@@ -24,7 +24,8 @@ usage: python3 estimate.py --data-dir DIR --output FILE.json
        E[(Y_{n+m} - Y_n)^2] = A g_H(m) + 2 s2,
    g_H(m) = ((m+1)^(2H+2) - 2 m^(2H+2) + |m-1|^(2H+2) - 2) / ((2H+1)(2H+2))
    is the exact variogram of unit-block averages of a process with variogram |t|^(2H). H is
-   fitted by weighted least squares (A, s2 >= 0 solved in closed form for each H on a fine grid).
+   fitted by weighted least squares on a fine H grid (A > 0, s2 >= 0 solved in closed form for each
+   H; non-negative least squares if no H admits an unconstrained fit).
 """
 import argparse
 import json
@@ -34,6 +35,7 @@ import warnings
 
 import numpy as np
 from scipy.ndimage import median_filter, uniform_filter1d
+from scipy.optimize import nnls
 
 M = 390                      # one-minute returns per day
 TICK = 0.01
@@ -205,10 +207,15 @@ def empirical_variogram(Y, segs, max_lag):
 
 
 def fit_hurst(v):
+    """Weighted least squares of v(m) = A g_H(m) + 2 s2 over an H grid. For each H, (A, 2 s2) is
+    solved in closed form; fits with A <= 0 or s2 < 0 are inadmissible. If no H admits an
+    unconstrained fit, (A, 2 s2) is solved by non-negative least squares instead, which is
+    always admissible."""
     lags = np.arange(1, len(v) + 1, dtype=float)
     w = np.sqrt(1.0 / v ** 2)              # Var of a variogram estimate ~ v^2
+    grid = np.arange(0.005, 0.95, 0.0025)
     best = None
-    for H in np.arange(0.005, 0.95, 0.0025):
+    for H in grid:
         A = np.column_stack([block_vario(lags, H), np.ones_like(lags)])
         coef, *_ = np.linalg.lstsq(A * w[:, None], v * w, rcond=None)
         if coef[0] <= 0 or coef[1] < 0:
@@ -216,7 +223,13 @@ def fit_hurst(v):
         rss = float(np.sum((w * (v - A @ coef)) ** 2))
         if best is None or rss < best[0]:
             best = (rss, H)
-    return best[1] if best else 0.25
+    if best is None:
+        for H in grid:
+            A = np.column_stack([block_vario(lags, H), np.ones_like(lags)])
+            coef, rnorm = nnls(A * w[:, None], v * w)
+            if best is None or rnorm ** 2 < best[0]:
+                best = (rnorm ** 2, H)
+    return best[1]
 
 
 def estimate_from_prices(P, k=K_BLOCKS, max_lag=MAX_LAG, q_choices=Q_CHOICES):
