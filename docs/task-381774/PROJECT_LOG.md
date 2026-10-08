@@ -182,7 +182,11 @@ The facts are in `instruction-facts-checklist.md` §B.
 - [x] Controls (20) through the verifier image: all as expected (agent C's program passes,
       agent D's fails hidden 6). Harbor oracle ×5 = 5/5 (job 2026-10-08__03-25-59), nop = 0,
       offline: build 128 s, solve 8 s, no leaks. `runs.md`, README Verification written.
-- [ ] **Author:** rewrite the two AI-written passages of `instruction.md` and disclose them.
+- [x] Author rewrote the model paragraph and the noise sentence in their own words (2026-10-08).
+      Claude only joined them in: ended the intraday-pattern sentence after "same on every trading
+      day." (adding "and" before `s`). Disclose on the form that the model and noise passages were
+      first drafted with AI help and then rewritten by the author. `conventions.md` aligned with the
+      new wording (Y is no longer called stationary; irrelevant for H).
 - [ ] Commit (task paths only), push, build `uploads/task-381774.zip`, upload, then validator,
       auto-review and pass5.
 
