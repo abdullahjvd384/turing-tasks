@@ -47,7 +47,11 @@ def _load(staged, repo_path):
         return mod
 
 
-R = _load("rv_reference", HERE.parents[1] / "solution" / "estimate.py")
+# in the repo the reference is tasks/task-381774/solution/estimate.py; staged controls ship it as
+# rv_reference.py next to this file (and /root/estimator has too few parents for the repo path)
+_REPO_REF = (HERE.parents[2] / "tasks" / "task-381774" / "solution" / "estimate.py"
+             if len(HERE.parents) > 2 else HERE / "rv_reference.py")
+R = _load("rv_reference", _REPO_REF)
 B = _load("fullband_block", HERE / "blind_trial" / "estimate.py")
 D = _load("daily_whittle", HERE / "daily_whittle.py")
 W = _load("whittle_band", HERE / "whittle_band.py")

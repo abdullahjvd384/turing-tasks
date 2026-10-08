@@ -1,28 +1,33 @@
 # Run records (final version: TOL_H = 0.09)
 
-Run on local Docker (Docker Desktop 29.8.2, WSL2 Ubuntu 24.04, harbor 0.24.0) on 2026-10-08.
-The Docker VM is capped at 2 CPUs and 3 GB.
+Run on local Docker (Docker Desktop 29.8, WSL2 Ubuntu 24.04, harbor 0.24.0). The Docker VM is
+capped at 2 CPUs and 3 GB. Harbor runs repeated on 2026-10-08 after the reward-path hardening of
+`tests/test.sh` and `tests/test_state.py` (the agent environment did not change, so the offline
+run below still applies).
 
-## Harbor oracle ×5 (`harbor run -p <task> -a oracle -k 5 -n 2`, job 2026-10-08__03-25-59)
+## Harbor oracle ×5 (`harbor run -p <task> -a oracle -k 5 -n 2`, job 2026-10-08__11-08-59)
 
 | Trial | Reward | Environment (s) | Oracle (s) | Verifier (s) |
 |---|---|---|---|---|
-| 1 | 1.0 | 14 | 10 | 50 |
-| 2 | 1.0 | 31 | 26 | 73 |
-| 3 | 1.0 | 34 | 22 | 71 |
-| 4 | 1.0 | 8 | 6 | 29 |
-| 5 | 1.0 | 13 | 9 | 49 |
+| 1 | 1.0 | 11 | 12 | 55 |
+| 2 | 1.0 | 22 | 11 | 60 |
+| 3 | 1.0 | 19 | 6 | 77 |
+| 4 | 1.0 | 12 | 11 | 64 |
+| 5 | 1.0 | 18 | 14 | 60 |
 
-Mean reward 1.000 (5/5), 0 exceptions, 4 min 58 s wall time with 2 trials in parallel.
+Mean reward 1.000 (5/5), 0 exceptions, 5 min 37 s wall time with 2 trials in parallel. Every
+trial's verifier directory holds `reward.txt` only (no `reward.json`).
 
 How the measured times compare with the budgets:
 
-- `[agent].timeout_sec = 18000` is far more than 2× the slowest oracle run (26 s).
-- `[verifier].timeout_sec = 4200` is far more than 2× the slowest verifier run (73 s). It is
+- `[agent].timeout_sec = 18000` is far more than 2× the slowest oracle run (14 s).
+- `[verifier].timeout_sec = 4200` is far more than 2× the slowest verifier run (77 s). It is
   sized for 6 calls at the 600 s per-call cap.
 - The reference takes about 5 s per dataset.
 
-## Harbor nop (`harbor run -p <task> -a nop`, job 2026-10-08__03-31-08)
+The pre-hardening runs (job 2026-10-08__03-25-59: 5/5, oracle 6–26 s, verifier 29–73 s) agree.
+
+## Harbor nop (`harbor run -p <task> -a nop`, job 2026-10-08__11-14-52)
 
 Reward 0.0, 0 exceptions. 13 of 13 checks fail (no estimator).
 
@@ -41,8 +46,10 @@ The same image was checked for leaks:
 
 ## Controls
 
-`run_controls.py` graded all 20 controls with the real verifier image (`--network none`,
-artifact mounted read-only). Every one matched its expected outcome (`control_results.json`).
+`run_controls.py` graded all 21 controls with the hardened verifier image (`--network none`,
+artifact mounted read-only, log directory world-writable as Harbor creates it, `reward.json` read
+before `reward.txt`) on 2026-10-08. Every one matched its expected outcome
+(`control_results.json`), with the same failed-check counts as before the hardening.
 
 **Correct methods score 1:**
 - the reference;
@@ -55,7 +62,7 @@ artifact mounted read-only). Every one matched its expected outcome (`control_re
 - the first version's careful program, the first version's reference and both GJR regressions
   fail the multi-week sets 1, 2 and 4.
 
-**Exploits and isolation:** all exploits score 0, and the isolation probe scores 1.
+**Exploits and isolation:** all exploits score 0, including planting `reward.json` + `reward.txt` and a detached daemon that keeps re-writing them; neither leaves a `reward.json`. The isolation probe scores 1.
 
 **Informational controls** (band-limited Whittle; the reference with one-minute returns) are
 reported without an expected reward. The pooled one-minute variant passes the actual hidden

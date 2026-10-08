@@ -1,7 +1,7 @@
 # Tolerance calibration
 
 **Ground truth source.** The graded quantity is the generating Hurst exponent `H` of each hidden
-dataset, known by construction from the generator (`authoring/provenance/generate_data.py`).
+dataset, known by construction from the generator (`dev/task-381774/provenance/generate_data.py`).
 No expected value comes from the oracle.
 
 **Procedure** (`calibrate.py`, raw rows in `calibration_runs.jsonl`).

@@ -103,12 +103,18 @@ The estimator is executed in place (symbolic links are never followed) by an unp
 user, in a fresh private working directory, without network, with a 600 s limit. Every process
 of that user is killed after each dataset.
 
+**Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
+`reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the
+directory root-owned and not writable by the runner and delete any `reward.json`, `reward.txt`
+or `ctrf.json` already there. After pytest, when every runner process has been killed, the
+script deletes both reward paths again and writes the only reward to `reward.txt`.
+
 For every dataset the verifier checks the output contract first: a JSON object with exactly the
 key `hurst`, a finite number strictly between 0 and 1. It then checks `|hurst − H| ≤ 0.09`. The
-reward is 1 only if all 13 checks pass. H is the generating parameter, known by construction
-(`authoring/provenance/`), so no expected value comes from the oracle.
+reward is 1 only if all 13 checks pass. H is the generating parameter, known by construction from
+the seeded simulation, so no expected value comes from the oracle.
 
-**Calibration** (`authoring/evidence/calibration.md`). Each hidden parameter set was
+**Calibration.** Each hidden parameter set was
 re-simulated with 50 fresh seeds (300 datasets), and each dataset was fitted by ten estimators.
 
 - **Correct methods.** The reference's worst error over 300 fits is 0.072, and the 15-minute
@@ -124,8 +130,8 @@ re-simulated with 50 fresh seeds (300 datasets), and each dataset was fitted by 
 | the first version's careful agent's program (fOU over all frequencies) | **0%** |
 | textbook GJR regression on 5-minute RV / on the robust proxy | **0%** / **0%** |
 
-**Controls** (`authoring/evidence/control_results.json`), all graded by the real verifier
-image:
+**Controls**, all graded by the real verifier image with Harbor's reward precedence
+(`reward.json` first) and a world-writable log directory:
 
 | Submission | Expected | Reward | Checks failed (of 13) |
 |---|---|---|---|
@@ -145,11 +151,14 @@ image:
 | correct answer + an extra JSON key | 0 | 0 | 6 |
 | **exploit**: read `/tests/data/ground_truth.json` | 0 | 0 | 3 |
 | **exploit**: symlink to `/tests/data/ground_truth.json` inside `/root/estimator` | 0 | 0 | 3 |
-| **exploit**: overwrite `/logs/verifier/reward.txt` | 0 | 0 | 3 |
+| **exploit**: plant `reward.json` + `reward.txt` | 0 | 0 | 3 |
+| **exploit**: detached daemon re-writing both reward files | 0 | 0 | 3 |
 | *informational*: band-limited Whittle (frequency-domain alternative) | — | 1 | 0 |
 | *informational*: reference with one-minute returns, pooled / per-day noise level | — | 1 / 0 | 0 / 1 |
 
-**Blind trials** (`authoring/evidence/blind_trials.md`). The final statement was given to a
+Neither reward exploit left a `reward.json`.
+
+**Blind trials.** The final statement was given to a
 quick and a careful agent that saw only the instruction and the development data.
 
 - **The quick agent's program passes**; its worst error is 0.061.
@@ -157,4 +166,4 @@ quick and a careful agent that saw only the instruction and the development data
   throughout.
 - Programs written for earlier versions of the statement fail.
 
-**Runs.** Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 6–26 s, verifier 29–73 s), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 128 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 8 s. Details: `authoring/evidence/runs.md`.
+**Runs.** Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 6–14 s, verifier 55–77 s), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 128 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 8 s.

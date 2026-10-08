@@ -213,6 +213,34 @@ was edited outside the repo. Fixed in the repo version by deleting sentences onl
   all had admissible fits (0.25 is a grid point), and the oracle outputs on the hidden files are
   identical. The oracle control scores reward 1.
 
+### 7.3 Project-wide reviewer rules applied (2026-10-08, from #381730's human review)
+
+Brought in line with the rules learned on #381730 (see `docs/PROJECT_LOG.md` §6.9), on the
+author's request:
+
+- **`authoring/` → `dev/task-381774/{evidence,provenance}`** (git mv, history kept; never
+  uploaded). Paths fixed: `generate_data.py` writes `dev_truth.json` next to itself and defaults
+  to `tasks/task-381774`; `run_controls.py` uses its own folder; `variants.py` finds the reference
+  in `tasks/task-381774/solution/` (only when that path exists: inside `/root/estimator` there are
+  too few parent directories, which first crashed every staged control with an `IndexError`;
+  fixed and re-graded). The moved generator reproduces the shipped files: 10 of 12 data files
+  byte-identical on Windows; hidden 1 differs in 7 of 1,477,980 prices by one cent (rounding ties,
+  Windows vs Linux libm, as before), and only the informational `sd_log_iv` differs (1e-12).
+  Every graded H is identical.
+- **No personal information in `task.toml`** (`authors = []`, author fields and
+  `relevant_experience` empty).
+- **Caches and a stray `task-381774.zip` inside the task folder** deleted (untracked).
+- **Reward path:** `tests/test.sh` is now the protected script from #381730; `test_state.py`
+  locks `/logs/verifier` before any submitted code runs and kills runner processes in a
+  `finally`. `write_reward` now plants `reward.json` too; new exploit `reward_daemon`.
+  `run_controls.py` emulates Harbor (world-writable log dir, `reward.json` first).
+- **Re-verification:** 21 controls all `as_expected` (both reward exploits 0, no `reward.json`
+  left; failed-check counts unchanged); Harbor oracle ×5 = 5/5 (job 2026-10-08__11-08-59,
+  oracle 6–14 s, verifier 55–77 s), nop = 0 (job 2026-10-08__11-14-52). The agent environment
+  did not change, so the earlier offline run stands.
+- README: `authoring/` paths removed, "Reward path" paragraph and the two reward-exploit rows
+  added, run line updated. `tools/make_upload.py 381774` → `uploads/task-381774.zip`.
+
 ## 8. Environment notes (this machine)
 
 - `.venv` (Python 3.11, pinned stack) for local runs; Docker Desktop for the verifier image.

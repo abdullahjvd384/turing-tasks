@@ -4,7 +4,7 @@ All data in this task is **synthetic**, produced by `generate_data.py` in this f
 seeds. No external or licensed data is used. Regenerate everything with:
 
 ```
-python3 authoring/provenance/generate_data.py <task_dir>
+python3 dev/task-381774/provenance/generate_data.py   # writes tasks/task-381774/{environment,tests}/data
 ```
 
 The shipped files were generated in the verifier image (Linux, Python 3.11, numpy 1.26.4,
@@ -15,7 +15,7 @@ byte-identical. (On other platforms a handful of prices that sit on a rounding t
 | Output | Contents | Visible to agent |
 |---|---|---|
 | `environment/data/dataset_{1,2,3}/prices.csv.gz` | development datasets | yes |
-| `authoring/provenance/dev_truth.json` | ground truth of the development datasets | no (not in any image) |
+| `dev/task-381774/provenance/dev_truth.json` | ground truth of the development datasets | no (not in any image) |
 | `tests/data/hidden_{1..6}/hidden_prices.csv.gz` | hidden grading datasets (the verifier hands each to the estimator as `prices.csv.gz`) | no (verifier image only, root-only permissions) |
 | `tests/data/ground_truth.json` | ground truth of the hidden datasets | no (verifier image only, root-only permissions) |
 
