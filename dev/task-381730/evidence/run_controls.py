@@ -17,7 +17,7 @@ IMAGE = "hawkes-verifier:local"
 EXPECT = {"oracle": 1, "oracle_coarse": 1, "re_gamma": 1, "re_expmix": None,
           "nop": 0, "fixed_effects": 0, "session_level": 0, "shared_profile": 0, "exp_kernel": 0, "const": 0,
           "gaps_ignored": 0, "per_session": None, "poisson_only": 0, "fixed_answer": 0,
-          "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0, "lingering_process": 1}
+          "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0, "string_numbers": 0, "lingering_process": 1}
 
 
 def stage(name, root):
@@ -37,7 +37,8 @@ def stage(name, root):
 
 
 def grade(est_dir, logs_dir):
-    cmd = ["docker", "run", "--rm", "--network", "none",
+    # same resources as task.toml [verifier.environment]: 2 CPUs, 4096 MB
+    cmd = ["docker", "run", "--rm", "--network", "none", "--cpus", "2", "--memory", "4096m", "--memory-swap", "4096m",
            "-v", f"{est_dir}:/root/estimator:ro", "-v", f"{logs_dir}:/logs/verifier",
            IMAGE, "bash", "/tests/test.sh"]
     t0 = time.time()

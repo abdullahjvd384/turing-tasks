@@ -10,13 +10,22 @@ chown root:root "$LOGS" 2>/dev/null || true
 chmod 0755 "$LOGS" 2>/dev/null || true
 rm -rf "$LOGS/reward.json" "$LOGS/reward.txt" "$LOGS/ctrf.json"
 
-if pytest --ctrf "$LOGS/ctrf.json" /tests/test_state.py -rA; then
-    reward=1
-else
-    reward=0
-fi
+set +e
+pytest --ctrf "$LOGS/ctrf.json" /tests/test_state.py -rA
+status=$?
+set -e
 
 # Every runner process has been killed by now. Discard anything planted at the reward paths
-# (files, directories or symlinks) and write the only reward, from this script.
+# (files, directories or symlinks) before writing the only reward, from this script.
 rm -rf "$LOGS/reward.json" "$LOGS/reward.txt"
-echo "$reward" > "$LOGS/reward.txt"
+
+case "$status" in
+    0) echo 1 > "$LOGS/reward.txt" ;;    # every check passed
+    1) echo 0 > "$LOGS/reward.txt" ;;    # the tests ran and at least one check failed
+    *)
+        # collection error, internal error, interrupted run or usage error: a verifier fault,
+        # not a failed solution. Write no reward and fail loudly.
+        echo "verifier error: pytest exited with status $status; no reward written" >&2
+        exit "$status"
+        ;;
+esac

@@ -344,6 +344,47 @@ uploads with `authoring/`, caches, canary markers, personal info in `task.toml`,
 `test.sh`, or a wrong closing line. Run against all tasks on 2026-10-08: 381774 still contained
 `authoring/`, personal info and the unprotected `test.sh` (fixed the same day).
 
+### 6.10 Human review #2 of the reworked v4 (2026-10-09): score 4.7, FAILED on Execution contract
+
+| Sev. | Finding | Fix |
+|---|---|---|
+| MEDIUM | **Execution contract.** Grading resources and data size unstated; `[verifier.environment]` set only `network_mode`, and Harbor does **not** inherit the top-level `cpus`/`memory_mb` into a `[verifier.environment]` section (both default to unset). In Pass@1 Opus's estimator was SIGKILLed on hidden_5 and GPT-6's timed out on hidden_4; hidden_4 has 1.5x the events of the largest dev set; the Numba cache reset was not stated. | `task.toml [verifier.environment]`: `cpus = 2`, `memory_mb = 4096`, `storage_mb = 10240`, `build_timeout_sec = 900` (equal to the agent's). `instruction.md` line 24 (AI edit, disclose): 600 s, 2 CPUs, 4 GB, empty working directory and Numba cache per run, hidden sets 18,000–34,000 events (≤ 1.5x the largest dev set). Facts checked: hidden 18,504–33,725 events, dev 18,589–22,120. |
+| LOW | `test.sh` wrote reward 0 for every non-zero pytest exit (collection/internal errors read as a failed solution). | Exit 0 → 1, exit 1 → 0, any other status → no reward, message on stderr, script exits with that status (planted reward files are still deleted first). |
+| LOW | Output contract coerced with `np.asarray(..., float)`, so numeric strings passed. | `_typed_values()` checks JSON types (int/float, not bool/str; list of 3 lists of 3; list of 3) before any coercion, used by every test. Unit-tested: valid accepted; numeric strings, one string entry, booleans, flat list, dict rejected. New control `string_numbers` (oracle answers as strings, expected 0). |
+| LOW | "smooth on timescales of an hour or longer" vague: the shape changes 1.6–1.9x within the first hour. | `instruction.md` line 7 (AI edit, disclose): "no features shorter than about an hour, although it can change by up to about a factor of 2 within the first or the last hour of a session". Measured maximum over all nine datasets: 1.91x (whole session: 10.5x). |
+| LOW | Tolerances withheld. | `instruction.md` line 26 (AI edit, disclose) states 0.10 / 0.07 / 0.10 (= `TOL_A`, `TOL_RHO`, `TOL_F`). |
+| LOW | README evidence claimed but not shipped (authoring/ removed). | Evidence records shipped in `solution/evidence/` (calibration rows and table, control results, runs, blind trials) by `dev/task-381730/evidence/ship_evidence.py`, which rewrites repo-internal references; README points there. |
+| LOW | Floating base tag `python:3.11-slim`. | Both Dockerfiles pinned to `python:3.11-slim@sha256:9534e5a8e315485d4061ed659af0fd78a284c015f9b73661b41d6bab25604534`, the multi-arch index every local build used (still pullable; the tag has since moved). |
+
+**Re-verification done (2026-10-09, after Docker was repaired):**
+- 21 controls with the changed verifier under `--cpus 2 --memory 4096m`: all `as_expected`;
+  reference 25/25 in 298 s for all six sets; `string_numbers` 0 (24 of 25 checks fail);
+  `write_reward` / `reward_daemon` 0 with no `reward.json` left.
+- Harbor oracle ×5 = 5/5 (job 2026-10-09__14-06-45; oracle 83–88 s, verifier 310–367 s), nop = 0
+  (job 2026-10-09__14-30-51); offline: pinned-image build 122 s, `solve.sh` with no network 100 s.
+- Evidence shipped to `solution/evidence/` (`ship_evidence.py`); README Runs and Evidence updated.
+- Checklist pass against `docs/REVIEW_CHECKS.md`: every mechanically checkable item passes.
+- `tools/make_upload.py 381730` OK: 46 files, 1.04 MB.
+- Still open: the Requirement Coverage feedback text from post-eval review #430645.
+
+Follow-ups the same day:
+- **Tolerances withheld again** (2026-10-09): the new platform rule (both GPT-6-sol max and
+  Opus 5.5 low must fail) makes stating them a needless help to agents; the auto-review's Scoring
+  transparency passes with them withheld (it did on review #430182). The low-severity "consider
+  stating them" from the human reviewer is therefore answered by keeping them withheld.
+- **Auto review #430182 (quality checks), Writing quality FAIL**: Check 5 (bare `events.csv`,
+  `sessions.csv`, `outages.csv` with no absolute path anywhere) and Check 7(d) (math as code
+  spans). Fixed: each file now appears once as `/root/data/dataset_1/<file>`; the kernel, the
+  inequalities and the symbols are `$ ... $` LaTeX with inner spaces. Formatting only (disclose).
+- **Post-eval review #430645: Requirement Coverage FAIL** (the feedback text was cut off in
+  transmission; still to be obtained from the author). In that run both models were broken
+  (GPT-6 max: spectral radius and endogenous fractions off on several sets, a timeout on
+  hidden_4; Opus low: SIGKILL on hidden_5 among others), i.e. v4 meets the new both-fail rule.
+- Docker was down (hung `WslService`); fixed by killing it and restarting `vmcompute`; Docker's
+  disk compacted from 105 GB to 46 GB (C: 6 GB -> 66 GB free).
+- `run_controls.py` now grades with `--cpus 2 --memory 4096m` (the grading resources).
+- The complete platform check list is in `docs/REVIEW_CHECKS.md`.
+
 ## 7. Status / next steps (task #381730, updated 2026-10-08 11:30)
 
 **State: reviewer rework of v4 (§6.9) complete; ready to upload.** Task folder

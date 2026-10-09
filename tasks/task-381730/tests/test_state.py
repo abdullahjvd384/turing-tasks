@@ -157,15 +157,28 @@ def results():
         _kill_runner_processes()
 
 
+def _is_number(x):
+    """A JSON number: int or float, but not a bool (bool is a subclass of int) and not a string."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _typed_values(res, ds):
+    """Check the JSON structure and value types before any numeric coercion, so that numeric
+    strings, booleans or nested non-lists can never be accepted. Returns (A, f) as float arrays."""
+    assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+    bm, ef = res.get("branching_matrix"), res.get("endogenous_fraction")
+    assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+        f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+    assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+    assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+    assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+    return np.asarray(bm, dtype=float), np.asarray(ef, dtype=float)
+
+
 def _arrays(results, ds):
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
-    try:
-        A = np.asarray(res["branching_matrix"], dtype=float).reshape(D, D)
-        f = np.asarray(res["endogenous_fraction"], dtype=float).reshape(D)
-    except (KeyError, TypeError, ValueError) as exc:
-        raise AssertionError(f"{ds}: output does not satisfy the contract ({exc})") from None
-    return A, f
+    return _typed_values(res, ds)
 
 
 def test_estimator_present():
@@ -175,21 +188,16 @@ def test_estimator_present():
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_output_contract(results, ds):
-    """Output JSON is an object with exactly the keys branching_matrix (3x3) and
-    endogenous_fraction (3), finite values, non-negative branching ratios and fractions in [0, 1]."""
+    """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+    numbers) and endogenous_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+    values finite, branching ratios non-negative, fractions in [0, 1]."""
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
     assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
     expected = {"branching_matrix", "endogenous_fraction"}
     assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
                                   f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
-    try:
-        A = np.asarray(res["branching_matrix"], dtype=float)
-        f = np.asarray(res["endogenous_fraction"], dtype=float)
-    except (TypeError, ValueError) as exc:
-        raise AssertionError(f"{ds}: values must be numbers ({exc})") from None
-    assert A.shape == (D, D), f"{ds}: branching_matrix shape {A.shape}, expected (3, 3)"
-    assert f.shape == (D,), f"{ds}: endogenous_fraction shape {f.shape}, expected (3,)"
+    A, f = _typed_values(res, ds)                       # JSON types checked before coercion
     assert np.all(np.isfinite(A)), f"{ds}: branching_matrix has non-finite entries"
     assert np.all(np.isfinite(f)), f"{ds}: endogenous_fraction has non-finite entries"
     assert np.all(A >= 0), f"{ds}: branching_matrix has negative entries"

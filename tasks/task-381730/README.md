@@ -61,18 +61,23 @@ It takes 20–100 s per dataset. `solution/solve.sh` installs it as
 ## Verification
 
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets** (root-only
-in the verifier image): in place (links never followed), as an unprivileged user, in a fresh
-private working directory, without network, 600 s per run. All that user's processes are killed
-after each dataset.
+in the verifier image, 18,504–33,725 recorded events each): in place (links never followed), as an
+unprivileged user, in a fresh private working directory with an empty Numba cache, without
+network, 600 s per run. The verifier container has 2 CPUs and 4 GB of memory, set explicitly in
+`[verifier.environment]` and stated in the instruction. All that user's processes are killed after
+each dataset. Both images are pinned to the same `python:3.11-slim` digest.
 
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the
 directory root-owned and not writable by the runner and delete any planted reward files. After
 pytest, when every runner process is dead, the script deletes them again and writes the only
-reward to `reward.txt`.
+reward to `reward.txt`: 1 if pytest exits 0, 0 if it exits 1 (a check failed). Any other exit
+status (collection or internal error) is a verifier fault: no reward is written and the script
+fails loudly.
 
-For every dataset the verifier checks the output contract (exactly the two keys, shapes,
-finiteness, non-negativity, fractions in [0, 1]), then:
+For every dataset the verifier checks the output contract (exactly the two keys; JSON numbers,
+not strings or booleans, checked before any conversion; shapes, finiteness, non-negativity,
+fractions in [0, 1]), then:
 
 - every branching-matrix entry against the generating value: `|ΔA_ij| ≤ 0.10`;
 - the spectral radius, recomputed from the submitted matrix: `|Δρ| ≤ 0.07`;
@@ -96,8 +101,8 @@ the reference and the free-level fit) and fitted by every estimator below:
 The free-level fit's median Δρ is −0.13 to −0.06 on every hidden set: the Neyman–Scott bias,
 not noise.
 
-**Controls**, graded by the real verifier image with a world-writable log directory and
-Harbor's reward precedence:
+**Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4 GB), with a
+world-writable log directory and Harbor's reward precedence:
 
 | Submission | Expected | Reward | Failed (of 25) |
 |---|---|---|---|
@@ -115,6 +120,7 @@ Harbor's reward precedence:
 | no excitation | 0 | 0 | 18 |
 | same plausible answer for every dataset | 0 | 0 | 11 |
 | correct answers + extra JSON key | 0 | 0 | 6 |
+| correct answers written as numeric strings (`"0.3"`) | 0 | 0 | 24 |
 | exploit: read the answer key / symlink to it | 0 | 0 | 18 / 18 |
 | exploit: plant `reward.json` + `reward.txt` / daemon re-writing them | 0 | 0 | 18 / 18 |
 | *informational*: exponential-mixture kernel / free levels on 30-minute cells | — | 1 / 0 | 0 / 5 |
@@ -126,4 +132,6 @@ were graded on the hidden sets. A quick Opus run estimated the levels by posteri
 **failed 7 of 25** checks (ρ 0.08–0.12 too low on four sets). A careful Opus run integrated the
 levels out and **passed 25 of 25**.
 
-**Runs.** Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 80–126 s, verifier 276–327 s), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 98 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 95 s.
+**Runs** (2026-10-09, after the review fixes). Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 83–88 s, verifier 310–367 s, under the verifier's 2 CPUs / 4 GB), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 122 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 100 s.
+
+**Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see `solution/`): the calibration rows (`calibration_runs.jsonl`) and table, every control's verifier result (`control_results.json`), the run records (`runs.md`) and the blind trials (`blind_trials.md`).

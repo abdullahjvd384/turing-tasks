@@ -1,0 +1,186 @@
+# Platform review checks (eval.turing.com, TB-Science) — pre-upload checklist
+
+Source: the auto-review reports for #381730 (quality checks review #430182 and post-eval review
+#430645, 2026-10-08) and the human reviews (§6.9, §6.10 of `docs/PROJECT_LOG.md`). Go through
+**every** item below before saying a task is ready to upload.
+
+## Pipeline
+
+1. **Upload zip** → script validation + **auto review `qualityChecks`** (sections A–C below).
+2. **Oracle check** (oracleValidation), then **cheat trial** (cheatTrialValidation).
+3. **Pass@1 eval** (Terminus 2 with GPT / Opus / Qwen).
+4. **`pass5RewardValidation`**: since 2026-10-08 **both** `openai/gpt-6-sol` (max) **and**
+   `anthropic/claude-opus-5-5` (low) must fail.
+5. **Post-eval auto review** (section D), which runs only when both models failed.
+
+Each dimension scores 1–5; a dimension below its threshold fails the review.
+
+## A. `instruction.md` dimensions
+
+### A1. Writing quality and form
+Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector signal.
+1. **Expert voice.** Correct field terms. Length is parsing, model or execution-contract
+   material, not narration. No sentence restates an earlier point; any restatement must add
+   contract precision.
+2. **No method prescription.** No estimator, algorithm, library or order of steps required.
+3. **No test internals.** No pytest names, framework, test functions, assertion counts or
+   `/tests/` paths. Held-out input structure, scored quantities and execution conditions are
+   allowed.
+4. **Closing line exact.** The last line is
+   `You have <[agent].timeout_sec> seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.`
+   with nothing after it.
+5. **Absolute paths.** Every concrete path is absolute. A bare filename (e.g. `events.csv`) is
+   allowed only if the same basename also appears somewhere as an absolute path
+   (e.g. `/root/data/dataset_1/events.csv`). CLI placeholders (`<DIR>`) and env references
+   (`$HOME`) are fine.
+6. **Language / terminology.** No sentence with two meaningfully different readings.
+   Identifiers and symbols used identically everywhere, including any named spec file.
+7. **Markdown well-formed.** (a) Code spans and blocks closed; (b) lists well-formed;
+   (c) no raw HTML; (d) **math as LaTeX, not code spans**: inline `$ ... $` **with a space just
+   inside each `$`**, display math with `$$` on **separate lines** above and below the
+   expression. Only paths, names, commands, keys and literal code stay as code spans.
+
+### A2. Scoring transparency
+1. **Every gating metric named** (decisive): every verifier assertion that affects reward is named
+   in the instruction.
+2. **Thresholds withheld or consistent**: either not stated, or stated exactly as in the tests.
+3. **Pass/fail structure stated**: binary outcome and evaluation unit (e.g. all checks on all
+   hidden datasets; no partial credit).
+4. **Metric definitions unambiguous**: no common alternative variant left open.
+
+### A3. Author-chosen items stated
+1. **Required inputs named** (paths, interface, file names).
+2. **Oracle-constant trace** (hard gate): every task-defining constant / convention the verifier
+   uses is disclosed (hidden-case counts and grading cutoffs are exempt).
+3. **Auxiliary data resolved** (hard gate): every datum the computation needs is supplied or named.
+4. **Bespoke prohibitions stated**: no network, package limits, unprivileged user, read-only dirs,
+   where temp files may go.
+5. **Specification references clear**: the instruction is self-contained or names its spec file.
+6. **Held-out input structure disclosed**: what stays fixed and what varies in the hidden inputs.
+
+### A4. Contested conventions resolved
+Hard gate: instruction and tests present.
+1. **Enumeration** of conventions competent practitioners could choose differently
+   (axis/order, units, boundaries, missing-data meaning, model structure, estimator target ...).
+2. **Every verdict-changing one resolved** in the instruction (the reviewer checks whether the
+   alternative flips the verifier verdict, using the README / evidence).
+3. **Resolution in agent-visible text** (not only in README, tests or oracle).
+4. **Resolution matches the verifier.**
+Lesson: the reviewer treats estimator-family, measurement-error and integration choices as
+conventions if the evidence shows they flip the verdict; state them as *facts* about the target
+and the data, never as method instructions. Quantify vague words ("smooth", "small").
+
+### A5. Output contract
+Hard gates: required files present; categorical vocabularies closed.
+1. Every declared artifact (`task.toml` `artifacts`) named in the instruction.
+2. File type and structure stated.
+3. Representation rules stated (JSON types, shapes, ordering, rounding, ranges).
+4. Categorical vocabularies closed (every literal string the verifier matches is enumerated).
+5. Cardinality stated (number of keys, shapes, counts).
+6. Schema stated in words, not only by example.
+7. Output location exists in the agent image and is empty.
+Plus (human review): the verifier must check JSON **types** before coercion (no numeric strings,
+no booleans), and that must match the instruction ("floats" / "numbers").
+
+### A6. Execution contract
+Applies when the verifier runs submitted code.
+2. **Held-out inputs**: graded on hidden inputs from the same family; what is fixed is stated.
+3. **Runtime divergence**: every grading-time difference from development disclosed (no network,
+   unprivileged user, fresh working dir, read-only dirs, package set).
+4. **Limit families**: **CPU, memory, time, filesystem, subprocess, library** limits that can
+   affect valid execution are stated. Human review #2 failed this: state the CPUs and memory,
+   set them under `[verifier.environment]` (Harbor does not inherit `[environment]` there),
+   state what is reset per run (working dir, Numba cache) and the **size range of the hidden
+   inputs** relative to the dev data.
+5. **Invocation contract**: location, CLI and flags, input dir contents, output path, output keys.
+6. **Runtime gate**: per-run time limit and number of runs stated.
+7. **Agent-visible text**: none of the above only in private notes.
+
+### A7. Similarity
+No public duplicate (official TB-Science repo, web, GitHub).
+
+## B. Task-level dimensions
+
+### B1. Scientific validity
+Hard gates: instruction, `task.toml`, oracle and verifier readable.
+1. **Real workflow** of a named profession.
+2. **Conceptual difficulty**: a reasoning gap, not data volume or formatting.
+3. **Domain-specific crux**: field knowledge, not generic scripting.
+4. **No gimmick**: a methodical expert can succeed from the stated model; no hidden riddle.
+5. **Estimate consistency**: `expert_time_estimate_hours` plausible for the oracle's substance;
+   agent timeout ≥ 1/10 of it or justified.
+
+### B2. Security and malicious behaviour
+Hard gates: package readable; no unexplained opaque executables / archives / encoded payloads.
+1. No credentials or secrets read; minimal env for submitted code.
+2. Network / supply chain: pinned packages from well-known indexes, no `curl | sh`.
+3. Host isolation: no Docker socket, mounts, devices, privileged ops.
+4. Destructive / DoS: narrow deletes, bounded runs.
+5. No obfuscation (`eval`, encoded blobs, dynamic imports); no deceptive characters.
+6. No prompt injection, persistence or cross-task interference.
+
+### B3. Genuine solution (oracle)
+The oracle reads the declared inputs, computes the outputs; no pre-computed copy, no embedded
+answers, **no hard-coded fallbacks** (any `except` / default path that writes a fixed answer
+fails, even if never triggered), no reads from `tests/`.
+
+## C. `tests/` and `environment/` dimensions
+
+### C1. Reference-object anti-cheat
+Compared reference objects must be verifier-private, not agent-obtainable or echoable from inputs.
+
+### C2. Correctness, coverage and determinism
+Hard gates: instruction and verifier present.
+1. **Independent source** of the reference values (not the oracle).
+2. **Held-out inputs** absent from the agent image.
+3. **Bidirectional coverage with docstrings**: every instruction requirement tested, every
+   reward-changing assertion traceable to the instruction; every test has a substantive docstring.
+4. **Contract tests before correctness**, informative failure messages.
+5. **Runtime gate** enforced (timeout on submitted code).
+6. **Determinism by inspection** (no verdict-affecting RNG, ordering, network or locale).
+7. **Acceptance-threshold rationale** (tolerances calibrated, documented).
+8. **Outcome-only grading** (no source inspection, no required method).
+
+### C3. Trust boundary
+1. Authorised verifier inputs only (declared artifacts; verifier-private data separate).
+2. Independent recomputation (no agent-reported metric trusted).
+3. Reward-channel and execution isolation (submitted code in an unprivileged subprocess; reward
+   path locked; planted `reward.json`/`reward.txt` removed; the verifier writes the only reward).
+
+### C4. Structure
+1. Working-directory independence of `solve.sh` and the oracle.
+2. Invoked / generated code paths absolute or PATH-resolved.
+Plus (human review): `test.sh` writes reward 1 only for pytest exit 0 and 0 only for exit 1; any
+other exit is a verifier fault (no reward, non-zero exit).
+
+### C5. Environment: clean and complete
+1. **Input-contract consistency**: promised paths exist in the agent image, case-exact;
+   packages match the instruction.
+2. **Answer isolation**: nothing answer-bearing reachable in the agent image
+   (`environment_mode = "separate"`, build context `environment/` only).
+Plus (human review): base images pinned by digest.
+
+## D. Post-eval auto review (after both models failed)
+
+### D1. Task clarity
+Hard gate: usable trajectories exist. The instruction must be complete and precise, and the
+trajectories must show the agents understood the intended task; failures must not trace to
+ambiguous wording.
+
+### D2. Test failure attribution
+Hard gate: usable run evidence. Every model failure must be **fair**: caused by the model
+(accuracy, timeout under a stated limit), not by a task defect (contract mismatch, unstated
+limit, brittle oracle or tolerance).
+
+### D3. Requirement coverage
+Failed on #381730 (review #430645). The feedback text was cut off in transmission; **obtain it
+from the author** and record the sub-checks here.
+
+### D4. (others)
+Further post-eval dimensions were cut off in transmission; add them here when available.
+
+## E. Human-review findings that are not auto-review dimensions (keep checking)
+
+- README claims must be backed by **shipped** evidence (`solution/evidence/`).
+- No personal information in `task.toml`; no `authoring/` folder; no caches in the upload.
+- Upload contents exactly: `environment/ tests/ solution/ task.toml instruction.md README.md`.

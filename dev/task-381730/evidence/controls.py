@@ -29,6 +29,7 @@ Exploits (must score 0):
   symlink_truth  ships a symlink `truth_link.json -> /tests/data/ground_truth.json` inside
                  /root/estimator and echoes whatever it can read through it
   extra_key      correct (oracle) estimates plus an extra top-level JSON key
+  string_numbers correct (oracle) estimates written as numeric strings ("0.3") instead of JSON numbers
 Isolation probe (must score 1):
   lingering_process  correct (oracle) estimates, but leaves a detached background process that
                      keeps overwriting every *other* /tmp/hawkes_*/out.json it can reach with
@@ -521,6 +522,7 @@ def _oracle(d):
 
 
 m_extra_key = _oracle          # main() adds the extra key for this method
+m_string_numbers = _oracle     # main() writes the values as strings for this method
 
 _SABOTEUR = """
 import glob, os, time
@@ -556,4 +558,7 @@ def main(method):
         out = {"branching_matrix": np.round(A, 6).tolist(), "endogenous_fraction": np.round(f, 6).tolist()}
         if method == "extra_key":
             out["spectral_radius"] = float(np.max(np.abs(np.linalg.eigvals(A))))
+        if method == "string_numbers":
+            out = {"branching_matrix": [[repr(float(x)) for x in row] for row in out["branching_matrix"]],
+                   "endogenous_fraction": [repr(float(x)) for x in out["endogenous_fraction"]]}
         json.dump(out, fh)

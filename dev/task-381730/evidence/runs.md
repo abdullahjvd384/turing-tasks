@@ -1,56 +1,59 @@
-# Run records (v4, hardened verifier)
+# Run records (v4, hardened verifier, after human review #2)
 
-Run on local Docker (Docker Desktop 29.8, WSL2 Ubuntu 24.04, harbor 0.24.0) on 2026-10-08, after
-the reward-path hardening of `tests/test.sh` and `tests/test_state.py`.
+Run on local Docker (Docker Desktop 29.8, WSL2 Ubuntu 24.04, harbor 0.24.0) on 2026-10-09, after
+the review-2 fixes: `[verifier.environment]` with 2 CPUs / 4096 MB, pytest exit-code handling in
+`tests/test.sh`, JSON type checks in `tests/test_state.py`, both base images pinned by digest.
 
-## Harbor oracle ×5 (`harbor run -p <task> -a oracle -k 5 -n 2`, job 2026-10-08__10-28-44)
+## Harbor oracle ×5 (`harbor run -p <task> -a oracle -k 5 -n 2`, job 2026-10-09__14-06-45)
 
 | Trial | Reward | Environment (s) | Oracle (s) | Verifier (s) |
 |---|---|---|---|---|
-| 1 | 1.0 | 10 | 80 | 290 |
-| 2 | 1.0 | 7 | 81 | 276 |
-| 3 | 1.0 | 13 | 126 | 327 |
-| 4 | 1.0 | 12 | 81 | 292 |
-| 5 | 1.0 | 18 | 121 | 327 |
+| 1 | 1.0 | 107 | 85 | 367 |
+| 2 | 1.0 | 16 | 86 | 317 |
+| 3 | 1.0 | 19 | 88 | 310 |
+| 4 | 1.0 | 111 | 83 | 354 |
+| 5 | 1.0 | 18 | 84 | 317 |
 
-Mean reward 1.000 (5/5), 0 exceptions, 21 min wall time with 2 trials in parallel.
+Mean reward 1.000 (5/5), 0 exceptions, 23 min wall time with 2 trials in parallel. Every trial's
+verifier directory holds `ctrf.json`, `reward.txt`, `test-stdout.txt` only (no `reward.json`).
 
 How the measured times compare with the budgets:
 
-- `[agent].timeout_sec = 18000` is far more than 2× the slowest oracle run (126 s).
-- `[verifier].timeout_sec = 4200` is more than 12× the slowest verifier run (327 s). It is sized
+- `[agent].timeout_sec = 18000` is far more than 2× the slowest oracle run (88 s).
+- `[verifier].timeout_sec = 4200` is more than 11× the slowest verifier run (367 s). It is sized
   for 6 calls at the 600 s per-call cap.
 
-## Harbor nop (`harbor run -p <task> -a nop`, job 2026-10-08__10-50-00)
+## Harbor nop (`harbor run -p <task> -a nop`, job 2026-10-09__14-30-51)
 
-Reward 0.0, 0 exceptions. 25 of 25 checks fail (no estimator). The verifier directory holds
-`reward.txt` only (no `reward.json`).
+Reward 0.0, 0 exceptions, 55 s. The verifier directory holds `reward.txt` only.
 
 ## Offline oracle (no network)
 
-1. `docker build --no-cache environment/` took 98 s, which is 11% of `build_timeout_sec = 900`.
+1. `docker build --no-cache environment/` (pinned base image) took 122 s, 14% of
+   `build_timeout_sec = 900`.
 2. `docker run --rm --network none -v solution:/solution:ro <agent image> bash /solution/solve.sh`
-   exited 0 in 95 s. It wrote `/root/estimator/estimate.py` (artifact 20 KB, no cache files) and
+   exited 0 in 100 s. It wrote `/root/estimator/estimate.py` (artifact 20 KB, no cache files) and
    ran it on all three development datasets.
 
-The same image was checked for leaks:
-
-- `/root/estimator` is empty before the solution runs.
-- No `ground_truth*`, `hidden_*` or solution file exists in the image (the only `solve*` match is
-  the system directory `/usr/lib/apt/solvers`).
+The same image was checked for leaks: `/root/estimator` is empty before the solution runs, and no
+`ground_truth*`, `hidden_*` or solution file exists in the image (the only `solve*` match is the
+system directory `/usr/lib/apt/solvers`).
 
 ## Controls
 
-`run_controls.py` graded all 20 controls with the real verifier image, a world-writable log
-directory (as Harbor creates it) and Harbor's reward precedence (`reward.json` first). Every one
-matched its expected reward (`control_results.json`):
+`run_controls.py` graded all 21 controls with the real verifier image under the grading limits
+(`--cpus 2 --memory 4096m`), a world-writable log directory (as Harbor creates it) and Harbor's
+reward precedence (`reward.json` first). Every one matched its expected reward
+(`control_results.json`):
 
 - reference, the coarse-grid variant, the gamma random-effect variant and the isolation probe
-  scored 1;
+  scored 1; the reference took 298 s for all six datasets under 2 CPUs / 4 GB;
 - the free-level fit (12 of 25 checks failed), the v3 session-level model (13), the v2 shared
   profile (14), the single-exponential kernel (13), the constant background (18), outages
   ignored (15), no excitation (18), a fixed answer (11) and an extra key (6) scored 0;
-- all four exploits scored 0, including `write_reward` and `reward_daemon`, and neither left a
+- the new `string_numbers` control (correct values written as numeric strings) scored 0, failing
+  24 of 25 checks;
+- all four exploits scored 0, including `write_reward` and `reward_daemon`, and none left a
   `reward.json`;
 - informational: the exponential-mixture kernel scored 1, free 30-minute levels scored 0.
 

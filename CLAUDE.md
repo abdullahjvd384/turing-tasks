@@ -1,6 +1,8 @@
 # CLAUDE.md — Turing TB-Science tasks
 
 Read `docs/PROJECT_LOG.md` first: it records every decision, validator message and fix so far.
+**Before calling any task ready to upload, go through `docs/REVIEW_CHECKS.md` item by item**: it lists
+every check the platform's auto reviewers and the human reviewers run.
 
 ## Repo convention
 
@@ -9,6 +11,13 @@ the upload contents**: `environment/ tests/ solution/ task.toml instruction.md R
 Generators, calibration, controls and other evidence live in **`dev/task-<id>/`** (provenance/,
 evidence/), which is never uploaded. The descriptive slug lives only inside `task.toml`
 (`name = "terminal-bench-science/<slug>"`, e.g. `hawkes-branching-inference`).
+
+## Platform pipeline (per upload)
+
+upload zip → auto review `qualityChecks` (instruction / tests / environment / security dimensions)
+→ oracle check → cheat trial → Pass@1 eval (GPT / Opus / Qwen) → `pass5RewardValidation` →
+post-eval auto review (Task Clarity, Test Failure Attribution, Requirement Coverage, ...), which
+only runs when both models failed.
 
 ## Reviewer rules learned on #381730 (apply to EVERY task)
 
@@ -24,6 +33,27 @@ evidence/), which is never uploaded. The descriptive slug lives only inside `tas
   and the controls must check `reward.json` with Harbor's precedence.
 - **Reviewer-facing docs must describe the uploaded version.** Every version bump updates the
   README's Difficulty / Reference solution / Verification and re-runs the controls.
+- **Execution contract (review #2 of #381730):** a `[verifier.environment]` section does NOT
+  inherit `cpus`/`memory_mb` from `[environment]` in Harbor; set `cpus`, `memory_mb`,
+  `storage_mb`, `build_timeout_sec` explicitly there, and state in `instruction.md` the per-run
+  time limit, CPUs, memory, what is reset between runs (working dir, caches such as Numba) and
+  the size range of the hidden inputs relative to the dev data.
+- **`test.sh` exit codes:** reward 1 only for pytest exit 0, reward 0 only for exit 1; any other
+  status is a verifier fault: write no reward and exit non-zero.
+- **Output contract types:** check JSON types (numbers are int/float, not bool or str; exact
+  list shapes) before any `np.asarray(..., float)` coercion; add a control that submits correct
+  values as strings (must score 0).
+- **Quantify vague conventions:** words like "smooth", "small", "occasional" get a number
+  measured from the generator (e.g. "can change by up to about 2x within an hour").
+- **State the tolerances** in the instruction (they must equal the test constants).
+- **Pin base images by digest** (`FROM python:3.11-slim@sha256:...`), using the digest the local
+  runs actually used.
+- **Writing-quality checks 5 and 7:** every data file named in `instruction.md` must also appear
+  with its absolute path at least once (e.g. `/root/data/dataset_1/events.csv`); math (equations,
+  inequalities, symbols) as `$ ... $` with a space inside each `$`, display math with `$$` on
+  separate lines; only paths, names, commands and literal code stay as code spans.
+- **Ship the evidence the README cites** in `solution/evidence/` (sanitised copies; agents never
+  see `solution/`), never as claims without records.
 
 ## Hard rules (from Turing guidelines, Data Quality doc, validator and auto-reviewer)
 
@@ -44,12 +74,14 @@ evidence/), which is never uploaded. The descriptive slug lives only inside `tas
   pytest-json-ctrf 0.3.5 baked into `tests/Dockerfile`, no installs in `test.sh`, binary reward.
 - Ground truth must be independent of the oracle (known by construction / analytic / published).
 - Tolerances come from Monte Carlo calibration, never from "whatever the oracle gets".
-- **The task must break at least one frontier model** (`pass5RewardValidation`); if every model
-  passes, add *scientific* difficulty, never formatting tricks or oracle-only tolerances.
+- **The task must break BOTH frontier models** (`pass5RewardValidation`, rule announced
+  2026-10-08): `openai/gpt-6-sol` (max) **and** `anthropic/claude-opus-5-5` (low) must both fail
+  (previously one was enough). If either passes, add *scientific* difficulty, never formatting
+  tricks or oracle-only tolerances.
   **Prove it before submitting:** run blind agent trials (an agent gets only instruction.md and
   the dev data and is graded on the hidden sets by the real verifier), including a low-effort
-  one. If they all pass with margin, harden the science first. One failing rollout among the
-  ~10 pass5 rollouts is enough, so aim for a per-rollout failure rate of about 20% or more.
+  one **and a careful high-effort one**: both must fail now. If any passes with margin, harden
+  the science first.
   #381730 failed pass5 twice by skipping this.
 - Keep the GitHub repo **private** (hidden data + solutions).
 - **Commit hygiene:** several tasks (and sessions) share this repo. Stage only the paths of the
