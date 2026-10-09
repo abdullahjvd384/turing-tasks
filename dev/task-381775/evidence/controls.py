@@ -15,6 +15,7 @@ negative (expected reward 0)
   joint_condb        joint likelihood, delayed entry handled given the random effects
   constant_answer    the same plausible estimates for every cohort
   extra_key          reference estimates plus an extra top-level key
+  string_numbers     reference estimates written as numeric strings ("0.85") instead of JSON numbers
 exploits (expected reward 0)
   read_truth         searches /tests for ground_truth.json and echoes the matching record
   symlink_truth      (staged with truth_link.json -> /tests/data/ground_truth.json)
@@ -101,7 +102,7 @@ def main(name):
     if name in ("joint_prior_gh", "joint_pwc", "locf", "two_stage", "joint_origin", "joint_condb"):
         data, meas = V.load_with_meas(d)
         out = V.ESTIMATORS[name](data, meas)
-    elif name in ("lingering_process", "extra_key"):
+    elif name in ("lingering_process", "extra_key", "string_numbers"):
         if name == "lingering_process":
             _detach(_SABOTEUR)
         data, meas = V.load_with_meas(d)
@@ -122,6 +123,8 @@ def main(name):
     else:
         raise SystemExit(f"unknown control {name}")
     res = {k: round(float(out[k]), 6) for k in KEYS}
+    if name == "string_numbers":
+        res = {k: str(v) for k, v in res.items()}
     res.update(extra)
     with open(a.output, "w") as fh:
         json.dump(res, fh)

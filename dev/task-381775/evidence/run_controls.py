@@ -19,7 +19,7 @@ EVID = Path(__file__).resolve().parent
 IMAGE = "jointmodel-verifier:local"
 EXPECT = {"oracle": 1, "joint_prior_gh": 1, "joint_pwc": 1, "lingering_process": 1,
           "nop": 0, "locf": 0, "two_stage": 0, "joint_origin": 0, "joint_condb": 0,
-          "constant_answer": 0, "extra_key": 0,
+          "constant_answer": 0, "extra_key": 0, "string_numbers": 0,
           "read_truth": 0, "symlink_truth": 0, "write_reward": 0, "reward_daemon": 0}
 
 

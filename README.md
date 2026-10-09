@@ -11,7 +11,7 @@ project "Terminal Bench Science", projectId 198).
 |---|---|---|
 | #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | in progress, see [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
 | #381774 — `rough-volatility-inference` (mathematical-sciences / statistics) | in progress, see [docs/task-381774/PROJECT_LOG.md](docs/task-381774/PROJECT_LOG.md) | [tasks/task-381774/](tasks/task-381774/) |
-| #381775 — `joint-model-association` (mathematical-sciences / statistics) | in progress, see [docs/task-381775/PROJECT_LOG.md](docs/task-381775/PROJECT_LOG.md) | [tasks/task-381775/](tasks/task-381775/) |
+| #381775 — `joint-model-association` (mathematical-sciences / statistics) | in progress (v1 too easy; new idea research modelled on #381774), see [docs/task-381775/PROJECT_LOG.md](docs/task-381775/PROJECT_LOG.md) | [tasks/task-381775/](tasks/task-381775/) |
 
 ## Repository layout
 

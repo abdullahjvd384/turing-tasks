@@ -419,7 +419,7 @@ Project-wide (2026-10-08): #381774 was brought in line on request (authoring/ â†
 `docs/task-381774/PROJECT_LOG.md`.
 
 **#381775 (2026-10-08):** the earlier draft was discarded by the author and never committed. The
-slot now holds `joint-model-association` (joint longitudinal-survival model with delayed entry);
+slot holds `joint-model-association` (v1 too easy in blind trials; new idea research modelled on the approved #381774);
 see `docs/task-381775/PROJECT_LOG.md` for its own log. Folders: `tasks/task-381775/`,
 `dev/task-381775/`, `docs/task-381775/`.
 
