@@ -1,69 +1,46 @@
-# Tolerance calibration (v4)
+# Tolerance calibration (v5, 2026-10-10)
 
-**Ground truth source.** Everything is known by construction from the generator
-(the seeded generator, kept in the author's repository). The branching matrix and spectral radius are the
-generating parameters. The endogenous fraction is the realised share of recorded events whose
-simulated parent exists. No expected value comes from the oracle.
+**Tolerances (unchanged since v3, stated in the instruction since v5):** `|ΔA_ij| ≤ 0.10`,
+`|Δρ| ≤ 0.07`, `|Δf_i| ≤ 0.10` (`TOL_A`, `TOL_RHO`, `TOL_F` in `tests/test_state.py`).
 
-**Procedure** (`calibrate.py`, raw rows in `calibration_runs.jsonl`, table in
-`calibration_table.md`). Every parameter set was re-simulated with fresh seeds (seed
-`1_000_003·(rep+1) + spec seed`, never the seed of the shipped file): fresh cell levels, event
-draws and outages. Each dataset was fitted by the estimators below, which share their code with
-`controls.py`, and three errors were recorded against that replicate's own truth:
+## Method
 
-- `maxA` = max_ij |A_hat − A|
-- `rho` = ρ(A_hat) − ρ(A), stored signed
-- `maxf` = max_i |f_hat_i − f_i|
+`calibrate.py` re-simulates every parameter set of `generate_data.SPECS` with fresh seeds
+(`1_000_003 * (rep + 1) + seed`), so the hidden datasets themselves are never used. It fits each
+replicate with the reference and with every control estimator, and records the errors against
+the realised truth (generating `A`, its spectral radius, and the realised endogenous fractions
+from the simulation's parent labels). The estimator code is shared with `controls.py`, so the
+calibration and the graded controls cannot drift apart.
 
-The run has two stages: a first pass of 5–7 replicates per set with every estimator, then the
-reference and the free-level fit extended to **20 replicates per hidden set** (the comparison the
-tolerances rest on). Workers were single-threaded, with `PYTHONDONTWRITEBYTECODE=1`.
+Runs (`calibration_runs.jsonl`, 39 rows): 6 replicates per hidden set with the reference and the
+four negative controls, 2 per hidden set with the two positive variants, and 1 per development
+set with all seven. (The v4 rows are kept in `calibration_runs_v4.jsonl`.) The per-spec table is
+`calibration_table.md`, produced by `summarize_calibration.py calibration_runs.jsonl 0.10 0.07 0.10`.
 
-| Estimator | What it is | Role |
-|---|---|---|
-| `oracle` | `solution/estimate.py`: random-effect 15-minute levels integrated out (EM + 81-point quadrature), shared profile, exact truncated power-law kernel, recorded windows | reference |
-| `fixed_effects` | the same model with the ~1560 cell levels as free parameters | the direct MLE: Neyman–Scott trap |
-| `session_level` | one free level per session × shared profile (the v3 model) | ignores within-session regimes |
-| `re_gamma` | the oracle with gamma instead of lognormal random effects | positive variant |
-| `re_expmix` | random-effect levels, non-negative exponential-mixture kernel | mis-specified kernel; informational |
+## Result (hidden parameter sets)
 
-## Chosen tolerances: A 0.10, ρ 0.07, f 0.10 (unchanged from v3)
+| Estimator | Fits | Worst A / \|ρ\| / f | Datasets passed | All six, same replicate | Median signed Δρ by set |
+|---|---|---|---|---|---|
+| reference (HMM level, forward–backward) | 36 | 0.093 / 0.042 / 0.073 | 100% | 6/6 | −0.022 … +0.017 |
+| hmm_coarse (positive) | 12 | 0.071 / 0.035 / 0.075 | 100% | 2/2 | −0.015 … +0.030 |
+| lgcp_ar1 (positive, different persistent form) | 12 | 0.056 / 0.030 / 0.065 | 100% | 2/2 | −0.021 … +0.015 |
+| blocks_re15 (the v4 reference) | 36 | 0.531 / 0.306 / 0.517 | 25% | 0/6 | +0.056 … +0.280 |
+| blocks_re5 | 36 | 0.683 / 0.358 / 0.663 | 19% | 0/6 | +0.040 … +0.295 |
+| fixed_effects (free level per 15-min block) | 36 | 0.124 / 0.132 / 0.126 | 39% | 0/6 | −0.108 … +0.033 |
+| session_level | 36 | 0.670 / 0.435 / 0.651 | 0% | 0/6 | +0.101 … +0.408 |
 
-Hidden datasets, all fits pooled:
+## Reading
 
-| Estimator | Fits | Worst maxA | Worst |Δρ| | Worst maxf | Datasets passed | All six pass, same replicate | Median signed Δρ per set |
-|---|---|---|---|---|---|---|---|
-| oracle | 120 | 0.092 | 0.049 | 0.091 | 100% | **100%** (20/20) | −0.008 … +0.010 |
-| fixed_effects | 120 | 0.164 | 0.167 | 0.162 | 18.3% | **0%** (0/20) | −0.132 … −0.055 |
-| session_level | 39 | 0.580 | 0.376 | 0.566 | 33.3% | 0% (0/5) | +0.046 … +0.315 |
-| re_gamma | 39 | 0.098 | 0.051 | 0.096 | 100% | 100% (5/5) | −0.005 … +0.011 |
-| re_expmix | 35 | 0.114 | 0.073 | 0.137 | 91.4% | 40% (2/5) | +0.003 … +0.053 |
-
-How the values hold up:
-
-- **Correct method.** The bars were set in v3 and were not tuned for v4. Over 120 hidden fits the
-  reference never exceeds them; its largest errors are 0.092 (A) and 0.091 (f) on hidden 3, and
-  0.049 (ρ). Every one of the 20 complete replicates passes all six hidden sets.
-- **The trap.** The direct MLE with free levels is biased low in ρ on every hidden set (median
-  −0.13 to −0.06) and fails at least one hidden set in all 20 replicates. It passes hidden 6
-  (cyclic cross-excitation, weakest bias) and occasionally hidden 4; elsewhere it fails in every
-  replicate.
-- **The v3 model** (one level per session) over-estimates ρ by up to +0.38 and never passes all
-  six.
-- **Variants.** The gamma random-effect variant passes everywhere, so the verdict does not hinge
-  on the lognormal prior. The exponential-mixture kernel contradicts the stated family; it
-  passes most datasets but not reliably, so it is informational, not a positive control.
-
-**Scientifically wrong just outside the bar.** The free-level fit reports ρ ≈ 0.34 for hidden 1
-(true 0.45) and endogenous fractions about 0.12 too low: "a third of the flow is endogenous"
-instead of "almost half". The ρ bar of 0.07 rejects that and accepts the reference's noise.
-
-## History
-
-- **v1** (exponential kernels, identical days) and **v2** (heavy-tailed kernels): both frontier
-  models passed pass5.
-- **v3** (market-wide session levels): passed pass5 as well; the bars 0.10 / 0.07 / 0.10 come
-  from its 50-replicate calibration.
-- **v4** (this version): activity levels on 15-minute cells, iid lognormal and stated in the
-  instruction. pass5 broke at least one model (run #22563). This calibration was deepened for the
-  human reviewer (2026-10-08) without touching the bars.
+- The reference never comes closer than 0.007 to a tolerance on any of the 36 hidden fits
+  (worst matrix entry 0.093 on hidden 2). Its errors are centred on zero (median Δρ within
+  ±0.022 on every set), so the bars are set by Monte Carlo noise, not by the reference's bias.
+- Both positive variants pass every fit. `lgcp_ar1` models a Gaussian AR(1) log-level, which is
+  *not* the generating Markov jump process, so a correct answer does not require guessing the
+  exact form of the level process. It only requires modelling its persistence.
+- Every independent-block model is biased upward on every hidden set (the persistence of a
+  regime is read as self-excitation), and finer blocks are worse. Free levels are biased
+  downward on four of six sets (Neyman–Scott). None of the four negative estimators passes all
+  six hidden sets in any replicate.
+- Caveat: 6 replicates per hidden set (the v4 calibration had 20). The reference's margin is
+  smallest on hidden 2 (A 0.093); a deeper run can be appended with
+  `calibrate.py ... 6 20 3` (it resumes).

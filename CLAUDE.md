@@ -106,13 +106,17 @@ only runs when both models failed.
 Hawkes order-flow task; deliverable is a program `/root/estimator/estimate.py` run by the
 verifier (as unprivileged user `runner`, in place, per-dataset private workdir, all runner
 processes killed between datasets) on 6 hidden datasets. Scored: branching matrix entries,
-spectral radius (recomputed), endogenous fractions — absolute-error tolerances in
-`tests/test_state.py`. **v4 (2026-10-07)** after three pass5 failures (v1, v2, v3 were all
-fully stated models whose direct MLE is correct): the background is `level[session, 15-min
-block, instrument] × shape_i(time of day)` with iid lognormal levels (stated in the
-instruction). The direct MLE (free level per cell, ~1560 nuisance parameters, ~13 events each)
-is the Neyman–Scott trap: ρ 0.05–0.13 too low. The oracle integrates the levels out (random
-effects, EM + quadrature) with the exact truncated-power-law kernel. Other traps kept:
-heavy-tailed kernels, intraday seasonality, outages. Controls: `fixed_effects` and
-`session_level` (the v3 oracle) must score 0. Blind agent trials (`dev/task-381730/evidence/
-blind_trials.md`) are mandatory before any upload.
+spectral radius (recomputed), endogenous fractions — absolute-error tolerances 0.10 / 0.07 /
+0.10 in `tests/test_state.py`, stated in the instruction. **v5 (2026-10-10)** after the pass5
+rule changed to "every roster model must be broken" (v4 broke GPT-6 but not Opus [low]): the
+activity level is a hidden **persistent regime process** (Markov jump, fresh lognormal draw at
+each open and at Poisson switch times, mean dwell 7–20 min); the instruction states only that
+it is random, varies within sessions and is independent of the events, **not its form**. Any
+background with independent levels per block (the v4 oracle, `blocks_re15`/`blocks_re5`) reads
+the persistence as excitation (ρ up to +0.36); free levels (`fixed_effects`) and
+`session_level` also fail every calibration replicate. The oracle integrates the level path
+out by forward–backward (HMM) inside the EM; `lgcp_ar1` (a different persistent form) passes
+too. **Never write the form of the level process into the instruction or into anything agents
+can see.** While blind trials run, remove this section from CLAUDE.md (subagents read it).
+Blind trials: `dev/task-381730/evidence/blind_trials.md` (Opus low failed 6/25, Opus careful
+passed 25/25).

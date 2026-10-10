@@ -16,19 +16,20 @@ Keep the first line (the `<!-- harbor-canary ... -->` comment) as it is.
 - [ ] `outages.csv` has columns `start`, `end` (seconds). These are recording outages inside sessions.
 - [ ] No ground truth is provided for the development datasets.
 
-## B. The model (needed so there is one correct answer) — v4 (2026-10-07)
+## B. The model (needed so there is one correct answer) — v5 (2026-10-10)
 
 - [ ] A three-type linear (multivariate) Hawkes process.
 - [ ] Kernel from instrument j to instrument i is `A[i][j] * g_j(s)`, `g_j` a probability density of the reaction delay that depends only on the triggering instrument j, so `A[i][j]` = **expected number of instrument-i events directly triggered by one instrument-j event** (row = triggered, column = triggering).
 - [ ] The family of `g_j` is stated exactly: proportional to `(1 + s/c_j) ** -(1 + gamma_j)` for `0 <= s <= 600` s, zero beyond, with unknown `c_j > 0` (seconds) and `gamma_j > 0`. Every triggered event occurs within 10 minutes of its trigger.
 - [ ] The intensity is zero outside sessions, and nothing is triggered across the overnight gap.
-- [ ] Background rate: does **not** depend on past events (it is random, but independent of the history — do not call it "deterministic" any more). It is the **product of a time-of-day shape and an activity level**:
-  - the shape is the same in every session (may differ between instruments and between datasets) and is smooth on timescales of an hour or longer;
-  - the activity level of an instrument is constant over each **15-minute block** of a session (the 26 consecutive blocks starting at the open) and each level is an **independent draw from one lognormal distribution** whose parameters are unknown and the same for all blocks, sessions and instruments of a dataset. Independent of everything else, including the other levels.
-  - Do NOT say how large the swings are, do not say "random effects", "shrinkage", "marginal likelihood" or "integrate out".
+- [ ] Background rate: does **not** depend on past events. It is the **product of a time-of-day shape and an activity level**:
+  - the shape is the same in every session (may differ between instruments and between datasets); no features shorter than about an hour, but it can change by up to about a factor of 2 within the first or the last hour of a session (unchanged from v4);
+  - the activity level of each instrument is a **random process that varies within every session**, and **its form is not given**;
+  - it does not depend on the events; it is independent between instruments and between sessions; within a dataset its statistical behaviour is the same for every instrument and every session.
+  - **Do NOT** mention 15-minute blocks, regimes, switching, Markov, Poisson switch times, persistence, lognormal, "random effects", "hidden Markov", "forward-backward", autocorrelation or how large or how long the swings are. Hiding the form is the difficulty (an agent's simulator then encodes its own guess); the facts above are all that is needed for the answer to be well defined.
 - [ ] Outages: the process keeps running (events occur and can trigger later events) but nothing is recorded.
 
-*(v3 wording that is now false: "The background arrival rate is deterministic ..." and "nothing is assumed about its overall level in each session". Claude replaced that paragraph with a minimal factual version on 2026-10-07 — rewrite it in your own words and disclose the AI edit on the submission form.)*
+*(v4 wording that is now false: "The activity level of an instrument is constant over each 15-minute block ..." and "Each level is drawn independently ... from one lognormal distribution ...". Claude replaced those two sentences with a minimal factual version on 2026-10-10 — rewrite them in your own words and disclose the AI edit on the submission form.)*
 
 ## C. The deliverable (execution contract)
 
@@ -43,11 +44,11 @@ Keep the first line (the `<!-- harbor-canary ... -->` comment) as it is.
 - [ ] The program must not depend on files outside `/root/estimator/` and its `--data-dir`.
 - [ ] Resources during the session: 2 CPUs, 4 GB RAM.
 
-## D. Scoring (name what is scored, withhold the numbers)
+## D. Scoring (name what is scored AND the thresholds) — v5
 
 - [ ] For every hidden dataset the grader checks: each entry of `branching_matrix` against the true value (absolute error), the spectral radius of the submitted matrix against the true spectral radius (absolute error), and each `endogenous_fraction` against the true realised fraction (absolute error).
+- [ ] **State the tolerances** (v5 decision: state the metric and the threshold, hide only the form of the structure): **0.10** for each matrix entry, **0.07** for the spectral radius, **0.10** for each endogenous fraction. They must equal `TOL_A`, `TOL_RHO`, `TOL_F` in `tests/test_state.py` exactly.
 - [ ] The outcome is pass/fail. The task passes only if **every** check passes on **every** hidden dataset. There is no partial credit.
-- [ ] (Recommended) Say that tolerances exist but don't give the numbers. If you do give numbers, they must equal the values in `tests/test_state.py` exactly.
 
 ## E. Closing line (copy exactly, as the last paragraph)
 

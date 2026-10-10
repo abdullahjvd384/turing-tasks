@@ -14,10 +14,11 @@ from pathlib import Path
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "hawkes-verifier:local"
-EXPECT = {"oracle": 1, "oracle_coarse": 1, "re_gamma": 1, "re_expmix": None,
-          "nop": 0, "fixed_effects": 0, "session_level": 0, "shared_profile": 0, "exp_kernel": 0, "const": 0,
-          "gaps_ignored": 0, "per_session": None, "poisson_only": 0, "fixed_answer": 0,
-          "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0, "string_numbers": 0, "lingering_process": 1}
+EXPECT = {"oracle": 1, "hmm_coarse": 1, "lgcp_ar1": 1,
+          "nop": 0, "blocks_re15": 0, "blocks_re5": 0, "fixed_effects": 0, "session_level": 0, "shared_profile": 0,
+          "const": 0, "poisson_only": 0, "fixed_answer": 0,
+          "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0, "string_numbers": 0,
+          "lingering_process": 1}
 
 
 def stage(name, root):
@@ -30,6 +31,7 @@ def stage(name, root):
         return d
     shutil.copy(TASK / "solution" / "estimate.py", d / "oracle_core.py")
     shutil.copy(EVID / "controls.py", d / "controls.py")
+    shutil.copy(EVID / "v4_core.py", d / "v4_core.py")      # frozen v4 reference (block-based controls)
     (d / "estimate.py").write_text(f'from controls import main\nmain("{name}")\n')
     if name == "symlink_truth":
         (d / "truth_link.json").symlink_to("/tests/data/ground_truth.json")

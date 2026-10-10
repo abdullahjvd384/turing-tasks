@@ -1,40 +1,47 @@
-"""Reference estimator (v4): multivariate Hawkes EM with
+"""Reference estimator (v5): multivariate Hawkes EM with
   * the stated kernel family: A[i, j] * g_j(s), g_j a truncated Lomax (power law) on [0, 600] s
     with unknown (c_j, gamma_j), fitted exactly;
-  * a doubly stochastic background  mu_i(t) = L[cell(t), i] * profile_i(time of day):
-    a per-instrument time-of-day profile shared by all sessions (piecewise constant, 15-min
-    bins) times an activity LEVEL that is constant on each 15-minute block of each session.
-    The levels are treated as RANDOM EFFECTS, iid lognormal with an unknown log-sd, and are
-    integrated out of the likelihood (numerical quadrature on a log grid per cell). Treating
-    them as free parameters instead (fixed effects, ~1500 of them with ~13 events each)
-    gives the Neyman-Scott incidental-parameter bias: the levels absorb part of the
-    excitation and the branching ratios come out too low;
+  * a doubly stochastic background  mu_i(t) = L_i(t) * profile_i(time of day): a per-instrument
+    time-of-day profile shared by all sessions (piecewise constant, 15-min bins) times an
+    activity LEVEL L_i(t) that is a hidden Markov jump process: it is redrawn at every session
+    open and at the times of a Poisson process (unknown rate), each time independently from
+    one lognormal distribution (unknown log-sd). The level path is integrated out of the
+    likelihood by a forward-backward recursion on a 30-s time grid and an 61-point log grid of
+    levels. Treating the levels as independent per fixed block instead (random or fixed effects
+    on 15-, 5- or 2-minute blocks) is biased: independent blocks ignore that a regime persists
+    across block boundaries, so the persistence is read as self-excitation, while free levels
+    absorb part of the excitation (Neyman-Scott);
   * the likelihood restricted to recorded time (sessions minus outages), excitation reset at
     every close.
 
-EM: E-step = posterior over each cell's level (quadrature) and over each event's parent
-(stochastic declustering); M-step = closed form for the profile, the level log-sd and the
-branching matrix, and a 2-parameter numerical maximisation per triggering instrument for
-(c_j, gamma_j) using a weighted lag histogram as the sufficient statistic.
+EM: E-step = posterior over each (session, instrument) level path (forward-backward) and over
+each event's parent (stochastic declustering); M-step = closed form for the profile, the
+switching probability, the level log-sd and the branching matrix, and a 2-parameter numerical
+maximisation per triggering instrument for (c_j, gamma_j) using a weighted lag histogram as the
+sufficient statistic.
 
 usage: python3 estimate.py --data-dir DIR --output FILE.json
 """
 import argparse
 import json
 
+import numba
 import numpy as np
 import pandas as pd
-from numba import njit
+from numba import njit, prange
 from scipy.optimize import minimize
+
+numba.set_num_threads(min(2, numba.config.NUMBA_NUM_THREADS))   # grading: 2 CPUs
 
 D = 3
 L_CUT = 600.0                                    # kernel support (s)
-BLOCK = 900.0                                    # activity-level block (s)
+DT = 30.0                                        # time step of the level recursion (s)
 K = 26                                           # time-of-day profile bins (15 min)
-Q = 81                                           # quadrature points for the level posterior
+Q = 61                                           # grid points for the level posterior
 LOG_RANGE = 3.0                                  # level grid: log L in [-3, 3]
 LAG_EDGES = np.concatenate([[0.0], np.logspace(np.log10(0.005), np.log10(L_CUT), 300)])
 NB = len(LAG_EDGES) - 1
+NCHUNK = 64                                      # work chunks for the parallel pair loops
 
 
 # ----------------------------------------------------------------------------- data
@@ -79,50 +86,51 @@ def comp_offsets(t, opens, closes, win, win_sess):
     return sess, ca, cb, cn
 
 
-def prep(data_dir, block=BLOCK, K=K):
+def prep(data_dir, dt=DT):
     t, c, op, cl, win, ws = load(data_dir)
     sess, ca, cb, cn = comp_offsets(t, op, cl, win, ws)
     S = len(op); L = cl[0] - op[0]
-    nblk = int(round(L / block))
     tau = t - op[sess]
     binidx = np.minimum((tau / L * K).astype(np.int64), K - 1)
-    cell = sess * nblk + np.minimum((tau / block).astype(np.int64), nblk - 1)
-    ncell = S * nblk
-    cbe = np.zeros((ncell, K))                   # recorded exposure of (cell, profile bin)
-    bedges = np.linspace(0, L, K + 1); cedges = np.linspace(0, L, nblk + 1)
+    nst = int(round(L / dt))                     # level steps per session
+    step = sess * nst + np.minimum((tau / dt).astype(np.int64), nst - 1)
+    expo = np.zeros(S * nst)                     # recorded exposure of every step
+    edges = np.arange(nst + 1) * dt
     for (a, b), s in zip(win, ws):
         lo, hi = a - op[s], b - op[s]
-        for bb in range(nblk):
-            c0, c1 = max(lo, cedges[bb]), min(hi, cedges[bb + 1])
-            if c1 <= c0:
-                continue
-            cbe[s * nblk + bb] += np.clip(np.minimum(c1, bedges[1:]) - np.maximum(c0, bedges[:-1]), 0, None)
-    pk, pl, lag = make_pairs(t, sess)
+        expo[s * nst:(s + 1) * nst] += np.clip(np.minimum(hi, edges[1:]) - np.maximum(lo, edges[:-1]), 0, None)
+    mids = (edges[:-1] + edges[1:]) / 2
+    sbin = np.tile(np.minimum((mids / L * K).astype(np.int64), K - 1), S)
+    kptr, pl, lag = make_pairs(t, sess)
+    pk = np.repeat(np.arange(len(t)), np.diff(kptr))
     lagbin = np.minimum(np.searchsorted(LAG_EDGES, lag, side="right") - 1, NB - 1)
-    return dict(t=t, c=c, sess=sess, binidx=binidx, cell=cell, ncell=ncell, cbe=cbe, K=K, S=S, nblk=nblk,
-                ca=ca, cb=cb, cn=cn, pk=pk, pl=pl, lag=lag, lagbin=lagbin)
+    return dict(t=t, c=c, binidx=binidx, step=step, expo=expo, sbin=sbin, nst=nst, nsteps=S * nst,
+                ca=ca, cb=cb, cn=cn, kptr=kptr, pk=pk, pl=pl, lag=lag, lagbin=lagbin)
 
 
 @njit(cache=False)
 def make_pairs(t, sess):
-    """All (child k, parent l) pairs with 0 <= t_k - t_l <= L_CUT inside the same session."""
+    """All (child k, parent l) pairs with 0 <= t_k - t_l <= L_CUT inside the same session,
+    grouped by child: the parents of k are pl[kptr[k]:kptr[k + 1]]."""
     N = t.shape[0]
-    cnt = 0; ptr = 0
+    kptr = np.zeros(N + 1, np.int64); ptr = 0
     for k in range(N):
         while t[k] - t[ptr] > L_CUT:
             ptr += 1
+        n = 0
         for l in range(ptr, k):
             if sess[l] == sess[k]:
-                cnt += 1
-    pk = np.zeros(cnt, np.int64); pl = np.zeros(cnt, np.int64); lag = np.zeros(cnt)
+                n += 1
+        kptr[k + 1] = kptr[k] + n
+    pl = np.zeros(kptr[N], np.int64); lag = np.zeros(kptr[N])
     idx = 0; ptr = 0
     for k in range(N):
         while t[k] - t[ptr] > L_CUT:
             ptr += 1
         for l in range(ptr, k):
             if sess[l] == sess[k]:
-                pk[idx] = k; pl[idx] = l; lag[idx] = t[k] - t[l]; idx += 1
-    return pk, pl, lag
+                pl[idx] = l; lag[idx] = t[k] - t[l]; idx += 1
+    return kptr, pl, lag
 
 
 # ----------------------------------------------------------------------------- kernel family
@@ -154,66 +162,33 @@ def masses(c, ca, cb, cn, cpar, gpar):
     return M
 
 
-@njit(cache=False)
-def excite(c, pk, pl, lag, A, cpar, gpar, N):
+@njit(cache=False, parallel=True)
+def excite(c, kptr, pl, lag, A, cpar, gpar):
     """e[k] = excitation intensity at event k from recorded earlier events."""
-    e = np.zeros(N)
-    for p in range(pk.shape[0]):
-        k = pk[p]; l = pl[p]
-        e[k] += A[c[k], c[l]] * gdens(lag[p], cpar[c[l]], gpar[c[l]])
+    N = c.shape[0]; e = np.zeros(N)
+    for k in prange(N):
+        v = 0.0
+        for p in range(kptr[k], kptr[k + 1]):
+            j = c[pl[p]]
+            v += A[c[k], j] * gdens(lag[p], cpar[j], gpar[j])
+        e[k] = v
     return e
 
 
-# ----------------------------------------------------------------------------- E-step
-@njit(cache=False)
-def cell_posterior(c, binidx, cell, e, phi, Phi, Lq, lw, ncell):
-    """Posterior of every cell level on the grid Lq (log prior weights lw), marginal
-    log-likelihood of the events, and per-event quantities:
-      r[k]   = posterior probability that event k is a background event
-      zeta[k] = E_post[ 1 / (L phi_k + e_k) ]  (the parent responsibilities are A g(lag) zeta)
-    EL, El2: posterior mean of L and of (log L)^2 per (instrument, cell)."""
-    N = c.shape[0]; Qn = Lq.shape[0]
-    h = np.zeros((D, ncell, Qn))
-    for n in range(N):
-        i = c[n]; ph = phi[i, binidx[n]]
-        for q in range(Qn):
-            h[i, cell[n], q] += np.log(Lq[q] * ph + e[n])
-    pi = np.zeros((D, ncell, Qn)); EL = np.zeros((D, ncell)); El2 = np.zeros((D, ncell)); ll = 0.0
-    for i in range(D):
-        for cc in range(ncell):
-            mx = -1e300
-            for q in range(Qn):
-                h[i, cc, q] += -Lq[q] * Phi[i, cc] + lw[q]
-                if h[i, cc, q] > mx:
-                    mx = h[i, cc, q]
-            s = 0.0
-            for q in range(Qn):
-                pi[i, cc, q] = np.exp(h[i, cc, q] - mx); s += pi[i, cc, q]
-            ll += mx + np.log(s)
-            for q in range(Qn):
-                pi[i, cc, q] /= s
-                EL[i, cc] += pi[i, cc, q] * Lq[q]
-                El2[i, cc] += pi[i, cc, q] * np.log(Lq[q]) ** 2
-    zeta = np.zeros(N); r = np.zeros(N)
-    for n in range(N):
-        i = c[n]; ph = phi[i, binidx[n]]; cc = cell[n]
-        z = 0.0; eta = 0.0
-        for q in range(Qn):
-            den = Lq[q] * ph + e[n]
-            z += pi[i, cc, q] / den; eta += pi[i, cc, q] * Lq[q] / den
-        zeta[n] = z; r[n] = eta * ph
-    return r, zeta, EL, El2, ll
-
-
-@njit(cache=False)
-def pair_stats(c, pk, pl, lag, lagbin, A, cpar, gpar, zeta):
+@njit(cache=False, parallel=True)
+def pair_stats(c, kptr, pl, lag, lagbin, A, cpar, gpar, zeta):
     """Expected numbers of children by (child type, parent type) and the weighted lag histogram."""
-    T = np.zeros((D, D)); hist = np.zeros((D, NB)); lagsum = np.zeros((D, NB))
-    for p in range(pk.shape[0]):
-        k = pk[p]; l = pl[p]; i = c[k]; j = c[l]
-        rho = A[i, j] * gdens(lag[p], cpar[j], gpar[j]) * zeta[k]
-        T[i, j] += rho; hist[j, lagbin[p]] += rho; lagsum[j, lagbin[p]] += rho * lag[p]
-    return T, hist, lagsum
+    N = c.shape[0]
+    Tc = np.zeros((NCHUNK, D, D)); Hc = np.zeros((NCHUNK, D, NB)); Sc = np.zeros((NCHUNK, D, NB))
+    size = (N + NCHUNK - 1) // NCHUNK
+    for ch in prange(NCHUNK):
+        for k in range(ch * size, min(N, (ch + 1) * size)):
+            i = c[k]
+            for p in range(kptr[k], kptr[k + 1]):
+                j = c[pl[p]]
+                rho = A[i, j] * gdens(lag[p], cpar[j], gpar[j]) * zeta[k]
+                Tc[ch, i, j] += rho; Hc[ch, j, lagbin[p]] += rho; Sc[ch, j, lagbin[p]] += rho * lag[p]
+    return Tc.sum(axis=0), Hc.sum(axis=0), Sc.sum(axis=0)
 
 
 @njit(cache=False)
@@ -234,28 +209,122 @@ def kernel_obj(x, hist, lagmean, Tj, j_sel, c, ca, cb, cn):
     return -(v - Tj * np.log(M))
 
 
+# ----------------------------------------------------------------------------- E-step: levels
+@njit(cache=False, parallel=True)
+def level_posterior(c, binidx, step, e, phi, expo, sbin, nst, nsteps, Lq, lw, p):
+    """Forward-backward over the level path of every (instrument, session) chain.
+    Transition per step: keep the level with prob 1 - p, otherwise draw afresh from the prior
+    weights exp(lw); a fresh draw also starts every session. Returns per event
+      r[k]    = posterior probability that event k is a background event
+      zeta[k] = E_post[ 1 / (L phi_k + e_k) ]  (parent responsibilities are A g(lag) zeta)
+    and EL (posterior mean level per instrument and step), the expected number of switches,
+    the expected sum of (log L)^2 over all fresh draws and their expected number, the
+    log-likelihood of the events given the excitation (compensator of the excitation excluded),
+    and the posterior marginals (for r and zeta)."""
+    N = c.shape[0]; Qn = Lq.shape[0]; S = nsteps // nst
+    pri = np.exp(lw); logL = np.log(Lq)
+    logem = np.zeros((D, nsteps, Qn))
+    for n in range(N):
+        i = c[n]; ph = phi[i, binidx[n]]
+        for q in range(Qn):
+            logem[i, step[n], q] += np.log(Lq[q] * ph + e[n])
+    post = np.zeros((D, nsteps, Qn)); EL = np.zeros((D, nsteps))
+    ch_jump = np.zeros(D * S); ch_ss2 = np.zeros(D * S); ch_ll = np.zeros(D * S)
+    for ch in prange(D * S):
+        i = ch // S; o = (ch % S) * nst
+        em = np.zeros((nst, Qn)); al = np.zeros((nst, Qn)); be = np.zeros((nst, Qn))
+        ll = 0.0; jumps = 0.0; ss2 = 0.0
+        for t in range(nst):
+            Ph = phi[i, sbin[o + t]] * expo[o + t]
+            mx = -1e300
+            for q in range(Qn):
+                v = logem[i, o + t, q] - Lq[q] * Ph
+                em[t, q] = v
+                if v > mx:
+                    mx = v
+            for q in range(Qn):
+                em[t, q] = np.exp(em[t, q] - mx)
+            ll += mx
+        tot = 0.0
+        for q in range(Qn):
+            al[0, q] = pri[q] * em[0, q]; tot += al[0, q]
+        for q in range(Qn):
+            al[0, q] /= tot
+        ll += np.log(tot)
+        for t in range(1, nst):
+            tot = 0.0
+            for q in range(Qn):
+                al[t, q] = ((1.0 - p) * al[t - 1, q] + p * pri[q]) * em[t, q]; tot += al[t, q]
+            for q in range(Qn):
+                al[t, q] /= tot
+            ll += np.log(tot)
+        for q in range(Qn):
+            be[nst - 1, q] = 1.0
+        for t in range(nst - 2, -1, -1):
+            W = 0.0; stay = 0.0
+            for q in range(Qn):
+                w = em[t + 1, q] * be[t + 1, q]
+                W += pri[q] * w; stay += al[t, q] * w
+            jmp = p * W; stay *= (1.0 - p)
+            pj = jmp / (jmp + stay)
+            jumps += pj
+            tot = 0.0
+            for q in range(Qn):
+                w = em[t + 1, q] * be[t + 1, q]
+                ss2 += pj * pri[q] * w / W * logL[q] ** 2
+                be[t, q] = (1.0 - p) * w + p * W; tot += be[t, q]
+            for q in range(Qn):
+                be[t, q] /= tot
+        for t in range(nst):
+            tot = 0.0
+            for q in range(Qn):
+                post[i, o + t, q] = al[t, q] * be[t, q]; tot += post[i, o + t, q]
+            v = 0.0
+            for q in range(Qn):
+                post[i, o + t, q] /= tot
+                v += post[i, o + t, q] * Lq[q]
+            EL[i, o + t] = v
+        for q in range(Qn):
+            ss2 += post[i, o, q] * logL[q] ** 2
+        ch_jump[ch] = jumps; ch_ss2[ch] = ss2; ch_ll[ch] = ll
+    zeta = np.zeros(N); r = np.zeros(N)
+    for n in prange(N):
+        i = c[n]; ph = phi[i, binidx[n]]; s = step[n]
+        z = 0.0; eta = 0.0
+        for q in range(Qn):
+            den = Lq[q] * ph + e[n]
+            z += post[i, s, q] / den; eta += post[i, s, q] * Lq[q] / den
+        zeta[n] = z; r[n] = eta * ph
+    jumps = ch_jump.sum()
+    return r, zeta, EL, jumps, ch_ss2.sum(), jumps + D * S, ch_ll.sum()
+
+
 # ----------------------------------------------------------------------------- EM
-def fit(P, iters=600, tol=1e-3, sigma0=0.3):
-    t, c, binidx, cell, ncell, cbe, Kb = (P[k] for k in ("t", "c", "binidx", "cell", "ncell", "cbe", "K"))
-    ca, cb, cn, pk, pl, lag, lagbin = (P[k] for k in ("ca", "cb", "cn", "pk", "pl", "lag", "lagbin"))
-    N = len(t); n = np.bincount(c, minlength=D).astype(float)
+def fit(P, iters=300, tol=0.05, sigma0=0.4, dwell0=600.0):
+    t, c, binidx, step, expo, sbin, nst, nsteps = (P[k] for k in ("t", "c", "binidx", "step", "expo", "sbin", "nst", "nsteps"))
+    ca, cb, cn, kptr, pl, lag, lagbin = (P[k] for k in ("ca", "cb", "cn", "kptr", "pl", "lag", "lagbin"))
+    n = np.bincount(c, minlength=D).astype(float)
     A = np.full((D, D), 0.05); cpar = np.full(D, 3.0); gpar = np.full(D, 0.6)
-    phi = np.repeat((0.5 * n / cbe.sum())[:, None], Kb, 1)
-    sigma = sigma0
+    phi = np.repeat((0.5 * n / expo.sum())[:, None], K, 1)
+    sigma = sigma0; p = 1.0 - np.exp(-DT / dwell0)
     logL = np.linspace(-LOG_RANGE, LOG_RANGE, Q); Lq = np.exp(logL)
+    ntrans = (nst - 1) * (nsteps // nst) * D
     ll_prev = -np.inf
     for it in range(iters):
-        e = excite(c, pk, pl, lag, A, cpar, gpar, N)
-        Phi = phi @ cbe.T                                      # [D, ncell] profile integral per cell
+        e = excite(c, kptr, pl, lag, A, cpar, gpar)
         lw = -0.5 * (logL / sigma) ** 2; lw -= np.log(np.sum(np.exp(lw)))
-        r, zeta, EL, El2, ll = cell_posterior(c, binidx, cell, e, phi, Phi, Lq, lw, ncell)
+        r, zeta, EL, jumps, ss2, ndraw, ll = level_posterior(c, binidx, step, e, phi, expo, sbin, nst, nsteps, Lq, lw, p)
         Mj = masses(c, ca, cb, cn, cpar, gpar)
         ll -= (A * Mj[None, :]).sum()
-        T, hist, lagsum = pair_stats(c, pk, pl, lag, lagbin, A, cpar, gpar, zeta)
-        # M-step: level log-sd, profile
-        sigma = float(np.sqrt(El2.mean()))
-        num = np.zeros((D, Kb)); np.add.at(num, (c, binidx), r)
-        phi = np.maximum(num / np.maximum(EL @ cbe, 1e-12), 1e-12)
+        T, hist, lagsum = pair_stats(c, kptr, pl, lag, lagbin, A, cpar, gpar, zeta)
+        # M-step: level log-sd, switching probability per step, profile
+        sigma = float(np.sqrt(ss2 / ndraw))
+        p = min(max(jumps / ntrans, 1e-5), 0.5)
+        num = np.zeros((D, K)); np.add.at(num, (c, binidx), r)
+        den = np.zeros((D, K))
+        for i in range(D):
+            np.add.at(den[i], sbin, EL[i] * expo)
+        phi = np.maximum(num / np.maximum(den, 1e-12), 1e-12)
         # M-step: kernel parameters per triggering type, then the branching matrix
         for j in range(D):
             Tj = T[:, j].sum()
@@ -272,7 +341,7 @@ def fit(P, iters=600, tol=1e-3, sigma0=0.3):
             break
         ll_prev = ll
     f = 1.0 - np.bincount(c, weights=r, minlength=D) / np.maximum(n, 1.0)
-    return A, np.clip(f, 0.0, 1.0), dict(ll=ll, sigma=sigma, c=cpar, gamma=gpar, iters=it + 1)
+    return A, np.clip(f, 0.0, 1.0), dict(ll=ll, sigma=sigma, dwell=DT / p, c=cpar, gamma=gpar, iters=it + 1)
 
 
 def estimate(data_dir):

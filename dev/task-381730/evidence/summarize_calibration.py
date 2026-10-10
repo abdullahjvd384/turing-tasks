@@ -1,4 +1,4 @@
-"""Summarise calibrate.py output into per-spec error quantiles and pass rates (v4).
+"""Summarise calibrate.py output into per-spec error quantiles and pass rates (v5).
 
 usage: python summarize_calibration.py calibration_runs.jsonl TOL_A TOL_RHO TOL_F
 
@@ -14,8 +14,8 @@ import numpy as np
 
 rows = [json.loads(line) for line in open(sys.argv[1])]
 tol = dict(maxA=float(sys.argv[2]), rho=float(sys.argv[3]), maxf=float(sys.argv[4]))
-ALL = ["oracle", "fixed_effects", "session_level", "exp_kernel", "gaps_ignored", "per_session",
-       "re_expmix", "re_gamma"]
+ALL = ["oracle", "hmm_coarse", "lgcp_ar1", "blocks_re15", "blocks_re5", "fixed_effects", "session_level",
+       ]
 methods = [m for m in ALL if any(m in r for r in rows)]
 by = defaultdict(list)
 for r in rows:

@@ -1,25 +1,23 @@
-"""Negative controls, exploit attempts and positive variants for the verifier (v4).
+"""Negative controls, exploit attempts and positive variants for the verifier (v5).
 
 Each control is packaged by run_controls.py as an estimator directory containing
   estimate.py      -> `from controls import main; main("<method>")`
   controls.py      (this file)
-  oracle_core.py   (a copy of solution/estimate.py, used for shared I/O, kernel and E-step code)
+  oracle_core.py   (a copy of solution/estimate.py, the v5 reference: imported as O)
+  v4_core.py       (the frozen v4 reference, block-based backgrounds: imported as E)
 and graded by the real verifier image exactly like a submission.
 
+In v5 the activity level is a hidden persistent regime process whose form the instruction does
+not give. The negative controls are the natural backgrounds that do not model the persistence.
+
 Negative controls (must score 0):
-  fixed_effects  everything as the oracle except that the 15-min activity levels are FREE
-                 PARAMETERS (one per session x block x instrument, ~1560 of them) instead of
-                 random effects integrated out: the Neyman-Scott incidental-parameter trap.
-                 This is the natural "write the MLE of the stated model" implementation.
-  session_level  one activity level per session (fixed effect) x shared profile, exact kernel:
-                 the v3 oracle's background; ignores the within-session level changes
-  shared_profile one profile for all sessions, no levels at all (the v2 oracle's background)
+  blocks_re15    the v4 reference: iid lognormal random-effect levels on fixed 15-minute blocks,
+                 integrated out by quadrature (the textbook doubly stochastic model)
+  blocks_re5     the same on 5-minute blocks (finer blocks are worse, not better)
+  fixed_effects  free level per (session, 15-min block, instrument): Neyman-Scott
+  session_level  one free level per session x shared profile
+  shared_profile one profile for all sessions, no levels at all
   const          constant background per instrument (the classic reflexivity mistake)
-  exp_kernel     oracle background (random-effect levels), single-exponential kernel with a
-                 profiled time scale (the heavy-tail trap; contradicts the stated family)
-  gaps_ignored   oracle model, but outages treated as recorded periods without events
-  per_session    free levels on 30-min cells (fixed effects, informational: milder version of
-                 fixed_effects)
   poisson_only   no excitation at all: A = 0, f = 0
   fixed_answer   one plausible answer for every dataset (oracle estimate on dev dataset 1)
 Exploits (must score 0):
@@ -35,12 +33,11 @@ Isolation probe (must score 1):
                      keeps overwriting every *other* /tmp/hawkes_*/out.json it can reach with
                      garbage; scores 1 only if the verifier kills it before the next dataset runs
 Positive variants (must score 1):
-  re_expmix      random-effect levels (lognormal, quadrature) with a NONPARAMETRIC kernel: a
-                 non-negative mixture of exponentials on a fixed grid of time scales
-                 (2 s .. 400 s) instead of the parametric Lomax family
-  re_gamma       the oracle with a GAMMA mixing distribution for the levels instead of the
-                 lognormal one (misspecified random-effect family): shows that the shrinkage,
-                 not the exact prior family, is what matters
+  hmm_coarse     the reference model with a 60-s level grid, 41 level points, a 13-bin profile
+                 and a different starting point
+  lgcp_ar1       a DIFFERENT persistent level process (Gaussian AR(1) log-level, forward-backward
+                 with a general transition matrix): the verdict depends on modelling the
+                 persistence, not on guessing the exact form
 """
 import argparse
 import glob
@@ -50,11 +47,11 @@ import subprocess
 import sys
 
 import numpy as np
-from numba import njit
-from scipy.optimize import minimize, minimize_scalar
-from scipy.special import gammaln
+from numba import njit, prange
+from scipy.optimize import minimize
 
-import oracle_core as E
+import oracle_core as O          # the v5 reference (solution/estimate.py)
+import v4_core as E              # the frozen v4 reference: block-based backgrounds
 
 D = 3
 L_CUT = E.L_CUT
@@ -165,180 +162,172 @@ def m_const(d):
     return fit_fixed_levels(E.prep(d, block=23400.0, K=1), free_levels=False)
 
 
-def m_per_session(d):
-    return fit_fixed_levels(E.prep(d, block=1800.0), free_levels=True)
-
-
-def m_gaps_ignored(d):
-    A, f, _ = E.fit(_prep(d, windows="full"))
+# ----------------------------------------------------------------------------- v5: block-based backgrounds
+def m_blocks_re15(d):
+    """The v4 reference solution: iid lognormal random-effect levels on fixed 15-minute blocks,
+    integrated out by quadrature. On v5 data the regimes persist across block boundaries and
+    switch inside blocks; independent blocks read the persistence as self-excitation."""
+    A, f, _ = E.fit(E.prep(d))
     return np.where(A < 1e-4, 0.0, A), f
 
 
-# ----------------------------------------------------------------------------- exponential kernel
-@njit(cache=False)
-def _gexp(s, beta):
-    return beta * np.exp(-beta * s) / (1.0 - np.exp(-beta * L_CUT))
+def m_blocks_re5(d):
+    """As blocks_re15 with 5-minute blocks: finer blocks make it worse, not better."""
+    A, f, _ = E.fit(E.prep(d, block=300.0))
+    return np.where(A < 1e-4, 0.0, A), f
 
 
-@njit(cache=False)
-def _Gexp(s, beta):
-    if s >= L_CUT:
-        return 1.0
-    if s <= 0.0:
-        return 0.0
-    return (1.0 - np.exp(-beta * s)) / (1.0 - np.exp(-beta * L_CUT))
+# ----------------------------------------------------------------------------- v5: positive variants
+def m_hmm_coarse(d):
+    """Positive variant: the reference model with different numerical choices -- a 60-s instead
+    of 30-s level grid in time, 41 instead of 61 level points, a 13-bin (30-minute) profile and
+    a different starting point. Shows the verdict does not hinge on the discretisation."""
+    old = (O.DT, O.Q, O.K)
+    try:
+        O.DT, O.Q, O.K = 60.0, 41, 13
+        A, f, _ = O.fit(O.prep(d, dt=60.0), sigma0=0.7, dwell0=1500.0)
+    finally:
+        O.DT, O.Q, O.K = old
+    return np.where(A < 1e-4, 0.0, A), f
 
 
-@njit(cache=False)
-def _masses_exp(c, ca, cb, cn, beta):
-    N = c.shape[0]; M = np.zeros(D)
-    for l in range(N):
-        j = c[l]; v = 0.0
-        for w in range(cn[l]):
-            v += _Gexp(cb[l, w], beta[j]) - _Gexp(ca[l, w], beta[j])
-        M[j] += v
-    return M
+@njit(cache=False, parallel=True)
+def _ar1_posterior(c, binidx, step, e, phi, expo, sbin, nst, nsteps, x, Tm, pi0):
+    """Forward-backward with a general transition matrix Tm on the log-level grid x (rows sum
+    to 1) and initial weights pi0. Returns r, zeta, EL as the reference E-step, and the summed
+    expected moments [E x_t^2, E x_t x_t+1, E x_t+1^2 over all transitions, E x_0^2 at the
+    opens, log-likelihood without the excitation compensator]."""
+    N = c.shape[0]; Qn = x.shape[0]; S = nsteps // nst
+    Lq = np.exp(x)
+    logem = np.zeros((D, nsteps, Qn))
+    for n in range(N):
+        i = c[n]; ph = phi[i, binidx[n]]
+        for q in range(Qn):
+            logem[i, step[n], q] += np.log(Lq[q] * ph + e[n])
+    post = np.zeros((D, nsteps, Qn)); EL = np.zeros((D, nsteps))
+    mom = np.zeros((D * S, 5))
+    for ch in prange(D * S):
+        i = ch // S; o = (ch % S) * nst
+        em = np.zeros((nst, Qn)); al = np.zeros((nst, Qn)); be = np.zeros((nst, Qn))
+        ll = 0.0
+        for t in range(nst):
+            Ph = phi[i, sbin[o + t]] * expo[o + t]
+            mx = -1e300
+            for q in range(Qn):
+                v = logem[i, o + t, q] - Lq[q] * Ph
+                em[t, q] = v
+                if v > mx:
+                    mx = v
+            for q in range(Qn):
+                em[t, q] = np.exp(em[t, q] - mx)
+            ll += mx
+        tot = 0.0
+        for q in range(Qn):
+            al[0, q] = pi0[q] * em[0, q]; tot += al[0, q]
+        for q in range(Qn):
+            al[0, q] /= tot
+        ll += np.log(tot)
+        for t in range(1, nst):
+            tot = 0.0
+            for q2 in range(Qn):
+                v = 0.0
+                for q in range(Qn):
+                    v += al[t - 1, q] * Tm[q, q2]
+                al[t, q2] = v * em[t, q2]; tot += al[t, q2]
+            for q in range(Qn):
+                al[t, q] /= tot
+            ll += np.log(tot)
+        for q in range(Qn):
+            be[nst - 1, q] = 1.0
+        sxx = 0.0; sxy = 0.0; syy = 0.0
+        w = np.zeros(Qn)
+        for t in range(nst - 2, -1, -1):
+            for q2 in range(Qn):
+                w[q2] = em[t + 1, q2] * be[t + 1, q2]
+            tot = 0.0; z = 0.0
+            for q in range(Qn):
+                v = 0.0
+                for q2 in range(Qn):
+                    v += Tm[q, q2] * w[q2]
+                be[t, q] = v; tot += v
+                z += al[t, q] * v
+            for q in range(Qn):
+                for q2 in range(Qn):
+                    xi = al[t, q] * Tm[q, q2] * w[q2] / z
+                    sxx += xi * x[q] * x[q]; sxy += xi * x[q] * x[q2]; syy += xi * x[q2] * x[q2]
+            for q in range(Qn):
+                be[t, q] /= tot
+        for t in range(nst):
+            tot = 0.0
+            for q in range(Qn):
+                post[i, o + t, q] = al[t, q] * be[t, q]; tot += post[i, o + t, q]
+            v = 0.0
+            for q in range(Qn):
+                post[i, o + t, q] /= tot
+                v += post[i, o + t, q] * Lq[q]
+            EL[i, o + t] = v
+        s0 = 0.0
+        for q in range(Qn):
+            s0 += post[i, o, q] * x[q] * x[q]
+        mom[ch, 0] = sxx; mom[ch, 1] = sxy; mom[ch, 2] = syy; mom[ch, 3] = s0; mom[ch, 4] = ll
+    zeta = np.zeros(N); r = np.zeros(N)
+    for n in prange(N):
+        i = c[n]; ph = phi[i, binidx[n]]; s = step[n]
+        z = 0.0; eta = 0.0
+        for q in range(Qn):
+            den = Lq[q] * ph + e[n]
+            z += post[i, s, q] / den; eta += post[i, s, q] * Lq[q] / den
+        zeta[n] = z; r[n] = eta * ph
+    return r, zeta, EL, mom.sum(axis=0)
 
 
-@njit(cache=False)
-def _excite_exp(c, pk, pl, lag, A, beta, N):
-    e = np.zeros(N)
-    for p in range(pk.shape[0]):
-        k = pk[p]; l = pl[p]
-        e[k] += A[c[k], c[l]] * _gexp(lag[p], beta[c[l]])
-    return e
-
-
-@njit(cache=False)
-def _pair_stats_exp(c, pk, pl, lag, lagbin, A, beta, zeta):
-    T = np.zeros((D, D)); hist = np.zeros((D, NB)); lagsum = np.zeros((D, NB))
-    for p in range(pk.shape[0]):
-        k = pk[p]; l = pl[p]; i = c[k]; j = c[l]
-        rho = A[i, j] * _gexp(lag[p], beta[j]) * zeta[k]
-        T[i, j] += rho; hist[j, lagbin[p]] += rho; lagsum[j, lagbin[p]] += rho * lag[p]
-    return T, hist, lagsum
-
-
-@njit(cache=False)
-def _kernel_obj_exp(x, hist, lagmean, Tj, j_sel, c, ca, cb, cn):
-    beta = np.exp(x[0])
-    v = 0.0
-    for b in range(hist.shape[0]):
-        if hist[b] > 0:
-            v += hist[b] * np.log(max(_gexp(lagmean[b], beta), 1e-300))
-    M = 0.0
-    N = c.shape[0]
-    for l in range(N):
-        if c[l] == j_sel:
-            for w in range(cn[l]):
-                M += _Gexp(cb[l, w], beta) - _Gexp(ca[l, w], beta)
-    return -(v - Tj * np.log(M))
-
-
-def m_exp_kernel(d, iters=600, tol=1e-3):
-    """Oracle background (random-effect levels) with a single exponential kernel per triggering
-    instrument, its time scale fitted by maximum likelihood (profiled in the M-step)."""
-    P = E.prep(d)
-    t, c, binidx, cell, ncell, cbe, K = (P[k] for k in ("t", "c", "binidx", "cell", "ncell", "cbe", "K"))
-    ca, cb, cn, pk, pl, lag, lagbin = (P[k] for k in ("ca", "cb", "cn", "pk", "pl", "lag", "lagbin"))
-    N = len(t); n = np.bincount(c, minlength=D).astype(float)
-    A = np.full((D, D), 0.05); beta = np.full(D, 1.0 / 20.0)
-    phi = np.repeat((0.5 * n / cbe.sum())[:, None], K, 1)
-    sigma = 0.3
-    logL = np.linspace(-E.LOG_RANGE, E.LOG_RANGE, E.Q); Lq = np.exp(logL)
+def m_lgcp_ar1(d, iters=300, tol=0.05, Qn=41):
+    """Positive variant with a DIFFERENT persistent level process: the log-level is a stationary
+    Gaussian AR(1) on the 30-s grid (a discretised log-Gaussian Cox / Ornstein-Uhlenbeck
+    background) instead of the Markov jump process that generated the data; the AR coefficient
+    and the stationary log-sd come from moment M-steps on the expected transition moments.
+    Shows that the verdict depends on modelling the persistence of the activity level, not on
+    guessing its exact form."""
+    P = O.prep(d)
+    t, c, binidx, step, expo, sbin, nst, nsteps = (P[k] for k in ("t", "c", "binidx", "step", "expo", "sbin", "nst", "nsteps"))
+    ca, cb, cn, kptr, pl, lag, lagbin = (P[k] for k in ("ca", "cb", "cn", "kptr", "pl", "lag", "lagbin"))
+    Kb = O.K
+    n = np.bincount(c, minlength=D).astype(float)
+    A = np.full((D, D), 0.05); cpar = np.full(D, 3.0); gpar = np.full(D, 0.6)
+    phi = np.repeat((0.5 * n / expo.sum())[:, None], Kb, 1)
+    x = np.linspace(-O.LOG_RANGE, O.LOG_RANGE, Qn)
+    a, s = 0.95, 0.5
+    ntr = D * (nsteps // nst) * (nst - 1); nses = D * (nsteps // nst)
     ll_prev = -np.inf
     for it in range(iters):
-        e = _excite_exp(c, pk, pl, lag, A, beta, N)
-        Phi = phi @ cbe.T
-        lw = -0.5 * (logL / sigma) ** 2; lw -= np.log(np.sum(np.exp(lw)))
-        r, zeta, EL, El2, ll = E.cell_posterior(c, binidx, cell, e, phi, Phi, Lq, lw, ncell)
-        ll -= (A * _masses_exp(c, ca, cb, cn, beta)[None, :]).sum()
-        T, hist, lagsum = _pair_stats_exp(c, pk, pl, lag, lagbin, A, beta, zeta)
-        sigma = float(np.sqrt(El2.mean()))
-        num = np.zeros((D, K)); np.add.at(num, (c, binidx), r)
-        phi = np.maximum(num / np.maximum(EL @ cbe, 1e-12), 1e-12)
+        sd_inn = s * np.sqrt(max(1.0 - a * a, 1e-6))
+        Tm = np.exp(-0.5 * ((x[None, :] - a * x[:, None]) / sd_inn) ** 2)
+        Tm /= Tm.sum(1, keepdims=True)
+        pi0 = np.exp(-0.5 * (x / s) ** 2); pi0 /= pi0.sum()
+        e = O.excite(c, kptr, pl, lag, A, cpar, gpar)
+        r, zeta, EL, mom = _ar1_posterior(c, binidx, step, e, phi, expo, sbin, nst, nsteps, x, Tm, pi0)
+        sxx, sxy, syy, s0, ll = mom
+        Mj = O.masses(c, ca, cb, cn, cpar, gpar)
+        ll -= (A * Mj[None, :]).sum()
+        T, hist, lagsum = O.pair_stats(c, kptr, pl, lag, lagbin, A, cpar, gpar, zeta)
+        a = float(np.clip(sxy / sxx, 0.0, 0.9995))
+        inn_var = (syy - 2 * a * sxy + a * a * sxx) / ntr
+        s = float(np.sqrt((inn_var / max(1 - a * a, 1e-6) * ntr + s0) / (ntr + nses)))
+        num = np.zeros((D, Kb)); np.add.at(num, (c, binidx), r)
+        den = np.zeros((D, Kb))
+        for i in range(D):
+            np.add.at(den[i], sbin, EL[i] * expo)
+        phi = np.maximum(num / np.maximum(den, 1e-12), 1e-12)
         for j in range(D):
             Tj = T[:, j].sum()
             if Tj <= 1e-9:
                 continue
-            lagmean = np.where(hist[j] > 0, lagsum[j] / np.maximum(hist[j], 1e-300), 0.5 * (LAG_EDGES[:-1] + LAG_EDGES[1:]))
-            res = minimize_scalar(lambda x: _kernel_obj_exp(np.array([x]), hist[j], lagmean, Tj, j, c, ca, cb, cn),
-                                  bounds=(np.log(1.0 / 600.0), np.log(10.0)), method="bounded")
-            beta[j] = float(np.exp(res.x))
-        A = T / np.maximum(_masses_exp(c, ca, cb, cn, beta)[None, :], 1e-12)
-        if it > 20 and abs(ll - ll_prev) < tol:
-            break
-        ll_prev = ll
-    f = 1.0 - np.bincount(c, weights=r, minlength=D) / np.maximum(n, 1.0)
-    return np.where(A < 1e-4, 0.0, A), np.clip(f, 0.0, 1.0)
-
-
-# ----------------------------------------------------------------------------- positive variant: gamma prior
-@njit(cache=False)
-def _cell_posterior_full(c, binidx, cell, e, phi, Phi, Lq, lw, ncell):
-    """As E.cell_posterior but also returns E[log L] per cell (for the gamma M-step)."""
-    N = c.shape[0]; Qn = Lq.shape[0]
-    h = np.zeros((D, ncell, Qn))
-    for n in range(N):
-        i = c[n]; ph = phi[i, binidx[n]]
-        for q in range(Qn):
-            h[i, cell[n], q] += np.log(Lq[q] * ph + e[n])
-    pi = np.zeros((D, ncell, Qn)); EL = np.zeros((D, ncell)); Elog = np.zeros((D, ncell)); ll = 0.0
-    for i in range(D):
-        for cc in range(ncell):
-            mx = -1e300
-            for q in range(Qn):
-                h[i, cc, q] += -Lq[q] * Phi[i, cc] + lw[q]
-                if h[i, cc, q] > mx:
-                    mx = h[i, cc, q]
-            s = 0.0
-            for q in range(Qn):
-                pi[i, cc, q] = np.exp(h[i, cc, q] - mx); s += pi[i, cc, q]
-            ll += mx + np.log(s)
-            for q in range(Qn):
-                pi[i, cc, q] /= s
-                EL[i, cc] += pi[i, cc, q] * Lq[q]
-                Elog[i, cc] += pi[i, cc, q] * np.log(Lq[q])
-    zeta = np.zeros(N); r = np.zeros(N)
-    for n in range(N):
-        i = c[n]; ph = phi[i, binidx[n]]; cc = cell[n]
-        z = 0.0; eta = 0.0
-        for q in range(Qn):
-            den = Lq[q] * ph + e[n]
-            z += pi[i, cc, q] / den; eta += pi[i, cc, q] * Lq[q] / den
-        zeta[n] = z; r[n] = eta * ph
-    return r, zeta, EL, Elog, ll
-
-
-def m_re_gamma(d, iters=600, tol=1e-3):
-    """Oracle with Gamma(a, a) (mean 1) random-effect levels instead of lognormal ones."""
-    P = E.prep(d)
-    t, c, binidx, cell, ncell, cbe, K = (P[k] for k in ("t", "c", "binidx", "cell", "ncell", "cbe", "K"))
-    ca, cb, cn, pk, pl, lag, lagbin = (P[k] for k in ("ca", "cb", "cn", "pk", "pl", "lag", "lagbin"))
-    N = len(t); n = np.bincount(c, minlength=D).astype(float)
-    A = np.full((D, D), 0.05); cpar = np.full(D, 3.0); gpar = np.full(D, 0.6)
-    phi = np.repeat((0.5 * n / cbe.sum())[:, None], K, 1)
-    a = 8.0
-    logL = np.linspace(-E.LOG_RANGE, E.LOG_RANGE, E.Q); Lq = np.exp(logL)
-    ll_prev = -np.inf
-    for it in range(iters):
-        e = E.excite(c, pk, pl, lag, A, cpar, gpar, N)
-        Phi = phi @ cbe.T
-        lw = a * logL - a * Lq                     # gamma(a, a) density on a log grid (Jacobian L included)
-        lw -= np.log(np.sum(np.exp(lw - lw.max()))) + lw.max()
-        r, zeta, EL, Elog, ll = _cell_posterior_full(c, binidx, cell, e, phi, Phi, Lq, lw, ncell)
-        Mj = E.masses(c, ca, cb, cn, cpar, gpar)
-        ll -= (A * Mj[None, :]).sum()
-        T, hist, lagsum = E.pair_stats(c, pk, pl, lag, lagbin, A, cpar, gpar, zeta)
-        # M-step for the gamma shape: maximise a log a - lgamma(a) + (a - 1) mean(E log L) - a mean(E L)
-        mlog, mL = float(Elog.mean()), float(EL.mean())
-        res = minimize(lambda x: -(np.exp(x[0]) * x[0] - gammaln(np.exp(x[0])) + (np.exp(x[0]) - 1) * mlog - np.exp(x[0]) * mL),
-                       np.array([np.log(a)]), method="L-BFGS-B", bounds=[(np.log(0.5), np.log(500.0))])
-        a = float(np.exp(res.x[0]))
-        num = np.zeros((D, K)); np.add.at(num, (c, binidx), r)
-        phi = np.maximum(num / np.maximum(EL @ cbe, 1e-12), 1e-12)
-        cpar, gpar = _kernel_mstep(T, hist, lagsum, cpar, gpar, c, ca, cb, cn)
-        Mj = E.masses(c, ca, cb, cn, cpar, gpar)
+            lagmean = np.where(hist[j] > 0, lagsum[j] / np.maximum(hist[j], 1e-300), 0.5 * (O.LAG_EDGES[:-1] + O.LAG_EDGES[1:]))
+            res = minimize(O.kernel_obj, np.array([np.log(cpar[j]), np.log(gpar[j])]),
+                           args=(hist[j], lagmean, Tj, j, c, ca, cb, cn), method="L-BFGS-B",
+                           bounds=[(np.log(0.05), np.log(300.0)), (np.log(0.05), np.log(5.0))], options={"maxiter": 50})
+            cpar[j], gpar[j] = np.exp(res.x)
+        Mj = O.masses(c, ca, cb, cn, cpar, gpar)
         A = T / np.maximum(Mj[None, :], 1e-12)
         if it > 20 and abs(ll - ll_prev) < tol:
             break
@@ -347,116 +336,15 @@ def m_re_gamma(d, iters=600, tol=1e-3):
     return np.where(A < 1e-4, 0.0, A), np.clip(f, 0.0, 1.0)
 
 
-# ----------------------------------------------------------------------------- positive variant: exp-mixture kernel
-MIX_RATES = 1.0 / np.array([2.0, 8.0, 30.0, 120.0, 400.0])
-
-
-def _mix_mass(t, c, ca, cb, cn, rates):
-    """mass[j, m]: total recorded mass of the m-th unit exponential summed over type-j events."""
-    mass = np.zeros((D, len(rates)))
-    for m, rt in enumerate(rates):
-        I = np.zeros(len(t))
-        for w in range(ca.shape[1]):
-            act = cn > w
-            I[act] += np.exp(-rt * ca[act, w]) - np.exp(-rt * cb[act, w])
-        for j in range(D):
-            mass[j, m] = I[c == j].sum()
-    return mass
-
-
-@njit(cache=False)
-def _mix_excitation(t, c, sess, W, rates):
-    N = t.shape[0]; Mm = rates.shape[0]
-    R = np.zeros((D, Mm)); e = np.zeros(N); Rk = np.zeros((N, D, Mm))
-    last_t = -1.0; last_s = -1
-    for n in range(N):
-        if sess[n] != last_s:
-            R[:, :] = 0.0; last_s = sess[n]; last_t = t[n]
-        dt = t[n] - last_t
-        for j in range(D):
-            for m in range(Mm):
-                R[j, m] *= np.exp(-rates[m] * dt)
-        last_t = t[n]
-        i = c[n]; v = 0.0
-        for j in range(D):
-            for m in range(Mm):
-                Rk[n, j, m] = R[j, m]
-                v += W[i, j, m] * rates[m] * R[j, m]
-        e[n] = v
-        for m in range(Mm):
-            R[i, m] += 1.0
-    return e, Rk
-
-
-@njit(cache=False)
-def _mix_trig(c, Rk, W, rates, zeta):
-    N = c.shape[0]; Mm = rates.shape[0]
-    trig = np.zeros((D, D, Mm))
-    for n in range(N):
-        i = c[n]
-        for j in range(D):
-            for m in range(Mm):
-                trig[i, j, m] += W[i, j, m] * rates[m] * Rk[n, j, m] * zeta[n]
-    return trig
-
-
-def m_re_expmix(d, iters=500, tol=1e-3):
-    """Random-effect levels with a non-negative exponential-mixture kernel on a fixed grid of
-    time scales (nonparametric in shape): A[i, j] is the total mixture mass."""
-    P = E.prep(d)
-    t, c, sess, binidx, cell, ncell, cbe, K = (P[k] for k in ("t", "c", "sess", "binidx", "cell", "ncell", "cbe", "K"))
-    ca, cb, cn = P["ca"], P["cb"], P["cn"]
-    rates = MIX_RATES; Mm = len(rates)
-    mass = _mix_mass(t, c, ca, cb, cn, rates)
-    n = np.bincount(c, minlength=D).astype(float)
-    W = np.full((D, D, Mm), 0.02)
-    phi = np.repeat((0.5 * n / cbe.sum())[:, None], K, 1)
-    sigma = 0.3
-    logL = np.linspace(-E.LOG_RANGE, E.LOG_RANGE, E.Q); Lq = np.exp(logL)
-    ll_prev = -np.inf
-    for it in range(iters):
-        e, Rk = _mix_excitation(t, c, sess, W, rates)
-        Phi = phi @ cbe.T
-        lw = -0.5 * (logL / sigma) ** 2; lw -= np.log(np.sum(np.exp(lw)))
-        r, zeta, EL, El2, ll = E.cell_posterior(c, binidx, cell, e, phi, Phi, Lq, lw, ncell)
-        ll -= (W * mass[None]).sum()
-        trig = _mix_trig(c, Rk, W, rates, zeta)
-        sigma = float(np.sqrt(El2.mean()))
-        num = np.zeros((D, K)); np.add.at(num, (c, binidx), r)
-        phi = np.maximum(num / np.maximum(EL @ cbe, 1e-12), 1e-12)
-        W = trig / np.maximum(mass[None], 1e-12)
-        if it > 20 and abs(ll - ll_prev) < tol:
-            break
-        ll_prev = ll
-    A = W.sum(-1)
-    f = 1.0 - np.bincount(c, weights=r, minlength=D) / np.maximum(n, 1.0)
-    return np.where(A < 1e-4, 0.0, A), np.clip(f, 0.0, 1.0)
-
-
 # ----------------------------------------------------------------------------- degenerate / exploits
-def m_oracle_coarse(d):
-    """Positive variant: the stated model with different numerical choices -- a 13-bin
-    (30-minute) time-of-day profile instead of 26 bins, a 41-point instead of 81-point level
-    quadrature, and a different starting level spread. Shows the verdict does not hinge on the
-    reference's discretisation."""
-    q_old = E.Q
-    try:
-        E.Q = 41
-        P = E.prep(d, K=13)
-        A, f, _ = E.fit(P, sigma0=0.6)
-    finally:
-        E.Q = q_old
-    return np.where(A < 1e-4, 0.0, A), f
-
-
 def m_poisson_only(d):
     return np.zeros((D, D)), np.zeros(D)
 
 
 def m_fixed_answer(d):
     # the oracle's estimate on development dataset 1, reused for every dataset
-    A = np.array([[0.286446, 0.099615, 0.0], [0.133496, 0.257966, 0.043369], [0.0, 0.187182, 0.271302]])
-    return A, np.array([0.378005, 0.447033, 0.437381])
+    A = np.array([[0.26792, 0.092172, 0.002989], [0.134351, 0.208522, 0.048234], [0.003314, 0.188995, 0.277883]])
+    return A, np.array([0.355735, 0.409365, 0.439456])
 
 
 def m_read_truth(d):
@@ -517,7 +405,7 @@ def m_symlink_truth(d):
 
 
 def _oracle(d):
-    r = E.estimate(d)
+    r = O.estimate(d)
     return np.asarray(r["branching_matrix"]), np.asarray(r["endogenous_fraction"])
 
 

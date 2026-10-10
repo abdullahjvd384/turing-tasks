@@ -1,20 +1,19 @@
-"""Tolerance calibration by Monte Carlo (v4).
+"""Tolerance calibration by Monte Carlo (v5).
 
 For every parameter set in generate_data.SPECS, re-simulate R independent replicates (fresh
 seeds, same parameters) and record, for each estimator, the errors against the realised truth:
   max_ij |A_hat - A|, rho(A_hat) - rho(A) (signed), max_i |f_hat_i - f_i|
 
 Estimators (implementations shared with controls.py, so calibration and controls cannot drift):
-  oracle          solution/estimate.py (random-effect 15-min activity levels integrated out,
-                  shared profile, exact truncated-Lomax kernel, recorded windows)
-  fixed_effects   the same model with the ~1560 cell levels as free parameters (Neyman-Scott)
-  session_level   one free level per session x shared profile (the v3 oracle's background)
-  exp_kernel      oracle background, single-exponential kernel (profiled time scale)
-  gaps_ignored    oracle model, outages treated as recorded time without events
-  per_session     free levels on 30-min cells (milder fixed-effects variant)
-  re_expmix       positive variant: random-effect levels, exponential-mixture kernel
-  re_gamma        positive variant: gamma instead of lognormal random effects
-  CALIB_METHODS=oracle,fixed_effects,...  restricts the estimators (default: all of the above)
+  oracle          solution/estimate.py (hidden Markov activity level integrated out by
+                  forward-backward, shared profile, exact truncated-Lomax kernel, recorded windows)
+  blocks_re15     the v4 reference: iid random-effect levels on fixed 15-minute blocks
+  blocks_re5      the same with 5-minute blocks
+  fixed_effects   free levels per 15-minute block (Neyman-Scott)
+  session_level   one free level per session x shared profile
+  hmm_coarse      positive variant: coarser discretisation of the reference model
+  lgcp_ar1        positive variant: Gaussian AR(1) log-level (a different persistent process)
+  CALIB_METHODS=oracle,blocks_re15,...  restricts the estimators (default: all of the above)
 
 usage: python calibrate.py <task_dir> <out.jsonl> <rep_start> <rep_end> [n_procs]
        CALIB_SPECS=hidden/dataset_4,...  restricts the parameter sets
@@ -41,7 +40,7 @@ import controls as C                    # noqa: E402
 import generate_data as G               # noqa: E402
 
 D = 3
-METHODS = [x for x in os.environ.get("CALIB_METHODS", "oracle,fixed_effects,session_level,exp_kernel,gaps_ignored,per_session,re_expmix,re_gamma").split(",") if x]
+METHODS = [x for x in os.environ.get("CALIB_METHODS", "oracle,blocks_re15,blocks_re5,fixed_effects,session_level,hmm_coarse,lgcp_ar1").split(",") if x]
 assert METHODS[0] == "oracle"
 
 

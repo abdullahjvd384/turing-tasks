@@ -385,6 +385,82 @@ Follow-ups the same day:
 - `run_controls.py` now grades with `--cpus 2 --memory 4096m` (the grading resources).
 - The complete platform check list is in `docs/REVIEW_CHECKS.md`.
 
+### 6.11 pass5RewardValidation run #38013 (2026-10-10): rule now "break EVERY model" → v5
+
+The platform message: *"not every model was broken: anthropic/claude-opus-5-5 [low] reached
+reward 1, but the task must break every model in the roster (reward 0) in 1 attempt; 1 of 2
+models were broken."* The rule changed from "at least one model broken" to "every roster model
+broken". v4 broke GPT-6-sol [max] but not Opus 5.5 [low].
+
+**Diagnosis.** v4 stated the background exactly (iid lognormal levels on 15-minute blocks). A
+fully stated model can be simulated by the agent, so its bias (Neyman–Scott) is found and fixed
+(integrate the levels out). Once the review #2 fixes stated the grading resources, the
+computational failures that had also broken Opus disappeared. The author's research on approved
+tasks reached the same conclusion: difficulty survives only when the agent's own checks cannot
+see the error (hidden structure, so the agent's simulator encodes its own wrong guess), and
+the Turing constraint is to state the metric and the threshold and hide only the form of the
+structure.
+
+**v5: the activity level is a hidden persistent regime process.**
+- Generator (`dev/task-381730/provenance/generate_data.py`): per (session, instrument) the level
+  is drawn at the open and redrawn at the times of a Poisson process (mean dwell `dwell` = 7–20
+  min by dataset), each time from a mean-1 lognormal (log-sd `lev_sd` = 0.55–0.7). Seeds
+  unchanged; all nine datasets regenerated. Hidden sets 18,443–32,408 recorded events (inside
+  the instruction's 18,000–34,000; largest = 1.47× the largest dev set).
+- Instruction (minimal factual AI edit, **disclose**; the author must rewrite in their own
+  words, facts in `docs/instruction-facts-checklist.md` §B and §D): the two 15-minute-block /
+  lognormal sentences replaced by "random process that varies within every session; its form is
+  not given; independent of the events, between instruments and between sessions; same
+  statistical behaviour for every instrument and session of a dataset"; the tolerances
+  0.10 / 0.07 / 0.10 are now stated.
+- Oracle (`solution/estimate.py`): the level path is integrated out by forward–backward (HMM:
+  stay with prob 1−p per 30-s step, else a fresh draw from a lognormal on a 61-point log grid)
+  inside the Hawkes EM; switching probability and log-sd re-estimated each M-step; pair loops
+  and the recursion parallel on 2 threads (numba `prange`); stop when |Δloglik| < 0.05.
+- Prototype (`.calib_tmp/v5proto/`, not in git): finer independent blocks are *worse* (15-min
+  RE ρ +0.09, 5-min +0.12, 2-min +0.17 on hidden 1), because independent blocks ignore that a
+  regime persists; level log-sd 0.4 made the trap too weak on hidden 2/6, hence 0.55–0.7.
+- Controls rewritten: the frozen v4 oracle (`dev/task-381730/evidence/v4_core.py`) is the core
+  of the block-based negative controls `blocks_re15` (= the v4 solution) and `blocks_re5`;
+  `fixed_effects`, `session_level`, `shared_profile`, `const` kept; positive variants
+  `hmm_coarse` (60-s steps, 41 levels, 13 profile bins) and `lgcp_ar1` (a *different*
+  persistent process: Gaussian AR(1) log-level, general-transition forward–backward). v4-only
+  controls (`exp_kernel`, `gaps_ignored`, `per_session`, `re_gamma`, `re_expmix`,
+  `oracle_coarse`) removed.
+- Calibration v5 (`calibration_runs.jsonl`; v4 rows kept in `calibration_runs_v4.jsonl`):
+  6 replicates per hidden set (positive variants 2), 1 per dev set. Oracle 36/36 hidden fits,
+  worst 0.093 / 0.042 / 0.073, joint 6/6. blocks_re15 0/6 joint (median Δρ +0.06 … +0.28),
+  blocks_re5 0/6, fixed_effects 0/6 (Δρ −0.11 … +0.03), session_level 0/6 (up to +0.44);
+  hmm_coarse and lgcp_ar1 12/12 fits. Tolerances unchanged.
+- Blind trials (`dev/task-381730/evidence/blind_trials.md`, CLAUDE.md task section removed
+  during the trials): Opus 5.5 **effort low** → free 1-hour levels, no validation, **reward 0**
+  (6/25 failed: hidden 3, 4, 6). Opus 5.5 default effort, careful framing → latent AR(1) MCMC
+  after diagnosing persistence, 3 h 45 min, **reward 1** (25/25).
+- Ops: the verifier image had been deleted in a Docker cleanup and was rebuilt (pip downloads
+  ~10 min). While restarting the calibration, a `Stop-Process` matched on `*calibrate.py*`
+  also killed another session's task-381775 calibration (started 10:46, killed ~10:48; rows up
+  to then are in its jsonl). Lesson: stop processes by recorded PID only.
+
+**Verification of v5 (2026-10-10):**
+- 19 controls with the real verifier image under 2 CPUs / 4 GB and Harbor reward emulation: all
+  as expected (reference, `hmm_coarse`, `lgcp_ar1`, `lingering_process` = 1; `blocks_re15` 0
+  with 12/25 failing, `blocks_re5` 0 (15), `fixed_effects` 0 (6), `session_level` 0 (18), all
+  other negatives and exploits 0; no `reward.json` left). `fixed_answer` now uses the v5
+  reference's dev-1 estimate.
+- Harbor oracle ×5 = 5/5 (job 2026-10-10__14-08-31), nop = 0 (job 2026-10-10__16-55-46; the
+  first nop attempt hit Harbor's 10-s `docker info` preflight while Docker was busy).
+- Offline: agent image builds (108 s), leak search clean, `solve.sh` exit 0 with no network.
+- Reference runtime at the grading limits on a quiet machine: hidden_4 (32,408 events) 94 s,
+  hidden_6 69 s, hidden_1 52 s (limit 600 s).
+- README Difficulty / Reference solution / Verification rewritten for v5; evidence shipped to
+  `solution/evidence/` (local trial path removed); `tools/make_upload.py 381730` OK (46 files,
+  0.99 MB).
+- **Instruction:** the author rewrote the activity-level sentences and the scoring paragraph
+  (tolerances stated) in their own words on 2026-10-10; Claude inserted the text verbatim. The
+  earlier AI edits still to disclose on the form are those listed in §6.4, §6.6, §6.7 and §6.10
+  (read-only directories, kernel family, background paragraph, resources/data size, shape
+  wording, file paths and LaTeX).
+
 ## 7. Status / next steps (task #381730, updated 2026-10-08 11:30)
 
 **State: reviewer rework of v4 (§6.9) complete; ready to upload.** Task folder
@@ -419,9 +495,10 @@ Project-wide (2026-10-08): #381774 was brought in line on request (authoring/ �
 `docs/task-381774/PROJECT_LOG.md`.
 
 **#381775 (2026-10-08):** the earlier draft was discarded by the author and never committed. The
-slot holds `joint-model-association` (v1 too easy in blind trials; new idea research modelled on the approved #381774);
-see `docs/task-381775/PROJECT_LOG.md` for its own log. Folders: `tasks/task-381775/`,
-`dev/task-381775/`, `docs/task-381775/`.
+slot held `joint-model-association` (v1 too easy in blind trials; new idea research modelled on the approved #381774).
+**2026-10-10:** at the author's request all #381775 contents (`tasks/`, `dev/`, `docs/task-381775/`) were removed
+to restart the slot from scratch; the previous work (logs, idea research, blind-trial evidence) is in git
+history, commit `ac1766a`.
 
 ## 8. Lessons for the next task
 

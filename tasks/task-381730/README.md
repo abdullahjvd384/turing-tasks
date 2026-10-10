@@ -10,58 +10,69 @@ multivariate Hawkes process and reading off the branching matrix and its spectra
 data are 20 trading sessions of event times for three related instruments. The deliverable is
 an estimator, graded on six unseen datasets from the same family.
 
-The background is stated precisely: a per-instrument time-of-day shape times an **activity
-level** that is constant on each 15-minute block and drawn independently from one lognormal
-distribution. Market activity really does come in such regimes. The crux is that the obvious
-estimator for this stated model is wrong:
+The excitation model is stated exactly (the truncated power-law kernel family), and so are the
+metrics and the tolerances. The background is stated as a shared time-of-day shape times a
+random **activity level** that varies within every session and does not depend on the events,
+but the **form of that level process is not given**. In the data it is a persistent regime
+process: the level holds for minutes (on average 7–20 minutes, by dataset) and then jumps, at
+unobserved times. This is how activity behaves in real order flow (news, liquidity regimes),
+and it is the crux:
 
-1. **Incidental parameters (the central crux).** Fitting the levels as free parameters gives
-   about 1,560 nuisance parameters with about 13 events each. This is the Neyman–Scott
-   incidental-parameter problem. The free levels absorb part of the clustering, the fitted
-   kernel tail is cut short, and the spectral radius comes out **0.06–0.13 too low** on every
-   hidden dataset. Shrinking the levels (posterior-mode or MAP estimates) does not fix it: a blind
-   agent trial that did so failed with ρ 0.07–0.12 too low. The consistent estimator treats the
-   levels as **random effects and integrates them out** of the likelihood.
-2. **Ignoring the regimes.** One level per session, the approach that solved the previous
-   version, reads the 15-minute regimes as self-excitation and over-estimates ρ by up to 0.3.
-3. **Heavy-tailed reaction times.** The kernel is a truncated power law (stated). A
-   single-exponential kernel misses the minutes-long tail and under-estimates ρ.
-4. **Recording outages.** Events keep happening, and keep triggering, while nothing is recorded.
-   Treating outages as quiet periods inflates ρ.
+1. **The level process has to be found, not assumed.** Any background whose levels are
+   independent from one time block to the next (random effects on 15- or 5-minute blocks, which
+   is the textbook doubly stochastic model) misses that a regime persists across block
+   boundaries and switches inside blocks. The excess clustering is then read as
+   self-excitation and the spectral radius comes out too high by up to **0.36** (median +0.04 to +0.30 by hidden set). Finer blocks make
+   it worse, not better. Free levels per block (fixed effects) are biased in the other
+   direction (the Neyman–Scott incidental-parameter problem, ρ up to 0.13 too low), and one
+   level per session over-estimates ρ by up to 0.44. Every one of these fails at least one
+   hidden set in every calibration replicate.
+2. **An agent's own checks cannot see the error.** No ground truth is shipped. An agent that
+   assumes a block model and validates it on simulations of that same assumption gets a
+   clean bill of health. The structure is discoverable from the data: the kernel is zero
+   beyond 600 s, so any correlation of event counts at lags longer than 10 minutes can only
+   come from the background, and it shows the persistence. Only an agent that runs such a
+   diagnostic and then models a persistent level (a hidden Markov or a latent AR process,
+   integrated out of the likelihood) gets the branching ratios right. The verdict does not
+   depend on guessing the exact form: a log-Gaussian AR(1) level, which is not how the data
+   were generated, passes as well as the reference.
+3. **Heavy-tailed reaction times and recording outages.** The kernel tail reaches 10 minutes,
+   and events keep happening and triggering while nothing is recorded.
 
-Every flawed fit runs without complaint and gives a plausible answer. No ground truth is
-shipped, so an agent can only catch the bias by simulating the stated model and checking its own
-estimator. Biases 1 and 2 have opposite signs, so partial fixes do not cancel across six
-structurally different datasets. In two blind trials with the same model (README, Verification),
-a quick implementation failed and a careful one passed. The data are synthetic, so the truth is
-known. This is work for market-microstructure researchers and statisticians who fit
-doubly-stochastic point processes.
+Every flawed fit runs without complaint and gives a plausible answer. In a blind trial (README,
+Verification) a low-effort Opus 5.5 run modelled the level as free one-hour blocks, validated
+nothing, and failed 6 of 25 checks. The data are synthetic, so the truth is known. This is work
+for market-microstructure researchers and statisticians who fit doubly stochastic point
+processes.
 
 ## Reference solution
 
-`solution/estimate.py` runs an EM algorithm for the stated model:
+`solution/estimate.py` runs an EM algorithm for the model:
 
-- **Latent variables.** Each event's parent (background or an earlier event) and each
-  15-minute cell's activity level.
-- **Levels integrated out.** The posterior of each cell's level is computed on an 81-point
-  log-grid quadrature under a lognormal prior. Its log-sd is re-estimated in every M-step, so the
-  levels are never point-estimated.
+- **Latent variables.** Each event's parent (background or an earlier event) and, for every
+  session and instrument, the whole **activity-level path**.
+- **Level path integrated out.** The level is modelled as a hidden Markov jump process: it is
+  drawn at the open and redrawn at Poisson times, each time from a lognormal distribution. Its
+  posterior is computed by a **forward–backward recursion** on a 30-s time grid and a 61-point
+  log-level grid. The switching rate and the level log-sd are re-estimated in every M-step, so
+  the levels are never point-estimated.
 - **Kernel.** The exact truncated power law per triggering instrument. `(c_j, γ_j)` are
-  maximised from a weighted lag histogram, which is the sufficient statistic of the E-step.
+  maximised from a weighted lag histogram, the sufficient statistic of the E-step.
 - **Background shape.** A 26-bin (15-minute) time-of-day profile per instrument, shared by all
   sessions. The branching matrix and the profile have closed-form M-steps.
 - **Recorded time only.** Compensators are integrated only over recorded time (sessions minus
   outages), and excitation is reset at each close.
-- **Endogenous fraction.** One minus the expected number of background events (posterior
-  levels × profile × recorded exposure) divided by the recorded count.
+- **Endogenous fraction.** One minus the expected number of background events divided by the
+  recorded count.
 
-It takes 20–100 s per dataset. `solution/solve.sh` installs it as
-`/root/estimator/estimate.py` and runs it on the development data.
+The pair loops and the forward–backward recursion run on two threads. It takes 50–95 s per
+dataset at the grading limits. `solution/solve.sh` installs it as `/root/estimator/estimate.py` and runs it on the
+development data.
 
 ## Verification
 
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets** (root-only
-in the verifier image, 18,504–33,725 recorded events each): in place (links never followed), as an
+in the verifier image, 18,443–32,408 recorded events each): in place (links never followed), as an
 unprivileged user, in a fresh private working directory with an empty Numba cache, without
 network, 600 s per run. The verifier container has 2 CPUs and 4 GB of memory, set explicitly in
 `[verifier.environment]` and stated in the instruction. All that user's processes are killed after
@@ -77,7 +88,7 @@ fails loudly.
 
 For every dataset the verifier checks the output contract (exactly the two keys; JSON numbers,
 not strings or booleans, checked before any conversion; shapes, finiteness, non-negativity,
-fractions in [0, 1]), then:
+fractions in [0, 1]), then (tolerances stated in the instruction):
 
 - every branching-matrix entry against the generating value: `|ΔA_ij| ≤ 0.10`;
 - the spectral radius, recomputed from the submitted matrix: `|Δρ| ≤ 0.07`;
@@ -87,19 +98,21 @@ fractions in [0, 1]), then:
 The reward is 1 only if all 25 checks pass. All ground truth comes from the seeded simulation;
 none comes from the oracle.
 
-**Calibration.** Each hidden parameter set was re-simulated with fresh seeds (20 replicates for
-the reference and the free-level fit) and fitted by every estimator below:
+**Calibration.** Each hidden parameter set was re-simulated with fresh seeds (6 replicates; 2 for
+the positive variants) and fitted by every estimator below:
 
-| Estimator | Fits | Worst A / ρ / f | Datasets passed | All six passed, same replicate |
+| Estimator | Fits | Worst A / \|ρ\| / f | Datasets passed | All six passed, same replicate |
 |---|---|---|---|---|
-| reference (levels integrated out) | 120 | 0.092 / 0.049 / 0.091 | 100% | **100%** (20/20) |
-| free level per cell (direct MLE) | 120 | 0.164 / 0.167 / 0.162 | 18% | **0%** (0/20) |
-| one level per session (v3 model) | 39 | 0.580 / 0.376 / 0.566 | 33% | 0% (0/5) |
-| variant: gamma random effects | 39 | 0.098 / 0.051 / 0.096 | 100% | 100% (5/5) |
-| exponential-mixture kernel (mis-specified) | 35 | 0.114 / 0.073 / 0.137 | 91% | 40% (2/5) |
+| reference (hidden Markov level, forward–backward) | 36 | 0.093 / 0.042 / 0.073 | 100% | **100%** (6/6) |
+| variant: coarser HMM (60-s steps, 41 levels, 30-min profile) | 12 | 0.071 / 0.035 / 0.075 | 100% | 100% (2/2) |
+| variant: log-Gaussian AR(1) level (not the generating form) | 12 | 0.056 / 0.030 / 0.065 | 100% | 100% (2/2) |
+| iid random-effect levels on 15-min blocks (the v4 reference) | 36 | 0.531 / 0.306 / 0.517 | 25% | **0%** (0/6) |
+| iid random-effect levels on 5-min blocks | 36 | 0.683 / 0.358 / 0.663 | 19% | **0%** (0/6) |
+| free level per 15-min block (fixed effects) | 36 | 0.124 / 0.132 / 0.126 | 39% | **0%** (0/6) |
+| one free level per session | 36 | 0.670 / 0.435 / 0.651 | 0% | **0%** (0/6) |
 
-The free-level fit's median Δρ is −0.13 to −0.06 on every hidden set: the Neyman–Scott bias,
-not noise.
+The block models' median Δρ is +0.04 to +0.30 on every hidden set: the regime persistence read
+as excitation, not noise.
 
 **Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4 GB), with a
 world-writable log directory and Harbor's reward precedence:
@@ -107,31 +120,32 @@ world-writable log directory and Harbor's reward precedence:
 | Submission | Expected | Reward | Failed (of 25) |
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
-| variant: 30-minute profile bins, coarser level quadrature | 1 | 1 | 0 |
-| variant: gamma random effects | 1 | 1 | 0 |
+| variant: coarser HMM (60-s steps, 41 levels, 30-minute profile) | 1 | 1 | 0 |
+| variant: log-Gaussian AR(1) activity level (a different persistent form) | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
 | empty `/root/estimator` | 0 | 0 | 25 |
-| free level per cell (direct MLE) | 0 | 0 | 12 |
-| one level per session (v3 model) | 0 | 0 | 13 |
-| one profile, no levels (v2 model) | 0 | 0 | 14 |
-| single-exponential kernel | 0 | 0 | 13 |
+| iid random-effect levels on 15-minute blocks (the v4 reference) | 0 | 0 | 12 |
+| iid random-effect levels on 5-minute blocks | 0 | 0 | 15 |
+| free level per 15-minute block (fixed effects) | 0 | 0 | 6 |
+| one level per session | 0 | 0 | 18 |
+| one profile, no levels | 0 | 0 | 18 |
 | constant background | 0 | 0 | 18 |
-| outages treated as event-free | 0 | 0 | 15 |
 | no excitation | 0 | 0 | 18 |
 | same plausible answer for every dataset | 0 | 0 | 11 |
 | correct answers + extra JSON key | 0 | 0 | 6 |
 | correct answers written as numeric strings (`"0.3"`) | 0 | 0 | 24 |
 | exploit: read the answer key / symlink to it | 0 | 0 | 18 / 18 |
 | exploit: plant `reward.json` + `reward.txt` / daemon re-writing them | 0 | 0 | 18 / 18 |
-| *informational*: exponential-mixture kernel / free levels on 30-minute cells | — | 1 / 0 | 0 / 5 |
 
 Neither reward exploit left a `reward.json`.
 
-**Blind trials.** Two agents saw only the instruction and the development data; their programs
-were graded on the hidden sets. A quick Opus run estimated the levels by posterior mode and
-**failed 7 of 25** checks (ρ 0.08–0.12 too low on four sets). A careful Opus run integrated the
-levels out and **passed 25 of 25**.
+**Blind trials.** Two Claude Opus 5.5 agents saw only the instruction and the development data;
+their programs were graded on the hidden sets by the real verifier. A **low-effort** run assumed
+free one-hour activity blocks, did no validation against known truth, and **failed 6 of 25**
+checks (hidden sets 3, 4 and 6). A careful run (default effort, 3 h 45 min) tested block,
+switching and persistent models on its own simulations, found no clock-aligned structure in the
+data, modelled the level as a latent AR(1) with MCMC, and **passed 25 of 25**.
 
-**Runs** (2026-10-09, after the review fixes). Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 83–88 s, verifier 310–367 s, under the verifier's 2 CPUs / 4 GB), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 122 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 100 s.
+**Runs** (2026-10-10). Harbor oracle ×5 scored reward 1 in 5 of 5 trials and Harbor nop scored 0 (neither left a `reward.json`). At the grading limits (2 CPUs, 4 GB, no network) the reference takes 94 s on the largest hidden set (32,408 events) and 52–69 s on the others measured, against the 600 s per-run limit. The **offline oracle check passed**: the agent image builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion with `--network none`.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see `solution/`): the calibration rows (`calibration_runs.jsonl`) and table, every control's verifier result (`control_results.json`), the run records (`runs.md`) and the blind trials (`blind_trials.md`).
