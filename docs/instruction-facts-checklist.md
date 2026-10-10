@@ -20,7 +20,7 @@ Keep the first line (the `<!-- harbor-canary ... -->` comment) as it is.
 
 - [ ] A three-type linear (multivariate) Hawkes process.
 - [ ] Kernel from instrument j to instrument i is `A[i][j] * g_j(s)`, `g_j` a probability density of the reaction delay that depends only on the triggering instrument j, so `A[i][j]` = **expected number of instrument-i events directly triggered by one instrument-j event** (row = triggered, column = triggering).
-- [ ] The family of `g_j` is stated exactly: proportional to `(1 + s/c_j) ** -(1 + gamma_j)` for `0 <= s <= 600` s, zero beyond, with unknown `c_j > 0` (seconds) and `gamma_j > 0`. Every triggered event occurs within 10 minutes of its trigger.
+- [ ] The family of `g_j` is stated exactly: proportional to `(1 + s/c_j) ** -(1 + gamma_j)` for `0 <= s <= 600` s, zero beyond, with unknown `c_j > 0` (seconds) and `gamma_j > 0`. (Do NOT add "every triggered event occurs within 10 minutes": review #437439 failed it as a restatement of "zero beyond 600 s".)
 - [ ] The intensity is zero outside sessions, and nothing is triggered across the overnight gap.
 - [ ] Background rate: does **not** depend on past events. It is the **product of a time-of-day shape and an activity level**:
   - the shape is the same in every session (may differ between instruments and between datasets); no features shorter than about an hour, but it can change by up to about a factor of 2 within the first or the last hour of a session (unchanged from v4);
@@ -30,6 +30,13 @@ Keep the first line (the `<!-- harbor-canary ... -->` comment) as it is.
 - [ ] Outages: the process keeps running (events occur and can trigger later events) but nothing is recorded.
 
 *(v4 wording that is now false: "The activity level of an instrument is constant over each 15-minute block ..." and "Each level is drawn independently ... from one lognormal distribution ...". Claude replaced those two sentences with a minimal factual version on 2026-10-10 — rewrite them in your own words and disclose the AI edit on the submission form.)*
+
+**Say every fact once (review #437439, Writing quality Check 1 FAIL).** The reviewer removes any
+sentence whose content follows from an earlier one: "therefore ..." consequences, a definition
+repeated in the output bullet (the bullet says "`branching_matrix[i][j]` is the estimate of
+$ A[i][j] $", the definition lives in the model paragraph), "fresh working directory" next to
+"starts with an empty working directory", "only X are available" next to "do not depend on
+packages not listed", "read-only" next to "not next to estimate.py".
 
 ## C. The deliverable (execution contract)
 

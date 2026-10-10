@@ -21,7 +21,11 @@ Each dimension scores 1–5; a dimension below its threshold fails the review.
 Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector signal.
 1. **Expert voice.** Correct field terms. Length is parsing, model or execution-contract
    material, not narration. No sentence restates an earlier point; any restatement must add
-   contract precision.
+   contract precision. **Failed on #381730 v5 (review #437439)** for exactly two sentences: a
+   "therefore" consequence ("every triggered event occurs within 10 minutes", already implied
+   by "zero beyond 600 s") and a definition repeated almost word for word in the output bullet.
+   Before every upload, read each sentence and ask "does an earlier sentence already imply
+   this?"; delete it or reduce it to a reference (e.g. "is the estimate of $ A[i][j] $").
 2. **No method prescription.** No estimator, algorithm, library or order of steps required.
 3. **No test internals.** No pytest names, framework, test functions, assertion counts or
    `/tests/` paths. Held-out input structure, scored quantities and execution conditions are
@@ -131,7 +135,12 @@ Compared reference objects must be verifier-private, not agent-obtainable or ech
 
 ### C2. Correctness, coverage and determinism
 Hard gates: instruction and verifier present.
-1. **Independent source** of the reference values (not the oracle).
+1. **Independent source** of the reference values (not the oracle). **Decisive; failed on
+   #381730 v5 (review #437439)**: "prose alone does not establish their source". Since
+   `authoring/` is not uploaded, **ship the generator in `tests/`** (e.g. `tests/generate_data.py`;
+   pytest runs `test_state.py` only), make it reproduce the shipped hidden files and truth byte
+   for byte (LF line endings, fixed seeds), prove that inside the verifier image, and say so in
+   the README Verification section.
 2. **Held-out inputs** absent from the agent image.
 3. **Bidirectional coverage with docstrings**: every instruction requirement tested, every
    reward-changing assertion traceable to the instruction; every test has a substantive docstring.

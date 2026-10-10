@@ -461,6 +461,17 @@ structure.
   (read-only directories, kernel family, background paragraph, resources/data size, shape
   wording, file paths and LaTeX).
 
+### 6.12 Auto review #437439 of v5 (2026-10-10, score 4.5): two FAILs, both fixed
+
+| Dimension | Finding | Fix |
+|---|---|---|
+| instruction — Writing quality, Check 1 (expert voice) | Two removable redundancies: "Every triggered event therefore occurs within 10 minutes ..." (implied by "zero beyond" 600 s) and the `branching_matrix[i][j]` bullet repeating the $ A[i][j] $ definition almost word for word. | Sentence deleted; the bullet now reads "`branching_matrix[i][j]` is the estimate of $ A[i][j] $". Five more restatements of the same kind removed proactively: "does not depend on previous events" (implied by the level being independent of event arrivals), "Recording outages do not stop the underlying process" (merged into one outage sentence), "in a fresh working directory" (restated by "starts with an empty working directory"), "Do not depend on packages that are not listed here" (merged: "anything installed during development is not"), "not next to `estimate.py`" (implied by read-only), and a doubled "At grading time". **AI edits — disclose.** |
+| tests — Correctness, Check 1 (independent source, decisive) | "the package contains no reviewable generator ... prose alone does not establish their source" (the generator had moved to `dev/`, which is not uploaded). | The generator is shipped as `tests/generate_data.py` (pytest runs `test_state.py` only; agents never see `tests/`). It now writes LF line endings and takes the output directory as an argument. Proven in the verifier image: `python3 /tests/generate_data.py /tmp/regen` reproduces all six hidden datasets and `ground_truth.json` byte for byte (sha256 `060bcab4...`). README Verification gained a "Source of the expected values" paragraph. `ship_evidence.py` copies the generator on every ship. |
+
+The scoring and execution-contract sentences the author wrote earlier the same day passed review
+(Scoring transparency, Contested conventions, Execution contract all PASS). Lessons are recorded
+in `docs/REVIEW_CHECKS.md` (A1.1, C2.1) and `docs/instruction-facts-checklist.md`.
+
 ## 7. Status / next steps (task #381730, updated 2026-10-08 11:30)
 
 **State: reviewer rework of v4 (§6.9) complete; ready to upload.** Task folder

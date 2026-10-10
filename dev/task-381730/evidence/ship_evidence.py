@@ -46,6 +46,10 @@ def main():
         (DEST / name).write_text(text, encoding="utf-8", newline="\n")
     (DEST / "README.md").write_text(INDEX, encoding="utf-8", newline="\n")
     print(f"shipped {len(FILES) + 1} files to {DEST}")
+    # the seeded generator is the reviewable, independent source of tests/data/ground_truth.json
+    gen = (HERE.parent / "provenance" / "generate_data.py").read_text(encoding="utf-8")
+    (DEST.parents[1] / "tests" / "generate_data.py").write_text(gen, encoding="utf-8", newline="\n")
+    print("shipped the generator to tests/generate_data.py")
 
 
 if __name__ == "__main__":

@@ -30,8 +30,19 @@ Simulation uses the cluster (branching) representation, so every event carries a
 whether it is a background (immigrant) or a triggered event. The ground-truth endogenous
 fraction is the realised share of triggered events among the *recorded* events of each type.
 
+This file is the source of every expected value the verifier uses: tests/data/ground_truth.json
+(generating branching matrix, its spectral radius and the realised endogenous fractions from the
+simulated parent labels) is written by main() below, together with the hidden and development
+datasets. Nothing is fitted; the oracle plays no part. With numpy 1.26.4 (the version in both
+images) a run reproduces every file byte for byte, because all randomness comes from the fixed
+per-dataset seeds.
+
 Usage:
-  python generate_data.py <task_dir>        # writes environment/data/dataset_*, tests/data/hidden_*
+  python generate_data.py <out_dir> [--dev-truth FILE]
+      writes <out_dir>/environment/data/dataset_{1,2,3}/, <out_dir>/tests/data/hidden_{1..6}/ and
+      <out_dir>/tests/data/ground_truth.json; --dev-truth also writes the development truth.
+  Reproduce the shipped files (e.g. in the verifier image):
+      python3 /tests/generate_data.py /tmp/regen && diff -r /tmp/regen/tests/data/hidden_1 /tests/data/hidden_1
 """
 import json
 import sys
@@ -201,7 +212,7 @@ def write_dataset(folder, sim, prefix=""):
             fh.write(f"{t:.3f},{c}\n")
 
 
-def main(task_dir):
+def main(task_dir, dev_truth_path=None):
     task_dir = Path(task_dir)
     hidden_truth, dev_truth = {}, {}
     for name, spec in SPECS.items():
@@ -218,9 +229,18 @@ def main(task_dir):
         rec = (dev_truth if kind == "dev" else hidden_truth)[ds]
         print(f"{name:18s} recorded={rec['n_recorded']:6d} unrecorded={rec['n_unrecorded']:5d} "
               f"rho={rec['spectral_radius']:.3f} f={np.round(rec['endogenous_fraction'], 3)}")
-    (task_dir / "tests" / "data" / "ground_truth.json").write_text(json.dumps(hidden_truth, indent=1))
-    (Path(__file__).resolve().parent / "dev_truth.json").write_text(json.dumps(dev_truth, indent=1))
+    with open(task_dir / "tests" / "data" / "ground_truth.json", "w", newline="\n") as fh:
+        fh.write(json.dumps(hidden_truth, indent=1))
+    if dev_truth_path:
+        with open(dev_truth_path, "w", newline="\n") as fh:
+            fh.write(json.dumps(dev_truth, indent=1))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[3] / "tasks" / "task-381730")
+    args = sys.argv[1:]
+    dev = None
+    if "--dev-truth" in args:
+        k = args.index("--dev-truth"); dev = args[k + 1]; del args[k:k + 2]
+    if len(args) != 1:
+        sys.exit("usage: python generate_data.py <out_dir> [--dev-truth FILE]")
+    main(args[0], dev)

@@ -98,6 +98,16 @@ fractions in [0, 1]), then (tolerances stated in the instruction):
 The reward is 1 only if all 25 checks pass. All ground truth comes from the seeded simulation;
 none comes from the oracle.
 
+**Source of the expected values.** `tests/generate_data.py` is the generator that wrote every
+hidden dataset and `tests/data/ground_truth.json` (it is shipped in `tests/` for review only;
+pytest runs `tests/test_state.py` alone). It simulates each dataset with the cluster (branching)
+representation from a fixed seed, so the truth is known by construction: the generating
+branching matrix and its spectral radius, and the endogenous fractions counted from the
+simulated parent labels of the recorded events. Nothing is estimated. Running
+`python3 /tests/generate_data.py /tmp/regen` inside the verifier image (numpy 1.26.4)
+reproduces all six hidden datasets and `ground_truth.json` byte for byte (checked 2026-10-10;
+sha256 of `ground_truth.json`: `060bcab4…50ac153`).
+
 **Calibration.** Each hidden parameter set was re-simulated with fresh seeds (6 replicates; 2 for
 the positive variants) and fitted by every estimator below:
 
