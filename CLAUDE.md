@@ -55,6 +55,18 @@ only runs when both models failed.
 - **Ship the evidence the README cites** in `solution/evidence/` (sanitised copies; agents never
   see `solution/`), never as claims without records.
 
+## How to harden a task (author's research — read `docs/HARDENING_PRINCIPLES.md`)
+
+Apply on every design, and every time a blind trial or pass5 shows an agent passing:
+1. A trap inside a fully stated model doesn't work: strong agents simulate the stated model,
+   find the bias and fix it.
+2. Difficulty survives only when the agent's own checks can't see the error: hidden structure
+   (its simulator encodes its own wrong guess), a misleading self-check (adaptive search inflates
+   its cross-validation), or beyond simulation (exact precision or proof).
+3. GPT stops early with a model that looks valid; Claude follows plausible defaults. Combine a
+   long-diagnostic crux with a default-attractor crux to break both.
+4. Turing constraint: state the metric and the threshold; hide only the form of the structure.
+
 ## Hard rules (from Turing guidelines, Data Quality doc, validator and auto-reviewer)
 
 - **`instruction.md` is written by the author (Abdullah), not by AI.** An AI-text detector runs on

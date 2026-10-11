@@ -66,6 +66,11 @@ https://github.com/harbor-framework/terminal-bench-science/tree/main/tasks
 5. **Never make it hard by formatting, decimals or oracle-only tolerances.** Reviewers reject
    those.
 
+**Update (author's research):** layering stated confounds is not enough. A strong agent simulates
+the stated model and fixes the bias it sees. The rules that do work (hidden structure, a
+misleading self-check, beyond simulation, and combining a long-diagnostic crux with a
+default-attractor crux) are in [HARDENING_PRINCIPLES.md](HARDENING_PRINCIPLES.md).
+
 ## 6. Then
 
 Write a one-page design brief (see `hawkes-design-brief.md`): the model, the traps, the data,

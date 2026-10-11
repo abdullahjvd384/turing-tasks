@@ -11,7 +11,8 @@ project "Terminal Bench Science", projectId 198).
 |---|---|---|
 | #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | in progress, see [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
 | #381774 — `rough-volatility-inference` (mathematical-sciences / statistics) | in progress, see [docs/task-381774/PROJECT_LOG.md](docs/task-381774/PROJECT_LOG.md) | [tasks/task-381774/](tasks/task-381774/) |
-| #381775 — `joint-model-association` (mathematical-sciences / statistics) | in progress (v1 too easy; new idea research modelled on #381774), see [docs/task-381775/PROJECT_LOG.md](docs/task-381775/PROJECT_LOG.md) | [tasks/task-381775/](tasks/task-381775/) |
+| #381775 (mathematical-sciences / statistics) | cleared 2026-10-10, restarting from scratch (previous work in git commit `ac1766a`) | — |
+| #382828 — `tully-fisher-malmquist-calibration` (mathematical-sciences / statistics) | v2 ready to upload, see [docs/task-382828/PROJECT_LOG.md](docs/task-382828/PROJECT_LOG.md) | [tasks/task-382828/](tasks/task-382828/) |
 
 ## Repository layout
 
@@ -22,6 +23,7 @@ project "Terminal Bench Science", projectId 198).
 ├── docs/
 │   ├── PROJECT_LOG.md            every step taken on task #381730, all feedback and fixes
 │   ├── IDEA_GENERATION.md        how to find and vet a TB-Science task idea
+│   ├── HARDENING_PRINCIPLES.md   how to make a task break frontier models (author research)
 │   ├── hawkes-design-brief.md    original design brief for the Hawkes task
 │   ├── instruction-facts-checklist.md   facts instruction.md must contain (author writes prose)
 │   └── resources/
