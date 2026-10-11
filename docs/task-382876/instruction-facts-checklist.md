@@ -71,7 +71,7 @@ Math as `$ ... $` with a space inside each `$`; every data file with its absolut
 - [ ] For every hidden line list: |`median` − true median| ≤ **TOL_MEDIAN** days and
       |`q95` − true 95th percentile| ≤ **TOL_Q95** days, against the true quantiles of the
       incubation-period distribution the outbreak was simulated from. *(Final values from
-      `tests/test_state.py` after calibration; currently 0.20 / 1.00.)*
+      `tests/test_state.py` after calibration; 0.20 / 0.45.)*
 - [ ] Pass/fail: reward 1 only if both checks pass on all six hidden line lists; no partial credit.
 
 ## E. Closing line (last paragraph, exactly)

@@ -239,3 +239,40 @@ hidden_1 departure ×8, hidden_2 arrival ×0.4 + departure ×4, hidden_3 both ×
 **Running:** calibration A (reference, `sieve_coarse`, `hist_density`; 10 replicates), all
 controls in the real verifier on the final data, final blind trials (quick_v5 low, careful_v4
 high; brief `brief_v4.md`: 10,000–12,000 cases, 0.20 / 1.00).
+
+## 10. Final hardening attempt, verification and status (2026-10-12)
+
+**Careful v4 trial (final design, Opus high, ~4.5 h):** diagnosed the travel-day structure from
+the dev data (arrival/departure-day factors with a likelihood-based selection, parametric
+families with a log-spline fallback) and was as accurate as the reference on five sets; reward 0
+only through −0.397 on the flat hidden_6 (on three fresh hidden_6 replicates +0.03 … +0.04).
+
+**Extra layer tried and rejected (author asked to harden once more):** spikes on other visit days
+(third day after arrival, two days before departure). The careful v4 program failed them badly
+(+0.68 … +0.82, −0.21 … −1.20), but the reference's forward search over ten positions could not
+identify them reliably either (day k ≈ day k−1 with a 1-day-longer incubation): not fairly
+identifiable, reverted. The first forward search also exposed that scoring candidates with the
+incubation density held fixed picks wrong positions (the density had compensated for the missing
+factor); re-optimising the density per candidate fixed that, but the identifiability limit stands.
+
+**Final verification (v3c, tolerances 0.20 / 0.45):**
+- Calibration (`calibration_runs.jsonl`, `calibration_traps.jsonl`, `calibration_table.md`):
+  reference, coarse-sieve and histogram variants 100% joint over 10 replicates (reference worst
+  0.162 / 0.355); every trap 0/4 joint. Tolerance rule: smallest multiple of 0.05 ≥ 1.2 × the
+  reference's worst error (0.195 → 0.20, 0.426 → 0.45).
+- Reference on the actual hidden files: worst |median| 0.128, worst |q95| 0.078; BIC chose the
+  travel-day structure on the five spike sets and none on hidden_6.
+- Controls: all 23 as expected; `smooth_profile` and `three_positions` reclassified to expected 0
+  (they fail every replicate). The controls engine now merges identical cases (the histogram
+  variant had timed out on the 12,000-case sets).
+- Harbor oracle ×5 = 5/5 (job 2026-10-12__03-49-21, verifier 134–177 s), nop = 0 (job
+  2026-10-12__04-06-18); generator reproduces hidden data and truth byte for byte (sha256
+  48709c16…a135); offline build clean, `solve.sh` 23 s with no network.
+- README, `solution/evidence/` (7 files) and `tests/generate_data.py` updated; `task.toml`
+  description, keywords and expert time (8 h) updated.
+
+**Open (author):** write `tasks/task-382876/instruction.md` from
+`docs/task-382876/instruction-facts-checklist.md` (tolerances 0.20 / 0.45; do not state CPUs or
+memory), then run `python tools/make_upload.py 382876` and upload. **pass5 risk:** a careful agent
+that diagnoses the travel-day structure can solve the task; the quick agents and one careful agent
+fail through the hidden structure.

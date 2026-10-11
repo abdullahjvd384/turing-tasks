@@ -14,7 +14,7 @@ from pathlib import Path
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "incubation-verifier:local"
-EXPECT = {"oracle": 1, "sieve_coarse": 1, "hist_density": 1, "three_positions": None, "smooth_profile": None,
+EXPECT = {"oracle": 1, "sieve_coarse": 1, "hist_density": 1, "three_positions": 0, "smooth_profile": 0,
           "nop": 0, "flat_risk": 0, "joint_curve": 0, "naive": 0, "uniform_stay": 0, "uniform_sieve": 0, "exp_sieve": 0,
           "cond_lognormal": 0, "cond_aic": 0, "short_stays": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,

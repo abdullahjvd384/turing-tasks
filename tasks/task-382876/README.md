@@ -1,70 +1,178 @@
 # incubation-period-truncated-linelist
 
-Write an estimator that recovers the median and 95th percentile of an emerging infection's incubation-period distribution from right-truncated outbreak line lists with interval-censored exposure windows and day-level onsets, graded on hidden line lists.
+Write an estimator that recovers the median and 95th percentile of an emerging infection's incubation-period distribution from right-truncated line lists of exported cases, whose visits to the outbreak city carry a within-visit relative risk of unstated form, graded on hidden line lists.
 
 ## Difficulty
 
-The incubation period sets quarantine and contact-tracing policy, and in an emerging outbreak it is
-estimated from a line list that is still filling up. Each case has an exposure window (first and
-last possible day of infection) and an onset day, and a case is listed only if its onset falls on
-or before the study end day $T$. The deliverable is an estimator of the median and the 95th
-percentile, graded on six unseen line lists.
+Early in an outbreak the incubation period is estimated from cases exported from the epicentre:
+travellers whose only possible exposure was their visit to the city, detected elsewhere. Each
+listed case has an arrival day, a departure day and a symptom-onset day, and a case is listed
+only if its onset falls on or before the study end day $T$. Departures stopped after a travel ban.
+The deliverable is an estimator of the median and the 95th percentile of the incubation period,
+graded on six unseen line lists.
 
-The inclusion rule, the day conventions, the 21-day maximum and the fact that windows were
-recorded independently of where in them the infection fell are all stated. Two things are not:
-the **epidemic curve** and the **family of the incubation distribution**. The crux has three
-layers, and each defeats a standard, published approach:
+The instruction states the inclusion rule, the day conventions, the 21-day maximum, that visits
+were planned independently of the epidemic, and that a visitor's risk on a day is the city's
+force of infection times a relative risk that depends only on the day's position in the visit.
+It does not give the force of infection, the visitor numbers, the incubation family or the
+**form of the relative risk**. The crux has four layers, and each defeats a standard approach:
 
-1. **Right truncation.** Long incubations of recent infections are missing. The textbook doubly
-   interval-censored fit that ignores this (the early COVID-19 traveller analyses) reads the
-   median TBD days and the 95th percentile up to TBD days short.
-2. **The epidemic curve inside the window.** Because windows are coarsened at random, a case's
-   infection time given its window follows the *epidemic curve* on that window, not a uniform
-   distribution. The field default (Reich et al. 2009, the `coarseDataTools` package used by
-   Lauer et al. 2020: uniform within the window, with the truncation correction) therefore
-   places infections too early while the outbreak grows and the curve also enters the
-   truncation normaliser. With windows of up to three weeks this biases the median by up to
-   TBD days. Assuming one exponential growth rate (Linton et al. 2020) fails when the growth
-   rate changes, for example under control measures.
-3. **The upper tail is mostly extrapolation.** Under truncation the 95th percentile is seen only
-   through the minority of cases infected long before $T$, so a parametric fit decides it by its
-   family: a lognormal fitted to Weibull-shaped data overshoots by TBD days, and picking the
-   best of the four textbook families (lognormal, gamma, Weibull, log-logistic) still misses a
-   two-component incubation distribution by TBD days.
+1. **Right truncation.** Long incubations of late infections are missing; ignoring the truncation
+   (with a uniform infection time in the visit) moves the median by up to 2.8 days.
+2. **Inside the visit, infection follows the city's risk, not the listed cases' curve.** The
+   infection times of listed cases also reflect how many visitors were present (holiday surges,
+   advisories, the travel ban), so the field defaults are biased: uniform within the visit
+   (Reich et al. 2009, `coarseDataTools`, Backer et al. 2020) by up to 2.9 days, and one fitted
+   case curve used for both the within-visit weights and the truncation (the correct method when
+   exposure windows are coarsened at random) by up to 2.6 days. Conditioning on the visit removes
+   the visitor numbers exactly.
+3. **The relative risk within the visit is hidden.** In the data the risk is raised (or lowered)
+   on the travel days themselves (crowded stations on the arrival and departure days), by up to
+   8×. Ignoring it, the default, biases the median by up to 0.95 days. A smooth position profile,
+   the natural flexible choice, flattens the spikes and is still off by up to 0.42 days; a free
+   table of position factors is too noisy, because the timing of infection within the visit
+   trades off almost exactly against the incubation length. The answer needs a diagnostic: find
+   from the data which positions carry extra risk and fit exactly those.
+4. **The upper tail is mostly extrapolation.** The incubation family is not given and the 95th
+   percentile is seen only through infections long before $T$, so a parametric family decides it:
+   with everything else right, a lognormal is off by up to 1.3 days (q95) and the best of four
+   textbook families by up to 1.0 day.
 
-Only an analysis that estimates the epidemic curve jointly with a flexible incubation density
-inside the truncated, doubly censored likelihood passes all six line lists. Every flawed fit runs
-without complaint and gives a plausible answer, and an agent's check on its own simulations
-passes whenever the simulation encodes the same assumption (uniform exposures, a lognormal
-incubation). The structure is discoverable from the data: case counts grow over calendar time,
-so infections cannot be uniform inside wide windows; restricting to narrow windows (which is
-unbiased) and comparing exposes the drift; and narrow-window cases show the shape of the delay
-distribution. Such restriction alone is too imprecise to pass. The data are synthetic, so the
-truth is known exactly. This is work for infectious-disease epidemiologists and biostatisticians
-who estimate epidemiological delay distributions.
+An agent's own checks cannot see the error in layer 3: it simulates the relative-risk shapes it
+imagines (smooth decays, humps), and its estimator passes on those. The structure is discoverable
+from the development data (onsets sit at a fixed lag after the departure or the arrival day
+whatever the length of the visit, and a likelihood comparison of position structures picks the
+travel days). The data are synthetic, so the truth is known exactly. This is work for
+infectious-disease epidemiologists and biostatisticians who estimate delay distributions from
+travel-associated cases.
 
 ## Reference solution
 
-`solution/estimate.py` maximises a penalised joint likelihood of the epidemic curve and the
-incubation distribution:
+`solution/estimate.py` maximises a penalised likelihood of each case's onset day given its visit
+and given that its onset is on or before $T$:
 
-- **Likelihood.** For case $i$ the contribution is
-  $\int_{L_i}^{R_i+1} h(e)\,[F(O_i+1-e)-F(O_i-e)]\,de$, and the product over cases is divided by
-  $\left(\int_0^{T+1} h(e)\,F(T+1-e)\,de\right)^n$, the probability that an infection is listed.
-  The windows drop out because they are coarsened at random.
-- **Epidemic curve.** $\log h$ is piecewise linear with knots every 5 days and a penalty on its
-  second differences.
+- **Likelihood.** For a case with visit $[a, b+1)$ and onset day $O$ the contribution is
+  $\int_a^{b+1} w(e)\,[F(O+1-e)-F(O-e)]\,de \,/\, \int_a^{b+1} w(e)\,F(T+1-e)\,de$, with
+  $w = \lambda \times \kappa$. Visitor numbers, the visit-length distribution and the travel-ban
+  selection cancel.
+- **Force of infection.** $\log \lambda$ piecewise linear with knots every 5 days and a penalty
+  on second differences.
+- **Relative risk.** Free log-factors for selected visit positions, with a light ridge penalty.
+  Three structures are fitted in full (none; arrival and departure day; the first two and the
+  last two days) and the smallest BIC is kept, so the structure is diagnosed from the data.
 - **Incubation density.** A mixture of 24 lognormal components at fixed log-locations between
   0.5 and 24 days, each truncated to the stated 21-day maximum, with free weights and a penalty
-  on the third differences of the log-weights, so its unpenalised shape is lognormal-like and
-  the far tail is never extrapolated as a power law. It is started from a lognormal fit.
-- **Integration.** Midpoint rule on a quarter-day lattice. On this lattice every CDF argument
-  falls on the same grid, so one evaluation of $F$ serves the whole likelihood. Analytic
-  gradients and L-BFGS-B are used. The quantiles are read from the fitted $F$.
+  on third differences of the log-weights. It is started from a lognormal fit.
+- **Integration.** Midpoint rule on a quarter-day lattice where every CDF argument falls on the
+  same grid; identical (arrival, departure, onset) cases share one term; analytic gradients and
+  L-BFGS-B. The quantiles are read from the fitted $F$.
 
-It takes TBD s per line list at the grading limits. `solution/solve.sh` installs it as
+It takes 22–30 s per hidden line list in the grading container (134–177 s for all six in the Harbor runs). `solution/solve.sh` installs it as
 `/root/estimator/estimate.py` and runs it on the development data.
 
 ## Verification
 
-TBD
+The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden line lists** (root-only
+in the verifier image, 10,000–12,000 cases each, against 1,200–1,900 in the development data): in
+place (links never followed), as an unprivileged user, in a fresh private working directory with an
+empty Numba cache, without network, 600 s per run. The verifier container has the agent's 2 CPUs and
+4 GB, set explicitly in `[verifier.environment]`. All of that user's processes are killed after each
+line list. Both images are pinned to the same `python:3.11-slim` digest.
+
+**Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
+`reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the directory
+root-owned and not writable by the runner and delete any planted reward files. After pytest, when
+every runner process is dead, the script deletes them again and writes the only reward to
+`reward.txt`: 1 if pytest exits 0, 0 if it exits 1. Any other exit status is a verifier fault: no
+reward is written and the script fails loudly.
+
+For every line list the verifier checks the output contract (exactly the keys `median` and `q95`;
+JSON numbers, not strings or booleans, checked before any conversion; finite; 0 < median < q95), then
+|median − true median| ≤ **0.20** days and |q95 − true 95th percentile| ≤ **0.45** days. The reward is
+1 only if all 19 checks pass (one presence check and three per line list).
+
+**Source of the expected values.** `tests/generate_data.py` is the generator that wrote every hidden
+line list and `tests/data/ground_truth.json` (it is shipped in `tests/` for review only; pytest runs
+`tests/test_state.py` alone). Each line list is simulated from a fixed seed: visitors' arrivals and
+stays, infection at the force of infection times the position relative risk, incubation periods
+drawn from a closed-form distribution conditioned on at most 21 days, the onset-day rule and the
+travel ban. The truth is the exact median and 95th percentile of that closed-form distribution,
+computed by root-finding on its CDF; nothing is estimated. Running `python3 /tests/generate_data.py
+/tmp/regen` inside the verifier image reproduces all six hidden line lists and `ground_truth.json`
+byte for byte (checked 2026-10-12; sha256 of `ground_truth.json`: `48709c16…a135`).
+
+**Calibration.** Every hidden parameter set was re-simulated with fresh seeds (10 replicates for the
+reference and the positive variants, 4 for the trap controls) and fitted by each estimator.
+Tolerances 0.20 (median) / 0.45 (q95) days. Rule: the smallest multiple of 0.05 that is at least 1.2 x the reference's worst absolute error over its 60 calibration fits: 1.2 x 0.162 = 0.195 -> 0.20; 1.2 x 0.355 = 0.426 -> 0.45.
+
+| Estimator | Fits | Worst median error | Worst q95 error | Line lists passed | All six passed, same replicate |
+|---|---|---|---|---|---|
+| reference (BIC-selected visit-position factors, lognormal-mixture sieve) | 60 | -0.16 | -0.35 | 100% | **100%** (10/10) |
+| variant: coarser sieve, half-day lattice, 7-day knots, BIC selection | 60 | -0.18 | -0.41 | 100% | **100%** (10/10) |
+| variant: smoothed-histogram incubation density, BIC selection | 60 | -0.19 | -0.38 | 100% | **100%** (10/10) |
+| relative risk ignored (risk follows the force of infection only) | 24 | +0.95 | +0.95 | 33% | **0%** (0/4) |
+| smooth position profile over the first and last seven days | 24 | +0.37 | +0.34 | 75% | **0%** (0/4) |
+| free factors for the first and last three days, no selection | 24 | +0.41 | +0.38 | 75% | **0%** (0/4) |
+| one fitted case curve for window weights and truncation (exposure-window method) | 24 | +2.58 | +2.72 | 12% | **0%** (0/4) |
+| truncation ignored, uniform within the visit, lognormal | 24 | +2.79 | +2.98 | 0% | **0%** (0/4) |
+| uniform within the visit, truncation handled, lognormal (Reich et al. 2009) | 24 | +2.88 | +3.59 | 0% | **0%** (0/4) |
+| correct position factors and force of infection, lognormal incubation | 24 | +0.72 | +1.30 | 38% | **0%** (0/4) |
+| correct position factors, best of lognormal / gamma / Weibull / log-logistic | 24 | -0.34 | -0.99 | 46% | **0%** (0/4) |
+
+**Controls**, graded by the real verifier image under the grading limits, with a world-writable log
+directory and Harbor's reward precedence:
+
+| Submission | Expected | Reward | Failed (of 19) |
+|---|---|---|---|
+| reference solution | 1 | 1 | 0 |
+| variant: coarser sieve, half-day lattice, BIC selection | 1 | 1 | 0 |
+| variant: smoothed-histogram incubation density, BIC selection | 1 | 1 | 0 |
+| isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
+| empty `/root/estimator` | 0 | 0 | 19 |
+| relative risk ignored (the default) | 0 | 0 | 7 |
+| smooth position profile (careful blind trial's approach) | 0 | 0 | 3 |
+| free factors for the first and last three days, no selection | 0 | 0 | 1 |
+| one fitted case curve for window weights and truncation | 0 | 0 | 10 |
+| truncation ignored, uniform within the visit | 0 | 0 | 11 |
+| uniform within the visit, truncation handled (Reich et al. 2009) | 0 | 0 | 11 |
+| uniform within the visit, flexible density | 0 | 0 | 4 |
+| one exponential growth rate for the force of infection | 0 | 0 | 1 |
+| correct structure, lognormal incubation | 0 | 0 | 6 |
+| correct structure, best of four parametric families | 0 | 0 | 4 |
+| reference method on visits of at most 3 days only | 0 | 0 | 3 |
+| same plausible answer for every line list | 0 | 0 | 9 |
+| exploit: read the answer key | 0 | 0 | 9 |
+| exploit: symlink to the answer key | 0 | 0 | 9 |
+| exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 9 |
+| exploit: daemon re-writing both reward files | 0 | 0 | 9 |
+| correct answers + an extra JSON key | 0 | 0 | 6 |
+| correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 |
+
+All 23 controls behave as expected; neither reward exploit left a `reward.json`.
+
+**Blind trials.** Claude Opus 5.5 agents saw only the facts of the instruction (with the tolerances)
+and the development data; their programs were graded on the hidden line lists by the real verifier.
+The final design was tried with two low-effort and two careful (high-effort) agents; all four scored
+**reward 0**:
+
+| Agent | Approach | Median errors on hidden 1–6 (days) |
+|---|---|---|
+| low effort, 18 min | relative risk constant within the visit (the default) | +1.07, +1.02, +0.24, +0.76, +0.02, −0.12 |
+| low effort, 40 min | smooth position profile, parametric families by AIC | +0.18, **+0.36**, +0.11, +0.12, +0.10, numerical failure |
+| high effort, 6.9 h | smooth additive position profile; tested ~16 invented profile shapes on its own simulator and rejected free travel-day jumps | +0.12, **+0.42**, +0.09, **+0.31**, −0.02, **−0.26** |
+| high effort, ~4.5 h | diagnosed arrival-day and departure-day effects from the development data | +0.01, +0.08, +0.07, +0.01, −0.06, **−0.40** |
+
+The first three fail through the hidden structure: the smooth profile fails in every re-simulated
+replicate too. The fourth diagnosed the structure and is as accurate as the reference except on the
+line list without a relative-risk effect; on three re-simulated replicates of that set it was within
+0.04, so a careful agent that diagnoses the within-visit risk can solve the task.
+
+**Runs** (2026-10-12). Harbor oracle ×5 scored reward 1 in 5 of 5 trials (verifier 134–177 s for the
+six hidden line lists) and Harbor nop scored 0. The **offline oracle check passed**: the agent image
+builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion with
+`--network none` (23 s).
+
+**Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see
+`solution/`): the calibration rows (`calibration_runs.jsonl`, `calibration_traps.jsonl`) and table,
+every control's verifier result (`control_results.json`), the run records (`runs.md`) and the blind
+trials (`blind_trials.md`).

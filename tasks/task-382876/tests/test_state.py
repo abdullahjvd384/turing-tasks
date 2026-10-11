@@ -8,7 +8,9 @@ with the true quantiles of the incubation-period distribution each line list was
   * median: absolute error at most TOL_MEDIAN days
   * 95th percentile: absolute error at most TOL_Q95 days
 The task passes only if every hidden line list passes both checks.
-Tolerance derivation: README.md, section Verification (Monte Carlo calibration).
+Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.05 days that
+is at least 1.2 x the reference's worst absolute error over 60 Monte Carlo replicates of the hidden
+parameter sets (worst 0.162 -> 0.20 for the median, 0.355 -> 0.45 for the 95th percentile).
 """
 import json
 import math
@@ -33,7 +35,7 @@ CALL_TIMEOUT_SEC = 600
 KEYS = ("median", "q95")
 
 TOL_MEDIAN = 0.20
-TOL_Q95 = 1.00
+TOL_Q95 = 0.45
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0

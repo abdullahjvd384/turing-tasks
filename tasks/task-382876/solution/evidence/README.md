@@ -1,0 +1,13 @@
+# Evidence records
+
+These files are the raw records behind the README's Verification section. They are shipped with the
+solution for reviewers; agents never see `solution/`.
+
+| File | What it records |
+|---|---|
+| `calibration_table.md` | Per-estimator error summaries and pass rates at the stated tolerances, and the tolerance rule |
+| `calibration_runs.jsonl` | One row per (hidden parameter set, replicate): the reference's and the positive variants' estimates and that replicate's truth |
+| `calibration_traps.jsonl` | The same for the trap controls (the mistakes the task is built to catch) |
+| `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |
+| `runs.md` | Harbor oracle x5, nop, the offline (no-network) oracle run and the generator reproduction check |
+| `blind_trials.md` | Blind agent trials: protocol, approach, reward and errors on the hidden line lists |

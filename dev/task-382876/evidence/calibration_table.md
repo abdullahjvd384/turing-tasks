@@ -1,14 +1,15 @@
-| Estimator | Fits | Median error: median / worst | q95 error: median / worst | Line lists passed | All six passed, same replicate |
-|---|---|---|---|---|---|
-| reference (flexible curve + lognormal-mixture sieve, joint likelihood) | 120 | -0.01 / -0.19 | -0.03 / +0.92 | 100% | **100%** (20/20) |
-| variant: coarser sieve (16 components, half-day lattice, 7-day knots) | 120 | -0.00 / +0.22 | +0.05 / +1.06 | 99% | **95%** (19/20) |
-| variant: smoothed-histogram incubation density | 120 | -0.01 / -0.21 | -0.05 / -0.84 | 100% | **100%** (20/20) |
-| truncation ignored (lognormal, uniform in window) | 120 | -0.51 / -0.74 | -1.22 / -3.10 | 0% | **0%** (0/20) |
-| uniform in window + truncation, lognormal (Reich 2009 / coarseDataTools) | 120 | +0.28 / +0.84 | +0.72 / +2.46 | 12% | **0%** (0/20) |
-| uniform in window + truncation, flexible density | 120 | +0.32 / +0.75 | +0.39 / +1.31 | 33% | **0%** (0/20) |
-| one exponential growth rate + flexible density | 120 | +0.03 / +0.55 | +0.04 / +1.71 | 72% | **0%** (0/20) |
-| flexible curve + lognormal | 120 | -0.01 / -0.52 | -0.06 / +1.82 | 56% | **0%** (0/20) |
-| flexible curve + best of lognormal / gamma / Weibull / log-logistic | 120 | +0.03 / +0.35 | -0.15 / -1.71 | 77% | **0%** (0/20) |
-| reference method on windows of at most 2 days only | 120 | -0.08 / -1.05 | -0.21 / -3.52 | 57% | **0%** (0/20) |
+Tolerances 0.20 (median) / 0.45 (q95) days. Rule: the smallest multiple of 0.05 that is at least 1.2 x the reference's worst absolute error over its 60 calibration fits: 1.2 x 0.162 = 0.195 -> 0.20; 1.2 x 0.355 = 0.426 -> 0.45.
 
-reference fit time in-process: median 15.9 s, max 42.9 s
+| Estimator | Fits | Worst median error | Worst q95 error | Line lists passed | All six passed, same replicate |
+|---|---|---|---|---|---|
+| reference (BIC-selected visit-position factors, lognormal-mixture sieve) | 60 | -0.16 | -0.35 | 100% | **100%** (10/10) |
+| variant: coarser sieve, half-day lattice, 7-day knots, BIC selection | 60 | -0.18 | -0.41 | 100% | **100%** (10/10) |
+| variant: smoothed-histogram incubation density, BIC selection | 60 | -0.19 | -0.38 | 100% | **100%** (10/10) |
+| relative risk ignored (risk follows the force of infection only) | 24 | +0.95 | +0.95 | 33% | **0%** (0/4) |
+| smooth position profile over the first and last seven days | 24 | +0.37 | +0.34 | 75% | **0%** (0/4) |
+| free factors for the first and last three days, no selection | 24 | +0.41 | +0.38 | 75% | **0%** (0/4) |
+| one fitted case curve for window weights and truncation (exposure-window method) | 24 | +2.58 | +2.72 | 12% | **0%** (0/4) |
+| truncation ignored, uniform within the visit, lognormal | 24 | +2.79 | +2.98 | 0% | **0%** (0/4) |
+| uniform within the visit, truncation handled, lognormal (Reich et al. 2009) | 24 | +2.88 | +3.59 | 0% | **0%** (0/4) |
+| correct position factors and force of infection, lognormal incubation | 24 | +0.72 | +1.30 | 38% | **0%** (0/4) |
+| correct position factors, best of lognormal / gamma / Weibull / log-logistic | 24 | -0.34 | -0.99 | 46% | **0%** (0/4) |

@@ -60,8 +60,11 @@ class Data:
     def __init__(self, L, R, O, T, m=4, depart=None, positions=2):
         L, R, O = (np.asarray(a, np.int64) for a in (L, R, O))
         depart = R.copy() if depart is None else np.asarray(depart, np.int64)
+        rows, cnt = np.unique(np.stack([L, R, O, depart], axis=1), axis=0, return_counts=True)
+        L, R, O, depart = rows[:, 0], rows[:, 1], rows[:, 2], rows[:, 3]   # identical cases share a term
+        self.cnt = cnt.astype(float)
         R = np.minimum(R, T)                                   # infection after T cannot be listed
-        self.n, self.T, self.m = len(O), int(T), m
+        self.n, self.T, self.m = int(cnt.sum()), int(T), m
         self.G = (self.T + 1) * m
         self.x = (np.arange(self.G) + 0.5) / m
         width = (R + 1 - L) * m
@@ -101,8 +104,8 @@ def core(d, h, Fv, lik, theta=None):
     kap = np.exp(np.tensordot(theta, d.pos, axes=1)) if theta is not None else 1.0
     hc = np.where(d.mask, h[d.g], 0.0) * kap
     num = np.maximum(np.sum(hc * fO, axis=1), 1e-300)
-    w = 1.0 / num[:, None]
-    nll = -np.sum(np.log(num))
+    w = d.cnt[:, None] / num[:, None]
+    nll = -np.sum(d.cnt * np.log(num))
     dhc = -w * fO
     wq = (w * hc).ravel()
     dF = (-np.bincount(d.jA.ravel(), weights=wq, minlength=G + 1)
@@ -117,8 +120,8 @@ def core(d, h, Fv, lik, theta=None):
     elif lik == "cond":
         FTc = np.where(d.mask, Fe[d.jTc], 0.0)
         den = np.maximum(np.sum(hc * FTc, axis=1), 1e-300)
-        nll += np.sum(np.log(den))
-        wd = 1.0 / den[:, None]
+        nll += np.sum(d.cnt * np.log(den))
+        wd = d.cnt[:, None] / den[:, None]
         dhc = dhc + wd * FTc
         dF += np.bincount(d.jTc.ravel(), weights=(wd * hc).ravel(), minlength=G + 1)
     elif lik != "notrunc":
