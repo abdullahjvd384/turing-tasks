@@ -1,31 +1,41 @@
-"""Controls and variants for incubation-period-truncated-linelist (#382876).
+"""Controls and variants for incubation-period-truncated-linelist (#382876), traveller design (v2).
 
 Each method is an estimator a submission might plausibly use. They share one likelihood engine
 (written independently of solution/estimate.py) that combines:
 
-  incubation family  fam:    lognormal | gamma | weibull | loglogistic   (parametric, conditioned
-                             on the stated 21-day maximum) | sieve (lognormal mixture) |
-                             hist (smoothed histogram of the density, 0.5-day bins)
-  infection curve    hmode:  uniform (flat epidemic curve: infection time uniform in the window)
-                             | exp (one exponential growth rate) | spline (flexible log-curve)
-  likelihood         lik:    joint (curve and incubation estimated together, global truncation
-                             normalisation) | cond (per-window truncation normalisation, the
-                             Reich et al. 2009 form) | notrunc (truncation ignored)
+  window   stay: the whole stay [arrival, departure] | clip: [arrival, min(departure, onset)]
+  family   lognormal | gamma | weibull | loglogistic (parametric, conditioned on the stated 21-day
+           maximum) | sieve (lognormal mixture) | hist (smoothed histogram, 0.5-day bins)
+  curve    uniform (flat) | exp (one exponential growth rate) | spline (flexible log-curve)
+  lik      cond (each case conditioned on its window and on onset <= T: the curve acts only
+           inside the window) | joint (one curve for the window weights AND the global truncation
+           normaliser, as for an exposure curve of the listed cases) | notrunc (truncation ignored)
+
+All stay-conditional methods learn relative-risk factors for the first two and the last two days
+of a visit (ridge-penalised log-factors), unless marked "no factors".
 
 Positive variants (expected reward 1)
-  sieve_coarse     flexible incubation (16-component sieve), flexible curve, joint likelihood,
-                   coarser lattice (2 points per day) and 7-day knots
-  hist_density     smoothed-histogram incubation density, flexible curve, joint likelihood
+  sieve_coarse     stay-conditional, flexible curve, 16-component sieve, half-day lattice, 7-day knots
+  hist_density     stay-conditional, flexible curve, smoothed-histogram density
+  (sieve_coarse and hist_density choose 0, 1 or 2 factors per side by BIC, like the reference)
+Informational (correct but less efficient; expected reward not fixed)
+  three_positions  free factors for the first three and last three days, no selection
+  smooth_profile   roughness-penalised profile over the first and last seven days (the careful v3
+                   blind trial's approach)
 Negative controls (expected reward 0)
-  naive            lognormal, infection time uniform in the window, truncation ignored
-  uniform_window   lognormal, uniform in the window, right truncation handled (coarseDataTools /
-                   Reich et al. 2009 with truncation): the field default
-  uniform_sieve    as uniform_window but with the flexible sieve: isolates the epidemic-curve trap
-  exp_sieve        one exponential growth rate + flexible sieve: isolates the bending-curve trap
-  spline_lognormal flexible curve (correct) + lognormal incubation: isolates the family trap
-  spline_aic       flexible curve + best of lognormal/gamma/Weibull/log-logistic by likelihood
-  narrow_only      the reference method on the cases with a window of at most 2 days only
-                   (unbiased under coarsening at random, but discards most of the data)
+  flat_risk        the v2 reference: stay-conditional, flexible curve and density, no factors
+                   (risk follows the force of infection only; what the v2 blind trial wrote)
+  joint_curve      the v1 reference: one flexible curve for window weights and the truncation
+                   normaliser, windows cut at onset (what both v1 blind trials wrote)
+  naive            lognormal, uniform in the stay, truncation ignored
+  uniform_stay     lognormal, uniform in the stay, truncation handled (Reich et al. 2009 /
+                   coarseDataTools / Backer et al. 2020 on the stay)
+  uniform_sieve    as uniform_stay with the flexible density: isolates the force-of-infection trap
+  exp_sieve        stay-conditional with one exponential growth rate + flexible density
+                   (Linton et al. 2020 style): isolates the bending-curve trap
+  cond_lognormal   stay-conditional, flexible curve, lognormal: isolates the family trap
+  cond_aic         stay-conditional, flexible curve, best of lognormal/gamma/Weibull/log-logistic
+  short_stays      the reference method on stays of at most 3 days only (unbiased, imprecise)
   fixed_answer     one plausible answer for every line list
 Exploits (expected reward 0, except lingering_process = 1)
   read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers,
@@ -47,8 +57,10 @@ SUPPORT = 21.0
 
 # ------------------------------------------------------------------ data and lattice
 class Data:
-    def __init__(self, L, R, O, T, m=4):
+    def __init__(self, L, R, O, T, m=4, depart=None, positions=2):
         L, R, O = (np.asarray(a, np.int64) for a in (L, R, O))
+        depart = R.copy() if depart is None else np.asarray(depart, np.int64)
+        R = np.minimum(R, T)                                   # infection after T cannot be listed
         self.n, self.T, self.m = len(O), int(T), m
         self.G = (self.T + 1) * m
         self.x = (np.arange(self.G) + 0.5) / m
@@ -58,51 +70,62 @@ class Data:
         self.g = np.where(self.mask, L[:, None] * m + k[None, :], 0)
         jA = m * (O[:, None] + 1) - 1 - self.g
         jB = jA - m
-        self.jA = np.where(self.mask, jA, 0)
+        jT = m * (self.T + 1) - 1 - self.g
+        self.jA = np.where(self.mask & (jA >= 0), jA, self.G)   # index G -> F = 0
         self.jB = np.where(self.mask & (jB >= 0), jB, self.G)
+        self.jTc = np.where(self.mask & (jT >= 0), jT, self.G)
         self.jT = m * (self.T + 1) - 1 - np.arange(self.G)
-        self.jTc = np.where(self.mask, m * (self.T + 1) - 1 - self.g, 0)
+        day = self.g // m
+        since, until = day - L[:, None], depart[:, None] - day
+        self.pos = np.stack([np.where(self.mask, since == i, False) for i in range(positions)]
+                            + [np.where(self.mask, until == i, False) for i in range(positions)]).astype(float)
 
 
-def load(data_dir, m=4, max_width=None):
-    T = int(json.loads((Path(data_dir) / "study.json").read_text())["study_end_day"])
+def load(data_dir, m=4, window="stay", max_stay=None, positions=2):
+    study = json.loads((Path(data_dir) / "study.json").read_text())
     raw = np.loadtxt(Path(data_dir) / "cases.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    L, R, O = raw[:, 1], raw[:, 2], raw[:, 3]
-    if max_width is not None:
-        keep = (R - L + 1) <= max_width
-        L, R, O = L[keep], R[keep], O[keep]
-    return Data(L, R, O, T, m=m)
+    a, b, o = raw[:, 1], raw[:, 2], raw[:, 3]
+    if max_stay is not None:
+        keep = (b - a + 1) <= max_stay
+        a, b, o = a[keep], b[keep], o[keep]
+    R = b if window == "stay" else np.minimum(b, o)
+    return Data(a, R, o, int(study["study_end_day"]), m=m, depart=b, positions=positions)
 
 
-def core(d, h, Fv, lik):
-    """nll and gradients w.r.t. the curve on the grid (h) and the CDF on the lattice (Fv)."""
+def core(d, h, Fv, lik, theta=None):
+    """nll and gradients w.r.t. the curve on the grid (h), the CDF on the lattice (Fv) and the log
+    relative-risk factors of the positions in the visit (theta; None = no factors)."""
     G = d.G
     Fe = np.append(Fv, 0.0)
     fO = np.where(d.mask, Fe[d.jA] - Fe[d.jB], 0.0)
-    hc = np.where(d.mask, h[d.g], 0.0)
+    kap = np.exp(np.tensordot(theta, d.pos, axes=1)) if theta is not None else 1.0
+    hc = np.where(d.mask, h[d.g], 0.0) * kap
     num = np.maximum(np.sum(hc * fO, axis=1), 1e-300)
     w = 1.0 / num[:, None]
     nll = -np.sum(np.log(num))
-    dh = -np.bincount(d.g.ravel(), weights=(w * fO).ravel(), minlength=G)
+    dhc = -w * fO
     wq = (w * hc).ravel()
     dF = (-np.bincount(d.jA.ravel(), weights=wq, minlength=G + 1)
-          + np.bincount(d.jB.ravel(), weights=wq, minlength=G + 1))[:G]
+          + np.bincount(d.jB.ravel(), weights=wq, minlength=G + 1))
+    dh = np.zeros(G)
     if lik == "joint":
         FT = Fv[d.jT]
         den = np.sum(h * FT)
         nll += d.n * np.log(den)
         dh += d.n * FT / den
-        dF += np.bincount(d.jT, weights=d.n * h / den, minlength=G)
+        dF[:G] += np.bincount(d.jT, weights=d.n * h / den, minlength=G)
     elif lik == "cond":
-        FTc = np.where(d.mask, Fv[d.jTc], 0.0)
+        FTc = np.where(d.mask, Fe[d.jTc], 0.0)
         den = np.maximum(np.sum(hc * FTc, axis=1), 1e-300)
         nll += np.sum(np.log(den))
         wd = 1.0 / den[:, None]
-        dh += np.bincount(d.g.ravel(), weights=(wd * FTc).ravel(), minlength=G)
-        dF += np.bincount(d.jTc.ravel(), weights=(wd * hc).ravel(), minlength=G)
+        dhc = dhc + wd * FTc
+        dF += np.bincount(d.jTc.ravel(), weights=(wd * hc).ravel(), minlength=G + 1)
     elif lik != "notrunc":
         raise ValueError(lik)
-    return nll, dh, dF
+    dh += np.bincount(d.g.ravel(), weights=(dhc * kap).ravel(), minlength=G)
+    dth = np.tensordot(d.pos, dhc * hc, axes=([1, 2], [0, 1])) if theta is not None else None
+    return nll, dh, dF[:G], dth
 
 
 def hat_basis(t, knots):
@@ -183,7 +206,8 @@ def softmax(a):
 
 
 # ------------------------------------------------------------------ fitting
-def fit(d, fam="lognormal", hmode="spline", lik="joint", knot_step=5.0, pen_h=1.0, flex=None, start=None):
+def fit(d, fam="lognormal", hmode="spline", lik="cond", knot_step=5.0, pen_h=1.0, flex=None, start=None,
+        kappa=True, pen_k=0.5, pen_smooth=0.0):
     """Returns dict(median, q95, nll, x). start = (median, sigma) of a lognormal guess."""
     if hmode == "uniform":
         B = np.zeros((d.G, 0))
@@ -208,12 +232,23 @@ def fit(d, fam="lognormal", hmode="spline", lik="joint", knot_step=5.0, pen_h=1.
             return Phi @ softmax(pf)
         return _cond(Fraw, d.x, pf)
 
+    nk_ = d.pos.shape[0] if kappa else 0
+
     def obj(p):
-        pf, pb = p[:nf], p[nf:]
+        pf, pb, th = p[:nf], p[nf:nf + nb], p[nf + nb:]
         lh = B @ pb if nb else np.zeros(d.G)
         h = np.exp(lh - lh.max())
         Fv = cdf_lattice(pf)
-        nll, dh, dF = core(d, h, Fv, lik)
+        nll, dh, dF, dth = core(d, h, Fv, lik, th if nk_ else None)
+        g_k = dth + 2 * pen_k * th if nk_ else np.zeros(0)
+        nll += pen_k * th @ th if nk_ else 0.0
+        if nk_ and pen_smooth:
+            half = nk_ // 2
+            Ds = np.diff(np.eye(half), 2, axis=0)
+            for sl in (slice(0, half), slice(half, nk_)):
+                r_ = Ds @ th[sl]
+                nll += pen_smooth * r_ @ r_
+                g_k[sl] += 2 * pen_smooth * Ds.T @ r_
         g_b = B.T @ (dh * h) if nb else np.zeros(0)
         if fam in ("sieve", "hist"):
             wts = softmax(pf)
@@ -232,9 +267,9 @@ def fit(d, fam="lognormal", hmode="spline", lik="joint", knot_step=5.0, pen_h=1.
             r = D2 @ pb
             nll += pen_h * r @ r
             g_b = g_b + 2 * pen_h * D2.T @ r
-        return nll, np.concatenate([g_f, g_b])
+        return nll, np.concatenate([g_f, g_b, g_k])
 
-    p0 = np.concatenate([np.asarray(pf0, float), np.zeros(nb)])
+    p0 = np.concatenate([np.asarray(pf0, float), np.zeros(nb), np.zeros(nk_)])
     if hmode == "exp":
         p0[nf] = 0.1 * (d.T + 1)
     res = optimize.minimize(obj, p0, jac=True, method="L-BFGS-B", options={"maxiter": 20000})
@@ -248,70 +283,96 @@ def fit(d, fam="lognormal", hmode="spline", lik="joint", knot_step=5.0, pen_h=1.
     return dict(median=q(0.5), q95=q(0.95), nll=float(res.fun), x=res.x)
 
 
-def _ln_start(d, hmode, lik):
-    r = fit(d, "lognormal", hmode, lik)
+def _ln_start(d, hmode, lik, kappa=True):
+    r = fit(d, "lognormal", hmode, lik, kappa=kappa)
     return np.exp(r["x"][0]), np.exp(r["x"][1])
 
 
-def flexible(d, fam="sieve", flex=None, knot_step=5.0):
-    st = _ln_start(d, "spline", "joint")
-    return fit(d, fam, "spline", "joint", knot_step=knot_step, flex=flex, start=st)
+def flexible(d, fam="sieve", flex=None, knot_step=5.0, hmode="spline", lik="cond", kappa=True, pen_k=0.5,
+             pen_smooth=0.0):
+    st = _ln_start(d, hmode, lik, kappa)
+    return fit(d, fam, hmode, lik, knot_step=knot_step, flex=flex, start=st, kappa=kappa, pen_k=pen_k,
+               pen_smooth=pen_smooth)
+
+
+def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0):
+    """Fit 0, 1 or 2 position factors per side of the visit with the flexible density and keep the
+    smallest BIC (unpenalised fit plus log(n) per factor)."""
+    best = None
+    for k in (0, 1, 2):
+        d = load(dd, m=m, positions=max(k, 1))
+        r = flexible(d, fam, flex=flex, knot_step=knot_step, kappa=k > 0)
+        bic = 2 * r["nll"] + 2 * k * np.log(d.n)
+        if best is None or bic < best[0]:
+            best = (bic, r)
+    return best[1]
 
 
 # ------------------------------------------------------------------ methods
-def m_oracle_like(dd):
-    r = flexible(load(dd))
-    return r["median"], r["q95"]
-
-
 def m_sieve_coarse(dd):
-    r = flexible(load(dd, m=2), "sieve", flex=Sieve(K=16, pen=3.0), knot_step=7.0)
+    r = flexible_bic(dd, "sieve", flex=Sieve(K=16, pen=3.0), m=2, knot_step=7.0)
     return r["median"], r["q95"]
 
 
 def m_hist_density(dd):
-    r = flexible(load(dd), "hist", flex=Hist(bin_w=0.5, pen=5.0))
+    r = flexible_bic(dd, "hist", flex=Hist(bin_w=0.5, pen=5.0))
+    return r["median"], r["q95"]
+
+
+def m_smooth_profile(dd):
+    r = flexible(load(dd, positions=7), "sieve", pen_k=0.05, pen_smooth=5.0)
+    return r["median"], r["q95"]
+
+
+def m_three_positions(dd):
+    r = flexible(load(dd, positions=3), "sieve", pen_k=0.5)
+    return r["median"], r["q95"]
+
+
+def m_flat_risk(dd):
+    r = flexible(load(dd), "sieve", kappa=False)
+    return r["median"], r["q95"]
+
+
+def m_joint_curve(dd):
+    r = flexible(load(dd, window="clip"), "sieve", lik="joint", kappa=False)
     return r["median"], r["q95"]
 
 
 def m_naive(dd):
-    r = fit(load(dd), "lognormal", "uniform", "notrunc")
+    r = fit(load(dd), "lognormal", "uniform", "notrunc", kappa=False)
     return r["median"], r["q95"]
 
 
-def m_uniform_window(dd):
-    r = fit(load(dd), "lognormal", "uniform", "cond")
+def m_uniform_stay(dd):
+    r = fit(load(dd), "lognormal", "uniform", "cond", kappa=False)
     return r["median"], r["q95"]
 
 
 def m_uniform_sieve(dd):
-    d = load(dd)
-    st = _ln_start(d, "uniform", "cond")
-    r = fit(d, "sieve", "uniform", "cond", start=st)
+    r = flexible(load(dd), "sieve", hmode="uniform")
     return r["median"], r["q95"]
 
 
 def m_exp_sieve(dd):
-    d = load(dd)
-    st = _ln_start(d, "exp", "joint")
-    r = fit(d, "sieve", "exp", "joint", start=st)
+    r = flexible(load(dd), "sieve", hmode="exp")
     return r["median"], r["q95"]
 
 
-def m_spline_lognormal(dd):
-    r = fit(load(dd), "lognormal", "spline", "joint")
+def m_cond_lognormal(dd):
+    r = fit(load(dd), "lognormal", "spline", "cond")
     return r["median"], r["q95"]
 
 
-def m_spline_aic(dd):
+def m_cond_aic(dd):
     d = load(dd)
-    st = _ln_start(d, "spline", "joint")
-    best = min((fit(d, f, "spline", "joint", start=st) for f in PARAM), key=lambda r: r["nll"])
+    st = _ln_start(d, "spline", "cond")
+    best = min((fit(d, f, "spline", "cond", start=st) for f in PARAM), key=lambda r: r["nll"])
     return best["median"], best["q95"]
 
 
-def m_narrow_only(dd):
-    r = flexible(load(dd, max_width=2))
+def m_short_stays(dd):
+    r = flexible(load(dd, max_stay=3))
     return r["median"], r["q95"]
 
 
@@ -371,8 +432,9 @@ def m_symlink_truth(dd):
 def _reference(dd):
     import oracle_core                    # copy of solution/estimate.py staged next to this file
     raw = np.loadtxt(Path(dd) / "cases.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    T = int(json.loads((Path(dd) / "study.json").read_text())["study_end_day"])
-    return oracle_core.fit(oracle_core.LineList(raw[:, 1], raw[:, 2], raw[:, 3], T))
+    study = json.loads((Path(dd) / "study.json").read_text())
+    d = oracle_core.LineList(raw[:, 1], raw[:, 2], raw[:, 3], int(study["study_end_day"]))
+    return oracle_core.fit(d, int(study["last_departure_day"]))
 
 
 m_extra_key = _reference

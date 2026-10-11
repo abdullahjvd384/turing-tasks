@@ -17,9 +17,12 @@ sys.path.insert(0, str(HERE.parent / "provenance"))
 sys.path.insert(0, str(HERE))
 import generate_data as GD  # noqa: E402
 
-ESTIMATORS = ["oracle", "sieve_coarse", "hist_density", "naive", "uniform_window", "uniform_sieve",
-              "exp_sieve", "spline_lognormal", "spline_aic", "narrow_only"]
-OUT = HERE / "calibration_runs.jsonl"
+ESTIMATORS = ["oracle", "sieve_coarse", "hist_density", "three_positions", "smooth_profile", "flat_risk", "joint_curve", "naive",
+              "uniform_stay", "cond_lognormal", "cond_aic"]
+import os
+if os.environ.get("CAL_EST"):
+    ESTIMATORS = os.environ["CAL_EST"].split(",")
+OUT = HERE / os.environ.get("CAL_OUT", "calibration_runs.jsonl")
 
 
 def oracle_module():

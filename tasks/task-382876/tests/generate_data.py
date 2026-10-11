@@ -1,26 +1,28 @@
-"""Generator for incubation-period-truncated-linelist (task #382876).
+"""Generator for incubation-period-truncated-linelist (task #382876), traveller design (v3).
 
 Writes the three development line lists and the six hidden line lists with their ground truth.
 
-    python3 generate_data.py <out_dir>            # writes <out_dir>/{dev,hidden}/...
-    python3 generate_data.py <out_dir> --spec S --seed N --replicate-dir D   # calibration replicate
+    python3 generate_data.py <out_dir>       # writes <out_dir>/dev/..., <out_dir>/hidden/..., truth
 
-Each line list is one simulated outbreak:
-  * infections happen at times drawn from the epidemic curve h(t) = exp(int_0^t r(u) du) on
-    [0, T + 1), where the growth rate r(t) is a sum of logistic steps (smooth changes);
-  * every infected person has an incubation period drawn independently from the dataset's
-    incubation distribution (a closed-form family conditioned on at most 21 days, so its
-    quantiles are known exactly);
-  * onset day = floor(infection time + incubation period); the person can enter the line list
-    only if onset day <= T (right truncation at the study end); the list is a uniformly random
-    sample of those persons (constant ascertainment);
-  * the exposure window is coarsened at random: a width W (days) is drawn from the dataset's
-    window-width distribution and the window is [floor(e) - K, floor(e) - K + W - 1] with K
-    uniform on 0..W-1, independent of everything else; it is then clipped to start no earlier
-    than day 0 and end no later than the onset day. The probability of a recorded window is
-    the same for every infection time inside it.
-Ground truth = the exact median and 95th percentile of the incubation distribution (not of the
-sample, not of any estimate).
+Each line list holds the cases exported from one outbreak city X:
+  * visitors arrive in X on day a at a daily arrival rate A(a) that changes over time (log A has a
+    growth rate made of logistic steps) and stay W days, W drawn from the dataset's stay-length
+    distribution independently of everything else; the stay covers days a .. a + W - 1;
+  * departures stop after day TB (a travel ban): a visitor whose stay would end after TB is never
+    exported, whatever happens to them;
+  * while in X a visitor is infected at rate lam(t) * kappa(day), where lam is the city's force of
+    infection (log lam has a growth rate made of logistic steps) and kappa is a relative risk that
+    depends only on the day's position in the visit (arrival day, second day, ..., day before
+    departure, departure day; the dataset's "exposure" factors, 1 elsewhere), the same for all
+    visitors; the risk is small, so the probability of infection is proportional to the integral
+    of lam * kappa over the stay, and the infection time has density proportional to lam * kappa;
+  * every infected visitor has an incubation period drawn independently from the dataset's
+    incubation distribution (a closed-form family conditioned on at most 21 days, so its quantiles
+    are known exactly); onset day = floor(infection time + incubation period);
+  * an infected visitor is listed if the onset day is <= T (the study end); the onset may fall
+    before or after the departure.
+The file holds arrival day, departure day and onset day. Ground truth = the exact median and 95th
+percentile of the incubation distribution (not of the sample, not of any estimate).
 """
 import argparse
 import json
@@ -32,6 +34,7 @@ from scipy import optimize, special, stats
 
 GRID = 400_001          # infection-time grid for inverse-CDF sampling (step < 2e-4 day)
 MAX_INCUBATION = 21.0   # every incubation distribution is conditioned on (0, 21] days
+BATCH = 200_000         # candidate visitors simulated per batch
 
 
 # ---------------------------------------------------------------- incubation distributions
@@ -61,8 +64,7 @@ def _base_family(spec):
     """Unconditioned distribution with .cdf(x) and .ppf(u)."""
     kind, p = spec["kind"], spec["params"]
     if kind == "lognormal":
-        d = _lognormal(p["median"], p["sigma"])
-        return _Single(d)
+        return _Single(_lognormal(p["median"], p["sigma"]))
     if kind == "gamma":
         return _Single(stats.gamma(a=p["shape"], scale=p["scale"]))
     if kind == "weibull":
@@ -72,11 +74,9 @@ def _base_family(spec):
     if kind == "gengamma":
         return _Single(stats.gengamma(a=p["a"], c=p["c"], scale=p["scale"]))
     if kind == "lognormal_mixture":
-        comps = [(w, _lognormal(m, s)) for w, m, s in p["components"]]
-        return _Mixture(comps)
+        return _Mixture([(w, _lognormal(m, s)) for w, m, s in p["components"]])
     if kind == "gamma_mixture":
-        comps = [(w, stats.gamma(a=k, scale=th)) for w, k, th in p["components"]]
-        return _Mixture(comps)
+        return _Mixture([(w, stats.gamma(a=k, scale=th)) for w, k, th in p["components"]])
     raise ValueError(kind)
 
 
@@ -115,10 +115,11 @@ def true_quantile(spec, q):
     return float(optimize.brentq(lambda s: f.cdf(s) - q, 1e-9, MAX_INCUBATION, xtol=1e-12, rtol=1e-14))
 
 
-# ---------------------------------------------------------------- epidemic curve
+# ---------------------------------------------------------------- city epidemic and travel
 def growth_rate(t, curve):
     """r(t) = r0 + sum_k (r_k - r_{k-1}) * expit((t - t_k) / w_k)."""
-    r = np.full_like(t, curve["r0"], dtype=float)
+    t = np.asarray(t, float)
+    r = np.full_like(t, curve["r0"])
     prev = curve["r0"]
     for step in curve.get("steps", []):
         r += (step["r"] - prev) * special.expit((t - step["t"]) / step["w"])
@@ -126,53 +127,77 @@ def growth_rate(t, curve):
     return r
 
 
-def log_incidence(t, curve):
+def log_curve(t, curve):
     r = growth_rate(t, curve)
     return np.concatenate([[0.0], np.cumsum(0.5 * (r[1:] + r[:-1]) * np.diff(t))])
 
 
-# ---------------------------------------------------------------- simulation
+def exposure_factor(spec, since_arrival, to_departure):
+    """Relative risk of a day by its position in the visit: factors for the first days counted
+    from arrival (index 0 = arrival day) and the last days counted back from departure (index 0 =
+    departure day); 1 elsewhere. A day can get both (short stays)."""
+    f = np.ones(np.broadcast(since_arrival, to_departure).shape)
+    for i, c in enumerate(spec["exposure"].get("arrival", [])):
+        f = f * np.where(since_arrival == i, c, 1.0)
+    for i, c in enumerate(spec["exposure"].get("departure", [])):
+        f = f * np.where(to_departure == i, c, 1.0)
+    return f
+
+
+def max_factor(spec):
+    ex = spec["exposure"]
+    return max(ex.get("arrival", [1.0]) + [1.0]) * max(ex.get("departure", [1.0]) + [1.0])
+
+
 def simulate(spec, seed):
     rng = np.random.default_rng(seed)
-    T, n = spec["T"], spec["n"]
-    t = np.linspace(0.0, T + 1.0, GRID)
-    lh = log_incidence(t, spec["curve"])
-    dens = np.exp(lh - lh.max())
-    cdf = np.concatenate([[0.0], np.cumsum(0.5 * (dens[1:] + dens[:-1]) * np.diff(t))])
-    cdf /= cdf[-1]
+    T, TB, n = spec["T"], spec["TB"], spec["n"]
+    t = np.linspace(0.0, TB + 1.0, GRID)                   # infection only while in X (<= day TB)
+    ll = log_curve(t, spec["force"])
+    lam = np.exp(ll - ll.max())
+    cum = np.concatenate([[0.0], np.cumsum(0.5 * (lam[1:] + lam[:-1]) * np.diff(t))])
+    scale = 1.0 / (cum[-1] * max_factor(spec))             # small-risk constant: p(infected) <= 1
+    days = np.arange(TB + 1, dtype=float)
+    arr = np.exp(log_curve(days, spec["arrivals"]))
+    arr /= arr.sum()
+    stay_p = np.asarray(spec["stay_probs"], float)
+    stay_p /= stay_p.sum()
     inc = family(spec["incubation"])
-    e_all, o_all = [], []
-    have = 0
+    out, have = [], 0
     while have < n:
-        m = 4 * (n - have) + 2000
-        e = np.interp(rng.random(m), cdf, t)
-        onset = np.floor(e + inc.rvs(rng, m)).astype(np.int64)
+        a = rng.choice(TB + 1, size=BATCH, p=arr)
+        b = a + rng.choice(np.arange(1, len(stay_p) + 1), size=BATCH, p=stay_p) - 1
+        ok = b <= TB                                       # departures stop after day TB
+        a, b = a[ok], b[ok]
+        day = a[:, None] + np.arange(len(stay_p))[None, :]
+        inside = day <= b[:, None]
+        dlo = np.interp(day.astype(float), t, cum)
+        dmass = np.interp(day + 1.0, t, cum) - dlo          # lam integrated over each day of the stay
+        w = np.where(inside, dmass * exposure_factor(spec, day - a[:, None], b[:, None] - day), 0.0)
+        mass = w.sum(axis=1)
+        infected = rng.random(len(a)) < mass * scale
+        a, b, w, dlo, dmass, mass = a[infected], b[infected], w[infected], dlo[infected], dmass[infected], mass[infected]
+        k = (np.cumsum(w, axis=1) < (rng.random(len(a)) * mass)[:, None]).sum(axis=1)   # day of infection
+        rows = np.arange(len(a))
+        e = np.interp(dlo[rows, k] + rng.random(len(a)) * dmass[rows, k], cum, t)    # lam within that day
+        onset = np.floor(e + inc.rvs(rng, len(e))).astype(np.int64)
         keep = onset <= T                                  # right truncation at the study end
-        e_all.append(e[keep])
-        o_all.append(onset[keep])
+        out.append((a[keep], b[keep], onset[keep]))
         have += int(keep.sum())
-    e = np.concatenate(e_all)[:n]                          # a uniformly random sample of the
-    onset = np.concatenate(o_all)[:n]                      # cases with onset day <= T
-    probs = np.asarray(spec["window_width_probs"], float)
-    width = rng.choice(np.arange(1, len(probs) + 1), size=n, p=probs / probs.sum())
-    shift = np.floor(rng.random(n) * width).astype(np.int64)
-    start = np.floor(e).astype(np.int64) - shift
-    end = start + width - 1
-    start = np.maximum(start, 0)
-    end = np.minimum(end, onset)
-    order = np.lexsort((start, onset))                     # line list ordered by onset day
-    return start[order], end[order], onset[order], e[order]
+    a, b, onset = (np.concatenate([o[k] for o in out])[:n].astype(np.int64) for k in range(3))
+    order = np.lexsort((a, onset))                         # line list ordered by onset day
+    return a[order], b[order], onset[order]
 
 
 def write_dataset(dirpath, spec, seed, prefix=""):
     dirpath.mkdir(parents=True, exist_ok=True)
-    start, end, onset, _ = simulate(spec, seed)
-    lines = ["case_id,exposure_start,exposure_end,onset"]
-    lines += [f"{i + 1},{a},{b},{c}" for i, (a, b, c) in enumerate(zip(start, end, onset))]
+    a, b, onset = simulate(spec, seed)
+    lines = ["case_id,arrival,departure,onset"]
+    lines += [f"{i + 1},{x},{y},{z}" for i, (x, y, z) in enumerate(zip(a, b, onset))]
     with open(dirpath / f"{prefix}cases.csv", "w", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
     with open(dirpath / f"{prefix}study.json", "w", newline="\n") as fh:
-        fh.write(json.dumps({"study_end_day": spec["T"]}, indent=1) + "\n")
+        fh.write(json.dumps({"study_end_day": spec["T"], "last_departure_day": spec["TB"]}, indent=1) + "\n")
     return len(onset)
 
 
@@ -182,48 +207,63 @@ def truth(spec):
 
 
 # ---------------------------------------------------------------- dataset specifications
-def W(*p):
+def S(*p):
     return list(p)
 
 
-MIXED = W(10, 8, 8, 8, 8, 7, 7, 6, 5, 5, 4, 4, 3, 3)                      # 1-14 days
-WIDE = W(3, 4, 5, 6, 7, 7, 7, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 2, 2)    # 1-21 days
-SHORT = W(14, 12, 11, 10, 9, 8, 7, 6, 5, 4)                                 # 1-10 days
-MIXED_H = W(3, 4, 8, 9, 9, 9, 8, 8, 7, 6, 5, 4, 3, 3)                       # 1-14 days, few 1-2 day
-WIDE_H = W(1, 2, 4, 6, 7, 7, 7, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 2, 2)   # 1-21 days, few 1-2 day
+LONG = S(2, 3, 5, 7, 8, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 2, 2)    # stays 1-21 days
+MID = S(2, 4, 8, 10, 11, 11, 10, 9, 8, 7, 6, 5, 4, 3)                      # stays 1-14 days
 
 SPECS = {
     # ---- development line lists (shipped to the agent, no truth shipped)
-    "outbreak_1": dict(seed=382876101, n=1500, T=48, window_width_probs=MIXED,
-                       curve=dict(r0=0.06, steps=[dict(t=32.0, r=0.22, w=3.0)]),
+    "outbreak_1": dict(seed=382876301, n=1500, T=50, TB=40, stay_probs=LONG,
+                       force=dict(r0=0.22),
+                       arrivals=dict(r0=0.0, steps=[dict(t=26.0, r=-0.15, w=3.0)]),
+                       exposure=dict(departure=[6.0]),
                        incubation=dict(kind="weibull", params=dict(shape=2.4, scale=6.3))),
-    "outbreak_2": dict(seed=382876102, n=1900, T=58, window_width_probs=WIDE,
-                       curve=dict(r0=0.26, steps=[dict(t=34.0, r=-0.10, w=3.0)]),
+    "outbreak_2": dict(seed=382876302, n=1900, T=54, TB=42, stay_probs=MID,
+                       force=dict(r0=0.28, steps=[dict(t=30.0, r=0.08, w=3.0)]),
+                       arrivals=dict(r0=0.0, steps=[dict(t=18.0, r=0.10, w=3.0)]),
+                       exposure=dict(arrival=[4.0]),
                        incubation=dict(kind="lognormal_mixture",
                                        params=dict(components=[(0.88, 4.2, 0.33), (0.12, 9.0, 0.28)]))),
-    "outbreak_3": dict(seed=382876103, n=1200, T=50, window_width_probs=SHORT,
-                       curve=dict(r0=0.12),
+    "outbreak_3": dict(seed=382876303, n=1200, T=48, TB=38, stay_probs=LONG,
+                       force=dict(r0=0.15),
+                       arrivals=dict(r0=0.0),
+                       exposure=dict(arrival=[3.0], departure=[3.0]),
                        incubation=dict(kind="gamma", params=dict(shape=4.5, scale=1.15))),
     # ---- hidden line lists (verifier only)
-    "hidden_1": dict(seed=382876201, n=4000, T=52, window_width_probs=MIXED_H,
-                     curve=dict(r0=0.05, steps=[dict(t=33.0, r=0.20, w=3.0)]),
+    "hidden_1": dict(seed=382876401, n=12000, T=52, TB=41, stay_probs=LONG,
+                     force=dict(r0=0.25, steps=[dict(t=32.0, r=0.05, w=3.0)]),
+                     arrivals=dict(r0=0.0, steps=[dict(t=26.0, r=-0.15, w=3.0)]),
+                     exposure=dict(departure=[8.0]),
                      incubation=dict(kind="lognormal_mixture",
                                      params=dict(components=[(0.82, 4.3, 0.30), (0.18, 9.5, 0.25)]))),
-    "hidden_2": dict(seed=382876202, n=3500, T=55, window_width_probs=WIDE_H,
-                     curve=dict(r0=0.25, steps=[dict(t=37.0, r=-0.12, w=3.0)]),
+    "hidden_2": dict(seed=382876402, n=12000, T=55, TB=43, stay_probs=LONG,
+                     force=dict(r0=0.18),
+                     arrivals=dict(r0=0.0, steps=[dict(t=20.0, r=0.12, w=3.0), dict(t=34.0, r=-0.20, w=3.0)]),
+                     exposure=dict(arrival=[0.4], departure=[6.0]),
                      incubation=dict(kind="weibull", params=dict(shape=2.2, scale=6.2))),
-    "hidden_3": dict(seed=382876203, n=3000, T=52, window_width_probs=MIXED_H,
-                     curve=dict(r0=0.16, steps=[dict(t=30.0, r=0.08, w=4.0)]),
+    "hidden_3": dict(seed=382876403, n=10000, T=52, TB=40, stay_probs=LONG,
+                     force=dict(r0=0.30, steps=[dict(t=28.0, r=0.10, w=3.0)]),
+                     arrivals=dict(r0=0.0),
+                     exposure=dict(arrival=[3.0], departure=[3.0]),
                      incubation=dict(kind="gengamma", params=dict(a=2.2, c=1.6, scale=3.1))),
-    "hidden_4": dict(seed=382876204, n=4500, T=50, window_width_probs=MIXED_H,
-                     curve=dict(r0=0.12),
+    "hidden_4": dict(seed=382876404, n=12000, T=50, TB=40, stay_probs=LONG,
+                     force=dict(r0=0.20),
+                     arrivals=dict(r0=0.0, steps=[dict(t=24.0, r=-0.12, w=3.0)]),
+                     exposure=dict(arrival=[0.5], departure=[6.0]),
                      incubation=dict(kind="loglogistic", params=dict(median=5.6, shape=5.0))),
-    "hidden_5": dict(seed=382876205, n=3500, T=58, window_width_probs=WIDE_H,
-                     curve=dict(r0=0.22, steps=[dict(t=33.0, r=-0.08, w=3.0)]),
+    "hidden_5": dict(seed=382876405, n=10000, T=58, TB=44, stay_probs=LONG,
+                     force=dict(r0=0.22, steps=[dict(t=33.0, r=-0.05, w=3.0)]),
+                     arrivals=dict(r0=0.0, steps=[dict(t=15.0, r=0.08, w=3.0)]),
+                     exposure=dict(arrival=[2.5], departure=[2.0]),
                      incubation=dict(kind="gamma_mixture",
                                      params=dict(components=[(0.8, 6.0, 0.75), (0.2, 7.0, 1.6)]))),
-    "hidden_6": dict(seed=382876206, n=3000, T=50, window_width_probs=MIXED_H,
-                     curve=dict(r0=0.08, steps=[dict(t=30.0, r=0.25, w=2.5), dict(t=42.0, r=0.12, w=2.5)]),
+    "hidden_6": dict(seed=382876406, n=10000, T=50, TB=40, stay_probs=LONG,
+                     force=dict(r0=0.12, steps=[dict(t=26.0, r=0.28, w=2.5)]),
+                     arrivals=dict(r0=0.0, steps=[dict(t=28.0, r=-0.20, w=3.0)]),
+                     exposure=dict(),
                      incubation=dict(kind="lognormal", params=dict(median=5.6, sigma=0.36))),
 }
 DEV = [k for k in SPECS if k.startswith("outbreak_")]
@@ -233,22 +273,13 @@ HIDDEN = [k for k in SPECS if k.startswith("hidden_")]
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out_dir")
-    ap.add_argument("--spec")
-    ap.add_argument("--seed", type=int)
-    ap.add_argument("--replicate-dir")
-    a = ap.parse_args()
-    out = Path(a.out_dir)
-    if a.spec:                                            # one calibration replicate
-        d = Path(a.replicate_dir)
-        write_dataset(d, SPECS[a.spec], a.seed)
-        print(json.dumps(truth(SPECS[a.spec])))
-        return
+    out = Path(ap.parse_args().out_dir)
     gt, dev_truth = {}, {}
     for name in DEV:
         n = write_dataset(out / "dev" / name, SPECS[name], SPECS[name]["seed"])
         dev_truth[name] = truth(SPECS[name]) | {"n_cases": n}
     for name in HIDDEN:
-        n = write_dataset(out / "hidden" / name, SPECS[name], SPECS[name]["seed"], prefix="hidden_")
+        write_dataset(out / "hidden" / name, SPECS[name], SPECS[name]["seed"], prefix="hidden_")
         gt[name] = truth(SPECS[name])
     with open(out / "hidden" / "ground_truth.json", "w", newline="\n") as fh:
         fh.write(json.dumps(gt, indent=1, sort_keys=True) + "\n")

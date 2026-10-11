@@ -32,7 +32,7 @@ DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
 KEYS = ("median", "q95")
 
-TOL_MEDIAN = 0.25
+TOL_MEDIAN = 0.20
 TOL_Q95 = 1.00
 
 

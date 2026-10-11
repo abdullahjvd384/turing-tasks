@@ -137,3 +137,105 @@ would fail pass5. Prototype of one hardening lever (`.calib_tmp/inc382876/rep_pr
 inclusion by *report* day ≤ T (delay mean 2–4 days) biases the onset-truncation reference by
 −0.13 … −0.46 days on the median and −0.2 … −0.7 on q95. Redesign decision pending with the
 author.
+
+## 6. Hardening attempts after v1 (2026-10-11)
+
+**Report-date truncation (author's first choice, prototyped only).** Inclusion by report day ≤ T
+with onset-to-report delays (mean 2–7 days, changing over time). Ignoring it biases the v1
+reference by −0.1 … −0.5 days (median), but modelling the delays as stationary leaves only
+−0.1 … −0.2 (inside 0.25): the flexible epidemic curve absorbs a mis-specified reporting curve.
+Not built (`.calib_tmp/inc382876/v2model.py`, `rep_proto.py`).
+
+**v2: traveller design (author's choice).** Cases exported from a city X: stays [arrival,
+departure] planned independently of the epidemic, infection at X's force of infection λ(t),
+arrivals varying over time, a travel ban after day T_B, listed if onset ≤ T. The v1 joint model
+(one curve for window weights and truncation) is biased +0.25 … +1.7 days, uniform-in-stay
++0.8 … +1.75; the per-stay conditional likelihood with flexible λ and density is correct.
+Blind trial quick_v3 (Opus low, 7 min): wrote exactly the per-stay conditional likelihood;
+reward 0 only through one near miss (hidden_3 median +0.27 vs 0.25), i.e. solved. The careful v2
+trial was stopped once v3 superseded v2. Lesson: stating the mechanism precisely (required for
+fairness) hands the agent the likelihood.
+
+**Author's research conclusions (2026-10-11), adopted as design rules:**
+1. A trap inside a fully stated model does not work: the agent simulates the instruction, checks
+   its estimator and fixes the bias.
+2. Difficulty survives only when the agent's own checks cannot see the error: hidden structure
+   (its simulator encodes its own wrong guess), a misleading self-check, or beyond-simulation
+   precision.
+3. GPT stops early with a model that looks valid; Claude follows plausible defaults. Combine a
+   long-diagnostic crux with a default-attractor crux.
+4. Turing constraint: state the metric and the threshold, hide only the form of the structure.
+
+**v3: hidden within-visit exposure profile.** A visitor's risk on a day = λ(t) × a relative risk
+that depends only on the day's position in the visit (days since arrival, days until departure),
+the same for all visitors of a line list; its form is not given. Hidden profiles: departure day
+×6 (hidden_1), arrival day ×4 (hidden_2), both ×3 (hidden_3), departure ramp ×4/×2 (hidden_4),
+arrival ×3/×2 (hidden_5), flat (hidden_6). Default attractor: risk ∝ λ only (the v2 reference and
+the v2 blind trial). Long diagnostic: onsets sit at a fixed lag after departure (or arrival)
+whatever the stay length. Prototype (`kappa.py`, n = 3500): flat risk +0.48 … +0.78 (departure
+×6), −0.29 … −0.36 (arrival ×4), +0.26 … +0.38 (both ×3); learning arrival/departure-day factors
+−0.09 … +0.22, factors recovered. Reference v3: four ridge-penalised log-factors (first two and
+last two days), PEN_K = 0.5 (stronger ridge biased large factors: hidden_2 −0.33 at 8).
+
+## 7. v3 results so far (2026-10-11)
+
+- **Blind trial quick_v4 (Opus low, v3 brief):** kept the relative risk constant within stays
+  (the default attractor), parametric families, quadratic log-λ; **reward 0, 4/19 failed**:
+  median +1.00 (hidden_1, departure ×6), −0.44 (hidden_2), +0.36 (hidden_4), −0.30 (hidden_5).
+- **Reference precision problem.** v3 calibration (3 replicates at n = 3,000–4,500): median SD
+  0.12–0.24 on four sets (worst 0.40). At n = 10,000–12,000 with long stays: still SD 0.15–0.20
+  on hidden_2/5/6; on hidden_6 (true profile flat) one replicate −0.31. Diagnosis
+  (`diag6.py`): both optimisation stages converge; the four free factors improve the penalised
+  log-likelihood by only ~4 over the true flat profile while the median moves 0.3 — a nearly flat
+  ridge trading the position factors against the incubation location (weak identifiability).
+- Short stays (1–3 days) anchor the incubation period; at 4–16% of listed cases (`shortmix.py`)
+  the reference improves on the spike sets (≤ 0.09) but still drifts +0.23 on the flat set, and
+  many short stays would open an unbiased "short stays only" escape.
+- Speed: the reference groups identical (arrival, departure, onset) triples (10,000 cases →
+  3,646 terms), identical estimates, ~2× faster.
+- Decision pending: careful v3 blind trial. If it fails, finalise v3 with a median tolerance
+  ≈ 0.45 and 2–3 strong departure-spike sets (flat risk +0.7 … +1.0 there); if it passes, v3
+  cannot meet the both-models rule.
+
+## 8. v3b: travel-day profiles, larger hidden sets, data-driven structure selection (2026-10-11)
+
+- Careful v3 trial (Opus high, 6.9 h, 132 tool calls) modelled log r(k, m) = a(k) + b(m) with a
+  roughness penalty and **explicitly rejected free arrival/departure-day jumps** after testing
+  ~16 profile shapes of its own invention on its own simulator (principle 2: its simulator encoded
+  its guess). It also found the identifiability limit itself (median RMSE ≈ 0.10 even with the
+  true profile at n ≈ 4,000).
+- Design: every dataset's profile is now travel-day only (arrival-day and/or departure-day
+  factor; hidden_6 flat); hidden n = 10,000–12,000, all long stays (1–21 days).
+- Reference: candidate structures none / travel days / first-two-and-last-two days, each fitted
+  with the sieve, chosen by BIC on the unpenalised log-likelihood (parallel on Linux via fork).
+  24 fits: correct structure chosen every time; median worst 0.15 (SD 0.03–0.06), q95 worst 0.42;
+  39–118 s per set on the loaded Windows host.
+- Final-data grades (official verifier, still at 0.25 / 1.00 in `test_state.py`): careful_v3
+  **reward 0** (hidden_6 −0.263; others +0.14, −0.23, +0.09, +0.15, −0.02); quick_v4 **reward 0**
+  (+0.98, −0.39, +0.55). Calibration of the tolerance running (10 replicates).
+
+## 9. Final design (v3c) and the evidence that breaks careful agents (2026-10-11)
+
+**Why the careful v3 program passes or fails.** Its smooth additive profile flattens sharp
+travel-day effects. On 18 replicate sets (`.calib_tmp/inc382876/reps`, old profiles) it failed all
+three replicates jointly at 0.20 but passed 2/3 at 0.25: the margin rested on hidden_4 (+0.21 …
++0.25). Stronger and mixed spikes amplify the flattening bias, while the parsimonious travel-day
+model gains information. Pure arrival-day spikes are weakly identified for everyone (arrival-day
+infection ≈ mid-stay infection with a shorter incubation; reference SD 0.12), so the hidden sets
+use departure spikes, arrival dips and two-sided spikes instead.
+
+**Final profiles:** dev outbreak_1 departure ×6, outbreak_2 arrival ×4, outbreak_3 both ×3;
+hidden_1 departure ×8, hidden_2 arrival ×0.4 + departure ×4, hidden_3 both ×3, hidden_4 arrival
+×0.5 + departure ×6, hidden_5 arrival ×2.5 + departure ×2, hidden_6 flat.
+
+**Evidence so far (median errors, days):**
+- Reference with BIC structure selection (sieve stage), 24 fits + 6 on hidden_2: the travel-day
+  structure chosen every time on spike sets, none on the flat set; worst |error| 0.15
+  (hidden_2 new: SD 0.06, worst 0.14).
+- The careful v3 program on fresh replicates: hidden_4 +0.23 / +0.27 / +0.26, hidden_2
+  (old arrival ×5) −0.24 / −0.22, hidden_2 (new) +0.28 / +0.23 → **0/3 joint at 0.20**.
+- `TOL_MEDIAN` provisionally 0.20 (reference worst ≈ 0.75 × TOL); `TOL_Q95` 1.00.
+
+**Running:** calibration A (reference, `sieve_coarse`, `hist_density`; 10 replicates), all
+controls in the real verifier on the final data, final blind trials (quick_v5 low, careful_v4
+high; brief `brief_v4.md`: 10,000–12,000 cases, 0.20 / 1.00).
