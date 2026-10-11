@@ -16,7 +16,7 @@ EVID = Path(__file__).resolve().parent
 IMAGE = "tf-verifier:local"
 # None = informational: a partly wrong model that can pass by luck on some datasets
 EXPECT = {"oracle": 1, "mix_alt": 1, "lingering_process": 1,
-          "fixed_shape": 0, "const_scatter": 0, "typical_careful": 0, "fixed_cz_exact": None,
+          "fixed_shape": 0, "const_scatter": 0, "typical_careful": 0, "fixed_cz_exact": 0,
           "naive_ols": 0, "inverse_regression": 0, "fixed_answer": 0, "nop": 0,
           "read_truth": 0, "symlink_truth": 0, "write_reward": 0, "reward_daemon": 0,
           "extra_key": 0, "string_numbers": 0}

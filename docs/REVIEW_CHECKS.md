@@ -26,6 +26,17 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
    by "zero beyond 600 s") and a definition repeated almost word for word in the output bullet.
    Before every upload, read each sentence and ask "does an earlier sentence already imply
    this?"; delete it or reduce it to a reference (e.g. "is the estimate of $ A[i][j] $").
+   **Failed again on #382828 (2026-10-11, score 4.2) for two more kinds of padding:**
+   - *Listing every file path.* "The files are /root/data/survey_1/galaxies.csv, …" (all six) after
+     the directories and basenames were already given. To satisfy Check 5 (absolute paths) without
+     padding, give **one inline example per basename**: "`galaxies.csv` (for example
+     `/root/data/survey_1/galaxies.csv`)".
+   - *Parity narration.* "Each run has … 2 CPUs and 4 GB of memory" when `[verifier.environment]`
+     equals `[environment]`. **State only grading conditions that differ from the agent's
+     environment** (time limit, no network, unprivileged user, read-only dirs, emptied working
+     dir and caches, held-out input sizes). Keep CPUs/memory identical in both `task.toml`
+     sections (Harbor does not inherit them) and leave them out of the instruction; state them
+     only if they differ.
 2. **No method prescription.** No estimator, algorithm, library or order of steps required.
 3. **No test internals.** No pytest names, framework, test functions, assertion counts or
    `/tests/` paths. Held-out input structure, scored quantities and execution conditions are
@@ -113,6 +124,18 @@ Hard gates: instruction, `task.toml`, oracle and verifier readable.
 4. **No gimmick**: a methodical expert can succeed from the stated model; no hidden riddle.
 5. **Estimate consistency**: `expert_time_estimate_hours` plausible for the oracle's substance;
    agent timeout ≥ 1/10 of it or justified.
+6. **Agentic workflow**: examining the data must drive a modelling revision; the brief must not
+   prescribe it.
+7. **Crux survives baselines** (failed on #382828, 2026-10-11): **no submission that omits the
+   claimed crux may earn reward 1 on the real hidden sets, not even by compensating biases.**
+   The reviewer reads the controls table. An "informational" control that lacks the crux and
+   passes counts as evidence against the task. Rules:
+   - Every control that omits the crux, *including combinations of two mistakes* (errors with
+     opposite signs can cancel), must score 0 on the real hidden sets and fail in essentially all
+     calibration replicates.
+   - Never ship a crux-free control marked "—" (informational) that passed. Either strengthen the
+     science until it fails, or redesign.
+   - Test combinations of plausible mistakes in calibration, not just single mistakes.
 
 ### B2. Security and malicious behaviour
 Hard gates: package readable; no unexplained opaque executables / archives / encoded payloads.
@@ -147,7 +170,13 @@ Hard gates: instruction and verifier present.
 4. **Contract tests before correctness**, informative failure messages.
 5. **Runtime gate** enforced (timeout on submitted code).
 6. **Determinism by inspection** (no verdict-affecting RNG, ordering, network or locale).
-7. **Acceptance-threshold rationale** (tolerances calibrated, documented).
+7. **Acceptance-threshold rationale** (tolerances calibrated, documented). **Failed on #382828
+   (2026-10-11):** the README said "worst error ÷ 0.8", which gives 0.18 for the slope, but
+   `TOL_SLOPE` was 0.20. The reviewer recomputes the arithmetic, so:
+   - write **one exact rule** that reproduces **every** constant in `test_state.py`, with the
+     numbers plugged in (e.g. "smallest value on a 0.01 grid ≥ max(1.25 × reference worst,
+     positive-variant worst) = max(0.180, 0.197) → 0.20");
+   - re-check it after every recalibration.
 8. **Outcome-only grading** (no source inspection, no required method).
 
 ### C3. Trust boundary

@@ -2,10 +2,12 @@
 
 The submitted estimator (/root/estimator/estimate.py) is executed on hidden flux-limited galaxy
 surveys drawn from the same family as the development surveys but with different parameters.
-Its estimates of the forward Tully-Fisher relation M = zero_point + slope * (eta - 2.5) are
-compared with the generating values (known by construction):
+Its estimates of the forward Tully-Fisher relation M = zero_point + slope * (eta - 2.5) and of
+the scatter about it are compared with the generating values (known by construction):
   * zero_point within TOL_ZP magnitudes (absolute error)
   * slope within TOL_SLOPE magnitudes per dex (absolute error)
+  * scatter_quantiles: the 10th and 90th percentiles of M - (a + b (eta - 2.5)) at true
+    eta = 2.3 and eta = 2.7, each within TOL_Q magnitudes (absolute error)
 The task passes only if every hidden survey passes every check.
 Tolerance derivation: README.md, section Verification (Monte Carlo calibration).
 """
@@ -29,10 +31,11 @@ DATA_ROOT = Path(os.environ.get("TF_DATA_ROOT", "/tests/data"))
 TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
 SURVEYS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
-KEYS = ("zero_point", "slope")
+KEYS = ("zero_point", "slope", "scatter_quantiles")
 
 TOL_ZP = 0.03
 TOL_SLOPE = 0.20
+TOL_Q = 0.08
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
 RUNNER = "runner"
@@ -161,13 +164,17 @@ def _is_number(x):
 
 def _values(results, s):
     """Check the JSON structure and value types before any numeric use, so numeric strings,
-    booleans or nested values can never be accepted. Returns (zero_point, slope) as floats."""
+    booleans or wrongly shaped values can never be accepted. Returns (zero_point, slope,
+    quantiles) with quantiles as a 2 x 2 list of floats."""
     res, log = results[s]
     assert res is not None, f"{s}: estimator produced no usable output: {log}"
     assert isinstance(res, dict), f"{s}: top-level JSON must be an object"
-    for k in KEYS:
+    for k in ("zero_point", "slope"):
         assert _is_number(res.get(k)), f"{s}: {k} must be a JSON number, got {res.get(k)!r}"
-    return float(res["zero_point"]), float(res["slope"])
+    q = res.get("scatter_quantiles")
+    assert isinstance(q, list) and len(q) == 2 and all(isinstance(r, list) and len(r) == 2 for r in q),         f"{s}: scatter_quantiles must be a list of 2 lists of 2 numbers, got {q!r}"
+    assert all(_is_number(x) for r in q for x in r), f"{s}: scatter_quantiles entries must be JSON numbers"
+    return float(res["zero_point"]), float(res["slope"]), [[float(x) for x in r] for r in q]
 
 
 def test_estimator_present():
@@ -177,23 +184,25 @@ def test_estimator_present():
 
 @pytest.mark.parametrize("s", SURVEYS)
 def test_output_contract(results, s):
-    """Output JSON is an object with exactly the keys zero_point and slope, each a finite JSON
-    number (strings and booleans are rejected before any conversion)."""
+    """Output JSON is an object with exactly the keys zero_point, slope (finite JSON numbers) and
+    scatter_quantiles (a list of 2 lists of 2 finite JSON numbers); strings and booleans are
+    rejected before any conversion."""
     res, log = results[s]
     assert res is not None, f"{s}: estimator produced no usable output: {log}"
     assert isinstance(res, dict), f"{s}: top-level JSON must be an object"
     expected = set(KEYS)
     assert set(res) == expected, (f"{s}: keys must be exactly {sorted(expected)}; "
                                   f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
-    zp, sl = _values(results, s)
+    zp, sl, q = _values(results, s)
     assert math.isfinite(zp) and math.isfinite(sl), f"{s}: zero_point and slope must be finite"
+    assert all(math.isfinite(x) for r in q for x in r), f"{s}: scatter_quantiles must be finite"
 
 
 @pytest.mark.parametrize("s", SURVEYS)
 def test_zero_point(results, s):
     """The zero-point (mean absolute magnitude of the parent population at true log W = 2.5)
     is within TOL_ZP of the generating value."""
-    zp, _ = _values(results, s)
+    zp, _, _ = _values(results, s)
     truth = TRUTH[s]["zero_point"]
     assert abs(zp - truth) <= TOL_ZP, f"{s}: zero_point {zp:.4f}, abs error {abs(zp - truth):.4f} > {TOL_ZP}"
 
@@ -202,6 +211,20 @@ def test_zero_point(results, s):
 def test_slope(results, s):
     """The slope of the mean absolute magnitude against true log W is within TOL_SLOPE of the
     generating value."""
-    _, sl = _values(results, s)
+    _, sl, _ = _values(results, s)
     truth = TRUTH[s]["slope"]
     assert abs(sl - truth) <= TOL_SLOPE, f"{s}: slope {sl:.4f}, abs error {abs(sl - truth):.4f} > {TOL_SLOPE}"
+
+
+@pytest.mark.parametrize("s", SURVEYS)
+def test_scatter_quantiles(results, s):
+    """The 10th and 90th percentiles of the scatter M - (a + b (eta - 2.5)) in the population at
+    true eta = 2.3 (first row) and eta = 2.7 (second row) are each within TOL_Q of the true
+    values."""
+    _, _, q = _values(results, s)
+    truth = TRUTH[s]["scatter_quantiles"]
+    errs = [(abs(q[i][j] - truth[i][j]), i, j) for i in range(2) for j in range(2)]
+    err, i, j = max(errs)
+    eta = (2.3, 2.7)[i]; pct = (10, 90)[j]
+    assert err <= TOL_Q, (f"{s}: {pct}th percentile of the scatter at eta = {eta}: {q[i][j]:.4f}, "
+                          f"abs error {err:.4f} > {TOL_Q}")

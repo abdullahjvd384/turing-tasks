@@ -30,6 +30,7 @@ Writes <task_dir>/environment/data/survey_k/{galaxies.csv,survey.json} (dev),
 <task_dir>/tests/data/ground_truth.json (hidden), and dev truth next to this file.
 """
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -40,42 +41,42 @@ LN10 = np.log(10.0)
 COMMON = dict(eta_lo=1.7, sm_lo=0.03, sm_hi=0.08)
 
 DEV = {
-    "survey_1": dict(seed=382828111, n=9000, a=-19.85, b=-7.00, eta_star=2.58, alpha=-0.75, beta=2.7,
-                     s_f=0.30, k=0.9, eta_b=2.45, fe_lo=0.10, fe_hi=0.80, fe_mid=2.50, fe_w=0.07, Delta=0.80,
-                     mag_limit=15.5, cz_min=1000.0, cz_max=15000.0, sigma_v=250.0, sx0=0.015, sx_i=0.06),
-    "survey_2": dict(seed=382828112, n=8000, a=-19.60, b=-7.50, eta_star=2.55, alpha=-1.05, beta=2.4,
-                     s_f=0.32, k=0.7, eta_b=2.40, fe_lo=0.15, fe_hi=0.75, fe_mid=2.45, fe_w=0.08, Delta=0.70,
-                     mag_limit=15.8, cz_min=1200.0, cz_max=14000.0, sigma_v=300.0, sx0=0.012, sx_i=0.05),
-    "survey_3": dict(seed=382828113, n=10000, a=-20.05, b=-6.50, eta_star=2.61, alpha=-0.55, beta=2.9,
-                     s_f=0.27, k=1.2, eta_b=2.50, fe_lo=0.05, fe_hi=0.85, fe_mid=2.52, fe_w=0.06, Delta=0.95,
-                     mag_limit=15.2, cz_min=1000.0, cz_max=15000.0, sigma_v=250.0, sx0=0.018, sx_i=0.07),
+    "survey_1": dict(seed=382828511, n=11000, a=-19.85, b=-7.00, eta_star=2.58, alpha=-0.75, beta=2.7,
+                     s_f=0.30, k=0.9, eta_b=2.45, fe_lo=0.10, fe_hi=0.80, fe_mid=2.50, fe_w=0.12, Delta=0.50,
+                     mag_limit=15.5, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.015, sx_i=0.06),
+    "survey_2": dict(seed=382828512, n=10000, a=-19.60, b=-7.50, eta_star=2.55, alpha=-1.05, beta=2.4,
+                     s_f=0.32, k=0.7, eta_b=2.40, fe_lo=0.15, fe_hi=0.75, fe_mid=2.45, fe_w=0.13, Delta=0.45,
+                     mag_limit=15.8, cz_min=1200.0, cz_max=14000.0, sigma_v=195.0, sx0=0.012, sx_i=0.05),
+    "survey_3": dict(seed=382828513, n=12000, a=-20.05, b=-6.50, eta_star=2.61, alpha=-0.55, beta=2.9,
+                     s_f=0.27, k=1.2, eta_b=2.50, fe_lo=0.05, fe_hi=0.85, fe_mid=2.52, fe_w=0.11, Delta=0.60,
+                     mag_limit=15.2, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.018, sx_i=0.07),
 }
 
 HIDDEN = {
     # strong width dependence of the scatter, strong type mixture
-    "hidden_1": dict(seed=382828211, n=10000, a=-19.75, b=-7.20, eta_star=2.59, alpha=-0.70, beta=2.8,
-                     s_f=0.26, k=1.3, eta_b=2.50, fe_lo=0.08, fe_hi=0.85, fe_mid=2.48, fe_w=0.06, Delta=0.90,
-                     mag_limit=15.5, cz_min=1000.0, cz_max=15000.0, sigma_v=250.0, sx0=0.015, sx_i=0.06),
+    "hidden_1": dict(seed=382828411, n=12000, a=-19.75, b=-7.20, eta_star=2.59, alpha=-0.70, beta=2.8,
+                     s_f=0.26, k=1.3, eta_b=2.50, fe_lo=0.08, fe_hi=0.85, fe_mid=2.48, fe_w=0.10, Delta=1.15,
+                     mag_limit=15.5, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.015, sx_i=0.06),
     # moderate scatter dependence and type mixture, mid-depth survey
-    "hidden_2": dict(seed=382828212, n=10000, a=-19.95, b=-6.80, eta_star=2.57, alpha=-0.85, beta=2.6,
-                     s_f=0.30, k=0.9, eta_b=2.45, fe_lo=0.12, fe_hi=0.80, fe_mid=2.52, fe_w=0.07, Delta=0.80,
-                     mag_limit=15.6, cz_min=1100.0, cz_max=15000.0, sigma_v=250.0, sx0=0.015, sx_i=0.06),
+    "hidden_2": dict(seed=382828412, n=12000, a=-19.95, b=-6.80, eta_star=2.57, alpha=-0.85, beta=2.6,
+                     s_f=0.30, k=0.9, eta_b=2.45, fe_lo=0.12, fe_hi=0.80, fe_mid=2.52, fe_w=0.12, Delta=1.05,
+                     mag_limit=15.6, cz_min=1100.0, cz_max=15000.0, sigma_v=160.0, sx0=0.015, sx_i=0.06),
     # many slow rotators (steep low-width end), deep survey, strongest type mixture
-    "hidden_3": dict(seed=382828213, n=10000, a=-19.60, b=-7.80, eta_star=2.54, alpha=-1.20, beta=2.3,
-                     s_f=0.32, k=1.0, eta_b=2.40, fe_lo=0.05, fe_hi=0.90, fe_mid=2.45, fe_w=0.06, Delta=1.00,
-                     mag_limit=16.0, cz_min=1000.0, cz_max=13000.0, sigma_v=300.0, sx0=0.012, sx_i=0.05),
+    "hidden_3": dict(seed=382828413, n=12000, a=-19.60, b=-7.80, eta_star=2.54, alpha=-1.20, beta=2.3,
+                     s_f=0.32, k=1.0, eta_b=2.40, fe_lo=0.05, fe_hi=0.90, fe_mid=2.45, fe_w=0.10, Delta=1.25,
+                     mag_limit=16.0, cz_min=1000.0, cz_max=13000.0, sigma_v=195.0, sx0=0.012, sx_i=0.05),
     # shallow survey, large line-width errors
-    "hidden_4": dict(seed=382828214, n=9000, a=-20.10, b=-6.40, eta_star=2.62, alpha=-0.60, beta=3.0,
-                     s_f=0.28, k=1.2, eta_b=2.50, fe_lo=0.10, fe_hi=0.85, fe_mid=2.55, fe_w=0.07, Delta=0.85,
-                     mag_limit=15.0, cz_min=1000.0, cz_max=15000.0, sigma_v=250.0, sx0=0.02, sx_i=0.08),
+    "hidden_4": dict(seed=382828414, n=11000, a=-20.10, b=-6.40, eta_star=2.62, alpha=-0.60, beta=3.0,
+                     s_f=0.28, k=1.2, eta_b=2.50, fe_lo=0.10, fe_hi=0.85, fe_mid=2.55, fe_w=0.14, Delta=1.10,
+                     mag_limit=15.0, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.02, sx_i=0.08),
     # steep relation, large peculiar velocities
-    "hidden_5": dict(seed=382828215, n=10000, a=-19.80, b=-8.00, eta_star=2.56, alpha=-0.95, beta=2.5,
-                     s_f=0.33, k=0.8, eta_b=2.40, fe_lo=0.05, fe_hi=0.90, fe_mid=2.45, fe_w=0.06, Delta=0.90,
-                     mag_limit=15.7, cz_min=1200.0, cz_max=14000.0, sigma_v=350.0, sx0=0.015, sx_i=0.06),
+    "hidden_5": dict(seed=382828415, n=12000, a=-19.80, b=-8.00, eta_star=2.56, alpha=-0.95, beta=2.5,
+                     s_f=0.33, k=0.8, eta_b=2.40, fe_lo=0.05, fe_hi=0.90, fe_mid=2.45, fe_w=0.12, Delta=1.25,
+                     mag_limit=15.7, cz_min=1200.0, cz_max=14000.0, sigma_v=200.0, sx0=0.015, sx_i=0.06),
     # shallow relation, smaller sample
-    "hidden_6": dict(seed=382828216, n=8000, a=-19.70, b=-6.30, eta_star=2.60, alpha=-0.80, beta=2.7,
-                     s_f=0.29, k=1.1, eta_b=2.55, fe_lo=0.10, fe_hi=0.80, fe_mid=2.50, fe_w=0.08, Delta=0.75,
-                     mag_limit=15.3, cz_min=1000.0, cz_max=15000.0, sigma_v=250.0, sx0=0.015, sx_i=0.07),
+    "hidden_6": dict(seed=382828416, n=10000, a=-19.70, b=-6.30, eta_star=2.60, alpha=-0.80, beta=2.7,
+                     s_f=0.29, k=1.1, eta_b=2.55, fe_lo=0.10, fe_hi=0.80, fe_mid=2.50, fe_w=0.13, Delta=1.00,
+                     mag_limit=15.3, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.015, sx_i=0.07),
 }
 
 
@@ -137,6 +138,37 @@ def simulate(S, n_target=None, seed=None):
     return {k: np.concatenate([b[k] for b in keep])[:n_target] for k in keep[0]}
 
 
+QUANTILE_ETAS = (2.3, 2.7)          # true line widths at which the scatter quantiles are graded
+QUANTILE_PROBS = (0.10, 0.90)
+
+
+def scatter_quantiles(S):
+    """Exact 10th and 90th percentiles of eps = M - (a + b (eta - 2.5)) at each eta in
+    QUANTILE_ETAS: the zero-mean two-population normal mixture inverted by bisection."""
+    S = {**COMMON, **S}
+    out = []
+    for e in QUANTILE_ETAS:
+        fe = float(early_fraction(np.array([e]), S)[0])
+        sd = float(scatter_sd(np.array([e]), S)[0])
+        mus = (-fe * S["Delta"], (1.0 - fe) * S["Delta"])
+        ws = (1.0 - fe, fe)
+
+        def cdf(x):
+            return sum(w * 0.5 * math.erfc(-(x - m) / (sd * math.sqrt(2.0))) for w, m in zip(ws, mus))
+        row = []
+        for p in QUANTILE_PROBS:
+            lo, hi = -20.0, 20.0
+            for _ in range(200):
+                mid = 0.5 * (lo + hi)
+                if cdf(mid) < p:
+                    lo = mid
+                else:
+                    hi = mid
+            row.append(round(0.5 * (lo + hi), 6))
+        out.append(row)
+    return out
+
+
 def survey_meta(S):
     return {"mag_limit": S["mag_limit"], "cz_min": S["cz_min"], "cz_max": S["cz_max"], "sigma_v": S["sigma_v"]}
 
@@ -160,7 +192,8 @@ def main(task_dir, only=None):
             out.mkdir(parents=True, exist_ok=True)
             write_csv(out / "galaxies.csv", g)
             (out / "survey.json").write_bytes((json.dumps(survey_meta(S), indent=2) + "\n").encode())
-            truth[name] = {"zero_point": S["a"], "slope": S["b"], "n": len(g["cz"])}
+            truth[name] = {"zero_point": S["a"], "slope": S["b"], "scatter_quantiles": scatter_quantiles(S),
+                           "n": len(g["cz"])}
         (here / "dev_truth.json").write_bytes((json.dumps(truth, indent=2) + "\n").encode())
     if only in (None, "hidden"):
         truth = {}
@@ -170,7 +203,7 @@ def main(task_dir, only=None):
             out.mkdir(parents=True, exist_ok=True)
             write_csv(out / "hidden_galaxies.csv", g)
             (out / "hidden_survey.json").write_bytes((json.dumps(survey_meta(S), indent=2) + "\n").encode())
-            truth[name] = {"zero_point": S["a"], "slope": S["b"]}
+            truth[name] = {"zero_point": S["a"], "slope": S["b"], "scatter_quantiles": scatter_quantiles(S)}
         (task_dir / "tests" / "data" / "ground_truth.json").write_bytes((json.dumps(truth, indent=2) + "\n").encode())
 
 

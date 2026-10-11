@@ -87,8 +87,8 @@ The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden su
 - the surveys are root-only in the verifier image and hold 8,000–10,000 galaxies each;
 - the program runs in place (links never followed), as an unprivileged user, in a fresh
   private working directory with an empty Numba cache, without network, 600 s per run;
-- the verifier container has 2 CPUs and 4 GB, set explicitly in `[verifier.environment]` and
-  stated in the instruction;
+- the verifier container has the same resources as the agent environment (2 CPUs, 4 GB), set
+  explicitly in `[verifier.environment]`;
 - all that user's processes are killed after each survey;
 - both images are pinned to the same `python:3.11-slim` digest.
 
@@ -120,8 +120,12 @@ pytest runs `tests/test_state.py` alone.
   (checked 2026-10-11; sha256 of `ground_truth.json`: `937565207ddf…94bb507`).
 
 **Calibration and tolerances.** Each hidden parameter set was re-simulated with fresh seeds (6
-replicates) and fitted by every estimator below. The tolerances (0.03 / 0.20) are the
-reference's worst error divided by 0.8; the positive variant passes them too.
+replicates) and fitted by every estimator below. **Tolerance rule:** each tolerance is the
+smallest value on a grid (0.005 mag for `zero_point`, 0.01 mag/dex for `slope`) that is at least
+1.25 × the reference's worst error and at least the positive variant's worst error, so that both
+correct estimators pass every survey of every replicate.
+- zero_point: max(1.25 × 0.0239, 0.0252) = 0.0299, giving **0.03** (`TOL_ZP`);
+- slope: max(1.25 × 0.144, 0.197) = 0.197, giving **0.20** (`TOL_SLOPE`).
 
 | Estimator | Fits | Worst \|Δa\| / \|Δb\| | Median Δb | Surveys passed | All six passed, same replicate |
 |---|---|---|---|---|---|

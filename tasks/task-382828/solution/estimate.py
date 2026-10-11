@@ -388,6 +388,36 @@ def mixture_starts(model, a0, b0, core):
     return starts
 
 
+QUANTILE_ETAS = (2.3, 2.7)
+QUANTILE_PROBS = (0.10, 0.90)
+
+
+def mixture_quantile(p, weights, means, sds):
+    """Quantile of a normal mixture by bisection on its CDF."""
+    lo, hi = -20.0, 20.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        cdf = sum(w * 0.5 * math.erfc(-(mid - m) / (s * SQRT2)) for w, m, s in zip(weights, means, sds))
+        if cdf < p:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def scatter_quantiles(model, p):
+    """10th and 90th percentiles of eps = M - (a + b (eta - 2.5)) at each eta in QUANTILE_ETAS,
+    from the fitted zero-mean mixture."""
+    a, b, c, th, delta, phi, kappa = model.split(p)
+    out = []
+    for e in QUANTILE_ETAS:
+        sig = math.exp(float(np.interp(e, model.G, model.S @ c)))
+        f = 1.0 / (1.0 + math.exp(-float(np.interp(e, model.G, model.F @ phi))))
+        w, mu, sd = (1.0 - f, f), (-f * delta, (1.0 - f) * delta), (sig, sig * math.exp(kappa))
+        out.append([mixture_quantile(q, w, mu, sd) for q in QUANTILE_PROBS])
+    return out
+
+
 def estimate(data_dir):
     gal = pd.read_csv(os.path.join(data_dir, "galaxies.csv"))
     with open(os.path.join(data_dir, "survey.json")) as fh:
@@ -403,7 +433,8 @@ def estimate(data_dir):
         r = model.fit(p0)
         if best is None or r.fun < best.fun:
             best = r
-    return {"zero_point": float(best.x[0]), "slope": float(best.x[1])}
+    return {"zero_point": float(best.x[0]), "slope": float(best.x[1]),
+            "scatter_quantiles": scatter_quantiles(model, best.x)}
 
 
 def main():

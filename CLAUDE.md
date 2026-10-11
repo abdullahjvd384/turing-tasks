@@ -35,9 +35,11 @@ only runs when both models failed.
   README's Difficulty / Reference solution / Verification and re-runs the controls.
 - **Execution contract (review #2 of #381730):** a `[verifier.environment]` section does NOT
   inherit `cpus`/`memory_mb` from `[environment]` in Harbor; set `cpus`, `memory_mb`,
-  `storage_mb`, `build_timeout_sec` explicitly there, and state in `instruction.md` the per-run
-  time limit, CPUs, memory, what is reset between runs (working dir, caches such as Numba) and
-  the size range of the hidden inputs relative to the dev data.
+  `storage_mb`, `build_timeout_sec` explicitly there, equal to `[environment]`. In
+  `instruction.md` state the per-run time limit, what is reset between runs (working dir, caches
+  such as Numba) and the size range of the hidden inputs relative to the dev data. State CPUs and
+  memory **only if they differ** from the agent environment: when they are equal, #382828's auto
+  review failed the sentence as "parity narration".
 - **`test.sh` exit codes:** reward 1 only for pytest exit 0, reward 0 only for exit 1; any other
   status is a verifier fault: write no reward and exit non-zero.
 - **Output contract types:** check JSON types (numbers are int/float, not bool or str; exact
@@ -54,6 +56,20 @@ only runs when both models failed.
   separate lines; only paths, names, commands and literal code stay as code spans.
 - **Ship the evidence the README cites** in `solution/evidence/` (sanitised copies; agents never
   see `solution/`), never as claims without records.
+
+## Reviewer rules learned on #382828 (auto review 2026-10-11, failed 4.2: apply to EVERY task)
+
+- **No padding in instruction.md.**
+  - Do not list every file path. Give one inline absolute example per basename
+    ("`galaxies.csv` (for example `/root/data/survey_1/galaxies.csv`)").
+  - Do not restate CPUs/memory that equal the agent environment ("parity narration"). State only
+    grading conditions that *differ*. This overrides the older "state CPUs and memory" advice
+    whenever both `task.toml` sections are equal.
+- **Crux survives baselines.** No control that omits the crux, including *combinations* of two
+  mistakes whose biases cancel, may pass the real hidden sets. Never ship an "informational"
+  crux-free control that passed. Strengthen the science instead.
+- **Tolerance rationale must be arithmetically exact.** Write one rule that reproduces every
+  tolerance constant, numbers included, and re-check it after every recalibration.
 
 ## How to harden a task (author's research — read `docs/HARDENING_PRINCIPLES.md`)
 

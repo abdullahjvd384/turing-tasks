@@ -301,3 +301,150 @@ CRLF).
 - Domain is set to mathematical-sciences / statistics (to be confirmed).
 - **Known pass5 risk.** Low-effort agents and every shortcut model fail. A careful 3-hour agent
   passed (reward 1), and the fixed-shape + cz-exact combination passes by cancellation.
+
+## 5. Auto review of the v2 upload (2026-10-11): FAILED, score 4.2
+
+| Dimension | Finding | Fix |
+|---|---|---|
+| instruction — Writing quality, Check 1 | (a) "The files are …" listed all six data paths after the directories and basenames were given (padding). (b) "2 CPUs, and 4 GB of memory" restated the agent's own environment (parity narration). | (a) Replaced by one inline example per basename: "`galaxies.csv` (for example `/root/data/survey_1/galaxies.csv`)", which keeps Check 5. (b) The sentence is now "Each run has a 600-second wall-clock limit." (CPU/memory stay equal in both `task.toml` sections). **AI edits to disclose.** |
+| task — Scientific validity, "Crux survives baselines" | The informational control `fixed_cz_exact` (fixed-shape scatter + cz as exact) scored reward 1 on the real hidden sets: a crux-free baseline passing through compensating biases. | Science redesign (v3, below). |
+| tests — Threshold rationale | The README said "worst error ÷ 0.8", which gives 0.18 for the slope, but `TOL_SLOPE` = 0.20. | The README now states one exact rule: the smallest grid value ≥ max(1.25 × reference worst, positive-variant worst). For v2 that gives 0.0299 → 0.03 and 0.197 → 0.20. It is re-applied after recalibration. |
+
+The lessons were made permanent in `docs/REVIEW_CHECKS.md` (A1.1, B1.6–7, C2.7) and in CLAUDE.md
+("Reviewer rules learned on #382828"). The old CLAUDE.md rule "state CPUs and memory" now reads:
+only if they differ from the agent environment.
+
+**v3 prototypes** (one replicate per hidden spec):
+- *Δ + 0.4 alone:* fixed-shape baselines fail strongly on hidden 1/2/4/6 (slope +0.26 … +0.44),
+  but `fixed_cz_exact` still passes on hidden 3 and 5, the specs with the largest σ_v (300, 350),
+  where the cz-exact bias (slope ↓) cancels the fixed-shape bias (slope ↑). The reference
+  degrades (hidden_6 zero-point −0.041, confirmed as the global optimum from three starts;
+  hidden_5 slope −0.168), so stronger Δ alone is the wrong lever.
+- *v3b (running):* Δ + 0.25, σ_v × 0.65 (to 160–230 km/s), n = 12,000.
+- *v3 settings adopted* (hidden seeds 382828311–316): Δ = 0.95–1.25, σ_v = 160–200 km/s, n = 10,000–12,000.
+  Instruction size range changed to 10,000–12,000 (**AI edit, disclose**). The generator
+  reproduces the v3 data byte for byte in the verifier image. The v2 calibration and controls
+  are archived as `calibration_runs_v2.jsonl` and `control_results_v2.json`.
+- *v3 calibration, first 3 replicates:*
+  - reference worst 0.021 / 0.099; `mix_alt` worst 0.033 / 0.169;
+  - `fixed_shape` 17% of surveys pass, 0/3 joint; `fixed_cz_exact` 0/3 joint (fixed);
+  - **but `typical_careful` passes 1/3 joint at 0.035 / 0.20.** Its three mistakes (fixed shape,
+    Gaussian width function, symmetric distance errors) partly cancel, with zero-point +0.033 …
+    +0.048 on hidden_1/6. This is the same reviewer risk as `fixed_cz_exact`; to be resolved
+    before upload.
+- *Earlier trial programs re-graded on v3:* careful_v2 gets **reward 1** (zero-point ≤ 0.012,
+  slope ≤ 0.184).
+
+## 6. v4 design and handover (2026-10-11, end of session on the home laptop)
+
+### Why v3 was not enough
+On the **real v3 hidden data**, `typical_careful` (fixed-shape scatter + Gaussian width function +
+symmetric distances, no crux) had worst errors 0.0325 / 0.175, inside the tolerances the rule
+gives (≈ 0.035 / 0.22, inflated by the noisier positive variant). Grading only (a, b) cannot
+separate crux-free models robustly: errors from different simplifications are as large as the
+honest noise and can cancel. The author chose (2026-10-11) to **grade the scatter shape
+directly**.
+
+### Quantile grading (prototype: `dev/task-382828/evidence/prototypes/proto_q.py`)
+New output `scatter_quantiles` = [[q10, q90] at η = 2.3, [q10, q90] at η = 2.7] of
+ε = M − (a + b(η − 2.5)) in the parent population, at true η, with no measurement error.
+
+On the v3 real hidden data (`logs/proto_q_real.log`):
+- the reference is within 0.048 at η = 2.7 (0.086 including the noisy faint tail at 2.3);
+- every crux-free baseline (fixed_shape, typical_careful, fixed_cz_exact, const_scatter) is
+  0.145–0.28 off;
+- **but** `mix_alt` (3 fraction knots) missed q10 at η = 2.7 by 0.19 on hidden 3 and 5.
+  `diag_mixalt.log` shows this is not an optimizer trap: 9 starts converge to one solution.
+  The type fraction switched too sharply (fe_w = 0.06) for a coarser but valid model, which
+  would be unfair.
+
+### v4 design (adopted)
+Following docs/HARDENING_PRINCIPLES.md (misleading self-check + default attractor):
+1. **Smooth type transition** on the hidden sets: fe_w = 0.10–0.14 (was 0.06–0.08). This fixes
+   the fairness of quantile grading.
+2. **Mild mixture in the dev surveys** (Δ = 0.45–0.60) and strong in the hidden ones (Δ =
+   1.00–1.25). A fixed-shape model looks fine on the dev data (`logs/proto_v4_dev.log`:
+   zero-point ≤ 0.005, slope ≤ 0.093, quantiles ≤ 0.05), so an agent's self-checks pass. The
+   instruction already says the population and relation parameters differ in the hidden sets.
+3. **Grade the quantiles** in addition to a and b.
+
+Prototype v4 (`logs/proto_v4_hidden.log`, one fresh replicate per hidden spec):
+
+| Variant | Quantile max error | Slope |
+|---|---|---|
+| reference | ≤ 0.070 | — |
+| mix_alt | ≤ 0.042 | — |
+| fixed_shape | 0.155–0.353 | +0.20 … +0.36 |
+| typical_careful | 0.135–0.283 | — |
+| fixed_cz_exact | 0.146–0.333 | — |
+| const_scatter | 0.155–0.238 | — |
+
+Every crux-free baseline is ≥ 0.135 off, about 2× the expected `TOL_Q` of ≈ 0.09.
+
+v4 is now in the files:
+- generator: hidden seeds 382828411–416 with smooth fe_w; dev seeds 382828511–513 with a mild
+  Δ;
+- `ground_truth.json` includes `scatter_quantiles`, computed exactly by bisection on the
+  mixture CDF;
+- data regenerated and the generator copied to `tests/`.
+
+### STATE OF FILES AT HANDOVER (what is done / stale)
+**Done:**
+- `generate_data.py` (v4 + exact quantiles); v4 data in `environment/` and `tests/data/`;
+  `tests/generate_data.py`;
+- `solution/estimate.py` outputs `scatter_quantiles` (with `mixture_quantile`,
+  `scatter_quantiles`);
+- `tests/test_state.py`:
+  - key `scatter_quantiles` (a list of 2 lists of 2 JSON numbers), type-checked;
+  - `test_scatter_quantiles`;
+  - **`TOL_Q = 0.08` is a placeholder**. `TOL_ZP` = 0.03 and `TOL_SLOPE` = 0.20 are also
+    v2 values to recompute.
+- instruction fixes from auto review #… (one example path per basename, no CPU/memory), and
+  the size range set to 10,000–12,000;
+- REVIEW_CHECKS.md / CLAUDE.md lessons.
+
+**Stale / TODO (in order):**
+1. **Byte check** of the v4 data in the verifier image:
+   `dev/task-382828/evidence/prototypes/regen_check.sh`, run from WSL.
+2. **variants.py / calibrate.py**: return and log the quantiles (copy the logic of
+   `proto_q.fit_q`), including err_q for all four entries.
+   - Add a naive control/variant `observed_quantiles`: reference (a, b) plus raw percentiles of
+     the observed residuals (ignores truncation and errors), expected to fail.
+   - `summarize_calibration.py`: report quantile errors and joint pass at 3 tolerances.
+3. **Calibration v4**: 6 replicates × 6 specs × all variants, written to
+   `calibration_runs.jsonl`. The v3 partial rows (168) are on the old data: archive them as
+   `calibration_runs_v3partial.jsonl` first.
+4. **Tolerances by the rule** (README): the smallest grid value ≥ max(1.25 × reference worst,
+   positive-variant worst). Grid: 0.005 for zero-point and quantiles, 0.01 for slope.
+   Check that **every crux-free baseline fails in essentially every replicate** (joint) and on
+   the real hidden sets. If not, do not ship.
+5. **Author rewrites instruction.md** (facts in `instruction-facts-checklist.md`, which must be
+   updated for v4):
+   - the new output key `scatter_quantiles`, with its definition (population, true η, rows
+     η = 2.3 and 2.7, columns 10th and 90th percentiles, magnitudes);
+   - the scoring sentence with the third tolerance.
+   - Claude must not draft the prose.
+6. **Blind trials v4**: a quick (effort low) and a careful (effort high) Opus agent, with the
+   brief updated with the quantile output. Sandbox outside the repo; grade with
+   `prototypes/grade_trial.py`, extended to the quantiles.
+7. **Controls**: update `controls.py` so every control writes `scatter_quantiles`.
+   - variants: quantiles from the fit; naive OLS/inverse: raw residual percentiles;
+     fixed_answer: a template.
+   - Set `run_controls.py` EXPECT (`fixed_cz_exact`: 0; add `observed_quantiles`: 0) and re-run
+     all of them.
+8. **Harbor** oracle ×5 + nop:
+   - use `prototypes/harbor3_382828.sh` (local docker shim for Harbor's 10 s preflight on an
+     oversubscribed Docker Desktop);
+   - the offline check is in `.calib_tmp`-style scripts (see `runs.md`).
+9. README (Difficulty / Reference / Verification for v4, the tolerance rule with numbers, the
+   controls, calibration and blind-trial tables), `ship_evidence.py`, `tools/make_upload.py
+   382828`, a full `docs/REVIEW_CHECKS.md` pass.
+
+**AI edits to `instruction.md` to disclose so far:**
+- Markdown formatting and the $ W $ definition;
+- one example path per basename (instead of listing six);
+- the CPU/memory sentence removed;
+- the size range changed to 10,000–12,000.
+
+**Scripts contain Windows paths of the home laptop** (`C:/Users/abdul/...`, `/mnt/c/Users/abdul/...`,
+`C:/Users/abdul/tf_trials/venv`). Adapt them on the office PC.

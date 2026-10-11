@@ -11,7 +11,7 @@ project "Terminal Bench Science", projectId 198).
 |---|---|---|
 | #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | in progress, see [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
 | #381774 — `rough-volatility-inference` (mathematical-sciences / statistics) | in progress, see [docs/task-381774/PROJECT_LOG.md](docs/task-381774/PROJECT_LOG.md) | [tasks/task-381774/](tasks/task-381774/) |
-| #381775 (mathematical-sciences / statistics) | cleared 2026-10-10, restarting from scratch (previous work in git commit `ac1766a`) | — |
+| #381775 — `preferential-sampling-site-mean` (mathematical-sciences / statistics) | in progress (rough-field v3: calibration + careful blind trial pending), see [docs/task-381775/PROJECT_LOG.md](docs/task-381775/PROJECT_LOG.md) | [tasks/task-381775/](tasks/task-381775/) |
 | #382828 — `tully-fisher-malmquist-calibration` (mathematical-sciences / statistics) | v2 ready to upload, see [docs/task-382828/PROJECT_LOG.md](docs/task-382828/PROJECT_LOG.md) | [tasks/task-382828/](tasks/task-382828/) |
 
 ## Repository layout
