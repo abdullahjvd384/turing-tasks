@@ -1,284 +1,191 @@
-# Project log — TB-Science task #381775 (`joint-model-association`)
+# Project log — TB-Science task #381775 (`preferential-sampling-site-mean`)
 
-Turing eval platform, project "Terminal Bench Science" (projectId 198). Work done with Claude Code,
-starting 2026-10-08. This file records every step, decision, error and fix.
+Turing eval platform, project "Terminal Bench Science" (projectId 198). Slot restarted from scratch on
+2026-10-10 at the author's request. Earlier designs for this slot (joint longitudinal–survival model,
+idea research, concept trials, b-value, fractal-rate spike trains) were deleted; the committed ones are
+in git history (`ac1766a`), the uncommitted b-value / spike-train prototypes are summarised in the
+session notes only.
 
 ---
 
-## 1. Idea selection (2026-10-08)
+## 1. Idea (2026-10-10)
 
-**Evidence that drove the choice.**
+Chosen by the author from an external idea search ("Candidate 1"): **preferentially sampled
+geostatistics** (Diggle, Menezes & Su 2010, JRSS-C 59:191–232). Survey samples of a contaminant field
+were taken preferentially where contamination is high; estimate the site-average log-concentration.
 
-- Fully stated models whose natural fit is correct were solved by every frontier rollout. That
-  covers #381730 v1–v3 and #381774 v1–v2.
-- #381730 v4 broke rollouts with an incidental-parameter trap: latent variables are plugged in
-  instead of integrated out. Its quick blind trial failed 7 of 25 checks.
-- #381775 reuses that *mechanism* in a different domain (biostatistics) and stacks a second,
-  independent trap.
+Why it can break careful agents (the escape-route audit that failed every previous design):
+- **(a) self-simulation:** the model must be stated (identifiability needs the log-linear sampling
+  link), so agents can simulate it. Difficulty instead comes from the inference: a latent Gaussian field
+  coupled to a point process, solved in numpy within 600 s, with subtle numerical-statistical traps
+  (§2) that even a correct implementation of the joint model falls into.
+- **(b) clean subsample:** none. Selection acts at every location; the empty areas are informative
+  (few samples = low contamination), and every location-based reweighting is biased.
+- **(c) cancellation:** none.
 
-**Idea.** A joint longitudinal–survival model (Wulfsohn & Tsiatis 1997; Rizopoulos 2012) on
-delayed-entry clinical cohorts. The targets are:
+## 2. Kill test and reference development (`.calib_tmp/ps/`, not in git)
 
-- α, the association of the *true* biomarker with the hazard;
-- β1, the population mean biomarker slope;
-- γ, the treatment effect on the log hazard.
+Simulator: exact Matérn(ν = 1) field by circulant embedding on 200×200 cells over 10×10 km; Poisson
+sampling with log-intensity α + βS (+ γ·road distance); values = μ + S + N(0, τ²); truth = average of
+μ + S over the cells.
 
-The author approved the idea and asked for the two-trap design ("must break a model").
+**Kill test, 12 sites, β = 1.5, σ² = 1, φ = 1 km, ~400 samples (error in the site average):**
 
-**Prototype** (`.calib_tmp/jm775/`, not in git), 2 settings × 2 cohorts, errors against the truth:
-
-| Method | α | β1 |
-|---|---|---|
-| observed values (LOCF) | −0.42 to −0.46 | — |
-| two-stage (LMM → plugged-in trajectories) | −0.20 to −0.26 | −0.22 to −0.38 |
-| joint ML, delayed entry ignored | +0.04 to +0.22 | −0.01 to −0.14 |
-| joint ML, entry handled *given the random effects* (textbook survival fix) | −0.05 to 0.00 | −0.05 to −0.18 |
-| joint ML, divided by the **marginal** P(T > e) (correct) | −0.03 to +0.12 | −0.06 to +0.04 |
-
-Prototype bug, found and fixed: the first "marginal" version also started the hazard at entry
-inside the integral, which is double conditioning. The likelihood then diverged.
-
-## 2. Build (2026-10-08)
-
-The layout follows the CLAUDE.md repo convention:
-
-- `tasks/task-381775/`: upload contents only.
-- `dev/task-381775/`: generator and evidence.
-- `docs/task-381775/`: brief, checklist and this log.
-
-**Generator** (`dev/task-381775/provenance/generate_data.py`).
-
-- Event times are exact. With the substitution u = t^k, the Weibull cumulative hazard has a
-  smooth integrand, which is tabulated and inverted.
-- Checked against the analytic survival function at 12 points for k ∈ {0.8, 1.0, 1.6}: all within
-  Monte Carlo error.
-- Delayed entry works like a real prevalent cohort. Diagnosed patients are drawn, and only those
-  who are event-free at their entry time are kept; 9–43% are screened out.
-- 9 cohorts of 1600 patients: 38–68% events, about 3–4.5 measurements per patient.
-
-**Reference** (`tasks/task-381775/solution/estimate.py`).
-
-- Marginal-conditioned joint ML.
-- The longitudinal part is in closed form (2 × 2 algebra).
-- The survival term uses adaptive Gauss–Hermite (9 × 9) on each patient's Gaussian posterior.
-- The entry probability uses Gauss–Hermite (12 × 12) on the prior.
-- The Weibull cumulative hazard uses Gauss–Legendre after s = t·x^(2/k).
-- numba for the inner loops; L-BFGS-B from a two-stage start.
-
-**Independent checks** (`dev/task-381775/evidence/check_reference.py`).
-
-- Longitudinal likelihood against scipy's MVN: 4e-14.
-- Hazard integral against scipy quad: 1e-7.
-- Per-patient likelihood against a brute-force 300 × 300 grid with an independent 64-point hazard
-  rule: 2e-5.
-
-**Bugs found and fixed while building.**
-
-1. The hazard substitution v = t^k gave a relative error of 1.7e-3 at k = 1.6, because the
-   integrand has an infinite derivative at 0. Changed to s = t·x^(2/k), whose integrand
-   `2 t^k x e^{βt x^{2/k}}` is smooth for every k. Error now 1e-7.
-2. L-BFGS-B "converged" without moving on hidden 4 and 5. Its first trial step equals the raw
-   gradient (about 900), which jumped to where the likelihood is non-finite. Fixed by minimising
-   the *mean* per-patient negative log-likelihood (same optimum), plus a retry from a perturbed
-   start if the fit does not move. All 9 cohorts are now accurate, at 60–100 s each.
-3. `solve.sh` (copied from #381774) looped over `dataset_*`; this task uses `cohort_*`.
-4. `run_controls.py` generation turned an escaped `\n` into a literal newline. Fixed and checked
-   with `ast.parse`.
-
-**Verifier.** The hardened harness from #381730/#381774 is reused:
-
-- runner user, estimator run in place, no symlinks, private workdirs;
-- every runner process killed;
-- reward dir locked, planted `reward.json`/`reward.txt` removed before and after pytest.
-
-Contract: exactly `{"alpha", "slope", "treatment"}`, finite JSON numbers. Checks: absolute error
-per key, 6 hidden cohorts, 25 checks in total.
-
-**Smoke test, real Docker image** (`run_controls.py`, Harbor emulation): oracle reward 1 (25/25);
-nop reward 0, with no `reward.json` left.
-
-**Evidence module** (`variants.py`). The generalised likelihood core in mode "correct" reproduces
-the reference negative log-likelihood exactly (difference 0.0). The non-adaptive 20 × 20 prior
-quadrature agrees to 1.7e-6 per patient.
-
-## 3. Method comparison on the six hidden cohorts (2026-10-09)
-
-Source: `dev/task-381775/evidence/hidden_variants.jsonl`. The largest |error| over the six hidden
-cohorts:
-
-| Method | slope | alpha | treatment |
+| method | mean | sd | worst |
 |---|---|---|---|
-| reference | 0.022 | 0.056 | 0.060 |
-| joint_prior_gh (positive variant) | 0.036 | 0.098 | 0.060 |
-| joint_pwc (positive variant) | 0.030 | 0.045 | 0.060 |
-| locf | 0.49 | 0.73 | 0.18 |
-| two_stage | 0.49 | 0.46 | 0.11 |
-| joint_origin (entry ignored) | 0.12 | 0.18 | 0.08 |
-| joint_condb (textbook entry fix) | 0.16 (h2, h4, h5, h6 above 0.06) | 0.13 | 0.06 |
+| sample mean | +1.26 | 0.33 | 1.93 |
+| Voronoi (polygonal) declustering | +0.35 | 0.11 | 0.55 |
+| cell declustering (Deutsch) | +0.55 | 0.16 | 0.96 |
+| inverse-intensity weighting (KDE) | +0.61 | 0.14 | 0.95 |
+| GP MLE + kriged block average, sampling ignored | +0.34 | 0.12 | 0.56 |
+| joint Laplace, 24² grid, mode | +0.09 | 0.06 | 0.20 |
+| joint Laplace, 32² grid, mode, **size-bias correction** | **+0.011** | 0.061 | 0.141 |
 
-The treatment effect discriminates poorly: the correct methods miss it by up to 0.06, and the
-flawed ones are often no worse. Decide after calibration whether to drop it from the output.
+Findings during development:
+- **Thread oversubscription:** multithreaded BLAS under contention made a 578² Cholesky take ~1 s
+  instead of 10 ms. All scripts force single-threaded BLAS.
+- **Within-cell size bias:** inside a grid cell a sample sits where S is high (intensity ∝ e^{βS}),
+  so its expected field exceeds the cell average by β·v_w (v_w = within-cell variance of S). Without
+  the correction the joint fit is biased upward (+0.03 to +0.06 on a 24² grid).
+- **Mode vs mean under censoring:** with a detection limit, cells whose samples are all censored have
+  a truncated posterior whose mode sits at the cap. With the true hyperparameters, mode − posterior
+  mean was +0.13 to +0.22. The reference therefore reports the posterior mean (HMC preconditioned by the
+  Laplace Hessian).
 
-## 4. Project rules updated (2026-10-09; CLAUDE.md + `docs/REVIEW_CHECKS.md`)
+**Traps test, 9 sites, roads (3, γ = −0.6) + detection limit at the 20% quantile:** Voronoi / kriging
+with LOD/2 substitution +0.40 / +0.41; joint ignoring roads −0.10 (sd 0.17, worst 0.45); joint with
+LOD/2 substitution +0.05; joint full model, mode +0.11 → posterior mean being verified (§3).
 
-**pass5 now requires BOTH models to fail** (`gpt-6-sol` max and `claude-opus-5-5` low), so the
-quick *and* the careful blind trial must fail.
+**Posterior-mean test with 25% censoring** (`kill4`, stopped after 2 sites): full model posterior mean
++0.18, mode +0.26; hyperparameters fitted with censored data drift (σ² 0.66 vs 1.0 on one site).
+**Road discretisation** (12 road-only sites, no censoring): exact within-cell integration of e^{γd}
++0.023 (sd 0.053, worst 0.108) vs cell-centre distance +0.021 (sd 0.050, worst 0.096) — no effect; with
+roads and no censoring the reference is unbiased.
 
-Applied to this task:
+**Decision (2026-10-10): drop the detection-limit trap.** With many censored samples in the sparse
+low areas the Laplace-approximated marginal likelihood biases the hyperparameters, so a correct
+reference would need full MCMC over the hyperparameters (slow, risky within 600 s). A biased
+reference would force a loose tolerance. Kept: strong preferential sampling + road accessibility
+(ignoring roads: −0.10 mean, worst 0.45). Reference: Laplace mode on a 32² grid with the within-cell
+size-bias correction (no HMC: without censoring the mode was closer, +0.011 vs −0.024 for the mean).
 
-- `tests/test.sh`: reward 1 only for pytest exit 0 and 0 only for exit 1; any other exit is a
-  verifier fault (no reward written, non-zero exit). Copied from the #381730 working copy.
-- Both Dockerfiles pinned to `python:3.11-slim@sha256:9534e5a8…604534`, the digest #381730 uses on
-  this machine. Confirmed 2026-10-09: `docker pull python:3.11-slim@sha256:9534e5a8…` resolves to
-  the official image (linux/amd64, created 2026-09-01). The local image store had been reset when
-  Docker Desktop restarted.
-- `task.toml [verifier.environment]`: explicit `cpus = 2`, `memory_mb = 4096`,
-  `storage_mb = 10240`, `build_timeout_sec = 900`.
-- New control `string_numbers`: correct values written as strings, expected reward 0. The
-  verifier already checks JSON types before use.
-- The facts checklist now requires: the tolerances, CPUs/memory, the per-run reset, the hidden
-  size range (1600 patients, 4900–6900 measurements), quantified visits (1 y ± 0.1, missed with
-  probability 0.15), entry in 0–5 y, follow-up at most 7 y after entry, absolute paths, and
-  `$ ... $` math.
-- Still to do: ship the README evidence in `solution/evidence/`.
+## 3. First build, blind trials v1 (2026-10-10)
 
-## 5. Blind trials v1: BOTH PASSED, so the v1 design is too easy (2026-10-09)
+Built: generator (`dev/task-381775/provenance/generate_data.py`, 3 dev + 6 hidden sites, ~400 samples),
+reference, verifier (hardened harness from the earlier #381775 / #381774 builds), digest-pinned
+Dockerfiles, `task.toml`. Brief for the trials = the facts checklist (sandbox `C:/Users/abdul/ps_trials/`,
+outside the repo; CLAUDE.md contains nothing about this design).
 
-Protocol:
+- **Quick blind agent** (~20 min, `evidence/blind_trials/quick_v1/`): implemented the full joint model
+  (24×24 grid, Laplace mode, no within-cell size-bias correction). Hidden v1 (~400 samples): errors
+  +0.01 to +0.28, **fails hidden_5** (+0.28) — systematically high on every site.
+- **Careful blind agent** (~3 h, `evidence/blind_trials/careful_v1/`): SPDE Matérn on an extended fine
+  grid, bilinear interpolation, Laplace + skewness correction validated against HMC, INLA-style
+  averaging over the hyperparameters, its own empirical grid-bias correction. Hidden v1: errors −0.071
+  to +0.076, **passes** comfortably at any sensible tolerance. A top-level careful agent solves the
+  site-mean target.
 
-- Isolated sandboxes outside the repo (`C:/Users/abdul/jm_trials/`), each holding the dev data
-  and an internal brief built only from the facts checklist (the author's `instruction.md` was not
-  yet written).
-- Claude Opus subagents, given the #381730 framings ("limited effort" and "take the time you
-  need").
-- Programs saved unmodified in `dev/task-381775/evidence/blind_trials/{quick_v1,careful_v1}/`.
+## 4. Hardening (2026-10-10)
 
-**Quick trial (limited effort, 86 min).**
+- **Sample size ~1000 per site** (`ntest.py`, 6 replicates of the hidden_1 spec): reference sd 0.060 →
+  0.024, quick agent's program +0.14 → +0.10 (sd 0.016), Voronoi +0.35 → +0.25. The reference's cost
+  depends on the grid, not on n.
+- **Reference accuracy** (`reftest*.py`, n = 1000): 32² mode +0.029 (worst 0.062); 32² HMC mean +0.011
+  (0.042); 40² mode +0.014 (0.044); **40² HMC mean −0.004 (0.032)**. Final reference: hyperparameters
+  on 32² (Laplace marginal likelihood, L-BFGS-B, ftol 1e-7 — same estimate, half the evaluations),
+  then 40² mode + HMC posterior mean. CPU 110 s single-threaded on the slowest site; BLAS pinned to 2
+  threads at grading (an unpinned BLAS sizes its pool from the host core count).
+- On the regenerated hidden sites (~1000 samples) the reference is unbiased (−0.081…+0.050, mean ≈ 0),
+  **but the quick agent's program now passes** (+0.05…+0.10): its systematic bias is only ~2× the
+  reference's noise, so site_mean alone does not discriminate.
+- **Second target: `exceed_frac`**, the fraction of the site area above a per-site action level
+  (`site.json`). Regulators ask exactly this; it is a nonlinear functional of the latent field, so
+  thresholding any single map (kriged or posterior-mode) is biased, and the correct answer is a
+  posterior expectation with the within-cell variance. Prototype (`exceed_test.py`, 4 replicates):
+  reference errors −0.004…+0.006 (sd ≈ 0.005); correct joint model with plug-in thresholding −0.017 to
+  −0.024. Naive sample fraction is 0.26–0.45 too high (true area 13–41%, samples above the level
+  41–83%).
+- Detection-limit censoring stays out (§2).
 
-- Built the correct method: full joint ML with the random effects integrated out (adaptive
-  Gauss–Hermite) and delayed entry by division with the *marginal* `∫S(e|u)p(u)du`.
-- Hidden-cohort errors were graded locally (Docker Desktop down): alpha ≤ 0.080, slope ≤ 0.025,
-  treatment ≤ 0.060. These are essentially identical to the reference. **It would pass.**
+## 5. Calibration (running)
 
-**Careful trial (88 min).**
+`evidence/calibrate.py`, fresh seeds 60000 + rep, 25 replicates × 6 hidden specs: reference + naive,
+voronoi, cell_declus, ht_kde, kriging on all 25; joint_plugin and joint_coarse (the quick agent's
+approach) on replicates 0–5. Interim (2–3 replicates per spec): every shortcut fails both targets by a
+wide margin; joint_plugin's exceedance bias is smaller than in the prototype (−0.023 worst so far) —
+to be judged on the full run.
 
-- Built the same method and explained the entry trap unprompted.
-- Validated it on 52 simulations. Replicate SDs: alpha 0.03–0.05, slope 0.02–0.04, treatment
-  0.09–0.11. **It would pass.**
+## 6. Smooth version too easy; hardening attempts (2026-10-11)
 
-**Conclusion.** A fully stated parametric joint model is solved by strong models even at low
-effort: the delayed-entry joint-model literature is known (Crowther et al. 2016), and every
-stated piece can be self-simulated. Under the new both-must-fail rule, v1 cannot be submitted.
-The reference calibration was stopped at 172 rows; it is obsolete if the design changes.
+- Calibration of the smooth version (φ 0.8–1.4 km, ~1000 samples, `calibration_runs_smooth_v2.jsonl`):
+  reference worst 0.10 / 0.027 (hidden_5 refit with 1100 samples and β 1.5 after its first spec gave
+  0.23 / 0.069). The map-thresholding plug-in with the correct model is only −0.005…−0.01 off on
+  exceed_frac, so that target does not separate careful from correct.
+- **Blind trials v2 (final two-target brief, TOL 0.125 / 0.035):** quick agent (30×30 dense grid, mode,
+  Φ-with-posterior-sd exceedance) **passes all 12 checks** (worst 0.76 × TOL); careful agent (fine grid,
+  sub-cell correction, HMC) passes (worst 0.83 × TOL). Programs in `blind_trials/quick_v2/`,
+  `careful_v2/`.
+- Hidden structures tried and rejected (author's research points 2–4: hide the form, state the
+  category, must be detectable):
+  - **closed land parcels** (`access_kill.py`, `zi_kill.py`): the stated model is biased −0.06…−0.29,
+    but a zero-inflated access model cannot tell closed parcels from clean areas (fitted closed
+    fraction ≈ 0) — not identifiable in practice, so unfair;
+  - **unrecorded hotspot not targeted by the crews** (`hs_kill.py`): the stated model is unbiased
+    (−0.04…+0.03) — with ~1000 samples the background sampling covers the hotspot.
 
-**Hardening under test** (`.calib_tmp/jm775/mix_proto.py`). The random effects are drawn from a
-skewed two-group mixture (fast progressors). The instruction would say the distribution is
-unspecified (mean zero). Both trial agents and the reference assume a Gaussian; with about 3.5
-measurements per patient the robustness argument for joint models (Rizopoulos et al. 2008) is
-weak, and the marginal entry correction depends entirely on that distribution. The candidate
-expert fix is a two-component mixture.
+## 7. Rough field: the computational-statistics crux (2026-10-11)
 
-**Result: it does not bite.** One completed replicate, with the fast group at 34% (slope shift
-0.8, intercept shift 0.3):
+Mechanism (performance-bar type, as in approved tasks): the correlation range is 0.35–0.6 km on the
+10 km site. Accuracy then needs a latent grid of ~0.1 km (≈15,000 nodes); dense covariance algebra is
+far too slow for 600 s, and coarse grids are biased. The expert route is the sparse SPDE/GMRF
+representation of the Matérn(1) field (exact SPDE case; Lindgren, Rue & Lindström 2011).
 
-| Fit | alpha error | slope error | treatment error |
-|---|---|---|---|
-| Gaussian random effects (reference / trials) | −0.030 | −0.001 | −0.113 |
-| Two-component mixture | −0.039 | +0.009 | −0.104 |
+**Kill test (`rough_kill.py`, φ = 0.45, ~1500 samples, 4 sites; agents' actual programs, 600 s):**
+quick_v1 +0.27…+0.34; **quick_v2 +0.22…+0.28** (exceed +0.03…+0.05); careful_v1 (adaptive SPDE)
+−0.02…+0.03; the dense reference timed out.
 
-The Gaussian joint MLE stays unbiased under this misspecification. The mixture fit is no better
-and took 40 minutes against 1. The other two runs were stopped by the prototype's time limit.
-Hardening by random-effect misspecification is rejected.
+**SPDE reference** (`solution/estimate.py`, prototyped in `evidence/spde_ref.py`): 0.1 km grid + 1.25 km
+buffer, sparse LU + Schur complement, exact log det from the Neumann eigenvalues, bilinear
+interpolation, analytic sub-grid size-bias offset β·Var(S(x) | 4×4 nodes), third-order (skewness)
+corrected posterior means δ = −½ H⁻¹ Σ λ_j Var(η_j) l_j with Var from 120 perturbation draws.
+Findings: HMC needs tiny steps (LGCP stiffness), and agrees with the correction (16 sites at true θ:
++0.036 vs +0.038); an S-only third-order correction is wrong (the intercept trades off with S); a
+divergent evaluation used to corrupt the warm start (hidden_1 +5837, hidden_3 +321, 1003 s) — fixed by
+rejecting degenerate modes, tighter bounds and a 360 s fit budget. On the 9 shipped rough sites:
+site_mean −0.033…+0.045, exceed_frac +0.001…+0.018, 136–429 s on the loaded machine.
 
-## 6. Status / next steps
+## 8. Blind trials v3 (rough version) and session hand-off (2026-10-11, evening)
 
-- [ ] Method comparison on the six hidden cohorts (`hidden_variants.jsonl`), running.
-- [ ] Reference calibration, 40 replicates × 6 hidden sets (`calibration_runs.jsonl`), running.
-      Then flawed methods and positive variants, 10 replicates each.
-- [ ] Set `TOL` in `tests/test_state.py` from calibration.
-- [ ] Blind trials (quick + careful) with an internal brief built from the facts checklist
-      (`C:\Users\abdul\jm_trials\`, outside the repo), running. Re-run with the author's
-      `instruction.md` once written.
-- [ ] Author writes `instruction.md` from `instruction-facts-checklist.md`.
-- [ ] All controls via `run_controls.py`; Harbor oracle ×5, nop, offline run; README (Difficulty,
-      Reference solution, Verification with the evidence inline); `tools/make_upload.py 381775`.
+- **Quick v3** (`blind_trials/quick_v3/`, ~15 min): found the sparse GMRF route itself (0.2 km grid, INLA-
+  style Laplace, posterior MODE, no sub-grid offset, Gaussian-approx exceedance). Hidden rough sites
+  with TOL 0.125 / 0.035: site_mean +0.107, +0.093, −0.002, +0.020, +0.116, +0.023; exceed_frac
+  +0.024, **+0.052 (1.50 × TOL)**, +0.014, +0.017, **+0.036 (1.02 × TOL)**, +0.018 → **reward 0**;
+  systematically high on every site.
+- **Careful v3**: was building an advanced solution (sparse Cholesky, variational/Laplace variants) when
+  the session had to stop; **stopped unfinished — must be re-run** on the final brief.
+- **Calibration (rough specs)**: `calibration_runs.jsonl`, 55 of 150 reference fits done (resumable;
+  `calibrate.py` skips finished (spec, rep, est) rows). Interim: reference site_mean mean +0.011…+0.034,
+  worst 0.137 (hidden_5: sd 0.085, the most uncertain spec), exceed_frac worst 0.032 (positive lean
+  +0.003…+0.016); Voronoi +0.20…+0.75 (fails every replicate); spde_nosb (no sub-grid offset) biased
+  +0.03…+0.11; spde_mode rows partly NaN (estimators.py `_spde_fit` must also catch FloatingPointError).
+- Provisional `TOL = {"site_mean": 0.125, "exceed_frac": 0.035}` in `tests/test_state.py` (used in the v3
+  brief). If hidden_5 keeps forcing a loose site_mean tolerance, give it more samples (as done for the
+  smooth version) and recalibrate that spec only.
 
-## 7. Concept v2: hidden-structure count forecasting — QUICK blind agent passed → DROPPED (2026-10-09)
+## 9. Status / next steps (resume here)
 
-Chosen by the author from the idea research (`idea-research/SYNTHESIS.md`, rank 1). Prototype and trial
-files: `dev/task-381775/evidence/concept_v2_forecasting/` (generator `proto.py`, `make_trial.py`,
-`grade_trial.py`, the quick agent's program).
-
-- Generator: 40 units, weekly NB counts, mean = exposure × unit level × shared season × exp(common AR(1)
-  shock); per-unit 2-state Markov regime changing only the NB dispersion (k 50 vs 6, p_cc 0.98, p_tt 0.94,
-  tau 0.06). Grading: one-step-ahead log score on 104 sealed weeks of 3 hidden panels, relative to the
-  Bayes ceiling (Rao-Blackwellised particle filter of the true model); pass ≥ −0.03 nats/count on all.
-- The natural per-unit NB model scored −0.060 to −0.108 on the hidden panels (would fail).
-- **Quick blind agent (limited effort, 26 min): gaps −0.0031 / −0.0015 / −0.0023 → passes by 10×.** It
-  found both hidden structures from residual diagnostics (kurtosis ≈ 5 with bursts clustered in time and
-  unit; lag correlation of the common factor) and fitted a common AR(1) factor (33-point grid filter) plus a
-  per-unit 2-state dispersion regime by ML (k ≈ 55 / 6.3, p11 ≈ 0.945 — essentially the generator).
-- The careful trial and the estimated-parameter fairness check were stopped (moot after the quick pass).
-- **Lesson:** a hidden structure strong enough to fail the natural model by a clear margin is also strong
-  enough to show up in standard residual diagnostics, which strong agents run even at "limited effort".
-  Caveat on the proxy: subagents are Opus-class at this session's effort level even with a "limited effort"
-  framing, so they are likely stronger than the platform's `claude-opus-5-5 [low]`.
-
-## 8. Concept v2b: forecasting with a stated MENU of structures (381774 recipe) — careful agent passed → DROPPED (2026-10-09)
-
-Files: `dev/task-381775/evidence/concept_v2b_menu/` (generator + exact ceiling filter `model.py`, `make_trial.py`,
-reference `oracle2.py`, grader, both trial programs). Menu stated in the brief: (1) variance spells, (2) common
-persistent shocks, (3) hidden groups with shared shocks, (4) abrupt lasting level changes; six hidden panels
-each with a different combination; pass ≥ −0.01 nats/count vs the Bayes ceiling on all six.
-
-- Ceiling filter verified exact (no-feature case vs closed-form NB: 1.7e-13); linear-time level kernel
-  identical to the quadratic one (2.7e-15).
-- Natural per-unit NB: −0.022 to −0.074 (fails all).
-- Reference with every structure estimated (spectral clustering of de-trended residuals for groups — 100% /
-  97.5% membership recovery; Kalman factor model for shocks; pooled HMM for regimes; binary segmentation for
-  levels; exact RBPF forecast): −0.0026 / −0.0034 / −0.0073 / −0.0038 / −0.0026 / −0.0059 → passes all.
-- **Quick blind agent: FAILED** (panel 3 groups −0.0176; panels 4 and 5 at −0.0099 / −0.0100).
-- **Careful blind agent (interim program, ~3 h): passed all six with margin (−0.0014 to −0.0036)**, better than
-  the reference; stopped afterwards to save quota.
-- Conclusion: a careful strong agent builds a general model covering every stated structure and filters it
-  well; tightening the bar to fail it would need a tolerance below what an estimated-parameter reference can
-  guarantee (the "only your code passes" red flag). Dropped per the author's rule.
-
-## 9. Concept v3: anomalous-exponent inference from single-particle tracking (381774 mechanism) — in trial (2026-10-09)
-
-Author's instruction: "Use #381774 as the model … make it harder so that even the careful agent fails." The
-381774 mechanism (not its topic) is reproduced: a precision-limited parameter (alpha = 2H of the fBm driving
-each molecule), two opposing built-in biases (camera motion blur ≈ integration; localisation noise ≈
-measurement error), unknown-form artefacts that bias careful-but-natural methods (stage drift, harmonic
-confinement, photobleaching-driven noise growth, blinking), one artefact per hidden set, tight tolerance.
-Prototype: `.calib_tmp/spt775/` (gen.py, est.py, est2.py, probe*.py, make_trial.py, grade_trial.py).
-
-- Reference (est2.py): common-mode stage-drift removal (cross-particle mean displacement per frame), MSD
-  pooled by lag (1–20) and by time-since-appearance bin, exact camera-blurred confined-fBm MSD computed
-  spectrally (λ = 0 matches the closed form to ≤ 6.5e-5 after extending the frequency grid), per-bin noise,
-  weighted LS on log scale; ~10 s per dataset.
-- Replicated table (6 reps × 3 alphas × 5 settings, N = 300): careful exact-model fit fails confinement
-  (−0.15 to −0.32) and drift (+0.15), unstable under bleaching at high alpha; the tempting per-trajectory
-  drift removal biases clean/blink sets by −0.07 to −0.14 at alpha ≥ 1 (persistent motion looks like drift);
-  reference biases ≲ 0.03.
-- N = 600 trajectories: reference sd 0.011–0.023, worst 0.054 on the hardest cells → provisional TOL 0.07.
-- Trial package: 3 dev movies (none / drift / confine), 6 hidden (confine α1.3, drift α0.5, bleach α0.9,
-  blink α1.4, none α0.4, confine α0.8); reference on the hidden files: |err| ≤ 0.030.
-- Blind trials (quick + careful) launched in `C:/Users/abdul/spt_trials/` (outside the repo).
-- **Result: the QUICK blind agent passed all six hidden sets** (errors −0.017 / +0.009 / −0.036 / +0.017 /
-  −0.005 / +0.012 vs TOL 0.07, comparable to the reference). In ~17 min it built: noise-cancelling products of
-  non-overlapping displacements (exact under time-varying localisation error), common-mode drift removal,
-  the exact blurred confined-fBm structure function (spectral), model selection between λ = 0 and λ > 0.
-  Careful trial stopped (moot). Concept v3 dropped. Evidence: `dev/task-381775/evidence/concept_v3_spt/`.
-
-## 10. Task folder removed; new research round modelled on #381774 (2026-10-09)
-
-At the author's request `tasks/task-381775/` was deleted (its content remains in git history, commit cca3d6a;
-evidence and logs kept in `dev/task-381775/` and `docs/task-381775/`). Concept v3's careful trial had been
-stopped after the quick pass; note that in #381774 the careful proxy did *worse* than the quick one, so a quick
-pass alone is not proof that a careful run passes. New research brief: `idea-research/RESEARCH_BRIEF_v2.md`
-(target: proxies' worst error ≈ 0.8–1.3 × TOL, reference ≤ 0.8 × TOL — the #381774 profile).
-- **Reverted the same day at the author's request:** `tasks/task-381775/` restored from git (cca3d6a) and the
-  four compliance edits re-applied (Dockerfile digest pins, explicit `[verifier.environment]` resources,
-  exit-code-safe `tests/test.sh`). The folder still holds the v1 joint-model design (too easy); the research
-  round in `idea-research/RESEARCH_BRIEF_v2.md` continues.
+1. Fix `estimators._spde_fit` (catch FloatingPointError like the reference), then resume calibration:
+   `python calibrate.py 0 3 reference,naive,voronoi,cell_declus,ht_kde,kriging,spde_mode,spde_nosb` and
+   `python calibrate.py 3 25 reference,naive,voronoi,cell_declus,ht_kde` (split over workers; single-thread
+   BLAS; never run more workers than cores; ~3–5 min per reference fit).
+2. Summarise (`summarize_calibration.py TOL_MEAN TOL_EXCEED`); set `TOL` so the reference's worst error over
+   all replicates ≈ 0.8 × TOL; decide on hidden_5 (more samples) if it dominates.
+3. Re-run blind trials on the final brief (sandbox outside the repo with the dev data, isolated venv with
+   numpy 1.26.4 / scipy 1.13.1 / pandas 2.2.2 / numba 0.60.0): quick + careful; grade with
+   `grade_trial.py <dir> <python>`. CLAUDE.md must not describe this design while trials run.
+4. Controls: `run_controls.py` in WSL + Docker (`EXPECT` lists the shortcuts, type/exploit controls and the
+   archived trial programs); Harbor oracle ×5 + nop + offline build; reference runtime on 2 CPUs.
+5. README (Difficulty / Reference solution / Verification) with evidence copied to `solution/evidence/`;
+   `docs/REVIEW_CHECKS.md` item by item; upload zip via `tools/make_upload.py 381775`.
+6. Author writes `instruction.md` from `instruction-facts-checklist.md` with the final stated tolerances
+   and the final sample-size ranges (hidden 1,199–1,869; dev 1,289–1,593).

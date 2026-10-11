@@ -1,12 +1,11 @@
-"""Verifier for joint-model-association.
+"""Verifier for preferential-sampling-site-mean.
 
-The submitted estimator (/root/estimator/estimate.py) is executed on hidden cohorts drawn from the
-same generative family as the development cohorts but with different parameters. Its estimates
-are compared with the generating values (absolute error):
-  |alpha_hat - alpha|         <= TOL["alpha"]       association of the true biomarker with the hazard
-  |slope_hat - b1|            <= TOL["slope"]       population mean biomarker slope
-  |treatment_hat - gamma|     <= TOL["treatment"]   direct treatment effect on the log hazard
-The task passes only if every hidden cohort passes every check.
+The submitted estimator (/root/estimator/estimate.py) is executed on hidden survey sites drawn from
+the same generative family as the development sites but with different parameters. Its two
+estimates are compared with the values computed from the simulated field (absolute error):
+  |site_mean_hat - site_mean|     <= TOL["site_mean"]     site-average log-concentration
+  |exceed_frac_hat - exceed_frac| <= TOL["exceed_frac"]   fraction of the site area above the action level
+The task passes only if every hidden site passes both checks.
 Tolerance derivation: README.md, section Verification (Monte Carlo calibration).
 """
 import json
@@ -25,14 +24,13 @@ import pytest
 
 ESTIMATOR_DIR = Path("/root/estimator")
 ENTRY = "estimate.py"
-DATA_ROOT = Path(os.environ.get("JOINTMODEL_DATA_ROOT", "/tests/data"))
+DATA_ROOT = Path(os.environ.get("PREFSAMP_DATA_ROOT", "/tests/data"))
 TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
 DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
-FILES = ("patients.csv", "measurements.csv")
-KEYS = ("alpha", "slope", "treatment")
-
-TOL = {"alpha": 0.20, "slope": 0.10, "treatment": 0.25}      # placeholder until calibration
+FILES = ("samples.csv", "roads.csv", "site.json")
+KEYS = ("site_mean", "exceed_frac")
+TOL = {"site_mean": 0.125, "exceed_frac": 0.035}     # provisional, from the calibration (README, Verification)
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -88,10 +86,10 @@ def _kill_runner_processes():
 def _run(dataset):
     """Run /root/estimator/estimate.py on one hidden dataset as the unprivileged runner, in a
     fresh private working directory. Returns (parsed JSON or None, log)."""
-    work = Path(tempfile.mkdtemp(prefix="jointmodel_"))    # 0700
+    work = Path(tempfile.mkdtemp(prefix="prefsamp_"))      # 0700
     data = work / "data"
     data.mkdir()
-    # hidden files are stored as hidden_<name>.csv and handed over under the documented names
+    # hidden files are stored as hidden_<name> and handed over under the documented names
     for name in FILES:
         shutil.copyfile(DATA_ROOT / dataset / f"hidden_{name}", data / name)
         os.chmod(data / name, 0o444)
@@ -155,7 +153,7 @@ def results():
         _kill_runner_processes()
 
 
-def _estimate(results, ds, key):
+def _value(results, ds, key):
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
     assert isinstance(res, dict) and key in res, f"{ds}: output must be an object with key '{key}'"
@@ -171,8 +169,8 @@ def test_estimator_present():
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_output_contract(results, ds):
-    """Output JSON is an object with exactly the keys alpha, slope and treatment, each a finite
-    JSON number."""
+    """Output JSON is an object with exactly the keys 'site_mean' and 'exceed_frac'; each is a finite
+    JSON number (not a string or a boolean), and exceed_frac lies in [0, 1]."""
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
     assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
@@ -180,14 +178,17 @@ def test_output_contract(results, ds):
     for key in KEYS:
         v = res[key]
         assert isinstance(v, (int, float)) and not isinstance(v, bool), f"{ds}: '{key}' must be a JSON number"
-        assert math.isfinite(float(v)), f"{ds}: '{key}' = {v} is not finite"
+        assert math.isfinite(float(v)), f"{ds}: {key} = {v} is not finite"
+    assert 0.0 <= float(res["exceed_frac"]) <= 1.0, f"{ds}: exceed_frac = {res['exceed_frac']} is not in [0, 1]"
 
 
 @pytest.mark.parametrize("key", KEYS)
 @pytest.mark.parametrize("ds", DATASETS)
-def test_parameter(results, ds, key):
-    """Each estimated parameter is within its tolerance of the generating value."""
-    v = _estimate(results, ds, key)
+def test_estimate(results, ds, key):
+    """Each estimate is within its fixed absolute tolerance of the value computed from the simulated
+    field (site_mean: the average of the true log-concentration over the site; exceed_frac: the
+    fraction of the site area where it exceeds the action level)."""
+    v = _value(results, ds, key)
     true = TRUTH[ds][key]
     assert math.isfinite(v) and abs(v - true) <= TOL[key], (
-        f"{ds}: {key} = {v:.4f}, abs error {abs(v - true):.4f} > {TOL[key]}")
+        f"{ds}: {key} = {v:.4f}, abs error {abs(v - true):.4f} exceeds the tolerance")

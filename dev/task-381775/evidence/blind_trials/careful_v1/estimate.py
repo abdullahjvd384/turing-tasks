@@ -1,327 +1,661 @@
-#!/usr/bin/env python
-"""Joint model (linear mixed model + Weibull relative-risk model with current-value
-association) fitted by full maximum likelihood, with exact handling of delayed entry
-(left truncation): each patient's likelihood is conditioned on T_i > entry_i, with the
-random effects integrated out of both numerator and denominator,
+#!/usr/bin/env python3
+"""Site-mean estimator for preferentially sampled geostatistical data.
 
-  L_i = [ int f(y_i|b) h(T_i|b)^d_i S(T_i|b) p(b) db ] / [ int S(entry_i|b) p(b) db ].
+Model (from the brief):
+    F(x) = mu + S(x),  S ~ Matern(nu=1; sigma^2, phi)
+    sample locations | S ~ Poisson process, log-intensity alpha + beta S(x) + gamma d(x)
+    Y_i = F(x_i) + N(0, tau^2)
 
-Numerator: f(y|b)p(b) = f(y) * N(b; mu_i, Sigma_i) exactly (Gaussian posterior given the
-longitudinal data), so the remaining expectation of h^d S is taken under that Gaussian
-with Gauss-Hermite quadrature (u1 marginal, then u0 | u1).  Denominator: the same
-quadrature under the prior N(0, D).  Cumulative hazards int_0^t k s^(k-1) exp(c s) ds
-use Gauss-Jacobi quadrature with weight x^(k-1) (exact treatment of the t^(k-1) factor).
-
-Usage: python estimate.py --data-dir DIR --output FILE
+Method: joint (shared-latent-field) likelihood of locations and measurements, as in
+Diggle, Menezes & Su (2010).
+  * S lives on a regular lattice that extends beyond the site (Neumann boundary far away), as
+    the GMRF of the SPDE (kappa^2 - Laplacian) S = W, i.e. the Matern nu = 1 field
+    (Lindgren, Rue & Lindstrom 2011), normalised to the exact lattice marginal variance.
+    S at sample points = bilinear interpolation; the Poisson-process integral uses trapezoid
+    weights on the lattice nodes inside the site.
+  * mu, alpha, gamma are latent with vague Gaussian priors; theta = (log sigma, log phi,
+    log tau, beta) maximises the Laplace-approximated marginal likelihood (coarse-lattice
+    multistart, then Nelder-Mead on the final lattice, spacing chosen from phi).
+  * Sub-grid correction: preferential sampling also selects the part of S(x_i) that the
+    lattice interpolant cannot represent; measurements are shifted by KAPPA * beta * v_i
+    (v_i = sub-grid variance at x_i; KAPPA calibrated by simulation).
+  * Output = posterior mean of mu + (1/100) int_site S(x) dx: Laplace mode plus a third-order
+    (skewness) correction (checked against HMC), averaged over theta with a central
+    composite design (INLA-style) when time allows.
 """
+import os
+
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS",
+           "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ[_v] = "1"
+
 import argparse
 import json
 import math
-import os
 import sys
-import time as _time
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize
-from scipy.special import roots_jacobi
+import scipy.linalg as sl
+import scipy.sparse as sp
+from scipy import integrate, optimize
+from scipy.linalg import lapack
+import time
 
-import tempfile
-os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(tempfile.gettempdir(), "jm_numba_cache"))
-try:
-    import numba as nb
-    HAVE_NUMBA = True
-except Exception:  # pragma: no cover
-    HAVE_NUMBA = False
+SITE = 10.0
 
 
-# ----------------------------------------------------------------------------------
-# data
-# ----------------------------------------------------------------------------------
-def load(data_dir):
-    p = pd.read_csv(os.path.join(data_dir, "patients.csv"))
-    m = pd.read_csv(os.path.join(data_dir, "measurements.csv"))
-    p = p.sort_values("id").reset_index(drop=True)
-    m = m[m["id"].isin(p["id"])]
-    m = m[np.isfinite(m["value"]) & np.isfinite(m["time"])]
-    m = m.sort_values(["id", "time"]).reset_index(drop=True)
-    idx = {v: i for i, v in enumerate(p["id"].values)}
-    pid = m["id"].map(idx).values.astype(np.int64)
-    counts = np.bincount(pid, minlength=len(p))
-    off = np.zeros(len(p) + 1, dtype=np.int64)
-    off[1:] = np.cumsum(counts)
-    Z = p["treatment"].values.astype(np.float64)
-    E = np.maximum(p["entry"].values.astype(np.float64), 0.0)
-    T = p["time"].values.astype(np.float64)
-    T = np.maximum(T, E)
-    T = np.maximum(T, 1e-8)
-    D = p["event"].values.astype(np.float64)
-    tm = m["time"].values.astype(np.float64)
-    y = m["value"].values.astype(np.float64)
-    return Z, E, T, D, tm, y, off
-
-
-# ----------------------------------------------------------------------------------
-# likelihood kernel
-# ----------------------------------------------------------------------------------
-def _patient_ll(i, theta, Z, E, T, Dl, tm, y, off, gx, lgw, gxa, lgwa, gxb, lgwb, jx, jw, use_trunc):
-    b0 = theta[0]; b1 = theta[1]; b2 = theta[2]
-    sig2 = math.exp(2.0 * theta[3])
-    l11 = math.exp(theta[4]); l21 = theta[5]; l22 = math.exp(theta[6])
-    d00 = l11 * l11; d01 = l11 * l21; d11 = l21 * l21 + l22 * l22
-    loglam = theta[7]; k = math.exp(theta[8])
-    gam = theta[9]; alp = theta[10]
-    detD = d00 * d11 - d01 * d01
-    i00 = d11 / detD; i01 = -d01 / detD; i11 = d00 / detD
-    Q = gx.shape[0]
-    G = jx.shape[0]
-    z = Z[i]
-    # ---------------- longitudinal part: exact marginal + Gaussian posterior ----------------
-    s00 = 0.0; s01 = 0.0; s11 = 0.0; r0 = 0.0; r1 = 0.0; rr = 0.0
-    ni = off[i + 1] - off[i]
-    for j in range(off[i], off[i + 1]):
-        t = tm[j]
-        r = y[j] - (b0 + b1 * t + b2 * z)
-        s00 += 1.0; s01 += t; s11 += t * t
-        r0 += r; r1 += r * t; rr += r * r
-    p00 = i00 + s00 / sig2; p01 = i01 + s01 / sig2; p11 = i11 + s11 / sig2
-    detP = p00 * p11 - p01 * p01
-    c00 = p11 / detP; c01 = -p01 / detP; c11 = p00 / detP
-    q0 = r0 / sig2; q1 = r1 / sig2
-    mu0 = c00 * q0 + c01 * q1
-    mu1 = c01 * q0 + c11 * q1
-    logfy = (-0.5 * ni * (math.log(2.0 * math.pi) + math.log(sig2)) - 0.5 * rr / sig2
-             + 0.5 * (mu0 * q0 + mu1 * q1) - 0.5 * math.log(detD) - 0.5 * math.log(detP))
-    # ---------------- survival part: E_post[h(T|b)^d S(T|b)] ----------------
-    ti = T[i]
-    base = loglam + gam * z + alp * (b0 + b2 * z)
-    logtk = k * math.log(ti)
-    sd1 = math.sqrt(c11)
-    slope0 = c01 / c11
-    sd0 = math.sqrt(max(c00 - c01 * c01 / c11, 1e-300))
-    ev = Dl[i] > 0.5
-    hconst = loglam + math.log(k) + (k - 1.0) * math.log(ti) + gam * z + alp * (b0 + b1 * ti + b2 * z)
-    m = -1e300
-    acc = 0.0
-    for a in range(Q):
-        u1 = mu1 + sd1 * gx[a]
-        c = alp * (b1 + u1) * ti
-        J = 0.0
-        for g in range(G):
-            J += jw[g] * math.exp(c * jx[g])
-        logA = base + logtk + math.log(J)
-        m0 = mu0 + slope0 * (u1 - mu1)
-        for bq in range(Q):
-            u0 = m0 + sd0 * gx[bq]
-            v = -math.exp(logA + alp * u0) + lgw[a] + lgw[bq]
-            if ev:
-                v += hconst + alp * (u0 + u1 * ti)
-            if v > m:
-                acc = acc * math.exp(m - v) + 1.0
-                m = v
+# ----------------------------------------------------------------------------- geometry
+def dist_to_roads(pts, roads):
+    """Distance from each point (n,2) to the nearest road segment."""
+    d = np.full(len(pts), np.inf)
+    for _, r in roads.groupby("road_id"):
+        r = r.sort_values("vertex")
+        v = r[["x_km", "y_km"]].to_numpy(float)
+        for k in range(len(v) - 1):
+            a, b = v[k], v[k + 1]
+            ab = b - a
+            L2 = float(ab @ ab)
+            if L2 <= 0:
+                t = np.zeros(len(pts))
             else:
-                acc += math.exp(v - m)
-    lnum = m + math.log(acc)
-    # ---------------- truncation denominator: E_prior[S(entry|b)] ----------------
-    ei = E[i]
-    lden = 0.0
-    if use_trunc and ei > 0.0:
-        logek = k * math.log(ei)
-        sdp1 = math.sqrt(d11)
-        slp = d01 / d11
-        sdp0 = math.sqrt(max(d00 - d01 * d01 / d11, 1e-300))
-        accd = 0.0
-        for a in range(gxa.shape[0]):
-            u1 = sdp1 * gxa[a]
-            c = alp * (b1 + u1) * ei
-            J = 0.0
-            for g in range(G):
-                J += jw[g] * math.exp(c * jx[g])
-            logA = base + logek + math.log(J)
-            m0 = slp * u1
-            for bq in range(gxb.shape[0]):
-                u0 = m0 + sdp0 * gxb[bq]
-                accd += math.exp(lgwa[a] + lgwb[bq] - math.exp(logA + alp * u0))
-        lden = math.log(max(accd, 1e-300))
-    return logfy + lnum - lden
+                t = np.clip(((pts - a) @ ab) / L2, 0.0, 1.0)
+            proj = a + t[:, None] * ab
+            d = np.minimum(d, np.sqrt(((pts - proj) ** 2).sum(1)))
+    if not np.all(np.isfinite(d)):  # no usable road: the road term is then irrelevant
+        d = np.zeros(len(pts))
+    return d
 
 
-def _ll_kernel(theta, Z, E, T, Dl, tm, y, off, gx, lgw, gxa, lgwa, gxb, lgwb, jx, jw, out, use_trunc):
-    n = Z.shape[0]
-    for i in prange(n):
-        out[i] = _patient_ll(i, theta, Z, E, T, Dl, tm, y, off, gx, lgw, gxa, lgwa, gxb, lgwb, jx, jw, use_trunc)
+# ----------------------------------------------------------------------------- lattice
+_IA_CACHE = {}
 
 
-if HAVE_NUMBA:
-    prange = nb.prange
-    try:
-        _patient_ll = nb.njit(cache=True)(_patient_ll)
-        _ll_kernel_nb = nb.njit(cache=True, parallel=True)(_ll_kernel)
-    except Exception:  # cache directory not usable: compile without caching
-        _patient_ll = nb.njit(_patient_ll.py_func if hasattr(_patient_ll, "py_func") else _patient_ll)
-        _ll_kernel_nb = nb.njit(parallel=True)(_ll_kernel)
-else:
-    prange = range
-    _ll_kernel_nb = _ll_kernel
+def lattice_var_factor(a):
+    """I(a) = (2 pi)^-2 int int dw / (a^2 + 4 sin^2(w1/2) + 4 sin^2(w2/2))^2 on [-pi,pi]^2.
+
+    Marginal variance of the lattice field with precision (a^2 + G)^2 is I(a).
+    """
+    key = round(float(a), 10)
+    if key in _IA_CACHE:
+        return _IA_CACHE[key]
+    a2 = a * a
+
+    def f(w):
+        p = a2 + 4.0 * math.sin(w / 2) ** 2 + 2.0
+        return p / (p * p - 4.0) ** 1.5
+
+    val, _ = integrate.quad(f, 0.0, math.pi, points=[min(a, 1.0)], limit=200,
+                            epsabs=0, epsrel=1e-10)
+    res = val / math.pi  # (1/(2pi)) * 2 * int_0^pi
+    _IA_CACHE[key] = res
+    return res
 
 
-def make_quad(Q, G):
-    x, w = np.polynomial.hermite_e.hermegauss(Q)
-    w = w / w.sum()
-    return x, w
+_RHO_CACHE = {}
 
 
-def jacobi_nodes(k, G):
-    xi, w = roots_jacobi(G, 0.0, k - 1.0)
-    x = 0.5 * (1.0 + xi)
-    # int_0^1 k x^(k-1) g(x) dx = k 2^(-k) sum w g(x)
-    return x, w * k * 2.0 ** (-k)
+def lattice_corr(a):
+    """Correlations of the infinite-lattice field (precision ~ (a^2 + G)^2) at lags (1,0), (1,1).
+
+    Uses int cos(n w)/(p - 2 cos w)^2 dw = 2 pi r^n (n/s^2 + p/s^3), s = sqrt(p^2-4),
+    r = (p - s)/2, for the inner integral."""
+    key = round(float(a), 10)
+    if key in _RHO_CACHE:
+        return _RHO_CACHE[key]
+    a2 = a * a
+
+    def inner(w, n):
+        p = a2 + 4.0 * math.sin(w / 2) ** 2 + 2.0
+        s = math.sqrt(p * p - 4.0)
+        r = (p - s) / 2
+        return r ** n * (n / s ** 2 + p / s ** 3)
+
+    kw = dict(points=[min(a, 1.0)], limit=200, epsabs=0, epsrel=1e-10)
+    c00 = integrate.quad(lambda w: inner(w, 0), 0.0, math.pi, **kw)[0]
+    c10 = integrate.quad(lambda w: math.cos(w) * inner(w, 0), 0.0, math.pi, **kw)[0]
+    c11 = integrate.quad(lambda w: math.cos(w) * inner(w, 1), 0.0, math.pi, **kw)[0]
+    res = (c10 / c00, c11 / c00)
+    _RHO_CACHE[key] = res
+    return res
 
 
-class _Timeout(Exception):
+def sparse_to_upper_band(Msp, b):
+    N = Msp.shape[0]
+    ab = np.zeros((b + 1, N))
+    C = Msp.tocoo()
+    off = C.col - C.row
+    keep = (off >= 0) & (off <= b)
+    if np.any(np.abs(off) > b):
+        raise ValueError("matrix exceeds band")
+    np.add.at(ab, (b - off[keep], C.col[keep]), C.data[keep])
+    return ab
+
+
+class Lattice:
+    def __init__(self, h, margin):
+        self.h = h
+        self.margin = margin
+        n = int(round((SITE + 2 * margin) / h)) + 1
+        self.n = n
+        self.N = n * n
+        self.coords1 = -margin + h * np.arange(n)
+        e = np.ones(n)
+        L1 = sp.diags([-e[:-1], 2 * e, -e[:-1]], [-1, 0, 1]).tolil()
+        L1[0, 0] = 1
+        L1[-1, -1] = 1
+        L1 = L1.tocsr()
+        I1 = sp.identity(n, format="csr")
+        G = (sp.kron(I1, L1) + sp.kron(L1, I1)).tocsr()  # index = iy*n + ix
+        self.b = 2 * n
+        self.G_b = sparse_to_upper_band(G, self.b)
+        self.G2_b = sparse_to_upper_band((G @ G).tocsr(), self.b)
+        lam1 = 2 - 2 * np.cos(np.pi * np.arange(n) / n)
+        self.lam = (lam1[:, None] + lam1[None, :]).ravel()
+        # integration nodes inside the site (trapezoid weights)
+        X, Y = np.meshgrid(self.coords1, self.coords1)  # X[iy, ix]
+        X = X.ravel()
+        Y = Y.ravel()
+        tol = 1e-9
+        inside = (X > -tol) & (X < SITE + tol) & (Y > -tol) & (Y < SITE + tol)
+        wx = np.where((np.abs(X) < tol) | (np.abs(X - SITE) < tol), 0.5, 1.0)
+        wy = np.where((np.abs(Y) < tol) | (np.abs(Y - SITE) < tol), 0.5, 1.0)
+        self.int_idx = np.nonzero(inside)[0]
+        self.int_w = (h * h * wx * wy)[inside]
+        self.int_xy = np.column_stack([X[inside], Y[inside]])
+
+    def interp_matrix(self, pts):
+        h, n = self.h, self.n
+        fx = (pts[:, 0] + self.margin) / h
+        fy = (pts[:, 1] + self.margin) / h
+        ix = np.clip(np.floor(fx).astype(int), 0, n - 2)
+        iy = np.clip(np.floor(fy).astype(int), 0, n - 2)
+        tx = fx - ix
+        ty = fy - iy
+        rows = np.repeat(np.arange(len(pts)), 4)
+        cols = np.column_stack([iy * n + ix, iy * n + ix + 1, (iy + 1) * n + ix,
+                                (iy + 1) * n + ix + 1]).ravel()
+        vals = np.column_stack([(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty,
+                                tx * ty]).ravel()
+        self.last_w4 = np.column_stack([(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty])
+        return sp.csr_matrix((vals, (rows, cols)), shape=(len(pts), self.N))
+
+
+# ----------------------------------------------------------------------------- model
+class Model:
+    EPS = 1e-4  # prior precision of mu, alpha, gamma
+    KAPPA = 0.6  # selection shift = KAPPA * beta * v_sub (calibrated by simulation)
+    KAPPA_VAR = 0.0  # extra noise variance = KAPPA_VAR * v_sub
+    TOL = 1e-8
+    nchol = 0
+
+    def __init__(self, pts, y, roads, h=0.2, margin=3.0, subgrid=True):
+        self.lat = lat = Lattice(h, margin)
+        self.y = y
+        self.n = len(y)
+        self.subgrid = subgrid
+        self.A = lat.interp_matrix(pts)
+        w4 = lat.last_w4
+        # sums of weight products for the variance of the bilinear interpolant
+        self.w_sq = (w4 ** 2).sum(1)
+        self.w_adj = 2 * (w4[:, 0] * w4[:, 1] + w4[:, 2] * w4[:, 3]
+                          + w4[:, 0] * w4[:, 2] + w4[:, 1] * w4[:, 3])
+        self.w_diag = 2 * (w4[:, 0] * w4[:, 3] + w4[:, 1] * w4[:, 2])
+        self.d_pts = dist_to_roads(pts, roads)
+        self.d_int = dist_to_roads(lat.int_xy, roads)
+        self.At1 = np.asarray(self.A.sum(0)).ravel()
+        self.sum_d = self.d_pts.sum()
+        self.z = None
+
+    def subgrid_var(self, sigma, phi):
+        """Variance of S(x_i) not represented by the bilinear lattice interpolant."""
+        if not self.subgrid:
+            return np.zeros(self.n)
+        r10, r11 = lattice_corr(self.lat.h / phi)
+        v = sigma ** 2 * (1.0 - (self.w_sq + r10 * self.w_adj + r11 * self.w_diag))
+        return np.maximum(v, 0.0)
+
+    def unpack(self, theta):
+        ls, lp, lt, beta = theta
+        return math.exp(ls), math.exp(lp), math.exp(lt), beta
+
+    def prior_band(self, sigma, phi):
+        lat = self.lat
+        a = lat.h / phi
+        a2 = a * a
+        c = lattice_var_factor(a) / sigma ** 2
+        Qb = c * (2 * a2 * lat.G_b + lat.G2_b)
+        Qb[-1] += c * a2 * a2
+        logdetQ = lat.N * math.log(c) + 2.0 * np.log(a2 + lat.lam).sum()
+        return Qb, c, a2, logdetQ
+
+    def Qmul(self, S, c, a2):
+        """Q S with Q = c (a^2 I + G)^2 using the banded G."""
+        GS = self._Gmul(S)
+        MS = a2 * S + GS
+        return c * (a2 * MS + self._Gmul(MS))
+
+    def _Gmul(self, v):
+        n = self.lat.n
+        V = v.reshape(n, n)
+        out = np.zeros_like(V)
+        dx = V[:, 1:] - V[:, :-1]
+        out[:, 1:] += dx
+        out[:, :-1] -= dx
+        dy = V[1:, :] - V[:-1, :]
+        out[1:, :] += dy
+        out[:-1, :] -= dy
+        return out.ravel()
+
+    def fit_latent(self, theta, z0=None, maxit=60):
+        """Posterior mode of z = (S, mu, alpha, gamma) for given theta; returns Laplace logLik."""
+        prev_z, prev_last = self.z, getattr(self, "_last", None)
+        try:
+            with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+                ll, z = self._fit_latent(theta, z0, maxit)
+            if not np.isfinite(ll) or z is None or not np.all(np.isfinite(z[0])):
+                raise ValueError("non-finite")
+            return ll, z
+        except (np.linalg.LinAlgError, ValueError, FloatingPointError, OverflowError) as exc:
+            self.last_error = (np.asarray(theta).tolist(), repr(exc))
+            self.z, self._last = prev_z, prev_last
+            return -np.inf, None
+
+    def _fit_latent(self, theta, z0=None, maxit=60):
+        sigma, phi, tau, beta = self.unpack(theta)
+        lat = self.lat
+        Qb, c, a2, logdetQ = self.prior_band(sigma, phi)
+        y, A, n = self.y, self.A, self.n
+        idx, w, dI = lat.int_idx, lat.int_w, self.d_int
+        vsub = self.subgrid_var(sigma, phi)
+        prec = 1.0 / (tau ** 2 + self.KAPPA_VAR * vsub)
+        ysh = y - self.KAPPA * beta * vsub  # preferential selection of the sub-grid component
+        AtPA_b = sparse_to_upper_band((A.T @ sp.diags(prec) @ A).tocsr(), lat.b)
+        AtP = A.T @ prec
+        sprec = prec.sum()
+        eps = self.EPS
+        if z0 is None:
+            S = np.zeros(lat.N)
+            bvec = np.array([y.mean(), math.log(n / SITE ** 2), 0.0])
+        else:
+            S = z0[0].copy()
+            bvec = z0[1].copy()
+
+        def fobj(S, bvec):
+            mu, al, ga = bvec
+            r = ysh - mu - A @ S
+            eta = al + beta * S[idx] + ga * dI
+            if eta.max() > 50:
+                return np.inf
+            val = (0.5 * S @ self.Qmul(S, c, a2) + 0.5 * eps * bvec @ bvec
+                   + 0.5 * r @ (prec * r)
+                   - (n * al + beta * self.At1 @ S + ga * self.sum_d)
+                   + w @ np.exp(eta))
+            return val
+
+        f = fobj(S, bvec)
+        if not np.isfinite(f):
+            S = np.zeros(lat.N)
+            bvec = np.array([y.mean(), math.log(n / SITE ** 2), 0.0])
+            f = fobj(S, bvec)
+        converged = False
+        for it in range(maxit):
+            mu, al, ga = bvec
+            r = ysh - mu - A @ S
+            eta = al + beta * S[idx] + ga * dI
+            lam = w * np.exp(eta)
+            # gradient of the negative log posterior
+            gS = self.Qmul(S, c, a2) - (A.T @ (prec * r)) - beta * self.At1
+            gS[idx] += beta * lam
+            gb = np.array([eps * mu - (prec * r).sum(),
+                           eps * al - n + lam.sum(),
+                           eps * ga - self.sum_d + lam @ dI])
+            # Hessian: banded S-block plus 3 dense fixed-effect columns (Schur complement)
+            Hb = Qb + AtPA_b
+            Hb[-1, idx] += beta * beta * lam
+            try:
+                cf = sl.cholesky_banded(Hb, lower=False, check_finite=False)
+            except np.linalg.LinAlgError:
+                return -np.inf, None
+            HSb = np.zeros((lat.N, 3))
+            HSb[:, 0] = AtP
+            HSb[idx, 1] = beta * lam
+            HSb[idx, 2] = beta * lam * dI
+            Hbb = np.array([[sprec + eps, 0, 0],
+                            [0, lam.sum() + eps, lam @ dI],
+                            [0, lam @ dI, lam @ (dI * dI) + eps]])
+            rhs = np.column_stack([gS, HSb])
+            sol = sl.cho_solve_banded((cf, False), rhs, check_finite=False)
+            Xg, X = sol[:, 0], sol[:, 1:]
+            Sch = Hbb - HSb.T @ X
+            db = np.linalg.solve(Sch, -gb + HSb.T @ Xg)
+            dS = -Xg - X @ db
+            dec = -(gS @ dS + gb @ db)  # squared Newton decrement
+            if dec < self.TOL:
+                converged = True
+                break
+            step = 1.0
+            for _ in range(30):
+                Sn = S + step * dS
+                bn = bvec + step * db
+                fn = fobj(Sn, bn)
+                if fn <= f - 1e-4 * step * dec:
+                    break
+                step *= 0.5
+            else:
+                break
+            S, bvec, f = Sn, bn, fn
+        logdetH = 2.0 * np.log(cf[-1]).sum() + np.linalg.slogdet(Sch)[1]
+        # one more (cheap) half-Newton correction of f: f(mode) ~ f - dec/2
+        f_mode = f - 0.5 * max(dec, 0.0)
+        # (the per-point factors exp(beta^2 v_i / 2) of the sub-grid tilting cancel, on average,
+        #  against the cell-average factor in the intensity integral, which alpha absorbs)
+        ll = -f_mode + 0.5 * logdetQ - 0.5 * logdetH + 0.5 * np.log(prec).sum()
+        self.z = (S + dS, bvec + db) if converged else (S, bvec)
+        self._last = dict(cf=cf, X=X, Sch=Sch, HSb=HSb, conv=converged, it=it)
+        self.nchol += it + 1
+        return ll, self.z
+
+    def target_var(self):
+        """Laplace posterior variance of mu + site-average of S (at the last mode)."""
+        L = self._last
+        lat = self.lat
+        cS = np.zeros(lat.N)
+        cS[lat.int_idx] = lat.int_w / SITE ** 2
+        cb = np.array([1.0, 0.0, 0.0])
+        u = sl.cho_solve_banded((L["cf"], False), cS, check_finite=False)
+        vb = np.linalg.solve(L["Sch"], cb - L["HSb"].T @ u)
+        vS = u - L["X"] @ vb
+        return float(cS @ vS + cb @ vb)
+
+    def corrected_target(self, theta, K=200, rng=None):
+        """Posterior mean of the target at the last mode, with the third-order
+        (skewness) correction  E[z] ~ z* - 1/2 H^{-1} sum_j lam_j Var(eta_j) l_j."""
+        if rng is None:
+            rng = np.random.default_rng(12345)
+        beta = theta[3]
+        L = self._last
+        lat = self.lat
+        N = lat.N
+        U = L["cf"]
+        R = np.linalg.cholesky(L["Sch"])
+        X = L["X"]
+        S, bv = self.z
+        idx, w, dI = lat.int_idx, lat.int_w, self.d_int
+        lam = w * np.exp(bv[1] + beta * S[idx] + bv[2] * dI)
+        # draws dz ~ N(0, H^{-1}) to estimate Var(eta_j)
+        ub = rng.standard_normal((3, K))
+        zb = sl.solve_triangular(R.T, ub, lower=False)
+        uS = rng.standard_normal((N, K))
+        x, info = lapack.dtbtrs(U, uS, uplo="U", trans="N", diag="N")
+        zS = x - X @ zb
+        de = zb[1][None, :] + beta * zS[idx] + dI[:, None] * zb[2][None, :]
+        v = (de ** 2).mean(1)
+        gS = np.zeros(N)
+        gS[idx] = beta * lam * v
+        gb = np.array([0.0, (lam * v).sum(), (lam * v * dI).sum()])
+        # delta = -1/2 H^{-1} g  (block solve)
+        u = sl.cho_solve_banded((U, False), gS, check_finite=False)
+        db = np.linalg.solve(L["Sch"], gb - L["HSb"].T @ u)
+        dS = u - X @ db
+        dS *= -0.5
+        db *= -0.5
+        t0 = self.target(self.z)
+        return t0 + (dS[idx] @ w) / SITE ** 2 + db[0], t0
+
+    def target(self, z):
+        S, bvec = z
+        lat = self.lat
+        return bvec[0] + lat.int_w @ S[lat.int_idx] / SITE ** 2
+
+
+# ----------------------------------------------------------------------------- fitting
+def initial_theta(pts, y):
+    tau0 = max(0.05, math.sqrt(max(np.var(y) * 0.1, 1e-3)))
+    sig0 = math.sqrt(max(np.var(y) - tau0 ** 2, 0.05))
+    return np.array([math.log(sig0), math.log(1.0), math.log(tau0), 0.0])
+
+
+class _StopFit(Exception):
     pass
 
 
-class _Res:
-    def __init__(self, x, fun, nit, message):
-        self.x = x; self.fun = fun; self.nit = nit; self.message = message
-
-
-class Model:
-    def __init__(self, data, Q=16, G=16, Qd1=20, Qd0=40):
-        self.Z, self.E, self.T, self.D, self.tm, self.y, self.off = data
-        # numerator (posterior-centred) nodes, and denominator (prior) nodes for u1 and u0|u1
-        self.gx, self.gw = make_quad(Q, G)
-        self.lgw = np.log(self.gw)
-        self.gxa, gwa = make_quad(Qd1, G)
-        self.lgwa = np.log(gwa)
-        self.gxb, gwb = make_quad(Qd0, G)
-        self.lgwb = np.log(gwb)
-        self.G = G
-        self.out = np.empty(len(self.Z))
-        self.nevals = 0
-        self.use_trunc = True
-        self.deadline = None
-        self.max_evals = None
-        self.best = (np.inf, None)
-
-    def loglik_vec(self, theta):
-        theta = np.asarray(theta, dtype=np.float64)
-        k = math.exp(theta[8])
-        jx, jw = jacobi_nodes(k, self.G)
-        _ll_kernel_nb(theta, self.Z, self.E, self.T, self.D, self.tm, self.y, self.off,
-                      self.gx, self.lgw, self.gxa, self.lgwa, self.gxb, self.lgwb, jx, jw,
-                      self.out, self.use_trunc)
-        self.nevals += 1
-        return self.out.copy()
-
-    def nll(self, theta):
-        if not np.all(np.isfinite(theta)) or abs(theta[8]) > 4 or abs(theta[3]) > 8 \
-                or abs(theta[4]) > 8 or abs(theta[6]) > 8:
-            return 1e100
-        if ((self.deadline is not None and _time.time() > self.deadline)
-                or (self.max_evals is not None and self.nevals >= self.max_evals)):
-            raise _Timeout()
-        v = self.loglik_vec(theta).sum()
-        if not np.isfinite(v):
-            return 1e100
-        if -v < self.best[0]:
-            self.best = (-v, np.array(theta, dtype=np.float64))
-        return -v
-
-    def grad(self, theta, h=1e-5):
-        g = np.zeros_like(theta)
-        for j in range(len(theta)):
-            e = np.zeros_like(theta); e[j] = h * max(1.0, abs(theta[j]))
-            g[j] = (self.nll(theta + e) - self.nll(theta - e)) / (2 * e[j])
-        return g
-
-
-# ----------------------------------------------------------------------------------
-# starting values
-# ----------------------------------------------------------------------------------
-def start_values(data):
-    Z, E, T, D, tm, y, off = data
-    n = len(Z)
-    pidx = np.repeat(np.arange(n), np.diff(off))
-    X = np.column_stack([np.ones_like(tm), tm, Z[pidx]])
-    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
-    res = y - X @ beta
-    # crude per-patient random effects
-    sig = np.std(res) * 0.5
-    th = np.zeros(11)
-    th[0:3] = beta
-    th[3] = math.log(max(sig, 1e-2))
-    th[4] = math.log(max(np.std(res) * 0.8, 1e-2))
-    th[5] = 0.0
-    th[6] = math.log(0.3)
-    # Weibull with delayed entry, no covariates: crude profile on k
-    best = None
-    for k in [0.6, 0.8, 1.0, 1.3, 1.7, 2.2, 3.0]:
-        lam = D.sum() / np.sum(T ** k - E ** k)
-        ll = np.sum(D * (np.log(lam * k) + (k - 1) * np.log(T))) - lam * np.sum(T ** k - E ** k)
-        if best is None or ll > best[0]:
-            best = (ll, lam, k)
-    th[7] = math.log(best[1]); th[8] = math.log(best[2])
-    th[9] = 0.0; th[10] = 0.0
-    return th
-
-
-def _run_stage(model, theta0, maxiter, gtol, hess_inv0=None):
-    opts = {"maxiter": maxiter, "gtol": gtol}
-    if hess_inv0 is not None:
-        opts["hess_inv0"] = hess_inv0
-    hinv = None
-    try:
-        res = minimize(model.nll, theta0, jac=model.grad, method="BFGS", options=opts)
-        hinv = getattr(res, "hess_inv", None)
-        if model.best[1] is not None and model.best[0] < res.fun:
-            res = _Res(model.best[1], model.best[0], res.nit, "best seen")
-    except _Timeout:
-        if model.best[1] is None:
-            res = _Res(np.asarray(theta0), np.inf, 0, "timeout before first eval")
-        else:
-            res = _Res(model.best[1], model.best[0], -1, "time budget reached; best point returned")
-    return res, hinv
-
-
-def fit(data, use_trunc=True, theta0=None, verbose=False, maxiter=500, time_budget=None,
-        stage1=(16, 16, 24, 24), stage2=(30, 16, 40, 32)):
-    """Two-stage BFGS: a cheap quadrature to get close, then an accurate one (posterior
-    nodes Q=30, prior nodes 40 x 32) started from the stage-1 point and inverse Hessian."""
-    t0 = _time.time()
-    deadline = None if time_budget is None else t0 + time_budget
+def fit_site(pts, y, roads, h=0.2, margin=3.0, theta0=None, verbose=False,
+             xatol=2e-3, fatol=2e-4, simplex_step=(0.25, 0.35, 0.25, 0.4), stop_at=None,
+             maxfev=800):
+    """Maximise the Laplace marginal likelihood over theta = (log sigma, log phi, log tau, beta)
+    by Nelder-Mead.  If the wall clock passes stop_at, the best point so far is used."""
+    model = Model(pts, y, roads, h=h, margin=margin)
     if theta0 is None:
-        theta0 = start_values(data)
-    res, model = None, None
-    hinv = None
-    th = np.asarray(theta0, dtype=np.float64)
-    for si, (Q, G, Qd1, Qd0) in enumerate([stage1, stage2]):
-        if si == 1 and deadline is not None and _time.time() > deadline - 30:
-            break
-        m = Model(data, Q=Q, G=G, Qd1=Qd1, Qd0=Qd0)
-        m.use_trunc = use_trunc
-        m.deadline = deadline
-        if si == 1:
-            m.max_evals = 400  # refinement only; stops line searches stuck in FD noise
-        h0 = None
-        if hinv is not None and np.all(np.isfinite(hinv)):
-            h0 = 0.5 * (hinv + hinv.T)
-            try:
-                np.linalg.cholesky(h0)
-            except np.linalg.LinAlgError:
-                h0 = None
-        r, hinv = _run_stage(m, th, maxiter, 1e-4, h0)
+        theta0 = initial_theta(pts, y)
+    cache = {}
+
+    def negll(theta):
+        theta = np.asarray(theta, float)
+        key = tuple(np.round(theta, 12))
+        if key in cache:
+            return cache[key][0]
+        if stop_at is not None and time.time() > stop_at and cache:
+            raise _StopFit()
+        if theta[1] < math.log(0.05) or theta[1] > math.log(20) or theta[2] < math.log(1e-3)                 or theta[0] > math.log(20) or abs(theta[3]) > 20:
+            return 1e10
+        ll, z = model.fit_latent(theta, z0=model.z)
+        v = -ll if np.isfinite(ll) else 1e10
+        cache[key] = (v, theta)
         if verbose:
-            print("stage %d: Q=%s nll=%.4f nit=%d nevals=%d time=%.1fs msg=%s" %
-                  (si + 1, (Q, G, Qd1, Qd0), r.fun, r.nit, m.nevals, _time.time() - t0, r.message),
-                  file=sys.stderr)
-        if np.all(np.isfinite(r.x)) and np.isfinite(r.fun):
-            th = np.asarray(r.x, dtype=np.float64)
-            res, model = r, m
-    if res is None:
-        res = _Res(th, np.inf, 0, "no successful stage")
-    return res, model
+            print(np.round(theta, 4), round(-v, 4), flush=True)
+        return v
+
+    simplex = np.vstack([theta0, theta0 + np.diag(simplex_step)])
+    try:
+        res = optimize.minimize(negll, theta0, method="Nelder-Mead",
+                                options=dict(xatol=xatol, fatol=fatol, maxfev=maxfev,
+                                             initial_simplex=simplex))
+        theta = res.x
+    except _StopFit:
+        res = None
+        theta = min(cache.values(), key=lambda t: t[0])[1]
+    ll, z = model.fit_latent(theta, z0=model.z)
+    if not np.isfinite(ll):
+        theta = min(cache.values(), key=lambda t: t[0])[1]
+        ll, z = model.fit_latent(theta)
+    model.nfev = len(cache)
+    model.stopped = res is None
+    return model, theta, ll, z, res
+
+
+def fit_multistart(pts, y, roads, verbose=False, stop_at=None):
+    """Coarse-lattice multi-start search for the basin of the global maximum."""
+    th0 = initial_theta(pts, y)
+    best = None
+    starts = []
+    for lphi, beta in ((1.5, 1.5), (0.5, 0.3), (4.0, 0.3), (0.5, 1.5), (1.5, 0.3), (4.0, 1.5)):
+        t = th0.copy()
+        t[1] = math.log(lphi)
+        t[3] = beta
+        starts.append(t)
+    for t in starts:
+        if stop_at is not None and best is not None and time.time() > stop_at:
+            break
+        model, theta, ll, z, res = fit_site(pts, y, roads, h=0.5, margin=3.0, theta0=t,
+                                            xatol=1e-2, fatol=1e-3, stop_at=stop_at)
+        if verbose:
+            print("start", np.round(t, 2), "->", np.round(theta, 3), round(ll, 3),
+                  model.nfev, file=sys.stderr, flush=True)
+        if np.isfinite(ll) and (best is None or ll > best[1]):
+            best = (theta, ll)
+    if best is None:
+        return th0
+    return best[0]
+
+
+def grid_for(phi):
+    """Lattice spacing (h/phi <= ~1/3) and margin (~2.5 phi)."""
+    if phi >= 0.6:
+        h = 0.2
+    elif phi >= 0.35:
+        h = 0.125
+    else:
+        h = 0.1
+    margin = min(max(2.5 * phi, 1.5), 5.0)
+    margin = math.ceil(margin / h - 1e-9) * h
+    return h, margin
+
+
+CCD_F0 = 1.1
+
+
+def ccd_design(d):
+    """Central composite design on the sphere of radius F0*sqrt(d) (Rue et al. 2009)."""
+    r = CCD_F0 * math.sqrt(d)
+    pts = [np.zeros(d)]
+    for i in range(d):
+        for sgn in (1, -1):
+            e = np.zeros(d)
+            e[i] = sgn * r
+            pts.append(e)
+    import itertools
+    for signs in itertools.product((1, -1), repeat=d):
+        pts.append(np.array(signs, float) * r / math.sqrt(d))
+    pts = np.array(pts)
+    npnt = len(pts) - 1
+    w = np.full(len(pts), 1.0 / (npnt * CCD_F0 ** 2))
+    w[0] = 1.0 - 1.0 / CCD_F0 ** 2
+    return pts, w
+
+
+def numerical_hessian(fun, x0, f0, step):
+    d = len(x0)
+    H = np.zeros((d, d))
+    fp = np.zeros(d)
+    fm = np.zeros(d)
+    for i in range(d):
+        e = np.zeros(d)
+        e[i] = step[i]
+        fp[i] = fun(x0 + e)
+        fm[i] = fun(x0 - e)
+        H[i, i] = (fp[i] - 2 * f0 + fm[i]) / step[i] ** 2
+    for i in range(d):
+        for j in range(i + 1, d):
+            ei = np.zeros(d)
+            ei[i] = step[i]
+            ej = np.zeros(d)
+            ej[j] = step[j]
+            fpp = fun(x0 + ei + ej)
+            fmm = fun(x0 - ei - ej)
+            # H_ij from f(x+ei+ej) and f(x-ei-ej)
+            H[i, j] = H[j, i] = ((fpp + fmm - 2 * f0) / (step[i] * step[j])
+                                 - H[i, i] * step[i] / step[j]
+                                 - H[j, j] * step[j] / step[i]) / 2
+    return H
+
+
+class _OutOfTime(Exception):
+    pass
+
+
+def estimate_site(pts, y, roads, h=0.2, margin=3.0, verbose=False, K=200, deadline=None,
+                  integrate_theta=True, adaptive=False, report=None):
+    """Returns a dict; out['estimate'] is the posterior mean of the site mean.
+
+    report(value) is called with each successively better estimate (so that a usable answer
+    is on disk even if the run is interrupted)."""
+    t_start = time.time()
+
+    def elapsed():
+        return time.time() - t_start
+
+    dl = deadline if deadline is not None else 1e9
+    if adaptive:
+        thA = fit_multistart(pts, y, roads, verbose=verbose, stop_at=t_start + 0.2 * dl)
+        h, margin = grid_for(math.exp(thA[1]))
+        if verbose:
+            print("coarse", thA, "grid", h, margin, elapsed(), file=sys.stderr)
+        model, theta, ll, z, res = fit_site(pts, y, roads, h=h, margin=margin, theta0=thA,
+                                            simplex_step=(0.08, 0.1, 0.08, 0.1),
+                                            stop_at=t_start + 0.7 * dl)
+    else:
+        model, theta, ll, z, res = fit_site(pts, y, roads, h=h, margin=margin, verbose=verbose,
+                                            stop_at=t_start + 0.7 * dl)
+    out = dict(theta=theta.tolist(), ll=float(ll), b=z[1].tolist(), nfev=model.nfev,
+               h=h, margin=margin, t_fit=elapsed())
+    t_corr, t_mode = model.corrected_target(theta, K=K)
+    out["mode"] = float(t_mode)
+    out["plugin"] = float(t_corr)
+    out["sd_given_theta"] = model.target_var() ** 0.5
+    out["estimate"] = float(t_corr)
+    out["ccd"] = float("nan")
+    out["ccd_sd_theta"] = float("nan")
+    if report is not None:
+        report(out["estimate"])
+    zstar = (z[0].copy(), z[1].copy())
+    if not integrate_theta:
+        return out
+    t_plugin = elapsed()
+    # cost of one latent fit near the optimum, to decide whether theta integration fits in time
+    t0 = time.time()
+    model.fit_latent(theta + np.array([0.01, 0.01, 0.01, 0.01]), z0=zstar)
+    t_eval = time.time() - t0
+    t0 = time.time()
+    model.corrected_target(theta, K=K)
+    t_corr_eval = time.time() - t0
+    model.fit_latent(theta, z0=zstar)
+    projected = 56 * t_eval + 24 * t_corr_eval
+    out["t_eval"] = t_eval
+    out["projected_ccd"] = projected
+    if deadline is not None and elapsed() + 1.3 * projected > deadline:
+        out["time"] = elapsed()
+        out["ccd_status"] = "skipped (time)"
+        return out
+
+    def negll(th):
+        if deadline is not None and elapsed() > deadline:
+            raise _OutOfTime()
+        llv, _ = model.fit_latent(np.asarray(th, float), z0=zstar)
+        return -llv
+
+    try:
+        step = np.array([0.05, 0.05, 0.05, 0.05])
+        Hm = numerical_hessian(negll, theta, -ll, step)
+        evals, evecs = np.linalg.eigh(Hm)
+        if verbose:
+            print("hessian eig", evals, file=sys.stderr)
+        evals = np.maximum(evals, 1.0)  # posterior sd at most 1 in any direction
+        Tm = evecs / np.sqrt(evals)[None, :]
+        design, dw = ccd_design(4)
+        lws, ts, tms = [], [], []
+        for k, zk in enumerate(design):
+            if k == 0:
+                llk, tk, tmk = ll, t_corr, t_mode
+            else:
+                thk = theta + Tm @ zk
+                llk = -negll(thk)
+                if not np.isfinite(llk):
+                    continue
+                tk, tmk = model.corrected_target(thk, K=K)
+            lws.append(math.log(dw[k]) + (llk - ll) + 0.5 * zk @ zk)
+            ts.append(tk)
+            tms.append(tmk)
+    except _OutOfTime:
+        out["time"] = elapsed()
+        out["ccd_status"] = "out of time"
+        return out
+    lws = np.array(lws)
+    wts = np.exp(lws - lws.max())
+    wts /= wts.sum()
+    ts = np.array(ts)
+    out["ccd"] = float(wts @ ts)
+    out["ccd_mode"] = float(wts @ np.array(tms))
+    out["ccd_sd_theta"] = float(np.sqrt(wts @ (ts - wts @ ts) ** 2))
+    out["ccd_n"] = len(ts)
+    out["ccd_wmax"] = float(wts.max())
+    out["hess_eig"] = evals.tolist()
+    if len(ts) >= 20 and np.isfinite(out["ccd"]):
+        out["estimate"] = out["ccd"]
+    if report is not None:
+        report(out["estimate"])
+    out["time"] = elapsed()
+    return out
 
 
 def main():
@@ -330,29 +664,33 @@ def main():
     ap.add_argument("--output", required=True)
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
-    t_start = _time.time()
-    out = None
+    smp = pd.read_csv(os.path.join(args.data_dir, "samples.csv"))
+    roads = pd.read_csv(os.path.join(args.data_dir, "roads.csv"))
+    pts = smp[["x_km", "y_km"]].to_numpy(float)
+    y = smp["log_conc"].to_numpy(float)
+    ok = np.isfinite(pts).all(1) & np.isfinite(y)
+    pts, y = pts[ok], y[ok]
+
+    def report(value):
+        value = float(value)
+        if not math.isfinite(value):
+            return
+        tmp = args.output + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump({"site_mean": value}, fh)
+        os.replace(tmp, args.output)
+
     try:
-        data = load(args.data_dir)
-        # leave generous head-room under the 600 s limit (JIT compile + I/O included)
-        res, model = fit(data, verbose=args.verbose, time_budget=480.0 - (_time.time() - t_start))
-        th = res.x
-        out = {"alpha": float(th[10]), "slope": float(th[1]), "treatment": float(th[9])}
-        if not all(np.isfinite(v) for v in out.values()):
-            out = None
-    except Exception as exc:  # pragma: no cover - last-resort fallback
-        print("estimation failed: %r" % (exc,), file=sys.stderr)
-    if out is None:
-        out = {"alpha": 0.0, "slope": 0.0, "treatment": 0.0}
-        try:
-            th = start_values(load(args.data_dir))
-            out["slope"] = float(th[1])
-        except Exception:
-            pass
+        out = estimate_site(pts, y, roads, verbose=args.verbose, deadline=400.0,
+                            adaptive=True, report=report)
+    except Exception as exc:  # fall back to the fixed-grid fit without theta integration
+        if args.verbose:
+            print("adaptive fit failed:", repr(exc), file=sys.stderr)
+        out = estimate_site(pts, y, roads, h=0.25, margin=3.0, verbose=args.verbose,
+                            integrate_theta=False, report=report)
     if args.verbose:
-        print("theta:", np.round(th, 4).tolist(), file=sys.stderr)
-    with open(args.output, "w") as f:
-        json.dump(out, f)
+        print(json.dumps(out), file=sys.stderr)
+    report(out["estimate"])
 
 
 if __name__ == "__main__":

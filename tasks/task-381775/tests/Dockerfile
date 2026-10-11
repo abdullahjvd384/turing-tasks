@@ -13,5 +13,5 @@ RUN useradd --create-home --shell /usr/sbin/nologin runner
 RUN mkdir -p /root/estimator /logs/verifier
 
 COPY . /tests/
-# Hidden datasets and ground truth are readable by root only
+# Hidden sites and ground truth are readable by root only
 RUN chmod -R go-rwx /tests

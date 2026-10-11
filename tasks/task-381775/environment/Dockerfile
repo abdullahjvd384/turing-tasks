@@ -7,7 +7,7 @@ RUN python -m pip install --no-cache-dir --upgrade pip==24.0 && \
 
 WORKDIR /root
 
-# Development datasets (no ground truth is shipped)
+# Development sites (no ground truth is shipped)
 COPY data /root/data
 
 # Location of the deliverable; must start empty

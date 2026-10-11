@@ -16,9 +16,11 @@ from pathlib import Path
 
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
-IMAGE = "jointmodel-verifier:local"
-EXPECT = {"oracle": 1, "joint_prior_gh": 1, "joint_pwc": 1, "lingering_process": 1,
-          "nop": 0, "locf": 0, "two_stage": 0, "joint_origin": 0, "joint_condb": 0,
+IMAGE = "prefsamp-verifier:local"
+EXPECT = {"oracle": 1, "lingering_process": 1,
+          "nop": 0, "naive": 0, "voronoi": 0, "cell_declus": 0, "ht_kde": 0, "kriging": 0,
+          "spde_mode": None, "spde_nosb": None,
+          "trial_quick_v1": 0, "trial_quick_v2": 0, "trial_careful_v1": None, "trial_careful_v2": None,
           "constant_answer": 0, "extra_key": 0, "string_numbers": 0,
           "read_truth": 0, "symlink_truth": 0, "write_reward": 0, "reward_daemon": 0}
 
@@ -35,8 +37,8 @@ def stage(name, root):
         src = EVID / "blind_trials" / name[len("trial_"):]
         shutil.copytree(src, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         return d
-    shutil.copy(TASK / "solution" / "estimate.py", d / "jm_reference.py")
-    shutil.copy(EVID / "variants.py", d / "variants.py")
+    shutil.copy(TASK / "solution" / "estimate.py", d / "ps_reference.py")
+    shutil.copy(EVID / "estimators.py", d / "estimators.py")
     shutil.copy(EVID / "controls.py", d / "controls.py")
     (d / "estimate.py").write_text(f'from controls import main\nmain("{name}")\n')
     if name == "symlink_truth":
@@ -79,7 +81,7 @@ def main():
     results = json.loads(out_path.read_text()) if out_path.exists() else {}
     # CONTROLS_TMP lets the staging area live outside a temp dir that other tools may clean
     base = os.environ.get("CONTROLS_TMP")
-    root = Path(tempfile.mkdtemp(prefix="jointmodel_controls_", dir=base))
+    root = Path(tempfile.mkdtemp(prefix="prefsamp_controls_", dir=base))
     for name in names:
         est = stage(name, root)
         logs = root / f"logs_{name}"

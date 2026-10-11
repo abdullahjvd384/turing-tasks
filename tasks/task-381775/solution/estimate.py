@@ -1,243 +1,320 @@
-"""Reference estimator: joint longitudinal-survival model with delayed entry.
+"""Reference estimator: site-average log-concentration and exceeded area under preferential sampling.
 
-Model (t = years since diagnosis):
-  m_i(t) = b0 + b1 t + b2 Z_i + u0_i + u1_i t,   (u0, u1) ~ N(0, D)
-  y_ij   = m_i(t_ij) + eps,  eps ~ N(0, s^2)
-  h_i(t) = lam k t^(k-1) exp(gam Z_i + alpha m_i(t))
-  patient i is observed only if T_i > e_i (entry time)
+Model (stated in the task):
+  field          F(x) = mu + S(x), S zero-mean stationary Gaussian, Matern covariance, smoothness 1:
+                 C(h) = sig2 (h / phi) K_1(h / phi)
+  locations      inhomogeneous Poisson process, log-intensity alpha + beta S(x) + gamma d(x),
+                 d = distance to the nearest road
+  values         Y_i = F(x_i) + N(0, tau^2)
+  targets        site_mean   = average of F over the site
+                 exceed_frac = fraction of the site area where F > t (t = the site's action level)
 
-Each patient contributes the likelihood of everything observed, conditional on being enrolled:
+Method. The locations carry information about the field (few samples = low contamination), so locations
+and values are modelled jointly (Diggle, Menezes & Su 2010). The field is rough relative to the site
+(correlation ranges of a few hundred metres), so it is represented on a fine grid (spacing 0.1 km, plus
+a 1.25 km buffer beyond the site to keep boundary effects out): ~15,000 latent values. Dense covariance
+algebra is impossible at that size within the time limit; the Matern(1) field in 2-D is exactly the
+solution of the SPDE (kappa^2 - Laplacian) S = W / tau_s (Lindgren, Rue & Lindstrom 2011), whose
+discretisation has a SPARSE precision matrix Q = c K'K, K = kappa^2 I + L (L the 5-point Laplacian,
+Neumann boundary), kappa = 1/phi; c is set so that the marginal variance in the site equals sig2, and
+log det K is exact from the separable eigenvalues of the Neumann Laplacian.
 
-  L_i = int p(y_i | u) f(T_i, d_i | u) phi(u; 0, D) du  /  int S(e_i | u) phi(u; 0, D) du
+  * values: Y_i = mu + off + (A s)_i + eps, A = bilinear interpolation of the grid to the sample point;
+  * point process: log-intensity alpha + beta s_j + gamma d_j at the grid nodes inside the site, the
+    intensity integral by node quadrature, and alpha + beta (A s)_i + gamma d(x_i) at the samples;
+  * latent w = (s, mu, alpha, gamma), Gaussian prior on s, flat priors on the fixed effects; Newton's
+    method for the posterior mode (concave: Poisson and Gaussian terms), sparse LU of the s-block with a
+    Schur complement for the fixed effects; Laplace approximation of the marginal likelihood, maximised
+    over (log sig2, log phi, log tau, beta) by L-BFGS-B.
 
-The selection at entry acts on the random effects, so the denominator is the *marginal*
-probability of surviving to entry (not S(e_i | u) inside the integral).
-
-Numerics:
-  * p(y_i | u) phi(u; 0, D) = p(y_i) N(u; mu_i, Sigma_i) in closed form (2 x 2 algebra), so the
-    numerator is p(y_i) E[f(T_i, d_i | u)] under each patient's Gaussian posterior: adaptive
-    Gauss-Hermite on that posterior;
-  * the denominator is Gauss-Hermite on the prior;
-  * H(t | u) = lam exp(gam Z + alpha a) int_0^t k s^(k-1) exp(alpha c s) ds, by Gauss-Legendre after
-    the substitution s = t x^(2/k), which makes the integrand smooth for every k;
-  * maximum likelihood by L-BFGS-B, started from a two-stage fit.
+Two corrections matter:
+  * size bias: within the area a grid node represents, a sample sits preferentially where S is locally
+    high (intensity ~ exp(beta S)), so its field value exceeds the node interpolation by about
+    beta * Var(S(x) | nodes); this conditional variance is computed exactly from the Matern covariance
+    and added to the mean of every value (off);
+  * posterior expectations, not the mode: in sparsely sampled (low) areas the posterior of S has a long
+    lower tail, so the mode overstates the field there. Both targets use the third-order (skewness)
+    corrected mean  delta = -1/2 H^-1 sum_j lambda_j Var(eta_j) l_j  (eta_j the log-intensity at node j,
+    l_j its gradient in w; the Poisson term is the only non-quadratic one), with the marginal variances
+    from 120 perturbation draws x = H^-1 g, g ~ N(0, H) (fixed seed: deterministic output), and
+    exceed_frac = sum_j w_j Phi((F_j - t) / sd_j) over the grid nodes in the site.
 
 usage: python3 estimate.py --data-dir DIR --output FILE.json
 """
+import os
+
+# The run gets 2 CPUs. Pin the BLAS thread count explicitly: an unpinned BLAS sizes its pool from the
+# host's core count, and an oversubscribed pool makes linear algebra orders of magnitude slower.
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "2")
+
 import argparse
+import csv
 import json
+import time
 
 import numpy as np
-import pandas as pd
-from numba import njit
+import scipy.sparse as sp
+import scipy.sparse.linalg as spla
 from scipy.optimize import minimize
-from scipy.special import roots_hermite, roots_legendre
+from scipy.special import kv, ndtr
 
-GH_POST = 9          # adaptive Gauss-Hermite points per dimension (patient posterior)
-GH_PRIOR = 12        # Gauss-Hermite points per dimension (prior, entry probability)
-GL_N = 24            # Gauss-Legendre points for the cumulative hazard
+SITE = 10.0      # the site is [0, SITE] x [0, SITE] km
+H = 0.1          # grid spacing (km)
+BUFFER = 1.25    # grid extends this far beyond the site (km)
+NDRAW = 120      # perturbation draws for the posterior variances
+SEED = 20261011
+FIT_BUDGET = 360.0   # seconds for the hyperparameter search; the best point so far is used after that
+BOUNDS = [(np.log(0.05), np.log(7.0)), (np.log(0.15), np.log(3.0)), (np.log(0.02), 0.0), (-3.0, 4.0)]
+
+
+def matern1(h, sig2, phi):
+    h = np.asarray(h, float)
+    out = np.full(h.shape, sig2)
+    pos = h > 0
+    r = h[pos] / phi
+    out[pos] = sig2 * r * kv(1.0, r)
+    return out
 
 
 def load(data_dir):
-    pat = pd.read_csv(f"{data_dir}/patients.csv").sort_values("id").reset_index(drop=True)
-    mea = pd.read_csv(f"{data_dir}/measurements.csv")
-    pos = pd.Series(np.arange(len(pat)), index=pat["id"].to_numpy())
-    i = pos.loc[mea["id"].to_numpy()].to_numpy()
-    t = mea["time"].to_numpy(float)
-    y = mea["value"].to_numpy(float)
-    N = len(pat)
-
-    def s(x):
-        return np.bincount(i, weights=x, minlength=N)
-    stats = dict(n=s(np.ones_like(t)), St=s(t), Stt=s(t * t), Sy=s(y), Sty=s(t * y), Syy=s(y * y))
-    return dict(Z=pat["treatment"].to_numpy(float), e=pat["entry"].to_numpy(float),
-                T=pat["time"].to_numpy(float), d=pat["event"].to_numpy(float), stats=stats, N=N)
-
-
-def unpack(th):
-    b0, b1, b2, l0, l1, rz, ls, ll, lk, gam, alpha = th
-    r = np.tanh(rz)
-    L = np.array([[np.exp(l0), 0.0], [r * np.exp(l1), np.sqrt(1.0 - r * r) * np.exp(l1)]])
-    return b0, b1, b2, L @ L.T, L, np.exp(ls), np.exp(ll), np.exp(lk), gam, alpha
+    xs, ys, vals = [], [], []
+    with open(os.path.join(data_dir, "samples.csv"), newline="") as fh:
+        for row in csv.DictReader(fh):
+            xs.append(float(row["x_km"]))
+            ys.append(float(row["y_km"]))
+            vals.append(float(row["log_conc"]))
+    roads = {}
+    with open(os.path.join(data_dir, "roads.csv"), newline="") as fh:
+        for row in csv.DictReader(fh):
+            roads.setdefault(row["road_id"], []).append((int(row["vertex"]), float(row["x_km"]), float(row["y_km"])))
+    polylines = [np.array([(x, y) for _, x, y in sorted(v)]) for v in roads.values()]
+    with open(os.path.join(data_dir, "site.json")) as fh:
+        level = float(json.load(fh)["log_action_level"])
+    return np.array(xs), np.array(ys), np.array(vals), polylines, level
 
 
-def longitudinal(D, s, b0, b1, b2, data):
-    """Per patient: log p(y_i), posterior mean mu_i and covariance Sigma_i of the random effects."""
-    st, Z = data["stats"], data["Z"]
-    n, St, Stt = st["n"], st["St"], st["Stt"]
-    f0 = b0 + b2 * Z                                      # fixed intercept per patient
-    zr0 = st["Sy"] - f0 * n - b1 * St                     # Z'r
-    zr1 = st["Sty"] - f0 * St - b1 * Stt
-    rr = st["Syy"] - 2 * (f0 * st["Sy"] + b1 * st["Sty"]) + f0 ** 2 * n + 2 * f0 * b1 * St + b1 ** 2 * Stt
-    s2 = s * s
-    Di = np.linalg.inv(D)
-    P00 = Di[0, 0] + n / s2                                # posterior precision D^-1 + Z'Z / s^2
-    P01 = Di[0, 1] + St / s2
-    P11 = Di[1, 1] + Stt / s2
-    det = P00 * P11 - P01 ** 2
-    S00, S01, S11 = P11 / det, -P01 / det, P00 / det       # Sigma_i
-    m0 = (S00 * zr0 + S01 * zr1) / s2
-    m1 = (S01 * zr0 + S11 * zr1) / s2
-    logdetD = np.log(np.linalg.det(D))
-    quad = rr / s2 - (zr0 * m0 + zr1 * m1) / s2
-    logp = -0.5 * (n * np.log(2 * np.pi * s2) + logdetD + np.log(det) + quad)
-    c0 = np.sqrt(S00)                                      # Cholesky of Sigma_i
-    c1 = S01 / c0
-    c2 = np.sqrt(np.maximum(S11 - c1 ** 2, 1e-300))
-    return logp, m0, m1, c0, c1, c2
+def road_distance(P, roads):
+    best = np.full(P.shape[0], np.inf)
+    for R in roads:
+        for a, b in zip(R[:-1], R[1:]):
+            ab = b - a
+            t = np.clip(((P - a) @ ab) / (ab @ ab), 0.0, 1.0)
+            q = a + t[:, None] * ab
+            best = np.minimum(best, np.hypot(*(P - q).T))
+    return best
 
 
-@njit(cache=False)
-def _cumhaz_int(t, beta, k, glx_k, glw2):
-    """int_0^t k s^(k-1) exp(beta s) ds. With s = t x^(2/k) the integrand becomes
-    2 t^k x exp(beta t x^(2/k)), smooth on [0, 1] for every k > 0, so Gauss-Legendre is accurate
-    (relative error < 1e-7 for k in [0.8, 1.6]). glx_k = x^(2/k), glw2 = 2 x w."""
-    acc = 0.0
-    for g in range(glx_k.shape[0]):
-        acc += glw2[g] * np.exp(beta * t * glx_k[g])
-    return t ** k * acc
+def subgrid_var_fraction(phi, h, nsub=5):
+    """mean over points x in a grid cell of Var(S(x) | S at the 4 x 4 surrounding nodes) / sig2."""
+    nodes = np.array([(i * h, j * h) for i in range(-1, 3) for j in range(-1, 3)])
+    Dn = np.sqrt(((nodes[:, None, :] - nodes[None, :, :]) ** 2).sum(-1))
+    Ci = np.linalg.inv(matern1(Dn, 1.0, phi) + 1e-10 * np.eye(len(nodes)))
+    tot = 0.0
+    for a in (np.arange(nsub) + 0.5) / nsub:
+        for b in (np.arange(nsub) + 0.5) / nsub:
+            c = matern1(np.hypot(nodes[:, 0] - a * h, nodes[:, 1] - b * h), 1.0, phi)
+            tot += 1.0 - c @ Ci @ c
+    return tot / nsub ** 2
 
 
-@njit(cache=False)
-def _survival_part(lam, k, gam, alpha, b0, b1, b2, Z, e, T, d, logp, m0, m1, c0, c1, c2,
-                   Lp00, Lp10, Lp11, hx, hw, px, pw, glx_k, glw2):
-    N = T.shape[0]
-    total = 0.0
-    lk = np.log(lam) + np.log(k)
-    for i in range(N):
-        base = gam * Z[i]
-        f0 = b0 + b2 * Z[i]
-        # numerator: E[f(T, d | u)] under the patient's Gaussian posterior
-        mx = -1e300
-        vals = np.empty(hx.shape[0] * hx.shape[0])
-        q = 0
-        for j1 in range(hx.shape[0]):
-            for j2 in range(hx.shape[0]):
-                z1 = hx[j1]
-                z2 = hx[j2]
-                u0 = m0[i] + c0[i] * z1
-                u1 = m1[i] + c1[i] * z1 + c2[i] * z2
-                a = f0 + u0
-                c = b1 + u1
-                H = lam * np.exp(base + alpha * a) * _cumhaz_int(T[i], alpha * c, k, glx_k, glw2)
-                v = -H + np.log(hw[j1] * hw[j2])
-                if d[i] > 0:
-                    v += lk + (k - 1.0) * np.log(T[i]) + base + alpha * (a + c * T[i])
-                vals[q] = v
-                if v > mx:
-                    mx = v
-                q += 1
-        acc = 0.0
-        for q2 in range(q):
-            acc += np.exp(vals[q2] - mx)
-        lnum = mx + np.log(acc)
-        # denominator: marginal probability of surviving to entry, under the prior
-        lden = 0.0
-        if e[i] > 0.0:
-            mx = -1e300
-            vals2 = np.empty(px.shape[0] * px.shape[0])
-            q = 0
-            for j1 in range(px.shape[0]):
-                for j2 in range(px.shape[0]):
-                    u0 = Lp00 * px[j1]
-                    u1 = Lp10 * px[j1] + Lp11 * px[j2]
-                    a = f0 + u0
-                    c = b1 + u1
-                    v = -lam * np.exp(base + alpha * a) * _cumhaz_int(e[i], alpha * c, k, glx_k, glw2) \
-                        + np.log(pw[j1] * pw[j2])
-                    vals2[q] = v
-                    if v > mx:
-                        mx = v
-                    q += 1
-            acc = 0.0
-            for q2 in range(q):
-                acc += np.exp(vals2[q2] - mx)
-            lden = mx + np.log(acc)
-        total += logp[i] + lnum - lden
-    return total
+class SPDEModel:
+    def __init__(self, x, y, v, roads, h=H, buf=BUFFER):
+        self.h = h
+        lo = -buf
+        n1 = int(round((SITE + 2 * buf) / h)) + 1
+        g = lo + h * np.arange(n1)
+        N = n1 * n1
+        self.n1, self.g, self.N = n1, g, N
+        T = sp.diags([np.r_[1.0, 2.0 * np.ones(n1 - 2), 1.0], -np.ones(n1 - 1), -np.ones(n1 - 1)], [0, -1, 1])
+        I1 = sp.identity(n1)
+        self.L = ((sp.kron(T, I1) + sp.kron(I1, T)) / h ** 2).tocsc()
+        self.eigT = 2.0 - 2.0 * np.cos(np.pi * np.arange(n1) / n1)        # Neumann eigenvalues of T
+        fx, fy = (x - lo) / h, (y - lo) / h
+        ix, iy = np.clip(fx.astype(int), 0, n1 - 2), np.clip(fy.astype(int), 0, n1 - 2)
+        tx, ty = fx - ix, fy - iy
+        rows = np.repeat(np.arange(x.size), 4)
+        cols = np.c_[ix * n1 + iy, (ix + 1) * n1 + iy, ix * n1 + iy + 1, (ix + 1) * n1 + iy + 1].ravel()
+        vals = np.c_[(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty].ravel()
+        self.A = sp.csr_matrix((vals, (rows, cols)), shape=(x.size, N))
+        self.AtA = (self.A.T @ self.A).tocsc()
+        self.At1 = np.asarray(self.A.sum(0)).ravel()
+        self.v, self.n = v, v.size
+        wx = np.where((g >= -1e-9) & (g <= SITE + 1e-9), h, 0.0)          # trapezoid weights in the site
+        wx[np.isclose(g, 0.0)] = h / 2
+        wx[np.isclose(g, SITE)] = h / 2
+        self.qw = np.outer(wx, wx).ravel()
+        self.inside = self.qw > 0
+        P = np.c_[np.repeat(g, n1), np.tile(g, n1)]
+        self.has_g = bool(roads)
+        self.d = road_distance(P, roads) if roads else np.zeros(N)
+        self.dpts_sum = road_distance(np.c_[x, y], roads).sum() if roads else 0.0
+        mid = int(np.argmin(np.abs(g - SITE / 2)))
+        self.centre = mid * n1 + mid
+        self.s = np.zeros(N)
+        self.fe = np.array([v.mean(), np.log(x.size / SITE ** 2), 0.0])
+        self.fe0 = self.fe.copy()
+        self.off = 0.0
+        self._qcache, self._vsub = {}, {}
+
+    # ------------------------------------------------------------------ prior and likelihood
+    def prior(self, s2, phi):
+        if phi not in self._qcache:
+            k2 = 1.0 / phi ** 2
+            K = (k2 * sp.identity(self.N) + self.L).tocsc()
+            KtK = (K.T @ K).tocsc()
+            e = np.zeros(self.N)
+            e[self.centre] = 1.0
+            var1 = spla.spsolve(KtK, e)[self.centre]           # marginal variance in the site for c = 1
+            lam = (self.eigT[:, None] + self.eigT[None, :]) / self.h ** 2
+            self._qcache = {phi: (K, KtK, var1, np.log(k2 + lam).sum())}
+        K, KtK, var1, logdetK = self._qcache[phi]
+        c = var1 / s2
+        return c * KtK, self.N * np.log(c) + 2.0 * logdetK, K, c
+
+    def set_offset(self, s2, phi, beta):
+        if phi not in self._vsub:
+            self._vsub = {phi: subgrid_var_fraction(phi, self.h)}
+        self.off = beta * s2 * self._vsub[phi]
+
+    def _full(self, fe):
+        return fe if self.has_g else np.r_[fe[:2], 0.0]
+
+    def _f(self, s, fe, Q, beta, tau):
+        mu, al, ga = fe
+        e = self.qw * np.exp(np.minimum(al + beta * s + ga * self.d, 50.0))
+        As = self.A @ s
+        r = self.v - mu - self.off - As
+        pp = al * self.n + beta * As.sum() + ga * self.dpts_sum - e[self.inside].sum()
+        return -0.5 * s @ (Q @ s) + pp - 0.5 * (r @ r) / tau ** 2 - self.n * np.log(tau), e, r
+
+    def _blocks(self, e, beta, tau, Q):
+        Hss = (Q + sp.diags(beta ** 2 * e) + self.AtA / tau ** 2).tocsc()
+        B = np.c_[self.At1 / tau ** 2, beta * e, beta * e * self.d]
+        C = np.array([[self.n / tau ** 2, 0.0, 0.0],
+                      [0.0, e.sum(), (e * self.d).sum()],
+                      [0.0, (e * self.d).sum(), (e * self.d ** 2).sum()]])
+        if not self.has_g:
+            B, C = B[:, :2], C[:2, :2]
+        return Hss, B, C
+
+    # ------------------------------------------------------------------ mode and Laplace approximation
+    def mode(self, th, iters=50):
+        s2, phi, tau, beta = np.exp(th[0]), np.exp(th[1]), np.exp(th[2]), th[3]
+        Q, logdetQ, _, _ = self.prior(s2, phi)
+        self.set_offset(s2, phi, beta)
+        nfe = 2 + self.has_g
+        s, fe = self.s.copy(), self.fe.copy()
+        if not self.has_g:
+            fe[2] = 0.0
+        f, e, r = self._f(s, fe, Q, beta, tau)
+        if not np.isfinite(f):
+            s, fe = np.zeros(self.N), self.fe0.copy()
+            f, e, r = self._f(s, fe, Q, beta, tau)
+        for _ in range(iters):
+            gs = -(Q @ s) + beta * self.At1 - beta * e + self.A.T @ r / tau ** 2
+            gfe = np.array([r.sum() / tau ** 2, self.n - e.sum(), self.dpts_sum - (e * self.d).sum()])[:nfe]
+            Hss, B, C = self._blocks(e, beta, tau, Q)
+            lu = spla.splu(Hss)
+            HiB, Hig = lu.solve(B), lu.solve(gs)
+            Sc = C - B.T @ HiB + 1e-8 * np.eye(nfe)
+            dfe = np.linalg.solve(Sc, gfe - B.T @ Hig)
+            ds = Hig - HiB @ dfe
+            dfe_full = self._full(np.r_[dfe, 0.0][:3] if nfe == 2 else dfe)
+            t = 1.0
+            while t > 1e-8:
+                s_n, fe_n = s + t * ds, fe + t * dfe_full
+                fn, en, rn = self._f(s_n, fe_n, Q, beta, tau)
+                if fn >= f - 1e-10:
+                    break
+                t *= 0.5
+            s, fe, f, e, r = s_n, fe_n, fn, en, rn
+            if max(np.max(np.abs(t * ds)), np.max(np.abs(t * dfe))) < 1e-7:
+                break
+        Hss, B, C = self._blocks(e, beta, tau, Q)
+        lu = spla.splu(Hss)
+        Sc = C - B.T @ lu.solve(B) + 1e-8 * np.eye(nfe)
+        sign, logdetSc = np.linalg.slogdet(Sc)
+        val = f + 0.5 * logdetQ - 0.5 * (np.log(np.abs(lu.U.diagonal())).sum() + logdetSc)
+        if sign <= 0 or not np.isfinite(val) or not np.all(np.isfinite(s)) or abs(fe[0] - self.v.mean()) > 10:
+            raise FloatingPointError("degenerate mode")       # the warm start is left untouched
+        self.s, self.fe, self._lu, self._B, self._Sc, self._e = s, fe, lu, B, Sc, e
+        return val
+
+    # ------------------------------------------------------------------ corrected posterior expectations
+    def targets(self, th, level):
+        s2, phi, tau, beta = np.exp(th[0]), np.exp(th[1]), np.exp(th[2]), th[3]
+        _, _, K, c = self.prior(s2, phi)
+        lu, B, Sc, e = self._lu, self._B, self._Sc, self._e
+        nfe = 2 + self.has_g
+        e_in = np.where(self.inside, e, 0.0)
+        rng = np.random.default_rng(SEED)
+
+        def Hinv(ps, pf):
+            Hip = lu.solve(ps)
+            dfe = np.linalg.solve(Sc, pf - B.T @ Hip)
+            return Hip - lu.solve(B @ dfe), dfe
+        X = np.zeros((NDRAW, self.N))
+        XB = np.zeros((NDRAW, nfe))
+        sq_e = np.sqrt(e_in)
+        for k in range(NDRAW):                     # g ~ N(0, H) from its additive parts; x = H^-1 g
+            z1 = rng.normal(size=self.N)
+            z2 = rng.normal(size=self.N) * sq_e
+            z3 = rng.normal(size=self.n) / tau
+            ps = np.sqrt(c) * (K.T @ z1) + beta * z2 + self.A.T @ z3
+            pf = np.array([z3.sum(), z2.sum(), (z2 * self.d).sum()])[:nfe]
+            X[k], XB[k] = Hinv(ps, pf)
+        var_F = ((X + XB[:, :1]) ** 2).mean(0)
+        deta = beta * X + XB[:, 1:2] + (XB[:, 2:3] * self.d[None, :] if self.has_g else 0.0)
+        lv = e_in * (deta ** 2).mean(0)
+        gf = np.array([0.0, lv.sum(), (lv * self.d).sum()])[:nfe]
+        ds, dfe = Hinv(-0.5 * beta * lv, -0.5 * gf)
+        F = (self.fe[0] + dfe[0] + self.s + ds)[self.inside]
+        sd = np.sqrt(np.maximum(var_F[self.inside], 1e-12))
+        w = self.qw[self.inside] / self.qw[self.inside].sum()
+        return float(w @ F), float(w @ ndtr((F - level) / sd))
 
 
-def make_nll(data):
-    hx, hw = roots_hermite(GH_POST)
-    px, pw = roots_hermite(GH_PRIOR)
-    hx, hw = np.sqrt(2) * hx, hw / np.sqrt(np.pi)          # E over N(0, 1) per dimension
-    px, pw = np.sqrt(2) * px, pw / np.sqrt(np.pi)
-    glx, glw = roots_legendre(GL_N)
-    glx, glw = 0.5 * (glx + 1.0), 0.5 * glw                # on [0, 1]
-
-    def nll(th):
-        b0, b1, b2, D, L, s, lam, k, gam, alpha = unpack(th)
-        logp, m0, m1, c0, c1, c2 = longitudinal(D, s, b0, b1, b2, data)
-        val = _survival_part(lam, k, gam, alpha, b0, b1, b2, data["Z"], data["e"], data["T"], data["d"],
-                             logp, m0, m1, c0, c1, c2, L[0, 0], L[1, 0], L[1, 1],
-                             hx, hw, px, pw, glx ** (2.0 / k), 2.0 * glx * glw)
-        return -val if np.isfinite(val) else 1e300
-    return nll
+class _Budget(Exception):
+    pass
 
 
-def two_stage_start(data):
-    """Longitudinal ML alone (closed form per patient), then a Weibull fit with the posterior-mean
-    trajectory plugged in (risk from entry). Only used as a starting point."""
-    def nll_long(th):
-        b0, b1, b2, l0, l1, rz, ls = th
-        _, _, _, D, _, s, *_ = unpack(np.r_[th, 0.0, 0.0, 0.0, 0.0])
-        return -longitudinal(D, s, b0, b1, b2, data)[0].sum()
-    r = minimize(nll_long, [0.0, 0.0, 0.0, 0.0, np.log(0.3), 0.0, 0.0], method="L-BFGS-B",
-                 bounds=[(-50, 50), (-10, 10), (-50, 50), (-6, 4), (-6, 3), (-3, 3), (-6, 4)])
-    b0, b1, b2, D, L, s, *_ = unpack(np.r_[r.x, 0.0, 0.0, 0.0, 0.0])
-    _, m0, m1, *_ = longitudinal(D, s, b0, b1, b2, data)
-    a = b0 + b2 * data["Z"] + m0
-    c = b1 + m1
-    glx, glw = roots_legendre(GL_N)
-    T, e, d, Z = data["T"], data["e"], data["d"], data["Z"]
+def estimate(x, y, v, roads, level):
+    J = SPDEModel(x, y, v, roads)
+    t0 = time.time()
+    best = {"val": np.inf, "th": None}
 
-    def nll_surv(p):
-        ll, lk, gam, alpha = p
-        lam, k = np.exp(ll), np.exp(lk)
-        def H(t):
-            tt = 0.5 * t[:, None] * (glx[None, :] + 1.0)
-            return 0.5 * t * (lam * k * tt ** (k - 1) * np.exp(gam * Z[:, None] + alpha * (a[:, None] + c[:, None] * tt))
-                              * glw[None, :]).sum(1)
-        logh = ll + lk + (k - 1) * np.log(T) + gam * Z + alpha * (a + c * T)
-        return -(d * logh - H(T) + H(e)).sum()
-    q = minimize(nll_surv, [np.log(0.05) - 0.5 * b0, 0.0, 0.0, 0.5], method="L-BFGS-B",
-                 bounds=[(-20, 5), (-2, 2), (-5, 5), (-5, 5)])
-    return np.r_[r.x, q.x]
+    def obj(th):
+        if time.time() - t0 > FIT_BUDGET and best["th"] is not None:
+            raise _Budget
+        try:
+            val = -J.mode(th)
+        except (np.linalg.LinAlgError, RuntimeError, ValueError, FloatingPointError):
+            return 1e12
+        if val < best["val"]:
+            best.update(val=val, th=np.array(th, float))
+        return val
+    lo = np.array([b[0] for b in BOUNDS])
+    hi = np.array([b[1] for b in BOUNDS])
+    th0 = np.clip(np.array([np.log(0.8 * v.var() + 1e-3), np.log(0.6), np.log(0.25 * v.std() + 1e-3), 0.5]), lo, hi)
+    try:
+        minimize(obj, th0, method="L-BFGS-B", bounds=BOUNDS, options={"maxiter": 200, "eps": 1e-4, "ftol": 1e-7})
+    except _Budget:
+        pass
+    J.s, J.fe = np.zeros(J.N), J.fe0.copy()
+    J.mode(best["th"])
+    return J.targets(best["th"], level)
 
 
-BOUNDS = [(-50, 50), (-10, 10), (-50, 50), (-6, 4), (-6, 3), (-3, 3), (-6, 4), (-25, 5), (-2, 2), (-5, 5), (-5, 5)]
-
-
-def fit(data, th0):
-    """Maximise the likelihood. The objective is the mean negative log-likelihood per patient: same
-    optimum, but gradients of order one, so L-BFGS-B's first trial step stays in a sensible region
-    (with the summed objective the first step can jump to where the likelihood underflows)."""
-    nll = make_nll(data)
-    lo, hi = np.array([b[0] for b in BOUNDS]), np.array([b[1] for b in BOUNDS])
-    obj = lambda th: nll(th) / data["N"]
-    best = None
-    x0 = np.clip(th0, lo, hi)
-    for attempt in range(3):
-        r = minimize(obj, x0, method="L-BFGS-B", bounds=BOUNDS,
-                     options={"maxiter": 2000, "maxfun": 50000, "ftol": 1e-12, "gtol": 1e-7})
-        if best is None or r.fun < best.fun:
-            best = r
-        if np.max(np.abs(r.x - x0)) > 1e-4 and np.isfinite(r.fun):
-            break
-        x0 = np.clip(th0 + 0.05 * (attempt + 1) * np.sign(np.random.default_rng(attempt).normal(size=len(th0))), lo, hi)
-    return best.x
-
-
-def estimate(data_dir):
-    data = load(data_dir)
-    th = fit(data, two_stage_start(data))
-    return {"alpha": round(float(th[10]), 6), "slope": round(float(th[1]), 6), "treatment": round(float(th[9]), 6)}
-
-
-if __name__ == "__main__":
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", required=True)
     ap.add_argument("--output", required=True)
-    args = ap.parse_args()
-    with open(args.output, "w") as fh:
-        json.dump(estimate(args.data_dir), fh, indent=1)
+    a = ap.parse_args()
+    mean, frac = estimate(*load(a.data_dir))
+    with open(a.output, "w") as fh:
+        json.dump({"site_mean": round(mean, 6), "exceed_frac": round(frac, 6)}, fh)
+
+
+if __name__ == "__main__":
+    main()

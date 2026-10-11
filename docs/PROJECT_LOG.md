@@ -510,6 +510,8 @@ slot held `joint-model-association` (v1 too easy in blind trials; new idea resea
 **2026-10-10:** at the author's request all #381775 contents (`tasks/`, `dev/`, `docs/task-381775/`) were removed
 to restart the slot from scratch; the previous work (logs, idea research, blind-trial evidence) is in git
 history, commit `ac1766a`.
+**2026-10-10/11:** the slot was rebuilt as `preferential-sampling-site-mean` (preferentially sampled
+geostatistics, rough Matérn field, sparse SPDE reference); see `docs/task-381775/PROJECT_LOG.md`.
 
 ## 8. Lessons for the next task
 
