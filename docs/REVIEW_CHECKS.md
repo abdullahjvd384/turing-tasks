@@ -167,7 +167,10 @@ Hard gates: instruction and verifier present.
 2. **Held-out inputs** absent from the agent image.
 3. **Bidirectional coverage with docstrings**: every instruction requirement tested, every
    reward-changing assertion traceable to the instruction; every test has a substantive docstring.
-4. **Contract tests before correctness**, informative failure messages.
+4. **Contract tests before correctness**, informative failure messages. **Failed on #382876
+   (2026-10-12)**: the accuracy tests checked only presence and JSON types, so an output with an
+   extra key or q95 < median could still pass them. Make every correctness test call the same
+   complete contract function (exact keys, types, finiteness, ranges, ordering) before comparing.
 5. **Runtime gate** enforced (timeout on submitted code).
 6. **Determinism by inspection** (no verdict-affecting RNG, ordering, network or locale).
 7. **Acceptance-threshold rationale** (tolerances calibrated, documented). **Failed on #382828

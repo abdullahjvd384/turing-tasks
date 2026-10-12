@@ -163,19 +163,25 @@ def _is_number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
-def _typed_values(res, ds):
-    """Check the JSON structure and value types before any numeric use, so that numeric strings,
-    booleans, lists or nulls can never be accepted. Returns (median, q95) as floats."""
-    assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
-    for key in KEYS:
-        assert _is_number(res.get(key)), f"{ds}: '{key}' must be a JSON number, got {res.get(key)!r}"
-    return float(res["median"]), float(res["q95"])
-
-
-def _values(results, ds):
+def _contract(results, ds):
+    """The complete output contract, checked in this order before any value is used: an output was
+    produced; it is a JSON object with exactly the keys median and q95; both are JSON numbers (int
+    or float, never strings or booleans, checked before any conversion); both are finite; the median
+    is positive and q95 exceeds it. Returns (median, q95) only if every check holds. Every test that
+    grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+    artifact."""
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
-    return _typed_values(res, ds)
+    assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+    assert set(res) == set(KEYS), (f"{ds}: keys must be exactly {sorted(KEYS)}; "
+                                   f"missing {sorted(set(KEYS) - set(res))}, extra {sorted(set(res) - set(KEYS))}")
+    for key in KEYS:
+        assert _is_number(res[key]), f"{ds}: '{key}' must be a JSON number, got {res[key]!r}"
+    med, q95 = float(res["median"]), float(res["q95"])
+    assert math.isfinite(med) and math.isfinite(q95), f"{ds}: values must be finite"
+    assert med > 0, f"{ds}: median must be positive, got {med}"
+    assert q95 > med, f"{ds}: q95 ({q95}) must be larger than the median ({med})"
+    return med, q95
 
 
 def test_estimator_present():
@@ -186,33 +192,27 @@ def test_estimator_present():
 @pytest.mark.parametrize("ds", DATASETS)
 def test_output_contract(results, ds):
     """Output JSON is an object with exactly the keys median and q95, each a JSON number (strings
-    and booleans are rejected), finite and positive, with median < q95."""
-    res, log = results[ds]
-    assert res is not None, f"{ds}: estimator produced no usable output: {log}"
-    assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
-    assert set(res) == set(KEYS), (f"{ds}: keys must be exactly {sorted(KEYS)}; "
-                                   f"missing {sorted(set(KEYS) - set(res))}, extra {sorted(set(res) - set(KEYS))}")
-    med, q95 = _typed_values(res, ds)                   # JSON types checked before any use
-    assert math.isfinite(med) and math.isfinite(q95), f"{ds}: values must be finite"
-    assert med > 0, f"{ds}: median must be positive, got {med}"
-    assert q95 > med, f"{ds}: q95 ({q95}) must be larger than the median ({med})"
+    and booleans are rejected), finite and positive, with median < q95 (see _contract)."""
+    _contract(results, ds)
 
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_median(results, ds):
-    """The estimated median incubation period is within TOL_MEDIAN days of the true median of
-    the incubation-period distribution the line list was simulated from."""
-    med, _ = _values(results, ds)
+    """The output first passes the complete contract (_contract); then the estimated median
+    incubation period is within TOL_MEDIAN days of the true median of the incubation-period
+    distribution the line list was simulated from."""
+    med, _ = _contract(results, ds)
     true = TRUTH[ds]["median"]
-    assert math.isfinite(med) and abs(med - true) <= TOL_MEDIAN, (
+    assert abs(med - true) <= TOL_MEDIAN, (
         f"{ds}: median {med:.3f} d, abs error {abs(med - true):.3f} > {TOL_MEDIAN}")
 
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_q95(results, ds):
-    """The estimated 95th percentile of the incubation period is within TOL_Q95 days of the true
-    95th percentile of the incubation-period distribution the line list was simulated from."""
-    _, q95 = _values(results, ds)
+    """The output first passes the complete contract (_contract); then the estimated 95th
+    percentile of the incubation period is within TOL_Q95 days of the true 95th percentile of the
+    incubation-period distribution the line list was simulated from."""
+    _, q95 = _contract(results, ds)
     true = TRUTH[ds]["q95"]
-    assert math.isfinite(q95) and abs(q95 - true) <= TOL_Q95, (
+    assert abs(q95 - true) <= TOL_Q95, (
         f"{ds}: q95 {q95:.3f} d, abs error {abs(q95 - true):.3f} > {TOL_Q95}")

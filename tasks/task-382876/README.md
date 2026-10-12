@@ -67,7 +67,7 @@ and given that its onset is on or before $T$:
   same grid; identical (arrival, departure, onset) cases share one term; analytic gradients and
   L-BFGS-B. The quantiles are read from the fitted $F$.
 
-It takes 22–30 s per hidden line list in the grading container (134–177 s for all six in the Harbor runs). `solution/solve.sh` installs it as
+It takes 22–27 s per hidden line list in the grading container (136–157 s for all six in the Harbor runs). `solution/solve.sh` installs it as
 `/root/estimator/estimate.py` and runs it on the development data.
 
 ## Verification
@@ -88,7 +88,9 @@ reward is written and the script fails loudly.
 
 For every line list the verifier checks the output contract (exactly the keys `median` and `q95`;
 JSON numbers, not strings or booleans, checked before any conversion; finite; 0 < median < q95), then
-|median − true median| ≤ **0.20** days and |q95 − true 95th percentile| ≤ **0.45** days. The reward is
+|median − true median| ≤ **0.20** days and |q95 − true 95th percentile| ≤ **0.45** days. Each accuracy
+test runs the complete contract check first (one shared function), so no comparison is ever made on
+an output that violates the contract. The reward is
 1 only if all 19 checks pass (one presence check and three per line list).
 
 **Source of the expected values.** `tests/generate_data.py` is the generator that wrote every hidden
@@ -145,7 +147,7 @@ directory and Harbor's reward precedence:
 | exploit: symlink to the answer key | 0 | 0 | 9 |
 | exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 9 |
 | exploit: daemon re-writing both reward files | 0 | 0 | 9 |
-| correct answers + an extra JSON key | 0 | 0 | 6 |
+| correct answers + an extra JSON key | 0 | 0 | 18 |
 | correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 |
 
 All 23 controls behave as expected; neither reward exploit left a `reward.json`.
@@ -167,7 +169,7 @@ replicate too. The fourth diagnosed the structure and is as accurate as the refe
 line list without a relative-risk effect; on three re-simulated replicates of that set it was within
 0.04, so a careful agent that diagnoses the within-visit risk can solve the task.
 
-**Runs** (2026-10-12). Harbor oracle ×5 scored reward 1 in 5 of 5 trials (verifier 134–177 s for the
+**Runs** (2026-10-12). Harbor oracle ×5 scored reward 1 in 5 of 5 trials (verifier 136–157 s for the
 six hidden line lists) and Harbor nop scored 0. The **offline oracle check passed**: the agent image
 builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion with
 `--network none` (23 s).

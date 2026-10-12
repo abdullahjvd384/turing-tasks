@@ -276,3 +276,18 @@ factor); re-optimising the density per candidate fixed that, but the identifiabi
 memory), then run `python tools/make_upload.py 382876` and upload. **pass5 risk:** a careful agent
 that diagnoses the travel-day structure can solve the task; the quick agents and one careful agent
 fail through the hidden structure.
+
+## 11. Auto review (tests — Correctness, Coverage and Determinism): FAIL → fixed (2026-10-12)
+
+Finding: "Contract before correctness: FAIL — test_median and test_q95 call _values, which checks
+presence and numeric types but not exact keys, positivity, or median < q95." All other sub-checks
+(independent source, held-out inputs, coverage and docstrings, runtime gate, determinism, threshold
+rationale, outcome-only grading) passed.
+
+Fix (`tests/test_state.py`): one function `_contract()` performs the whole contract in order
+(output present, JSON object, exactly the keys median and q95, JSON numbers checked before any
+conversion, finite, median > 0, q95 > median) and returns the values; `test_output_contract` is
+that function, and `test_median` / `test_q95` call it before comparing. Unit-tested in the verifier
+image: a correct output passes all three tests; an extra key, a numeric string, a boolean, q95 below
+the median, a negative median, NaN and no output each fail all three. README Verification updated;
+lesson added to `docs/REVIEW_CHECKS.md` C2.4. Controls and Harbor re-run on the fixed verifier.
