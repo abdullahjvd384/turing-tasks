@@ -12,7 +12,7 @@ project "Terminal Bench Science", projectId 198).
 | #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | in progress, see [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
 | #381774 — `rough-volatility-inference` (mathematical-sciences / statistics) | in progress, see [docs/task-381774/PROJECT_LOG.md](docs/task-381774/PROJECT_LOG.md) | [tasks/task-381774/](tasks/task-381774/) |
 | #381775 — `preferential-sampling-site-mean` (mathematical-sciences / statistics) | in progress (rough-field v3: calibration + careful blind trial pending), see [docs/task-381775/PROJECT_LOG.md](docs/task-381775/PROJECT_LOG.md) | [tasks/task-381775/](tasks/task-381775/) |
-| #382828 — `tully-fisher-malmquist-calibration` (mathematical-sciences / statistics) | v4 rework in progress after auto review (failed 4.2); next steps in [docs/task-382828/PROJECT_LOG.md](docs/task-382828/PROJECT_LOG.md) §6 | [tasks/task-382828/](tasks/task-382828/) |
+| #382828 — `tully-fisher-malmquist-calibration` (mathematical-sciences / statistics) | v5b built and calibrated (v4 was too easy in blind trials); blind trials, controls, Harbor and README still to finish: [docs/task-382828/PROJECT_LOG.md](docs/task-382828/PROJECT_LOG.md) §9 | [tasks/task-382828/](tasks/task-382828/) |
 
 ## Repository layout
 

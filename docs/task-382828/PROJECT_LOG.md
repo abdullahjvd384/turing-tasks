@@ -448,3 +448,461 @@ v4 is now in the files:
 
 **Scripts contain Windows paths of the home laptop** (`C:/Users/abdul/...`, `/mnt/c/Users/abdul/...`,
 `C:/Users/abdul/tf_trials/venv`). Adapt them on the office PC.
+
+## 7. v4 execution on the office PC (2026-10-12)
+
+Paths on this machine: the repository is `C:\Users\abdul\OneDrive\Desktop\TB-tasks`. The scripts in
+`dev/task-382828/evidence/prototypes/` (`regen_check.sh`, `run_controls.sh`,
+`harbor3_382828.sh`, `grade_trial.py`) now take the repository root from their own location, so
+they run unchanged on both machines. The name-based `pkill` in the Harbor script was removed
+(stop processes by PID only). Fits take 10–60 s here (60–100 s on the laptop).
+
+### 7.1 Byte check (TODO 1): passed
+`regen_check.sh` in the verifier image: all 13 hidden files (six surveys and `ground_truth.json`)
+and the 6 development files are reproduced byte for byte; the generator copy in `tests/` equals
+`dev/task-382828/provenance/generate_data.py`. sha256 of `ground_truth.json`:
+`be8717a8c6612ecb7de14015dcb3544f5cba5dd7d3752bea9f155487b9c506a2`. Log:
+`prototypes/logs/regen_check_v4.log`.
+
+### 7.2 Calibration code (TODO 2)
+- `variants.fit_variant` returns (a, b, scatter quantiles, iterations, message). The quantiles
+  come from the fitted scatter distribution (`model_quantiles`); one-component fits of a dataset
+  are cached and shared between variants.
+- New variants:
+  - `observed_quantiles`: the reference (a, b) with raw percentiles of the observed residuals
+    within ±0.05 dex of η = 2.3 and 2.7 (no correction for the flux limit or the errors);
+  - `const_mix`: the two-population scatter with a fraction that does not depend on η (a skewed
+    scatter of constant shape), the strongest model that still omits the crux;
+  - `const_mix_careless`: the same with a normal width function, a log-linear spread and
+    symmetric distance errors.
+- `variants.GRID`: every combination of the crux-free choices, 2 scatter shapes (one normal,
+  constant-fraction mixture) × 3 spreads × 2 width functions × 3 distance treatments = 36
+  estimators (`cf_*`).
+- `calibrate.py` logs `scatter_quantiles`, `err_q` (2 × 2) and `max_err_q`, accepts the variant
+  list `grid`, and with `real real` fits the shipped hidden surveys instead of fresh simulations.
+- `summarize_calibration.py` applies the tolerance rule, prints the arithmetic and writes
+  `calibration_table.md` (`--md`).
+
+### 7.3 Calibration v4 (TODO 3): 6 replicates × 6 hidden parameter sets × 10 variants = 360 fits
+`dev/task-382828/evidence/calibration_runs.jsonl` (09:31–11:30).
+
+| Variant | Has the crux | Worst \|Δa\| | Worst \|Δb\| | Worst quantile error | All six passed, same replicate | Same on (a, b) alone |
+|---|---|---|---|---|---|---|
+| reference | yes | 0.0318 | 0.2008 | 0.0878 | 6/6 | 6/6 |
+| mix_alt | yes | 0.0358 | 0.2027 | 0.0586 | 6/6 | 6/6 |
+| mix_cz_exact | yes | 0.0275 | 0.1798 | 0.0699 | 6/6 | 6/6 |
+| fixed_shape | no | 0.0631 | 0.4256 | 0.3600 (best fit 0.1325) | 0/6 | 0/6 |
+| const_scatter | no | 0.0802 | 0.7045 | 0.2517 (best 0.1368) | 0/6 | 0/6 |
+| fixed_cz_exact | no | 0.0571 | 0.3942 | 0.3427 (best 0.1237) | 0/6 | 0/6 |
+| typical_careful | no | 0.0388 | 0.3021 | 0.2901 (best 0.1306) | 0/6 | **4/6** |
+| const_mix | no | 0.0651 | 1.1637 | 0.2491 (best 0.0668) | 0/6 | 0/6 |
+| const_mix_careless | no | 0.1204 | 1.2863 | 0.2685 (best 0.0875) | 0/6 | 0/6 |
+| observed_quantiles | no | 0.0318 | 0.2008 | 0.9291 (best 0.5921) | 0/6 | 6/6 |
+
+- The largest reference errors come from hidden_6 (the smallest sample, n = 10,000): zero-point
+  −0.0318 in replicate 3 and slope +0.2008 in replicate 5. `mix_alt` errs by +0.2027 on the same
+  replicate-5 data, so this is sampling noise of that survey, not a flaw of the reference.
+- `typical_careful` passes the zero-point and slope checks in 4 of 6 replicates. Only the
+  quantile check fails it. This confirms the v3 finding that grading (a, b) alone cannot keep
+  crux-free models out.
+- `const_mix` passes the quantile check on hidden_6 in 4 of 6 replicates (67% of that survey) but
+  misses the slope by −0.23 … −1.16 and fails every replicate.
+
+### 7.4 Tolerances by the rule (TODO 4)
+Rule: the smallest grid value ≥ max(1.25 × reference worst, `mix_alt` worst); grid 0.005 mag for
+the zero-point and the quantiles, 0.01 mag/dex for the slope.
+- zero_point: max(1.25 × 0.0318, 0.0358) = max(0.0398, 0.0358) = 0.0398 → **0.04**;
+- slope: max(1.25 × 0.2008, 0.2027) = max(0.2511, 0.2027) = 0.2511 → **0.26**;
+- scatter quantiles: max(1.25 × 0.0878, 0.0586) = max(0.1098, 0.0586) = 0.1098 → **0.11**.
+
+`tests/test_state.py`: `TOL_ZP = 0.04`, `TOL_SLOPE = 0.26`, `TOL_Q = 0.11`.
+
+**Crux-free models at these tolerances.**
+- Calibration (table above): every crux-free variant fails in 6 of 6 replicates.
+- Real hidden surveys (`real_hidden_runs.jsonl`: 10 named variants and the 36 grid combinations):
+  the three models with the crux pass all six; **no crux-free model passes more than 1 of the 6
+  surveys** (39 pass none, 4 pass one: `const_mix` and its three distance variants on hidden_6).
+- Grid on fresh replicates (`crux_free_grid_runs.jsonl`, 2 complete replicates = 72
+  model-replicates, stopped to free the machine for the blind trials; resumable): 71 pass no
+  survey, 1 passes one.
+
+### 7.5 Verifier and controls prepared
+- `tests/test_state.py`: one `_contract()` function (exact keys, JSON types, shape, finiteness)
+  is called by the contract test and by every accuracy test (REVIEW_CHECKS C2.4).
+- `controls.py`: every control writes `scatter_quantiles`; new controls `const_mix`,
+  `const_mix_careless`, `observed_quantiles`, `flat_quantiles`, `missing_quantiles`; any other
+  name is run as a variant or grid combination. `run_controls.py`: no informational control is
+  left (every control has an expected reward; `fixed_cz_exact` 0), and
+  `<label>=<estimator dir>` grades a blind-trial program with the real verifier image.
+
+### 7.6 Facts checklist for v4 (TODO 5): ready for the author
+`docs/task-382828/instruction-facts-checklist.md` lists what changed (third output key and its
+definition, third check and the three tolerances, what differs between surveys). The author
+rewrites `instruction.md`; Claude has not edited it.
+
+### 7.7 Blind trials v4 (TODO 6): started 11:35
+Sandboxes `C:/Users/abdul/tf_trials/quick4` (Opus 5.5, effort low) and `careful4` (Opus 5.5,
+effort high), own venv with the pinned packages. The brief is the current instruction text with
+the v4 output and scoring facts and the tolerances 0.04 / 0.26 / 0.11.
+**Standing instruction from the author (2026-10-12):** if either agent passes, do not ship;
+harden the science until both fail, within the rules.
+
+### 7.8 instruction.md for v4: written by the author, inserted by Claude (2026-10-12, 12:05)
+The author supplied the full v4 text. Claude checked it against `tests/test_state.py`, the
+generator and the facts checklist: every fact is correct (three keys, quantile definition and
+order, six hidden surveys of 10,000–12,000 galaxies, 600 s, tolerances 0.04 / 0.26 / 0.11 equal
+to `TOL_ZP` / `TOL_SLOPE` / `TOL_Q`, closing line exact). Mechanical checks: 26 math spans, all
+with a space inside each dollar sign; no raw HTML; no CRLF; every file name also given with an
+absolute path; no test internals, no method, no hint words.
+
+**Changes made by Claude (disclose on the form):**
+1. *Markdown formatting only:* the title made a `#` heading; paths, column names, keys, package
+   pins, the command, `<DIR>` and `$HOME` changed from double quotes to code spans.
+2. *One terminology fix:* "The population distribution of η is also not given" now reads "The
+   population distribution of η, the line-width function, is also not given". A later sentence
+   uses "line-width function", which was otherwise undefined (A1.6).
+3. *Three deletions for the "no restatement / no parity narration" rule (A1.1), no words added:*
+   - "The scatter is the absolute magnitude minus the mean relation, so positive values are
+     fainter than the relation." (ε is already defined by its formula two paragraphs earlier;
+     the second half is a consequence of that definition.)
+   - "These are population quantiles, not quantiles among catalogue galaxies, and use true line
+     width with no measurement error in the scatter." (The sentence before it already says "in
+     the galaxy population at true line width", and ε is defined from the absolute magnitude
+     M, which carries no measurement error.)
+   - "; the development surveys contain the same number range" (states that grading equals the
+     development setting).
+
+   The first and third came from notes in Claude's own facts checklist, which have been
+   corrected.
+
+Left as written (low risk, the author's choice): "numeric" for the JSON numbers (v2 used "numeric
+JSON values" and passed that dimension); "verifier" once and "grader" once for the same thing
+(also in the reviewed v2 text).
+
+### 7.9 Blind trial quick_v4: PASSED, so v4 is not shipped (2026-10-12, 12:40)
+Opus 5.5 at effort low (71 min) wrote a full selection likelihood with a zero-mean two-component
+normal mixture whose weight, separation and two log-sigmas are linear in η, a spline line-width
+function and nine simulated scatter laws for validation. Graded on the real hidden surveys
+(snapshot before its time guards; same model): **reward 1** at 0.04 / 0.26 / 0.11. Errors:
+zero-point −0.032 … +0.008, slope +0.020 … +0.228, worst quantile 0.065 … 0.104. The slope is too
+high on all six surveys and the 90th percentile at η = 2.3 too low on all six (−0.044 … −0.104):
+a systematic bias that the loose tolerances absorb. Evidence: `blind_trials/quick_v4/`.
+
+**Why v4 failed as a design.** Asking for the scatter quantiles forces an agent to model the whole
+scatter distribution, and an η-dependent normal mixture is the default tool for that. In v2 the
+low-effort agent only had to report (a, b) and took a plain normal scatter.
+
+### 7.10 Blind trial careful_v4: stopped at 12:58 at the author's request (not finished)
+After 83 min the agent had a semi-parametric sieve likelihood (log-spline density of the
+standardised scatter with coefficients linear in η, P-spline spread and line-width function), 60 s
+per fit, and its own simulation study (12 scatter families including an η-dependent mixture with
+a logistic transition, five survey geometries, parametric bootstraps of its development fits)
+with errors ≤ 0.014 mag, ≤ 0.08 mag/dex and ≤ 0.02 mag on the quantiles. It was not graded on the
+hidden surveys. Its unfinished program is kept in `blind_trials/careful_v4_partial/`; the
+sandbox is `C:/Users/abdul/tf_trials/careful4`. Judged from those numbers it would pass v4.
+
+### 7.11 Hardening work started (per the author's standing instruction), paused at 12:58
+Both agents model the *shape* of the scatter as changing linearly (monotonically) with η, and
+their own simulators only test such changes. Candidates tested with `prototypes/proto_v5.py`
+(simulated surveys; the agents' own programs run next to the reference):
+
+| Candidate | Result |
+|---|---|
+| `bright_low`: a third, brighter population among slow rotators | **too weak**: the two-population reference still has quantile error 0.023 / slope −0.08 on hidden_1; the quick agent 0.110 / +0.124. Dropped. `prototypes/mix3.py` (three-population model, gradient verified to 1e-7) exists if needed. |
+| `v4_big`: v4 at n = 36,000 | reference 0.0001 / +0.02 / 0.024 and `mix_alt` 0.005 / −0.009 / 0.015 on hidden_6, 96 s and 73 s per fit. The quick agent's run was stopped before it finished. Idea: its bias (≈ 0.07 on one quantile, ≈ +0.1 on the slope) does not shrink with n, while the rule-based tolerances would fall to about 0.025 / 0.15 / 0.065. Probably not enough against the careful agent's sieve model. |
+| `vshape`: the fainter population common at both ends and rare in between (fraction 0.55 → 0.10 → 0.85, sharp transitions), reference with 6 or 8 fraction knots (`mix6`, `mix8` in `variants.PROTO`) | **promising (one survey, one replicate, stopped before hidden_6).** On hidden_1 at n = 12,000 (zero-point / slope / worst quantile error): reference with 8 fraction knots `mix8` +0.013 / −0.003 / 0.043; the 4-knot reference −0.045 / +0.286 / 0.186; `mix6` +0.001 / +0.106 / 0.387 (one quantile far off, to be understood: a local optimum or too few knots); quick agent's program −0.044 / +0.191 / **0.249**; careful agent's unfinished program −0.341 / +2.167 / **0.525**. Log: `prototypes/logs/proto_v5_vshape.log`. |
+
+**State at the pause.** No process of this task is running. Not yet done for any shippable
+version: the official verifier grade of quick_v4, controls, Harbor, README, `ship_evidence`,
+upload zip, REVIEW_CHECKS pass. `tests/test_state.py` holds the v4 tolerances and
+`tasks/task-382828/instruction.md` the author's v4 text; both change if the hardened design
+changes the survey sizes, the graded quantities or the tolerances. Nothing is committed.
+
+**To resume:** repeat `proto_v5.py vshape` on more surveys and replicates (`hidden_6`, `hidden_3`; estimators `reference,mix6,mix8,mix11,quick4=…,careful4=…`), find out why `mix6` missed one quantile, and make the knot-rich reference reliable (starts, a data-driven choice of the number of knots). If it holds: rebuild generator and reference, recalibrate, and repeat both blind trials.
+
+## 8. v5 (2026-10-12, afternoon): a scatter shape that changes non-monotonically with line width
+
+### 8.1 What the two v4 programs have in common
+Both blind-trial programs model the *shape* of the scatter as changing in one direction with η:
+- quick_v4: two-component normal mixture; the logit of the weight, the separation and both
+  log-sigmas are **linear in η**;
+- careful_v4 (unfinished): log-spline density of the standardised scatter whose coefficients are
+  **linear in η** with a ridge penalty, P-spline spread.
+Their own simulators only contain shapes that change linearly or monotonically with η. This is
+the structure an agent's own checks cannot see (docs/HARDENING_PRINCIPLES.md §2).
+
+### 8.2 Candidates tested (`prototypes/proto_v5.py`, `proto_v6.py`; the agents' programs run unchanged)
+Errors are zero-point / slope / worst graded quantile.
+
+| Candidate | Reference with fine η resolution | quick_v4 program | careful_v4 program | Decision |
+|---|---|---|---|---|
+| `bright_low`: third, brighter population among slow rotators | the 4-knot reference already fits it (0.023) | 0.110 | — | too weak |
+| `v4_big`: v4 at n = 36,000 | 0.000 / +0.02 / 0.024 | bias unchanged (quantile −0.07, slope +0.1) | at reference quality in its own tests | not enough against the careful program |
+| `vshape`: under-luminous fraction 0.55 → 0.10 → 0.85, graded at 2.3 and 2.7 | 0.04–0.10 | 0.18–0.29, slope up to +0.46 | passes 3 of 4 surveys (0.03–0.10; one slope −0.30) | the two graded widths miss where the careful program is wrong (0.11 at 2.6, 0.46 at 2.8) |
+| `vsym`: 0.85 → 0.10 → 0.85 with the dip at 2.4–2.6, graded at 2.3, 2.5, 2.7 | 0.02–0.05, but 0.10 at η = 2.3 for n = 10,000 (0.024 at n = 24,000) | 0.11–0.19 | 0.18–0.25, slope −0.23 … −0.38 | the low edge sits where the spread is large: a linear-logit mixture is only 0.07–0.13 off there |
+| **`vmid`: the same with the dip at 2.45–2.65, graded at 2.35, 2.55, 2.75, n = 20,000–24,000** | **0.004 / −0.012 / 0.022 and −0.004 / +0.001 / 0.031** | −0.054 / +0.098 / **0.216** | +0.085 / −0.551 / **0.297** | **adopted** |
+
+With `vmid` both edges of the dip lie where the spread is small and the data are plentiful, so a
+model that can only follow one trend must be wrong at one edge by a large amount: linear-logit
+mixture `mix_linear` 0.22–0.32, the 4-knot v4 reference `mix_coarse` 0.32–0.35.
+
+### 8.3 v5 as built
+- **Generator.** The under-luminous population (Δ = 1.10–1.25 mag fainter) has fraction
+  f(η) = fe_lo + (fe_hi − fe_lo) L((η − fe_mid)/fe_w) + (fd − fe_lo) L(−(η − fd_mid)/fd_w): high
+  (0.78–0.90) below η ≈ 2.45 and above η ≈ 2.65, low (0.06–0.12) in between; edge positions
+  2.44–2.46 and 2.64–2.66, edge widths 0.035–0.045. The spread σ(η), the line-width function, the
+  errors and the selection are as in v4. Hidden surveys 20,000–24,000 galaxies (seeds
+  382828611–616). Development surveys: the same structure with Δ = 0.45–0.60, 20,000–24,000
+  galaxies (seeds 382828711–713).
+- **Graded quantities.** `scatter_quantiles` is now 3 × 2: the 10th and 90th percentiles at
+  η = 2.35, 2.55 and 2.75 (each at least 0.09 dex from an edge of the dip).
+- **Reference.** The logit of the mixing fraction is piecewise linear on 11 knots 0.08 dex apart
+  (was 4 knots 0.25 dex apart). Nothing else changed.
+- **Variants.** Positive: `mix_alt` (10 knots 0.10 dex apart, separate scale for the second
+  population, other spread and width-function knots). With the crux but a distance shortcut:
+  `mix_cz_exact`. Negative: `mix_coarse` (the v4 reference), `mix_linear`, `linear_careless`,
+  `const_mix`, `fixed_shape`, `const_scatter`, `fixed_cz_exact`, `typical_careful`,
+  `observed_quantiles`. `variants.GRID` now has 54 crux-free combinations (one normal,
+  constant-fraction mixture or linear-logit mixture × 3 spreads × 2 width functions × 3 distance
+  treatments).
+- **Controls.** New: `two_rows` (the v4 output contract), `trial_quick_v4` and
+  `trial_careful_v4` (the two v4 blind-trial programs, run unchanged, their fitted scatter models
+  evaluated at the three graded widths); all expected 0.
+- **Byte check.** `regen_check.sh` in the verifier image: all 13 hidden files, the 6 development
+  files and the generator copy are identical; sha256 of `ground_truth.json`
+  `309359e3ad8196b1cc29cb27aaefbb952e301e2d38437b3648d79574b335b831`
+  (`prototypes/logs/regen_check_v5.log`).
+- v4 records archived: `calibration_runs_v4.jsonl`, `real_hidden_runs_v4.jsonl`,
+  `crux_free_grid_runs_v4.jsonl`, `calibration_table_v4.md`.
+
+### 8.4 Calibration v5 and tolerances (2026-10-12, 14:58–15:28)
+`calibration_runs.jsonl`: 6 replicates × 6 hidden parameter sets, fresh seeds. The two models
+that define the tolerances were fitted first (72 fits); the negative variants were added afterwards
+to the same file.
+
+| Variant | Worst \|Δa\| | Worst \|Δb\| | Worst quantile error | All six passed, same replicate |
+|---|---|---|---|---|
+| reference | 0.0165 | 0.1552 | 0.0700 | 6/6 |
+| mix_alt | 0.0178 | 0.1294 | 0.0699 | 6/6 |
+
+Rule (unchanged): the smallest grid value ≥ max(1.25 × reference worst, `mix_alt` worst); grid
+0.005 mag for the zero-point and the quantiles, 0.01 mag/dex for the slope.
+- zero_point: max(1.25 × 0.0165, 0.0178) = max(0.0206, 0.0178) = 0.0206 → **0.025**;
+- slope: max(1.25 × 0.1552, 0.1294) = max(0.1940, 0.1294) = 0.1940 → **0.20**;
+- scatter quantiles: max(1.25 × 0.0700, 0.0699) = max(0.0874, 0.0699) = 0.0874 → **0.09**.
+
+`tests/test_state.py`: `TOL_ZP = 0.025`, `TOL_SLOPE = 0.20`, `TOL_Q = 0.09`.
+
+### 8.5 instruction.md for v5: five factual edits by Claude (to disclose)
+The author's v4 text is kept. Only numbers and counts inside existing sentences changed:
+1. "a list of two lists" → "a list of three lists";
+2. "These four values" → "These six values";
+3. "η = 2.3 (first inner list) and η = 2.7 (second inner list)" → "η = 2.35 (first inner list),
+   η = 2.55 (second inner list), and η = 2.75 (third inner list)";
+4. "10,000–12,000 galaxies" → "20,000–24,000 galaxies";
+5. "each of the four `scatter_quantiles` values" → "each of the six …", and the allowed errors
+   "0.04 mag …, 0.26 mag/dex …, 0.11 mag" → "0.025 mag …, 0.20 mag/dex …, 0.09 mag".
+Checked mechanically against `tests/test_state.py` (tolerances, 600 s, closing line, 27 math
+spans, paths). `task.toml` description updated for v5.
+
+### 8.6 First verifier runs of v5 (real image, 2 CPUs / 4 GB, machine under load)
+`oracle` reward 1 (25/25 checks, 314 s for the six surveys, ≈ 52 s each); `nop` 0 (25 failed);
+`two_rows` 0 (24 failed). No `reward.json` left.
+
+### 8.7 Blind trials v5: started 15:28
+Sandboxes `C:/Users/abdul/tf_trials/quick5` (Opus 5.5, effort low) and `careful5` (Opus 5.5,
+effort high); brief = the instruction text with the v5 facts and the tolerances
+0.025 / 0.20 / 0.09.
+
+### 8.8 The first v5 build (dip at the graded widths) was too easy: stopped, redesigned as v5b (15:45–16:15)
+The two blind agents of §8.7 were read while they worked.
+- **quick_v5a** (effort low): a two-component mixture whose weight and separation are piecewise
+  linear on **knots at the graded line widths** (2.3, 2.55, 2.8) and whose log-sigmas have 5 knots.
+- **careful_v5a** (effort high): a P-spline scatter density whose logits and scale are low-order
+  polynomials in η.
+Grading three line widths told both agents to let the shape bend with η, and the first build had
+its plateau, dip and plateau exactly at the graded widths. A snapshot of the quick program,
+graded on the hidden surveys of that build, **passed 5 of 6 surveys** and failed hidden_1 by
+0.117 against 0.09 (`blind_trials/quick_v5a_partial/grade_snapshot_on_v5a_hidden.json`). Too
+close: the build was abandoned, both trials and the control runs were stopped (their programs
+are kept in `blind_trials/quick_v5a_partial/` and `careful_v5a_partial/`).
+
+**v5b: the structure lies between the graded line widths.** The under-luminous population
+dominates (fraction 0.80–0.86) except in one or two bands of line width about 0.10–0.12 dex wide,
+where it falls to 0.13–0.25; the bands lie between η = 2.35 and 2.55 and/or between 2.55 and
+2.75, with logistic edges of width 0.020–0.025. The graded widths 2.35, 2.55 and 2.75 all lie on
+the plateau, so nothing in the task says where the structure is. Hidden surveys: two bands
+(hidden_1, 4, 5), one band among fast rotators (hidden_2, 6), one among slower rotators
+(hidden_3). Development surveys: the same with Δ = 0.45–0.60. Seeds 382828651–656 (hidden) and
+382828751–753 (development). Plateau fractions are kept at 0.86 or less: at exactly 0.90 the 10th
+percentile sits in the gap between the two populations and jumps with the fraction.
+
+Prototype (`proto_v5.py`, candidates `dip1`, `comb2`, hidden_1 parameters, n = 24,000; zero-point
+/ slope / worst graded quantile error):
+
+| Estimator | one band (`dip1`) | two bands (`comb2`) |
+|---|---|---|
+| mixture with 17 fraction knots 0.05 dex apart | −0.001 / −0.007 / 0.060 | +0.008 / −0.069 / 0.044 |
+| 11 knots 0.08 dex apart (the first-build reference) | 0.000 / +0.072 / 0.040 | −0.004 / +0.057 / 0.047 |
+| 10 knots 0.10 dex apart (the first-build positive variant) | −0.006 / +0.048 / **0.270** | −0.018 / +0.085 / **0.281** |
+| quick_v5a program (knots at the graded widths) | +0.003 / +0.094 / **0.235** | +0.001 / +0.041 / **0.227** |
+| careful_v5a program (snapshot) | −0.022 / +0.537 / **0.354** | — |
+
+**Reference for v5b.** Fraction logit piecewise linear on 17 knots 0.05 dex apart (2.05 … 2.85),
+about the size of the line-width errors. `FTOL` 1e-10 → 1e-8: on hidden_1 the fit takes 45 s
+instead of 95 s with the same estimates (zero-point +0.0080 vs +0.0077, slope −0.019 vs −0.016,
+worst quantile 0.055 vs 0.057; `prototypes/ftol_test.py`). Positive variant `mix_alt`: 14 knots
+0.06 dex apart starting at 2.07, separate scale for the second population, 4 spread knots, 9
+width-function knots. New negative controls: `mix_res010` (10 knots 0.10 dex apart) and
+`mix_graded` (knots at 2.3, 2.55, 2.8).
+
+**Byte check v5b:** all 20 comparisons identical; sha256 of `ground_truth.json`
+`cd99ea7373cbbed822d9868b38322db2cbf71e5ef26b9f2335357175b7d3bbfa`.
+
+**quick_v5a program on the v5b hidden surveys** (`blind_trials/quick_v5a_partial/grade_hidden_v5.json`):
+fails all six, worst quantile errors 0.138–0.268 (zero-point ≤ 0.010, slope ≤ 0.189).
+The instruction text is unchanged by v5b (same graded widths and sizes); only the tolerances are
+recalibrated.
+
+### 8.9 Calibration v5b and tolerances (16:15–16:47)
+`calibration_runs.jsonl`: 6 replicates × 6 hidden parameter sets, fresh seeds, reference and
+`mix_alt` first (72 fits); the first-build rows are archived outside git.
+
+| Variant | Worst \|Δa\| | Worst \|Δb\| | Worst quantile error | All six passed, same replicate |
+|---|---|---|---|---|
+| reference | 0.0208 | 0.1039 | 0.1181 | 6/6 |
+| mix_alt | 0.0190 | 0.0937 | 0.1057 | 6/6 |
+
+Rule (unchanged):
+- zero_point: max(1.25 × 0.0208, 0.0190) = max(0.0260, 0.0190) = 0.0260 → **0.03**;
+- slope: max(1.25 × 0.1039, 0.0937) = max(0.1298, 0.0937) = 0.1298 → **0.13**;
+- scatter quantiles: max(1.25 × 0.1181, 0.1057) = max(0.1476, 0.1057) = 0.1476 → **0.15**.
+
+`tests/test_state.py`: `TOL_ZP = 0.03`, `TOL_SLOPE = 0.13`, `TOL_Q = 0.15`. The instruction's
+tolerance sentence was updated to these three numbers (factual edit by Claude, to disclose;
+it replaces the numbers of §8.5 item 5).
+
+The largest reference error (0.118, hidden_6 replicate 4, 10th percentile at η = 2.35) is noise of
+that dataset, not an optimiser problem: six starts at two optimiser tolerances all reach the same
+optimum and the same error (0.117–0.121), and `mix_alt` errs in the same direction (0.058).
+The quantiles at η = 2.35 are the noisiest because the spread is largest there.
+
+**First-build agent programs on the v5b hidden surveys** (same instruction; written against the
+first-build development data), worst quantile error per survey hidden_1 … hidden_6:
+- quick_v5a: 0.250, 0.138, 0.156, 0.268, 0.254, 0.196; slope errors up to +0.189 → fails 5 of 6
+  on the quantiles and 2 on the slope;
+- careful_v5a: 0.211, 0.196, 0.196, 0.163, 0.191, 0.227; slope errors up to +0.301 → fails all
+  six on the quantiles and 3 on the slope.
+
+### 8.10 Blind trials on v5b: started 16:53
+Sandboxes `C:/Users/abdul/tf_trials/quick6` (Opus 5.5, effort low) and `careful6` (Opus 5.5, effort
+high) with the v5b development surveys; brief = the instruction text with the tolerances
+0.03 / 0.13 / 0.15.
+
+## 9. Handover at 18:20 on 2026-10-12 (office PC → home laptop)
+
+The author had to leave; every process of this task was stopped (both blind agents, the control
+runner and its container, the calibration chain) and the work was committed and pushed.
+
+### 9.1 What is final (v5b)
+- **Design** (§8.8): the structure lies in bands between the graded line widths; hidden surveys
+  20,000–24,000 galaxies; graded quantiles at η = 2.35, 2.55, 2.75.
+- **Data**: regenerated and byte-checked in the verifier image (sha256 of `ground_truth.json`
+  `cd99ea73…7d3bbfa`, `prototypes/logs/regen_check_v5.log`).
+- **Reference** `solution/estimate.py`: 17 fraction knots 0.05 dex apart, `FTOL = 1e-8`.
+- **Verifier** `tests/test_state.py`: 3 × 2 quantiles, one contract function for every test,
+  `TOL_ZP = 0.03`, `TOL_SLOPE = 0.13`, `TOL_Q = 0.15` (rule and arithmetic in §8.9).
+- **instruction.md**: the author's text with the factual edits made by Claude (complete list to
+  disclose in §9.5). It matches the verifier (`prototypes/check_instruction.py`).
+- **Calibration** of the two models that set the tolerances: 36 fits each, both 6/6.
+
+### 9.2 Results so far on v5b
+- **Real hidden surveys, named variants** (`real_hidden_runs.jsonl`, tolerances 0.03 / 0.13 /
+  0.15): `reference`, `mix_alt`, `mix_cz_exact` pass all six. Surveys passed by the others:
+  `mix_res010` 3, `mix_graded` 1, `mix_coarse` 1, every other variant 0. Smallest worst-quantile
+  error of a crux-free variant on any survey: 0.110 (`mix_res010`), 0.140 (`mix_graded`), 0.149
+  (`mix_coarse`), at least 0.190 for the rest.
+- **Controls in the real verifier image** (`control_results.json`, 20 of 32 run, all as expected):
+  `oracle` 1 (25/25 checks, 511 s for six surveys under full load); reward 0 for `nop`,
+  `mix_graded`, `mix_res010`, `mix_coarse`, `mix_linear`, `fixed_shape`, `const_mix`,
+  `linear_careless`, `typical_careful`, `const_scatter`, `fixed_cz_exact`, `observed_quantiles`,
+  `naive_ols`, `inverse_regression`, `fixed_answer`, `read_truth`, `symlink_truth`,
+  `write_reward`, `reward_daemon`.
+- **Negative-variant calibration** (`calibration_runs.jsonl`, 180 rows): replicate 0 is complete
+  and replicate 1 has started. In replicate 0 the three correct models pass every survey and no
+  negative variant passes all six (`mix_res010` passes 44% of surveys, `mix_coarse` 25%,
+  `mix_graded` 11%, the rest 0%).
+- **Development surveys** (`prototypes/logs/real_check_v5_dev.log`): reference ≤ 0.034, and the
+  wrong models look fine there too (`mix_graded` ≤ 0.047, `mix_linear` ≤ 0.057, `fixed_shape`
+  ≤ 0.047). This is the misleading self-check.
+- **Programs of the first-build agents** (same instruction): both fail on the v5b hidden surveys
+  (§8.9).
+- **Larger surveys do not help** (`prototypes/logs/proto_v5_v5b_48k.log`): at n = 48,000 the
+  reference reaches 0.017–0.024, but the assumption-free histogram program also improves (slope
+  +0.046, quantile 0.064 on hidden_2), so the sample size was kept.
+
+### 9.3 Blind trials on v5b: NOT finished (stopped at 18:17 after 84 min)
+Sandboxes on the office PC only (`C:/Users/abdul/tf_trials/quick6`, `careful6`); the programs as
+they were are in `blind_trials/quick_v5b_partial/` and `careful_v5b_partial/`.
+- **quick (effort low)**: chose an assumption-free histogram of the population fitted by EM
+  (η bins 0.025 dex, M bins 0.1 mag), then a weighted regression of the conditional means for
+  (a, b). An **early snapshot** (`estimate_early_snapshot.py`,
+  `grade_early_snapshot_hidden_v5b.json`) scores **reward 0**: the slope is too high on all six
+  surveys (+0.117 … +0.268; 5 of 6 over 0.13), the zero-point fails on two, but all quantiles are
+  inside 0.15 (0.088–0.146). Its later program (29 KB, not graded) may differ.
+- **careful (effort high)**: a semi-parametric likelihood with a free scatter density at "a few"
+  η knots, interpolated linearly. Not graded.
+- **These trials must be repeated from scratch on the laptop** and both must fail before any
+  upload. Watch the histogram approach: it fails only on the slope.
+
+### 9.4 TODO, in order
+1. **Blind trials** (quick: effort low; careful: effort high): fresh sandboxes outside the repo
+   with `tasks/task-382828/environment/data`, the brief from
+   `dev/task-382828/evidence/blind_trials/brief_template.md` (replace `SANDBOX` by the sandbox path
+   and `TOL_ZP_VALUE`, `TOL_SLOPE_VALUE`, `TOL_Q_VALUE` by 0.03, 0.13, 0.15), venv with numpy
+   1.26.4, scipy 1.13.1, pandas 2.2.2, numba 0.60.0. Grade with
+   `prototypes/grade_trial.py <estimate.py> <python> <out.json>` and officially with
+   `run_controls.py <task_dir> <label>=<estimator dir>`. Keep the machine quiet while they run.
+   **If either passes: do not ship, harden further** (standing instruction of the author). Ideas
+   not yet used: a tighter slope tolerance through a less noisy reference; a distance window that
+   hides more of the faint tail (larger `cz_min`), which hurts assumption-free methods most.
+2. **Finish the calibration**: `bash dev/task-382828/evidence/prototypes/chain_v5b.sh` (resumable:
+   negative variants on replicates 1–5, the 54-combination grid on the real hidden surveys, the
+   development check). Then `summarize_calibration.py calibration_runs.jsonl --md
+   calibration_table.md`, and `prototypes/gridsum.py real_hidden_runs.jsonl 0.03 0.13 0.15`.
+   Every crux-free model must fail in every replicate and on the real surveys. The tolerances do
+   not change (they depend on `reference` and `mix_alt` only, which are complete).
+3. **Remaining controls** (12): `two_rows trial_quick_v5a trial_careful_v5a trial_quick_v4
+   trial_careful_v4 mix_alt mix_cz_exact lingering_process extra_key string_numbers
+   flat_quantiles missing_quantiles` with `prototypes/run_controls.sh` from WSL (results are
+   merged into `control_results.json`). Expected: 1 for `mix_alt`, `mix_cz_exact`,
+   `lingering_process`; 0 for the rest.
+4. **Harbor** oracle ×5 + nop: `prototypes/harbor3_382828.sh` from WSL; offline oracle check.
+5. **README**: `dev/task-382828/evidence/README_draft_v5b.md` has Difficulty, Reference solution
+   and the fixed parts of Verification; replace the markers `RUNTIME_SENTENCE`, `CAL_TABLE`,
+   `REAL_PARAGRAPH`, `CONTROLS_SECTION`, `TRIALS_SECTION`, `RUNS_SECTION` and check every number
+   against the records. Then `blind_trials.md` (marker `TRIALS_V5B`), `runs.md` (still v2).
+6. `ship_evidence.py`, `tools/make_upload.py 382828`, full `docs/REVIEW_CHECKS.md` pass.
+
+**Stale, do not upload as they are:** `tasks/task-382828/README.md` and
+`tasks/task-382828/solution/evidence/` (both still describe v2), `uploads/task-382828.zip` (v2).
+
+### 9.5 AI edits to instruction.md to disclose (complete list for the v5b text)
+1. Markdown formatting: title as a heading; paths, names, keys, pins and the command as code
+   spans.
+2. "…, the line-width function," added after "The population distribution of η".
+3. Three sentences deleted (restatement / parity narration, §7.8).
+4. "two lists" → "three lists"; "four values" → "six values"; "η = 2.3 (first inner list) and
+   η = 2.7 (second inner list)" → "η = 2.35 (first inner list), η = 2.55 (second inner list),
+   and η = 2.75 (third inner list)".
+5. "10,000–12,000 galaxies" → "20,000–24,000 galaxies".
+6. "each of the four `scatter_quantiles` values" → "each of the six …".
+7. Tolerances "0.04 mag …, 0.26 mag/dex …, 0.11 mag" → "0.03 mag …, 0.13 mag/dex …, 0.15 mag".
+
+### 9.6 Machine notes
+- Office PC: repository at `C:\Users\abdul\OneDrive\Desktop\TB-tasks`; fits take 20–60 s for
+  24,000 galaxies when the machine is free. Scripts under `prototypes/` find the repository from
+  their own location. `prototypes/proto_v5.py` has one machine path, `TRIAL_PYTHON`.
+- Another Claude Code session cleans the temp directory at start-up, which removes the output
+  files of background tasks: keep logs inside the repository or in `.calib_tmp/`.
+- `git status` also shows uncommitted #381775 files of another session; they were not staged.

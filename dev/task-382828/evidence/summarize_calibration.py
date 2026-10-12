@@ -1,40 +1,120 @@
-"""Summarise calibration_runs.jsonl.
+"""Summarise calibration_runs.jsonl and apply the tolerance rule.
 
-usage: python summarize_calibration.py <runs.jsonl> [tol_zp tol_slope]
-Prints, per variant: fits, median/worst error per hidden spec, the share of datasets that pass,
-and the share of replicates in which all six hidden specs pass together.
+usage: python summarize_calibration.py <runs.jsonl> [tol_zp tol_slope tol_q] [--md <table.md>]
+
+Tolerance rule (one rule for every constant in tests/test_state.py):
+    tolerance = smallest value on the grid >= max(1.25 x worst reference error,
+                                                  worst error of the positive variant mix_alt)
+with grid 0.005 mag for the zero-point and the scatter quantiles and 0.01 mag/dex for the slope.
+Without tolerances on the command line the rule is applied to the rows of the file.
+
+Prints, per variant: fits, worst errors, the share of surveys that pass, and the number of
+replicates in which all six hidden parameter sets pass together (all checks, and the zero-point
+and slope checks alone). --md writes the same as a Markdown table.
 """
 import json
+import math
 import sys
 from collections import defaultdict
 
 import numpy as np
 
+GRID = {"zp": 0.005, "slope": 0.01, "q": 0.005}
+REFERENCE, POSITIVE = "reference", "mix_alt"
+ENTRIES = ("q10@2.35", "q90@2.35", "q10@2.55", "q90@2.55", "q10@2.75", "q90@2.75")
+LABEL = {
+    "reference": "reference: two-population zero-mean scatter, fraction a free function of line width (17 knots, 0.05 dex), flexible width function, r² distance prior",
+    "mix_alt": "positive variant: 14 knots 0.06 dex apart (shifted), separate scale for the second population, other spread and width-function knots",
+    "mix_res010": "same mixture with 10 fraction knots 0.10 dex apart (as wide as the bands)",
+    "mix_graded": "same mixture with fraction knots at the graded line widths only (2.3, 2.55, 2.8)",
+    "mix_cz_exact": "reference scatter model, cz taken as the exact distance",
+    "mix_coarse": "same mixture with 4 fraction knots 0.25 dex apart (the v4 reference)",
+    "mix_linear": "same mixture with a fraction that is monotonic in line width (linear logit)",
+    "linear_careless": "monotonic-fraction mixture + normal width function + log-linear spread + symmetric distance errors",
+    "const_mix": "same mixture with a constant fraction (skewed scatter of constant shape)",
+    "fixed_shape": "one normal scatter with width-dependent spread (fixed shape)",
+    "const_scatter": "one normal scatter with constant spread",
+    "fixed_cz_exact": "fixed-shape scatter + cz taken as the exact distance",
+    "typical_careful": "fixed-shape scatter + normal width function + log-linear spread + symmetric distance errors",
+    "observed_quantiles": "reference zero-point and slope + raw percentiles of the observed residuals",
+}
+CRUX = {"reference": "yes", "mix_alt": "yes", "mix_cz_exact": "yes"}
+
+
+def worst(rows):
+    ez = max(abs(r["err_zp"]) for r in rows)
+    es = max(abs(r["err_slope"]) for r in rows)
+    eq = max(r["max_err_q"] for r in rows)
+    return ez, es, eq
+
+
+def rule(ref, pos, grid):
+    target = max(1.25 * ref, pos)
+    return round(math.ceil(target / grid - 1e-9) * grid, 3), target
+
 
 def main():
-    rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
-    tz = float(sys.argv[2]) if len(sys.argv) > 2 else 0.03
-    ts = float(sys.argv[3]) if len(sys.argv) > 3 else 0.20
+    args = sys.argv[1:]
+    md = None
+    if "--md" in args:
+        i = args.index("--md"); md = args[i + 1]; del args[i:i + 2]
+    rows = [json.loads(l) for l in open(args[0]) if l.strip()]
     by = defaultdict(list)
     for r in rows:
         by[r["variant"]].append(r)
     specs = sorted({r["spec"] for r in rows})
-    print(f"tolerances: zero_point {tz}, slope {ts}")
+    lines = []
+    if len(args) >= 4:
+        tz, ts, tq = (float(x) for x in args[1:4])
+        lines.append(f"tolerances given: zero_point {tz}, slope {ts}, scatter quantiles {tq}")
+    else:
+        wr, wp = worst(by[REFERENCE]), worst(by[POSITIVE])
+        tols = []
+        for name, k, g in (("zero_point", 0, GRID["zp"]), ("slope", 1, GRID["slope"]), ("scatter quantiles", 2, GRID["q"])):
+            t, target = rule(wr[k], wp[k], g)
+            tols.append(t)
+            lines.append(f"{name}: reference worst {wr[k]:.4f} x 1.25 = {1.25 * wr[k]:.4f}; {POSITIVE} worst {wp[k]:.4f}; "
+                         f"max = {target:.4f} -> smallest multiple of {g} at or above it = {t}")
+        tz, ts, tq = tols
+    print("\n".join(lines))
+    table = ["| Estimator | Resolves the shape along the whole axis | Fits | Worst \\|Δa\\| | Worst \\|Δb\\| | Worst quantile error | "
+             "Surveys passed | All six passed, same replicate | Same, zero-point and slope only |", "|---|---|---|---|---|---|---|---|---|"]
     for v, rs in by.items():
         ez = np.array([r["err_zp"] for r in rs]); es = np.array([r["err_slope"] for r in rs])
-        ok = (np.abs(ez) <= tz) & (np.abs(es) <= ts)
-        reps = defaultdict(dict)
-        for r, o in zip(rs, ok):
-            reps[r["rep"]][r["spec"]] = o
+        eq = np.array([r["err_q"] for r in rs]).reshape(len(rs), -1)
+        mq = np.abs(eq).max(1)
+        ok_ab = (np.abs(ez) <= tz) & (np.abs(es) <= ts)
+        ok = ok_ab & (mq <= tq)
+        reps, reps_ab = defaultdict(dict), defaultdict(dict)
+        for r, o, oab in zip(rs, ok, ok_ab):
+            reps[r["rep"]][r["spec"]] = o; reps_ab[r["rep"]][r["spec"]] = oab
         full = [all(d.values()) for d in reps.values() if len(d) == len(specs)]
-        print(f"\n{v}: {len(rs)} fits, worst |zp| {np.abs(ez).max():.4f}, worst |slope| {np.abs(es).max():.3f}, "
-              f"datasets passed {ok.mean():.0%}, joint (all {len(specs)}) {np.mean(full) if full else float('nan'):.0%} of {len(full)}")
+        full_ab = [all(d.values()) for d in reps_ab.values() if len(d) == len(specs)]
+        per = ", ".join(f"{n} {np.abs(eq[:, k]).max():.3f}" for k, n in enumerate(ENTRIES[:eq.shape[1]]))
+        print(f"\n{v}: {len(rs)} fits, worst |zp| {np.abs(ez).max():.4f}, worst |slope| {np.abs(es).max():.4f}, "
+              f"worst |q| {mq.max():.4f} (per entry {per}); smallest max-quantile error {mq.min():.4f}; "
+              f"surveys passed {ok.mean():.0%}; joint (all {len(specs)}) {sum(full)}/{len(full)}; joint on zp+slope only {sum(full_ab)}/{len(full_ab)}; "
+              f"median {np.median([r['sec'] for r in rs]):.0f} s")
         for s in specs:
             k = [i for i, r in enumerate(rs) if r["spec"] == s]
             if not k:
                 continue
-            print(f"   {s}: n={len(k)} zp med {np.median(ez[k]):+.4f} sd {ez[k].std():.4f} max|{np.abs(ez[k]).max():.4f}| "
-                  f"| slope med {np.median(es[k]):+.3f} sd {es[k].std():.3f} max|{np.abs(es[k]).max():.3f}| pass {ok[k].mean():.0%}")
+            print(f"   {s}: n={len(k)} zp med {np.median(ez[k]):+.4f} max|{np.abs(ez[k]).max():.4f}| "
+                  f"| slope med {np.median(es[k]):+.3f} max|{np.abs(es[k]).max():.3f}| "
+                  f"| q max-err min {mq[k].min():.3f} med {np.median(mq[k]):.3f} max {mq[k].max():.3f} | pass {ok[k].mean():.0%}")
+        table.append(f"| {LABEL.get(v, v)} (`{v}`) | {CRUX.get(v, 'no')} | {len(rs)} | {np.abs(ez).max():.4f} | {np.abs(es).max():.4f} | "
+                     f"{mq.max():.4f} (smallest {mq.min():.4f}) | {ok.mean():.0%} | {sum(full)}/{len(full)} | {sum(full_ab)}/{len(full_ab)} |")
+    if md:
+        nrep = len({r["rep"] for r in rows})
+        head = [f"# Calibration v5 ({nrep} replicates x {len(specs)} hidden parameter sets, fresh seeds)", "",
+                "Each fit is scored like a hidden survey: zero-point, slope and the six scatter quantiles "
+                "(10th and 90th percentiles at η = 2.35, 2.55 and 2.75) against the generating values. "
+                "\"Worst quantile error\" is the largest of the six absolute errors over all fits; "
+                "\"smallest\" is the best fit's largest quantile error.", "",
+                f"Tolerances: zero_point {tz} mag, slope {ts} mag/dex, scatter quantiles {tq} mag.", ""]
+        head += ["Rule: " + l for l in lines] + [""]
+        with open(md, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("\n".join(head + table) + "\n")
 
 
 if __name__ == "__main__":

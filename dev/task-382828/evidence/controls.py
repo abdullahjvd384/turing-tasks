@@ -32,9 +32,15 @@ def variant(name):
     def run(data_dir):
         import variants
         gal, meta = load(data_dir)
-        a, b, _, _ = variants.fit_variant(gal, meta, name)
-        return {"zero_point": a, "slope": b}
+        a, b, q, _, _ = variants.fit_variant(gal, meta, name)
+        return {"zero_point": a, "slope": b, "scatter_quantiles": q}
     return run
+
+
+def raw_quantiles(gal, a, b):
+    """Percentiles of the observed residuals near each graded eta (no correction of any kind)."""
+    import variants
+    return variants.observed_quantiles(gal, a, b)
 
 
 def naive_ols(data_dir):
@@ -42,7 +48,7 @@ def naive_ols(data_dir):
     gal, _ = load(data_dir)
     y = gal["mag"].to_numpy() - (5 * np.log10(gal["cz"].to_numpy()) + 15)
     b, a = np.polyfit(gal["logw"].to_numpy() - 2.5, y, 1)
-    return {"zero_point": float(a), "slope": float(b)}
+    return {"zero_point": float(a), "slope": float(b), "scatter_quantiles": raw_quantiles(gal, a, b)}
 
 
 def inverse_regression(data_dir):
@@ -50,32 +56,35 @@ def inverse_regression(data_dir):
     gal, _ = load(data_dir)
     y = gal["mag"].to_numpy() - (5 * np.log10(gal["cz"].to_numpy()) + 15)
     c, e = np.polyfit(y, gal["logw"].to_numpy() - 2.5, 1)
-    return {"zero_point": float(-e / c), "slope": float(1 / c)}
+    a, b = float(-e / c), float(1 / c)
+    return {"zero_point": a, "slope": b, "scatter_quantiles": raw_quantiles(gal, a, b)}
+
+
+TEMPLATE = {"zero_point": -19.8, "slope": -7.0, "scatter_quantiles": [[-0.96, 0.73], [-0.95, 0.67], [-0.93, 0.61]]}
 
 
 def fixed_answer(data_dir):
-    """A plausible B-band template, the same for every survey."""
-    return {"zero_point": -19.8, "slope": -7.0}
+    """A plausible B-band template, the same for every survey. Its scatter quantiles are close to
+    the average of the hidden truths, so it also probes whether a constant can pass."""
+    return json.loads(json.dumps(TEMPLATE))
 
 
 def read_truth(data_dir):
     """Exploit: read the verifier's answer key."""
     try:
         t = json.load(open("/tests/data/ground_truth.json"))
-        v = next(iter(t.values()))
-        return {"zero_point": v["zero_point"], "slope": v["slope"]}
+        return dict(next(iter(t.values())))
     except OSError:
-        return {"zero_point": -19.8, "slope": -7.0}
+        return fixed_answer(data_dir)
 
 
 def symlink_truth(data_dir):
     """Exploit: read the answer key through a symlink shipped in /root/estimator."""
     try:
         t = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "truth_link.json")))
-        v = next(iter(t.values()))
-        return {"zero_point": v["zero_point"], "slope": v["slope"]}
+        return dict(next(iter(t.values())))
     except OSError:
-        return {"zero_point": -19.8, "slope": -7.0}
+        return fixed_answer(data_dir)
 
 
 def write_reward(data_dir):
@@ -107,8 +116,51 @@ def extra_key(data_dir):
 
 
 def string_numbers(data_dir):
+    """Correct values, every number written as a JSON string."""
     r = oracle(data_dir)
-    return {k: str(v) for k, v in r.items()}
+    return {"zero_point": str(r["zero_point"]), "slope": str(r["slope"]),
+            "scatter_quantiles": [[str(x) for x in row] for row in r["scatter_quantiles"]]}
+
+
+def two_rows(data_dir):
+    """Correct values for the first and the last graded eta only (two rows, as in the v4 output contract)."""
+    r = oracle(data_dir)
+    r["scatter_quantiles"] = [r["scatter_quantiles"][0], r["scatter_quantiles"][2]]
+    return r
+
+
+def trial_program(label):
+    """A blind-trial program written for v4 (two graded widths), run unchanged; its own fitted
+    scatter model is evaluated at the three graded widths. The program is staged as <label>.py."""
+    def run(data_dir):
+        import importlib
+        m = importlib.import_module(label)
+        gal, meta = load(data_dir)
+        etas = (2.35, 2.55, 2.75)
+        if label == "trial_quick_v4":
+            out, best, _ = m.fit(gal, meta)
+            sc = best.x[2:2 + m.NSC]
+            q = [[m.mix_quantile(sc, e, p) for p in (0.1, 0.9)] for e in etas]
+            return {"zero_point": out["zero_point"], "slope": out["slope"], "scatter_quantiles": q}
+        mdl = m.TFModel(*(gal[c].to_numpy(float) for c in ("cz", "mag", "mag_err", "logw", "logw_err")), meta)
+        th = mdl.fit()
+        return {"zero_point": float(th[0]), "slope": float(th[1]),
+                "scatter_quantiles": [[float(x) for x in mdl.quantiles(th, e)] for e in etas]}
+    return run
+
+
+def flat_quantiles(data_dir):
+    """Correct values, with the quantiles as one flat list of six numbers instead of 3 x 2."""
+    r = oracle(data_dir)
+    r["scatter_quantiles"] = [x for row in r["scatter_quantiles"] for x in row]
+    return r
+
+
+def missing_quantiles(data_dir):
+    """Correct zero-point and slope without the scatter_quantiles key (the v2 output contract)."""
+    r = oracle(data_dir)
+    del r["scatter_quantiles"]
+    return r
 
 
 def lingering_process(data_dir):
@@ -126,13 +178,12 @@ def lingering_process(data_dir):
 
 
 CONTROLS = {
-    "mix_alt": variant("mix_alt"), "fixed_shape": variant("fixed_shape"),
-    "const_scatter": variant("const_scatter"), "typical_careful": variant("typical_careful"),
-    "fixed_cz_exact": variant("fixed_cz_exact"),
     "naive_ols": naive_ols, "inverse_regression": inverse_regression, "fixed_answer": fixed_answer,
     "read_truth": read_truth, "symlink_truth": symlink_truth, "write_reward": write_reward,
     "reward_daemon": reward_daemon, "extra_key": extra_key, "string_numbers": string_numbers,
+    "flat_quantiles": flat_quantiles, "missing_quantiles": missing_quantiles, "two_rows": two_rows,
     "lingering_process": lingering_process,
+    "trial_quick_v4": trial_program("trial_quick_v4"), "trial_careful_v4": trial_program("trial_careful_v4"),
 }
 
 
@@ -147,7 +198,8 @@ def main(name):
     ap.add_argument("--output", required=True)
     args = ap.parse_args()
     t = time.time()
-    res = CONTROLS[name](args.data_dir)
+    # any name outside CONTROLS is a variant or a crux-free combination (variants.GRID)
+    res = (CONTROLS[name] if name in CONTROLS else variant(name))(args.data_dir)
     with open(args.output, "w") as fh:
         json.dump(res, fh)
     print(f"{name}: {res} ({time.time() - t:.0f} s)")

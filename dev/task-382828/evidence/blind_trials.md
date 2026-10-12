@@ -1,29 +1,47 @@
 # Blind trials (task #382828)
 
-Each trial gave a Claude Opus 5.5 agent only a brief with the facts of the instruction (with
-provisional tolerances), the three development surveys and a Python environment equal to the
-task image's packages. The agents worked in a sandbox outside the repository and never saw the
-hidden surveys, the generator or the reference. Their programs were then graded on the hidden
-surveys. All grades are in `blind_trial_grades.json`.
+Each trial gave a Claude Opus 5.5 agent only a brief with the text of the instruction (with the
+tolerances of that version), the three development surveys and a Python environment equal to
+the task image's packages. The agents worked in a sandbox outside the repository and never saw
+the hidden surveys, the generator or the reference. Their programs were then graded on the hidden
+surveys. All grades are in `blind_trial_grades.json`; the programs of the last rounds are
+re-graded by the real verifier image as controls (`control_results.json`).
 
-## v1 data (single-population scatter with width-dependent spread; superseded)
+Errors below are estimate minus truth; "quantile" is the largest absolute error over the graded
+scatter quantiles of a survey.
 
-| Trial | Effort, time | Approach | Hidden result (zero-point / slope errors) |
+## Earlier versions (superseded)
+
+| Version | Trial | Approach | Hidden result |
 |---|---|---|---|
-| quick_v1 | low, 21 min | selection likelihood with the r² distance prior; measured width treated as exact; no validation | **reward 0**: slope +0.26 … +0.46 on all six |
-| careful_v1 | high, 3 h 45 min | full selection + errors-in-variables likelihood, spline width function, flexible scatter of fixed shape; 9 simulated scenarios | reward 1: ≤ 0.010 / ≤ 0.044 |
+| v1: one population, width-dependent spread | low, 21 min | measured width treated as exact, no validation | **reward 0**: slope +0.26 … +0.46 |
+| v1 | high, 3 h 45 min | full selection + errors-in-variables likelihood, flexible scatter of fixed shape | reward 1 |
+| v2: two populations, fraction rising with η; zero-point and slope graded | low, 33 min | normal width function, normal scatter | **reward 0**: slope +0.18 … +0.64 |
+| v2 | high, 3 h 10 min | found that the skewness changes sign with η; width-dependent mixture | reward 1 |
+| v4: v2 structure with quantiles graded at η = 2.3 and 2.7 | low, 71 min | two-component mixture, every parameter **linear in η** | reward 1 (quantile errors 0.065–0.104 against 0.11) |
+| v4 | high, stopped after 83 min | log-spline scatter density with coefficients **linear in η** | not graded; reference-quality errors in its own tests |
 
-The careful pass led to v2: a hidden two-population scatter whose shape changes with line width.
+**Lesson of v4.** Asking for scatter quantiles makes an η-dependent mixture the default choice,
+and a dependence in one direction was exactly the hidden structure.
 
-## v2 data (the uploaded version)
+## First v5 build (dip of the under-luminous fraction centred on the graded widths; abandoned)
 
-| Trial | Effort, time | Approach | Hidden result |
+| Trial | Approach | Result |
+|---|---|---|
+| low (stopped after 20 min) | mixture with weight and separation piecewise linear on **knots at the graded widths** (2.3, 2.55, 2.8) | snapshot on that build's hidden surveys: passes 5 of 6, fails hidden_1 by 0.117 against 0.09 |
+| high (stopped after 40 min) | P-spline scatter density with **low-order polynomials in η** | not graded on that build |
+
+**Lesson.** The graded line widths tell an agent where to put its resolution. In the final design
+the structure lies between them.
+
+Both programs were written for the same instruction as the final version and are kept as
+controls. On the final hidden surveys:
+
+| Program | Quantile error, hidden_1 … hidden_6 | Largest slope error | Verdict |
 |---|---|---|---|
-| quick_v2 | low, 33 min | normal width function, normal scatter with log-linear spread; no validation | **reward 0**: slope +0.18 … +0.64 on all six; 4 of 6 runs over 600 s |
-| careful_v1 program, re-run on v2 | — | the v1 careful agent's final program | **reward 0**: zero-point −0.027 on hidden_1 |
-| careful_v2 | high, 3 h 10 min | found that the skewness of the scatter changes sign with η; staged mixture whose weights, means and widths vary with η; 3-Gaussian width function; validated on its own simulations | reward 1: zero-point −0.023 … +0.007, slope +0.013 … +0.140 |
+| quick, knots at the graded widths | 0.250, 0.138, 0.156, 0.268, 0.254, 0.196 | +0.189 | **fails** 5 of 6 on the quantiles |
+| careful, polynomial in η | 0.211, 0.196, 0.196, 0.163, 0.191, 0.227 | +0.301 | **fails** all six |
 
-**Reading.** Agents that adopt a default, or that do not test the shape of the scatter, fail:
-the low-effort runs and a full fixed-shape likelihood. An agent that runs the long diagnostic
-(residual-shape checks under truncation and errors in variables) can find the structure and
-pass.
+## Final version (v5b: structure between the graded widths; tolerances 0.03 / 0.13 / 0.15)
+
+TRIALS_V5B

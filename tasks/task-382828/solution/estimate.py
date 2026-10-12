@@ -16,11 +16,13 @@ Likelihood, conditional on each galaxy's cz (the cz selection acts on the condit
 where the distance nodes (mu_ik, om_ik, extra variance) represent p(r | cz) ∝ r^2 N(cz; r, sigma_v^2)
 (homogeneous Malmquist prior): nearby galaxies get an explicit quadrature in r, distant ones a
 moment-matched normal in mu whose variance is added to V_ik = mag_err_i^2 + var_k.
-The scatter is a zero-mean mixture of two normal components (two galaxy populations, e.g.
-early- and late-type spirals): component 2 has fraction f(eta) (logit piecewise linear on 4 knots)
-and lies Delta mag fainter, so d_1 = -f Delta and d_2 = (1 - f) Delta keep the mean at
-a + b (eta - 2.5) for every eta; both share sigma(eta) (log piecewise linear on 5 knots). The
-line-width function is flexible too (log p(eta) piecewise linear on 12 knots). A one-component
+The scatter is a zero-mean mixture of two normal components (two galaxy populations): component 2
+has fraction f(eta) and lies Delta mag fainter, so d_1 = -f Delta and d_2 = (1 - f) Delta keep the
+mean at a + b (eta - 2.5) for every eta; both share sigma(eta) (log piecewise linear on 5 knots).
+Nothing is assumed about how f changes with eta: its logit is piecewise linear on 17 knots 0.05 dex
+apart (about the size of the line-width errors, the finest scale the data resolve), with a free
+value at every knot, so the fraction can rise, fall or do both anywhere along the line-width axis.
+The line-width function is flexible too (log p(eta) piecewise linear on 12 knots). A one-component
 fit supplies the starting values. eta integrals use a 0.012-dex grid. The selection integral depends
 on a galaxy only through (mag_limit - mu_ik, V_ik), so it is tabulated once per evaluation and
 interpolated bilinearly (gradients flow through the table). Maximum likelihood by L-BFGS-B with
@@ -42,11 +44,11 @@ INV_SQRT2PI = 1.0 / math.sqrt(2 * math.pi)
 NTHREADS = 2
 H_ETA = 0.012                      # eta grid spacing (dex); errors in logw are >= 0.012 dex
 SCAT_KNOTS = (2.0, 2.2, 2.4, 2.6, 2.8)
-FRAC_KNOTS = (2.1, 2.35, 2.6, 2.85)
+FRAC_KNOTS = tuple(round(2.05 + 0.05 * k, 2) for k in range(17))      # 2.05 ... 2.85, 0.05 dex apart
 N_PRIOR_KNOTS = 12
 H_TABLE_L = 0.01                   # selection-table spacing in (limit - mu), mag
 N_TABLE_V = 4                      # selection-table nodes in extra variance
-FTOL = 1e-10
+FTOL = 1e-8                        # relative decrease of the objective at which L-BFGS-B stops
 NEAR = 12.0                        # galaxies with cz < NEAR * sigma_v get an explicit r-quadrature
 N_RNODES = 25
 
@@ -261,7 +263,7 @@ class TFModel:
     """Scatter of M about a + b (eta - 2.5): a zero-mean mixture of two normal components with a
     common standard deviation sigma(eta) (log sigma piecewise linear on SCAT_KNOTS; component 2 may
     get its own scale factor exp(kappa)). Component 2 has mixing fraction f(eta) (logit piecewise
-    linear on FRAC_KNOTS) and sits Delta >= 0 mag fainter than component 1; the means are
+    linear on FRAC_KNOTS, a free value at every knot) and sits Delta >= 0 mag fainter than component 1; the means are
     -f Delta and (1 - f) Delta, so the mean is a + b (eta - 2.5) at every eta.
     Parameters: a, b, c[ns], theta[nk], Delta, phi[nf] (, kappa)."""
 
@@ -388,7 +390,7 @@ def mixture_starts(model, a0, b0, core):
     return starts
 
 
-QUANTILE_ETAS = (2.3, 2.7)
+QUANTILE_ETAS = (2.35, 2.55, 2.75)
 QUANTILE_PROBS = (0.10, 0.90)
 
 
