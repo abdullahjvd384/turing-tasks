@@ -5,7 +5,7 @@ for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 import json, sys, time
 import numpy as np
 sys.path.insert(0, "../provenance")
-import generate_data as G
+import generate_data_rejected_variants as G
 import estimators as V
 import access_model as AM
 spec_name, r0, r1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])

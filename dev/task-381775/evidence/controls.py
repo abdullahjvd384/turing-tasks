@@ -9,7 +9,7 @@ positive (expected reward 1)
                        site's out.json; scores 1 only if the verifier kills it between sites
 negative (expected reward 0)
   naive, voronoi, cell_declus, ht_kde, kriging   (estimators.py)
-informational (estimators.py): spde_mode, spde_nosb
+variants of the reference (estimators.py): spde_mode_nosb, spde_nosb, spde_mode, spde_h02_plain, spde_h02
   constant_answer      the same plausible numbers for every site
   extra_key            reference estimates plus an extra top-level key
   string_numbers       reference estimates written as numeric strings

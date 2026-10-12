@@ -189,3 +189,100 @@ site_mean −0.033…+0.045, exceed_frac +0.001…+0.018, 136–429 s on the loa
    `docs/REVIEW_CHECKS.md` item by item; upload zip via `tools/make_upload.py 381775`.
 6. Author writes `instruction.md` from `instruction-facts-checklist.md` with the final stated tolerances
    and the final sample-size ranges (hidden 1,199–1,869; dev 1,289–1,593).
+
+## 10. Resumed on the second PC (2026-10-12)
+
+Machine: i5-6500 (4 cores, 16 GB), shared with the #382828 session, whose jobs kept all four cores busy.
+
+- **Environment.** The repo's existing `.venv` is Python 3.11.17 with numpy 1.26.4 / scipy 1.13.1 / pandas
+  2.2.2 / numba 0.60.0, the same Python as the task images (`python:3.11-slim`), and is used by the other
+  session; it was kept instead of building a 3.12 one.
+- **`estimators._spde_fit`** now also catches `FloatingPointError`; the 20 NaN rows (19 `spde_mode`,
+  1 `spde_nosb`) were dropped from `calibration_runs.jsonl` so they are re-run.
+- **Reference search budget.** Most fits on the first PC took ~380 s, i.e. they stopped on the 360 s
+  wall-clock budget. Traced fits here (`.calib_tmp/ps/trace_fit.py`, three replicates): converged after
+  45-65 evaluations (60-120 CPU s uncontended, 160-240 s wall under load) and reproduce the first PC's
+  numbers (hidden_5 rep 0 +0.137 / +0.032; hidden_2 rep 20 +0.045 / +0.025; hidden_3 rep 1 +0.097 vs
+  +0.101 when cut at 360 s). Cutting the search at 180 s instead of at convergence moves site_mean by
+  at most 0.004 on these. `calibrate.py` now counts the budget in CPU seconds so a replicate does not
+  depend on machine load, and takes an optional list of specs.
+- **hidden_5.** Its site_mean error had sd 0.085 (worst 0.137) against 0.013-0.045 for the other specs.
+  `h5_variants.py`, same calibration seeds (reps 0, 1, 3, 11, 12, 18; base errors +0.137, +0.103, +0.059,
+  -0.062, +0.120, -0.076): more samples (n_target 1800) sd 0.073, worst 0.160; weaker road effect
+  (gamma -0.45) sd 0.070, worst 0.120; **a second road: sd ~0.015, worst 0.047**. The uncertainty comes
+  from the area far from the single road (up to 9.9 km), not from the sample size. hidden_5 now has
+  `nroads=2` (1,509 samples, inside the stated range); its old calibration rows are archived in
+  `calibration_runs_hidden5_v2_oneroad.jsonl`.
+- **Generator.** `provenance/generate_data.py` is now the clean seeded generator
+  (`python3 generate_data.py <out_dir>`), copied to `tests/generate_data.py` by
+  `provenance/install_data.sh` (review check C2.1); the version with the rejected hotspot / land-parcel
+  options is kept as `generate_data_rejected_variants.py` for the old kill tests. It reproduces every
+  shipped CSV and `site.json` byte for byte on this PC. The stored `site_mean` differed between the two
+  PCs in the last digit (floating-point summation order), so the truth is now computed with exact
+  summation and stored to 9 decimals.
+- **Verifier.** `test_state.py`: every accuracy test runs the complete contract check first (one shared
+  `_contract` function; review check C2.4). `task.toml`: the description and tags no longer mention the
+  dropped detection limit and name both targets.
+- **careful_v2 program on the rough hidden sites** (written for the smooth version): hidden_1 +0.172 /
+  +0.032 after 529 s, reward 0 (run stopped there).
+- **Variants rebuilt on the reference pipeline.** `spde_mode` / `spde_nosb` used an older fitting routine
+  (wider bounds, no best-point tracking) and died with "degenerate mode" (hidden_1 after 587 CPU s). They
+  now run the reference's own `estimate` with only the model class swapped (`estimators._reference_with`),
+  plus `spde_mode_nosb` (both corrections off), `spde_h02` (full reference on a 0.2 km grid) and
+  `spde_h02_plain` (0.2 km, mode, no offset). The old variant rows were dropped.
+- **Finding: the two corrections are not a crux.** `spde_mode_nosb` (0.1 km grid, posterior-mode map, hard
+  threshold, no offset) on the six real hidden sites: site_mean +0.069, +0.053, -0.015, -0.001, +0.081,
+  -0.011; exceed_frac -0.009, -0.007, -0.008, -0.012, -0.012, -0.015: **passes all 12 checks, worst
+  0.65 x TOL**. What separates passing from failing is the joint model on a ~0.1 km sparse grid, not the
+  size-bias offset or the posterior mean. The README must not claim the corrections as required.
+- **Blind trial quick_v4** (Opus low, 77 min, brief with TOL 0.125 / 0.035): joint Laplace model on dense
+  grids (32 x 32 and 40 x 40 for the hyperparameters, 56 x 56 for the map), posterior mode, normal-probability
+  exceedance. Hidden sites: site_mean +0.142, +0.167, +0.037, +0.066, +0.191, +0.082; exceed_frac +0.017,
+  +0.072, +0.008, +0.007, +0.035, +0.011: **reward 0** (6 of 12 checks failed, worst 2.07 x TOL).
+  quick_v3's program on the current hidden sites: reward 0 (exceed_frac 1.50 x TOL on hidden_2, 1.19 x on
+  hidden_5).
+- **All variants on the six real hidden sites** (`real_hidden_runs.jsonl`; worst |error| / TOL): `spde_nosb`
+  0.62, `spde_mode` 0.57, `spde_mode_nosb` 0.65, `spde_h02` (0.2 km grid, full corrections) 0.95 (exceed_frac
+  +0.033 on hidden_2), **`spde_h02_plain` (0.2 km, no corrections) 1.07** (site_mean +0.133 on hidden_5; it
+  fails 3 of 18 calibration fits), reference 0.51. Everything on a 0.1 km grid passes; 0.2 km without
+  corrections fails by a hair.
+- **Calibration finished** (147 of 150 reference fits at the time of writing, the rest running): reference
+  worst 0.0971 (site_mean) / 0.0273 (exceed_frac), all six sites inside the tolerances in 24 of 24 complete
+  replicates. Rule: smallest multiple of 0.005 that is at least 1.25 x the reference's worst error:
+  1.25 x 0.0971 = 0.1214 -> 0.125; 1.25 x 0.0273 = 0.0342 -> 0.035. `TOL` stays 0.125 / 0.035
+  (`calibration_table.py` checks the rule against `test_state.py`).
+- **Blind trial careful_v4 PASSED** (Opus max effort, 3.9 h, 116 tool calls; `blind_trials/careful_v4/`):
+  sparse SPDE joint model in three stages (0.2 / 0.1 / 0.05 km), posterior means by Hamiltonian sampling.
+  Hidden sites: site_mean +0.010, -0.017, -0.042, -0.026, -0.034, -0.045; exceed_frac within 0.006:
+  **reward 1, worst 0.36 x TOL**, 66-112 s per site. It also detected that the simulated field is constant
+  on the generator's 0.05 km cells (aligned-grid likelihood beats a half-cell shift by 19-87 log units on the
+  dev sites) and uses that grid in its last stage.
+
+## 11. Status (2026-10-12, 13:50): version 3 fails the blind-trial gate
+
+- The careful agent passes with margin, so by the project rule (both trials must fail) **the task is not
+  ready**: Docker controls, Harbor runs, README and upload were not started.
+- Why: the model is fully stated (HARDENING_PRINCIPLES point 1). The agent simulates it, finds the grid
+  bias and removes it. The remaining difficulty is only "use a fine sparse grid", which an agent with time
+  finds.
+- Also to fix in any next version: the generator's 0.05 km cell structure is detectable from the data
+  (the stated model is a continuous field). Either sample the field at the sample points (e.g. interpolate
+  a finer simulation) or state the grid.
+- Next: pick a hidden structure by the checklist in `docs/HARDENING_PRINCIPLES.md` (test candidates cheaply
+  on `blind_trials/careful_v4` and the reference before rebuilding), then re-run both trials.
+- **Calibration complete**: 150 reference fits, all six sites inside the tolerances in 25 of 25 replicates;
+  the rule reproduces 0.125 / 0.035 exactly.
+- **Hardening candidate tested and rejected: unrecorded follow-up (step-out) sampling**
+  (`followup_kill.py`, `followup_kill.jsonl`; 4 sites, the top 15% of round-1 samples each get Poisson(3)
+  extra samples within 0.2 km, ~30% of all samples, round not recorded). Programs that treat every
+  location as a draw from the stated Poisson process stay inside the tolerances: reference site_mean
+  -0.033, +0.026, +0.101, -0.040 (exceed_frac within 0.014); careful_v4 -0.075, -0.015, +0.062, -0.061
+  (exceed_frac -0.027, -0.014, -0.024, -0.019; worst 0.77 x TOL). Against the same sites without round 2
+  the follow-ups move site_mean by at most 0.04 and exceed_frac by -0.013 to -0.025: the measured values
+  at the clusters pin the field, so the clusters cannot be read as a much stronger preferential effect.
+  Not a crux at this strength.
+- Open: the hardening direction (author's decision). Rejected so far: closed land parcels (not
+  identifiable), untargeted hotspot (stated model unbiased), follow-up sampling (bias inside the
+  tolerance). Not tested: a hidden form of the road-access effect (the careful agent already checks counts
+  by road-distance bin), a non-Gaussian field (the unsampled low tail decides the answer: fairness risk).
+

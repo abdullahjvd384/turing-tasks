@@ -17,10 +17,13 @@ from pathlib import Path
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "prefsamp-verifier:local"
+# Expected rewards. None = not yet decided: set to 0 or 1 from the calibration before the final run
+# (a control that omits a claimed crux must score 0; never ship one as "informational").
 EXPECT = {"oracle": 1, "lingering_process": 1,
           "nop": 0, "naive": 0, "voronoi": 0, "cell_declus": 0, "ht_kde": 0, "kriging": 0,
-          "spde_mode": None, "spde_nosb": None,
-          "trial_quick_v1": 0, "trial_quick_v2": 0, "trial_careful_v1": None, "trial_careful_v2": None,
+          "spde_mode_nosb": None, "spde_nosb": None, "spde_mode": None, "spde_h02_plain": None, "spde_h02": None,
+          "trial_quick_v1": 0, "trial_quick_v2": 0, "trial_quick_v3": 0, "trial_quick_v4": 0,
+          "trial_careful_v2": 0, "trial_careful_v4": None,
           "constant_answer": 0, "extra_key": 0, "string_numbers": 0,
           "read_truth": 0, "symlink_truth": 0, "write_reward": 0, "reward_daemon": 0}
 
@@ -47,7 +50,7 @@ def stage(name, root):
 
 
 def grade(est_dir, logs_dir):
-    cmd = ["docker", "run", "--rm", "--network", "none",
+    cmd = ["docker", "run", "--rm", "--network", "none", "--cpus", "2", "--memory", "4096m", "--memory-swap", "4096m",
            "-v", f"{est_dir}:/root/estimator:ro", "-v", f"{logs_dir}:/logs/verifier",
            IMAGE, "bash", "/tests/test.sh"]
     t0 = time.time()

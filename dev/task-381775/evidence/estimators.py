@@ -11,9 +11,13 @@ flawed / natural   (expected to fail on at least one hidden site)
   ht_kde           inverse-intensity (Hajek) weights from a Gaussian kernel intensity estimate, h = 0.8 km
   kriging          Matern(1) GP fitted by ML ignoring how locations were chosen; kriged site average;
                    area of the kriged map above the level
-  spde_mode        the reference model, targets read off the posterior-mode map
-  spde_nosb        the reference model without the within-cell size-bias offset
-The quick blind agents' own programs (coarse dense grids) are graded as controls (control_results.json).
+variants of the reference: its own pipeline (search, bounds, budget) with exactly the named part changed
+  spde_nosb        no sub-grid size-bias offset
+  spde_mode        both targets read off the posterior-mode map (no skewness correction, plug-in threshold)
+  spde_mode_nosb   both of the above
+  spde_h02         the full reference on a 0.2 km grid (1.2 km buffer) instead of 0.1 km
+  spde_h02_plain   0.2 km grid, posterior-mode map, no offset (the sparse model without any correction)
+The blind agents' own programs are graded as controls (control_results.json).
 """
 import os
 import sys
@@ -112,20 +116,15 @@ def kriging(x, y, v, roads, level, m=40):
     return _out(surf.mean(), (surf > level).mean())
 
 
-def _spde_fit(cls, x, y, v, roads):
-    J = cls(x, y, v, roads)
-    th0 = np.array([np.log(v.var() + 1e-3), np.log(0.6), np.log(0.3 * v.std() + 1e-3), 0.5])
-
-    def obj(th):
-        try:
-            val = J.mode(th)
-            return -val if np.isfinite(val) else 1e12
-        except (np.linalg.LinAlgError, RuntimeError, ValueError):
-            return 1e12
-    r = minimize(obj, th0, method="L-BFGS-B", bounds=[(-5, 3), (np.log(0.1), np.log(5.0)), (-6, 1), (-5, 5)],
-                 options={"maxiter": 200, "eps": 1e-4, "ftol": 1e-7})
-    J.mode(r.x)
-    return J, r.x
+def _reference_with(cls, x, y, v, roads, level):
+    """the reference pipeline (same search, bounds, start, budget and warm-start handling) with its model
+    class replaced by cls, so a variant differs from the reference in exactly the overridden part."""
+    saved = E.SPDEModel
+    E.SPDEModel = cls
+    try:
+        return _out(*E.estimate(x, y, v, roads, level))
+    finally:
+        E.SPDEModel = saved
 
 
 class _NoSizeBias(E.SPDEModel):
@@ -133,19 +132,44 @@ class _NoSizeBias(E.SPDEModel):
         self.off = 0.0
 
 
-def spde_mode(x, y, v, roads, level):
-    """the reference model, but both targets read off the posterior-mode map (no skewness correction,
-    plug-in thresholding)."""
-    J, th = _spde_fit(E.SPDEModel, x, y, v, roads)
-    F = (J.fe[0] + J.s)[J.inside]
-    w = J.qw[J.inside] / J.qw[J.inside].sum()
-    return _out(w @ F, w @ (F > level))
+class _ModeMap(E.SPDEModel):
+    def targets(self, th, level):
+        F = (self.fe[0] + self.s)[self.inside]
+        w = self.qw[self.inside] / self.qw[self.inside].sum()
+        return float(w @ F), float(w @ (F > level))
+
+
+class _ModeMapNoSizeBias(_NoSizeBias, _ModeMap):
+    pass
+
+
+class _Coarse(E.SPDEModel):
+    def __init__(self, x, y, v, roads):
+        super().__init__(x, y, v, roads, h=0.2, buf=1.2)
+
+
+class _CoarsePlain(_NoSizeBias, _ModeMap, _Coarse):
+    pass
 
 
 def spde_nosb(x, y, v, roads, level):
-    """the reference without the within-cell size-bias offset."""
-    J, th = _spde_fit(_NoSizeBias, x, y, v, roads)
-    return _out(*J.targets(th, level))
+    return _reference_with(_NoSizeBias, x, y, v, roads, level)
+
+
+def spde_mode(x, y, v, roads, level):
+    return _reference_with(_ModeMap, x, y, v, roads, level)
+
+
+def spde_mode_nosb(x, y, v, roads, level):
+    return _reference_with(_ModeMapNoSizeBias, x, y, v, roads, level)
+
+
+def spde_h02(x, y, v, roads, level):
+    return _reference_with(_Coarse, x, y, v, roads, level)
+
+
+def spde_h02_plain(x, y, v, roads, level):
+    return _reference_with(_CoarsePlain, x, y, v, roads, level)
 
 
 def reference(x, y, v, roads, level):
@@ -161,5 +185,9 @@ ESTIMATORS = {
     "kriging": kriging,
     "spde_mode": spde_mode,
     "spde_nosb": spde_nosb,
+    "spde_mode_nosb": spde_mode_nosb,
+    "spde_h02": spde_h02,
+    "spde_h02_plain": spde_h02_plain,
 }
 CHEAP = ("naive", "voronoi", "cell_declus", "ht_kde", "kriging")
+SPDE_VARIANTS = ("spde_nosb", "spde_mode", "spde_mode_nosb", "spde_h02", "spde_h02_plain")

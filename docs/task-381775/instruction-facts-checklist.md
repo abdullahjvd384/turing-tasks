@@ -15,8 +15,8 @@ and JSON keys; every file named appears once with its absolute path; no sentence
 - [ ] Three development sites: `/root/data/site_1`, `/root/data/site_2`, `/root/data/site_3`.
       No ground truth is given.
 - [ ] Each site is the square $ [0, 10] \times [0, 10] $ km (coordinates in km).
-- [ ] Each folder has three files (give each once with its absolute path, e.g.
-      `/root/data/site_1/samples.csv`, `/root/data/site_1/roads.csv`, `/root/data/site_1/site.json`):
+- [ ] Each folder has three files (give each basename once with one inline absolute example, e.g.
+      "`samples.csv` (for example `/root/data/site_1/samples.csv`)"; do not list every path):
   - `samples.csv`: one row per soil sample, columns
     - `sample_id`;
     - `x_km`, `y_km`: the sample location;
@@ -55,11 +55,13 @@ and JSON keys; every file named appears once with its absolute path; no sentence
 - [ ] Output: a JSON object with **exactly two keys**, `site_mean` and `exceed_frac`, each a **finite
       JSON number** (strings and booleans are rejected); `exceed_frac` must lie in $ [0, 1] $.
 - [ ] Graded on **six hidden sites** of the same family and format with different parameter values,
-      their own roads and their own action level. **Size range:** 800–1,200 samples per hidden site
-      (the development sites have 926–1,019).
-- [ ] Per run: **600 s** wall clock, **2 CPUs**, **4 GB** memory; no network; unprivileged user; a
-      **fresh working directory** (`$HOME`) for every site, nothing persists between runs, **including
-      any Numba cache**.
+      their own roads and their own action level. **Size range:** 1,199–1,869 samples per hidden site
+      (the development sites have 1,289–1,593).
+- [ ] Per run: **600 s** wall clock; no network; unprivileged user; a **fresh working directory**
+      (`$HOME`) for every site, nothing persists between runs, **including any Numba cache**.
+      Do **not** state CPUs or memory: they equal the agent environment (2 CPUs, 4 GB in both
+      `task.toml` sections), and the auto review fails such a sentence as "parity narration"
+      (#382828).
 - [ ] `/root/estimator/` and the `--data-dir` folder are **read-only** during grading; temporary or
       cache files go to the working directory or `/tmp`.
 - [ ] Only the Python standard library plus `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`,

@@ -1,25 +1,24 @@
-"""Synthetic contaminated-site surveys for preferential-sampling-site-mean (TB-Science #381775).
+"""Generator for preferential-sampling-site-mean (TB-Science #381775): synthetic contaminated-site surveys.
+
+    python3 generate_data.py <out_dir>     # writes <out_dir>/dev/..., <out_dir>/hidden/..., truth files
 
 Site: the square [0, 10] x [0, 10] km.
 Field (natural log of the contaminant concentration, mg/kg): F(x) = mu + S(x), S a zero-mean stationary
 Gaussian field with Matern covariance of smoothness 1, C(h) = sig2 (h/phi) K_1(h/phi), simulated
-exactly on a 200 x 200 grid of cells by circulant embedding.
+exactly on a 200 x 200 grid of cells (0.05 km) by circulant embedding.
 Sample locations: inhomogeneous Poisson process with log-intensity alpha + beta S(x) + gamma d(x), where
-d is the distance to the nearest road (km); counts are drawn per fine cell and placed uniformly in it.
+d is the distance to the nearest road (km); counts are drawn per cell and placed uniformly in it.
 alpha is set so that the expected number of samples given the field is n_target.
 Values: Y_i = F(x_i) + N(0, tau^2), rounded to 3 decimals.
-Action level (log scale) of the site: mu + c sqrt(sig2), rounded to 2 decimals, written to site.json.
-Ground truth, known by construction from the 200 x 200 cells:
-  site_mean    the average of F over the site
+Action level (log scale) of the site: mu + c_level sqrt(sig2), rounded to 2 decimals, written to site.json.
+Ground truth, known by construction from the simulated field on the 200 x 200 cells (nothing is estimated):
+  site_mean    the average of F over the site (9 decimals)
   exceed_frac  the fraction of the site area where F exceeds the action level
 
-usage: python generate_data.py [repo_root]
-  writes tasks/task-381775/environment/data/site_{1,2,3}/{samples,roads}.csv, site.json  (dev, shipped)
-         tasks/task-381775/tests/data/hidden_{1..6}/hidden_{samples,roads}.csv, hidden_site.json (hidden)
-         tasks/task-381775/tests/data/ground_truth.json
-         dev/task-381775/provenance/truth_all.json
+Every site has a fixed seed, so the files are reproduced byte for byte.
 """
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -90,41 +89,24 @@ def simulate(spec):
     gx, gy = np.meshgrid(g, g, indexing="ij")
     roads = random_roads(rng, spec["nroads"])
     dist = road_distance(np.c_[gx.ravel(), gy.ravel()], roads).reshape(G, G)
-    H = np.zeros((G, G))
-    if spec.get("hs_amp", 0.0):
-        # an unrecorded second source: one localised hotspot added to the field but NOT targeted by the
-        # sampling (the intensity depends on S only). Elliptical, with a flat-topped profile.
-        c = rng.uniform(2.0, 8.0, 2)
-        ang = rng.uniform(0, np.pi)
-        ca, sa = np.cos(ang), np.sin(ang)
-        u = ((gx - c[0]) * ca + (gy - c[1]) * sa) / spec["hs_r"]
-        w_ = (-(gx - c[0]) * sa + (gy - c[1]) * ca) / (spec["hs_r"] * spec.get("hs_aspect", 1.0))
-        H = spec["hs_amp"] * np.exp(-0.5 * (u * u + w_ * w_) ** spec.get("hs_power", 1.0))
     eta = spec["beta"] * S + spec["gamma"] * dist
-    if spec.get("n_parcels", 0):
-        # access: the site is divided into land parcels (Voronoi cells of random seed points); each parcel
-        # has its own sampling-effort level (log scale, N(0, access_sd^2)), and n_closed parcels could not
-        # be sampled at all. Independent of the contamination field.
-        seeds = rng.uniform(0, L, (spec["n_parcels"], 2))
-        lab = np.argmin(((np.c_[gx.ravel(), gy.ravel()][:, None, :] - seeds[None, :, :]) ** 2).sum(-1), 1)
-        lev = rng.normal(0.0, spec["access_sd"], spec["n_parcels"])
-        lev[rng.choice(spec["n_parcels"], spec["n_closed"], replace=False)] = -np.inf
-        eta = eta + lev[lab].reshape(G, G)
-    open_ = np.isfinite(eta)
-    alpha = np.log(spec["n_target"] / L ** 2) - np.log(np.mean(np.where(open_, np.exp(np.where(open_, eta, 0.0)), 0.0)))
+    alpha = np.log(spec["n_target"] / L ** 2) - np.log(np.mean(np.exp(eta)))
     cnt = rng.poisson(np.exp(alpha + eta) * d * d)
     ii, jj = np.nonzero(cnt)
     rep = cnt[ii, jj]
     ii, jj = np.repeat(ii, rep), np.repeat(jj, rep)
     x = np.round((ii + rng.uniform(size=ii.size)) * d, 4)
     y = np.round((jj + rng.uniform(size=jj.size)) * d, 4)
-    val = spec["mu"] + S[ii, jj] + H[ii, jj] + spec["tau"] * rng.normal(size=ii.size)
+    val = spec["mu"] + S[ii, jj] + spec["tau"] * rng.normal(size=ii.size)
     order = rng.permutation(val.size)                    # file order carries no information
     x, y, val = x[order], y[order], np.round(val[order], 3)
     level = round(spec["mu"] + spec["c_level"] * np.sqrt(spec["sig2"]), 2)
-    F = spec["mu"] + S + H
+    F = spec["mu"] + S
+    # exact summation and 9 decimals: the stored truth does not depend on the machine's floating-point
+    # summation order
     return dict(x=x, y=y, val=val, roads=roads, level=level, alpha=float(alpha),
-                truth=float(F.mean()), exceed=float((F > level).mean()))
+                truth=round(math.fsum(F.ravel().tolist()) / F.size, 9),
+                exceed=int((F > level).sum()) / F.size)
 
 
 def write(folder, sim, prefix=""):
@@ -156,33 +138,32 @@ SPECS = {
     "hidden/hidden_2": dict(seed=8202, mu=3.6, sig2=0.6, phi=0.35, beta=2.0, tau=0.15, n_target=1800, nroads=2, gamma=-0.4, c_level=0.5),
     "hidden/hidden_3": dict(seed=8203, mu=4.8, sig2=1.2, phi=0.6, beta=0.9, tau=0.30, n_target=1200, nroads=4, gamma=-0.9, c_level=1.1),
     "hidden/hidden_4": dict(seed=8204, mu=3.1, sig2=0.8, phi=0.5, beta=1.2, tau=0.25, n_target=1700, nroads=3, gamma=-0.5, c_level=0.7),
-    "hidden/hidden_5": dict(seed=8205, mu=4.5, sig2=1.0, phi=0.4, beta=1.5, tau=0.20, n_target=1500, nroads=1, gamma=-0.7, c_level=0.95),
+    "hidden/hidden_5": dict(seed=8205, mu=4.5, sig2=1.0, phi=0.4, beta=1.5, tau=0.20, n_target=1500, nroads=2, gamma=-0.7, c_level=0.95),
     "hidden/hidden_6": dict(seed=8206, mu=3.9, sig2=1.4, phi=0.55, beta=1.0, tau=0.20, n_target=1400, nroads=3, gamma=-0.3, c_level=0.6),
 }
 
 
-def main(root):
-    root = Path(root)
-    task = root / "tasks" / "task-381775"
-    dev = root / "dev" / "task-381775"
+def main(out_dir):
+    out = Path(out_dir)
     hidden_truth, all_truth = {}, {}
     for name, spec in SPECS.items():
         sim = simulate(spec)
         kind, ds = name.split("/")
-        rec = {"site_mean": sim["truth"], "exceed_frac": sim["exceed"], "log_action_level": sim["level"],
-               "n": int(sim["x"].size), "spec": spec}
-        if kind == "dev":
-            write(task / "environment" / "data" / ds, sim)
-        else:
-            write(task / "tests" / "data" / ds, sim, prefix="hidden_")
+        write(out / kind / ds, sim, prefix="hidden_" if kind == "hidden" else "")
+        if kind == "hidden":
             hidden_truth[ds] = {"site_mean": sim["truth"], "exceed_frac": sim["exceed"]}
-        all_truth[name] = rec
+        all_truth[name] = {"site_mean": sim["truth"], "exceed_frac": sim["exceed"], "log_action_level": sim["level"],
+                           "n": int(sim["x"].size), "spec": spec}
         print(f"{name:16s} site_mean={sim['truth']:.3f} exceed_frac={sim['exceed']:.3f} level={sim['level']} "
-              f"n={rec['n']} sample mean={sim['val'].mean():.3f} sample exceed={(sim['val'] > sim['level']).mean():.3f}",
-              flush=True)
-    (task / "tests" / "data" / "ground_truth.json").write_text(json.dumps(hidden_truth, indent=1), encoding="utf-8")
-    (dev / "provenance" / "truth_all.json").write_text(json.dumps(all_truth, indent=1), encoding="utf-8")
+              f"n={sim['x'].size} sample mean={sim['val'].mean():.3f} "
+              f"sample exceed={(sim['val'] > sim['level']).mean():.3f}", flush=True)
+    with open(out / "hidden" / "ground_truth.json", "w", newline="\n", encoding="utf-8") as fh:
+        fh.write(json.dumps(hidden_truth, indent=1))
+    with open(out / "truth_all.json", "w", newline="\n", encoding="utf-8") as fh:
+        fh.write(json.dumps(all_truth, indent=1))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[3])
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main(sys.argv[1])

@@ -153,13 +153,21 @@ def results():
         _kill_runner_processes()
 
 
-def _value(results, ds, key):
+def _contract(results, ds):
+    """The complete output contract for one hidden site; returns the two values as floats. Every test
+    that compares an estimate with the truth calls this first, so no comparison is ever made on an
+    output that violates the contract."""
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
-    assert isinstance(res, dict) and key in res, f"{ds}: output must be an object with key '{key}'"
-    v = res[key]
-    assert isinstance(v, (int, float)) and not isinstance(v, bool), f"{ds}: '{key}' must be a JSON number"
-    return float(v)
+    assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+    assert set(res) == set(KEYS), f"{ds}: keys must be exactly {sorted(KEYS)}, got {sorted(res)}"
+    for key in KEYS:
+        v = res[key]
+        # JSON types are checked before any conversion: numeric strings and booleans are rejected
+        assert isinstance(v, (int, float)) and not isinstance(v, bool), f"{ds}: '{key}' must be a JSON number"
+        assert math.isfinite(float(v)), f"{ds}: {key} = {v} is not finite"
+    assert 0.0 <= float(res["exceed_frac"]) <= 1.0, f"{ds}: exceed_frac = {res['exceed_frac']} is not in [0, 1]"
+    return {key: float(res[key]) for key in KEYS}
 
 
 def test_estimator_present():
@@ -171,24 +179,16 @@ def test_estimator_present():
 def test_output_contract(results, ds):
     """Output JSON is an object with exactly the keys 'site_mean' and 'exceed_frac'; each is a finite
     JSON number (not a string or a boolean), and exceed_frac lies in [0, 1]."""
-    res, log = results[ds]
-    assert res is not None, f"{ds}: estimator produced no usable output: {log}"
-    assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
-    assert set(res) == set(KEYS), f"{ds}: keys must be exactly {sorted(KEYS)}, got {sorted(res)}"
-    for key in KEYS:
-        v = res[key]
-        assert isinstance(v, (int, float)) and not isinstance(v, bool), f"{ds}: '{key}' must be a JSON number"
-        assert math.isfinite(float(v)), f"{ds}: {key} = {v} is not finite"
-    assert 0.0 <= float(res["exceed_frac"]) <= 1.0, f"{ds}: exceed_frac = {res['exceed_frac']} is not in [0, 1]"
+    _contract(results, ds)
 
 
 @pytest.mark.parametrize("key", KEYS)
 @pytest.mark.parametrize("ds", DATASETS)
 def test_estimate(results, ds, key):
-    """Each estimate is within its fixed absolute tolerance of the value computed from the simulated
-    field (site_mean: the average of the true log-concentration over the site; exceed_frac: the
-    fraction of the site area where it exceeds the action level)."""
-    v = _value(results, ds, key)
+    """After the complete output contract holds, each estimate is within its fixed absolute tolerance of
+    the value computed from the simulated field (site_mean: the average of the true log-concentration
+    over the site; exceed_frac: the fraction of the site area where it exceeds the action level)."""
+    v = _contract(results, ds)[key]
     true = TRUTH[ds][key]
-    assert math.isfinite(v) and abs(v - true) <= TOL[key], (
-        f"{ds}: {key} = {v:.4f}, abs error {abs(v - true):.4f} exceeds the tolerance")
+    assert abs(v - true) <= TOL[key], (
+        f"{ds}: {key} = {v:.4f}, abs error {abs(v - true):.4f} exceeds the tolerance {TOL[key]}")
