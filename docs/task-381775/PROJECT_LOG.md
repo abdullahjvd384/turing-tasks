@@ -543,3 +543,21 @@ Lever kept in reserve if a careful trial passes: more hidden sets with a smooth 
 (step-function families land 0.04–0.15 off there); the criterion used for structure selection
 (with a skewed G, held-out likelihood or AIC prefers a spurious wide ramp that is about 0.10
 off, §3); never formatting tricks or a tolerance only the reference can meet.
+
+### 9.6 Interim grade of quick_v2, partial (2026-10-13, 18:35)
+
+The low-effort agent's program as it stood at 18:15 (not its final version; the trial was still
+running), in the real verifier image on the final hidden data. The machine was overloaded and
+only the first sets finished before the session ended
+(`blind_trials/quick_v2/grades_interim_partial.jsonl`):
+
+| Set | Estimate | Truth | Error | Seconds |
+|---|---|---|---|---|
+| hidden_1 | 0.411 | 0.200 | +0.211 | 353 |
+| hidden_2 | 0.157 | 0.120 | +0.037 | 333 |
+| hidden_3 | 0.159 | 0.235 | −0.076 | 243 |
+
+Two sets are outside the tolerance of 0.040 by a wide margin, so this program scores reward 0
+whatever the other three give. The run times are inflated by the load (two trial agents and a
+calibration on a 4-core machine); they say nothing about the 600 s limit. The careful agent's
+interim program was not graded. Both trials still have to be run to completion (§9.5 steps 3–4).
