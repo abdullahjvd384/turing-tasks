@@ -1,0 +1,545 @@
+# Project log — slot #381775: mean true effect of a literature under selective publication of unknown form
+
+Statistics slot. Id 381775 previously held a different task (preferential sampling, site mean),
+dropped and removed in commit 2eb60e1. This is a new task on the same id: nothing from the old
+task is restored or reused.
+
+**This file names the hidden forms of G and p. It, `reports/`, `research_notes/` and
+`dev/task-381775/` must not be readable by any blind-trial agent** (run trials in a sandbox
+outside the repository, as for #382876).
+
+## 0. The idea (author, 2026-10-13)
+
+- Data per dataset: one table of K published studies (`estimate`, `std_error`), K a few thousand.
+- Generator: latent study with true effect θ ~ G, independent of its standard error s; reported
+  y ~ N(θ, s²); published with probability p(t), t = y/s.
+- Target: the mean of G (all studies run, published or not). Truth: analytic mean of the planted G.
+- Hidden: the form of G and the form of p. No replication pairs in the data.
+- Source research: `reports/Statistics task ideas agents fail.md` §1 and the ranking paragraph;
+  `research_notes/Statistics task ideas agents fail/inference_measurement_selection.md`
+  (Candidate 1, Ranking and kill tests). All their numbers are K = 2,000, 9 replicates, one range
+  of s: hypotheses, not results.
+
+## 1. Identification: Andrews & Kasy, Theorem 3, re-read (2026-10-13)
+
+Source read: NBER working paper w23298 (text extracted from the PDF), §3.2.
+
+**Definition 3 (meta-study data generating process).** Latent variables
+(σ\*_i, Θ\*_i, X\*_i, D_i) are jointly i.i.d. across i with
+- Θ\*_i ~ μ, **Θ\*_i independent of σ\*_i**;
+- X\*_i | Θ\*_i, σ\*_i ~ N(Θ\*_i, σ\*_i²);
+- D_i | X\*_i, Θ\*_i, σ\*_i ~ Ber(p(X\*_i / σ\*_i)).
+The published studies are the latent studies with D_i = 1; i.i.d. draws (X_j, σ_j) are observed.
+
+**Theorem 3.** In the setup of Definition 3, *suppose that the support of σ contains an open
+interval. Then p(·) is identified up to scale, and μ is identified as well.*
+
+What the theorem does and does not say (differences from the research summary):
+- Its conditions are exactly: i.i.d. latent studies; normal error with the reported standard
+  deviation; Θ\* ⟂ σ\*; publication probability a function of X\*/σ\* only (given X\*/σ\* it does
+  not depend on Θ\* or σ\*); support of σ contains an open interval. Nothing else.
+- **The lower bound on p is not part of the theorem.** It is our addition, for estimability at
+  finite K (a part of G that is almost never published cannot be recovered).
+- Paragraph "Dependence on σ" after Corollary 3: with D ~ Ber(p(X\*/σ\*) · q(σ\*)), p is still
+  identified; the model is observationally equivalent to Definition 3 with the σ distribution
+  reweighted by q. So the research note's "if selection also depended on s the target is not
+  identified" is too strong: a *separable* dependence is harmless, a non-separable one is not
+  covered. The generator will have none.
+- The proof is in the paper's supplement, which was not read; any regularity condition stated only
+  there (e.g. on p) is not verified.
+- Theorem 1 (replication pairs) identifies p from the asymmetry of the joint density of original
+  and replication estimates; the data therefore contain no replications.
+- The paper's applications use step functions "with jumps at conventional critical values, and
+  possibly at zero" and parametric families for the true effects (gamma for |Θ|, a t
+  distribution) (§4 of the paper): the expert default this task hides from.
+
+## 2. Kill test: criteria and design, written BEFORE any run (2026-10-13)
+
+Nothing below is to be changed after results are seen. Operational details the author's brief
+left open are fixed here and marked *(operationalisation)*.
+
+### 2.1 Generator
+
+K = 6,000 published rows, 20 replicates per type, latent s log-uniform on [0.05, 0.5] (latent
+studies are drawn until K are published). Seeds: `381775000 + 1000·type + replicate`
+(replicate 0–19). Truth = analytic mean of G. Every p has min ≥ 0.1 × max (the bound to be
+stated in the instruction).
+
+Six types, one form of p each (the report's menu) and four forms of G (no spike-and-slab, which
+shows as two columns in a funnel plot):
+
+| Type | G (mean, sd, share below 0) | p(t) |
+|---|---|---|
+| T1 | shifted gamma, shape 2, right-skewed (0.20, 0.25, 22%) | conventional steps: 0.30, 0.15, 0.35, 1 on t < −1.96, [−1.96, 0), [0, 1.96), ≥ 1.96 |
+| T2 | mirrored gamma, shape 2, left-skewed (0.28, 0.30, 16%) | unconventional step: 0.10, 0.40, 1 on t < 0, [0, 1.3), ≥ 1.3 |
+| T3 | normal (0.12, 0.22, 29%) | smooth ramp rising past 1.96: 0.1 + 0.9 Φ((t − 2.2)/1.0) |
+| T4 | two normals, shouldered not bimodal: 0.7 N(0.10, 0.14²) + 0.3 N(0.55, 0.18²) (0.235, 0.257, 17%) | sign-asymmetric tails: 0.2 + 0.8 Φ((t − 1.8)/0.5) + 0.3 Φ((−t − 2.2)/0.5) |
+| T5 | normal (0.30, 0.30, 16%) | in favour of null results: 0.5, 1, 0.35 on t < −1.96, [−1.96, 1.96), ≥ 1.96 |
+| T6 | shifted gamma, shape 3 (0.25, 0.28, 18%) | no selection |
+
+Reasoning for the pairing (from the notes' signs only, no new runs): the standard model
+over-corrects under a right-skewed G (negative error) and under-corrects under a smooth or oddly
+placed p (positive error), so "right skew × odd p" (the notes' cancelling row) is avoided; T2
+pairs the odd step with a left skew, whose sign is a guess. T5 is the standard model's own case
+(normal G, conventional cuts): the anchor for the precision of a correctly specified fit.
+Types whose G and p both differ from the standard model's forms: **T2, T4**.
+
+### 2.2 Methods fitted on every replicate
+
+(i) crude and default: `re_dl` (DerSimonian–Laird random effects); `pet_peese` (conditional,
+one-sided 5% test of the PET intercept); `top10` (unweighted mean of the 10% most precise);
+`sel3` (normal G, one step at 1.96); `sel4` (normal G, steps at −1.96, 0, 1.96).
+
+(ii) flexible G with conventional cut-offs: `flexG_4` (G free on a θ-grid, cuts −1.96, 0, 1.96);
+`flexG_8` (adds ±1.645, ±2.58); `mixG_4` (G a normal mixture with the number of components by
+BIC, cuts −1.96, 0, 1.96).
+
+(iii) generic fine sieve, G free on the θ-grid and p piecewise constant on equal cells over
+t ∈ [−4, 6] (open cells beyond), log p within the stated bound, penalty λ on squared second
+differences of log p. Grid of configurations: cell width {0.25, 0.5, 1.0} × λ {0, 1, 10, 100};
+plus first-difference penalties {1, 10} at width 0.5; plus a stronger G penalty at width 0.5,
+λ = 10; plus `sieve_cv` (per dataset the (width, λ) with the best 2-fold held-out likelihood).
+**The best configuration** = the one with the smallest worst |error| over all 120 fits (chosen
+in hindsight, i.e. generous to the sieve).
+
+(iv) truncated likelihood on subsets, with normal G and with grid G: `sigpos_*` (t ≥ 1.96 only);
+`sig2_*` (|t| ≥ 1.96, free ratio between the signs); `t4_*` (|t| ≥ 4, free ratio between signs).
+
+(v) the reference `ref`: G = mixture of C normals, p(t) = levels joined by R probit ramps of free
+location and width (width down to 0.05, so a step is the limit), levels kept within the stated
+bound; forward search over (C, R) from (1, 0), adding a G component or a p term while BIC
+improves (C ≤ 4, R ≤ 4); then a check of fitted against observed t within five precision strata
+(χ² on t-bins); if that check rejects at 0.001 and structure can still be added, the best next
+term is added even though BIC did not ask for it. Runtime per dataset is recorded.
+
+Development and debugging of all estimators use seeds outside the kill-test range (990000+).
+
+### 2.3 Tolerance
+
+Provisional tolerance = (worst |error| of `ref` over all 120 fits) / 0.8.
+
+### 2.4 Kill-or-redesign conditions (the author's four, with operationalisations)
+
+- **C1.** Any method in (i), (ii) or (iv) is within tolerance on all six types.
+  *(operationalisation)* For each method: J = number of replicate indices r (of 20) for which it
+  is within tolerance on all six types; Π = product over types of its per-type pass fractions.
+  C1 is hit if J ≥ 1 or Π ≥ 0.05 for any method.
+- **C2.** Worst |error| of the best (iii) configuration ≤ 1.5 × worst |error| of `ref` (over the
+  120 fits each).
+  *(additional flag, not in the author's list)* J and Π are also reported for every sieve
+  configuration. If the best sieve has J ≥ 1 or Π ≥ 0.05 while C2 is nominally not hit, the
+  verdict is "marginal": the repo rule (a control without the crux must fail essentially every
+  replicate) would not hold, so levers must be tested.
+- **C3.** `ref` is biased on any type: |mean error| > 2 × SD/√20.
+  *(operationalisation)* With six types a single exceedance between 2 and 3 standard errors
+  happens by chance about one time in four. Such a type gets one confirmation run of 20 fresh
+  replicates (seeds +500) with the unchanged reference, and the pooled 40 are judged at 2
+  standard errors. Above 3 standard errors there is no confirmation run: C3 is hit.
+- **C4.** A type is passed by the standard model in any replicate through cancelling
+  misspecifications. *(operationalisation)* On the doubly misspecified types (T2, T4), any
+  replicate of `sel4` or `sel3` within tolerance is a hit. Passes on singly misspecified types
+  are reported, and count only through C1.
+
+### 2.4a Amendments made before the run (development seeds 990000+ only; C1–C4 unchanged)
+
+Written after the estimators were debugged on development data and before any kill-test seed
+was generated. Evidence: `dev/task-381775/evidence/prototypes/logs/dev_*.log`.
+
+1. **Numerics.** The normaliser Z(s) is computed on 64–96 nodes in log s and interpolated
+   (cubic); relative error 7 × 10⁻⁷ against the exact value (`selftest.py`). Grid-G fits are
+   capped at 1,000 L-BFGS iterations (the mean moves by less than 0.0005 between 1,000 and
+   10,000, `dev_sieve_convergence.log`); the cross-validation fold fits at 400.
+2. **Two more sieve variants in (iii)**, because a strong agent may keep G parsimonious and make
+   only p free: `mixcells_w0.5`, `mixcells_w1` (normal-mixture G with components by BIC,
+   unpenalised cells of width 0.5 or 1.0 for p, levels within the stated bound). They compete
+   for "best (iii) configuration" like the others.
+3. **A finding on development data that the criteria must be read with.** On the smooth-ramp
+   type the grid sieve is off by +0.10 to +0.15 in every configuration on the one development
+   dataset tried, and that is its global optimum (the same point is reached from the truth and
+   from the reference's fit; it beats the truth's likelihood by 34–54 with ~110 parameters). It
+   fits p ≈ 0.4–0.6 for t < 0 (truth 0.1) and 8% of G below zero (truth 29%): "few negative
+   results because few negative effects" is almost as likely as "negative results suppressed".
+   So with both functions free the mean is weakly identified at K = 6,000, and the reference
+   may be accurate on that type only because its ramp family (probit) is the generator's.
+   That would be a fairness defect (a tolerance only a reference sharing the generator's family
+   can meet), which C1–C4 do not test. Hence:
+4. **Added check F1 (family robustness), run after the main run with the unchanged reference.**
+   Type T3 regenerated with two smooth rises that are not probit ramps, 20 replicates each
+   (seeds `381775000 + 1000·type + replicate`, types 31 and 32):
+   T31 piecewise linear from 0.1 at t = 0.5 to 1 at t = 4.0; T32 asymmetric
+   0.1 + 0.9 (1 − exp(−exp((t − 2.6)/0.9))). **F1 is hit** if on either the reference is outside
+   the provisional tolerance in more than 1 of 20 replicates, or biased by more than 2 standard
+   errors and more than half the tolerance. A hit means "redesign": the idea as specified is
+   not fair, whatever C1–C4 say.
+
+### 2.5 Reporting
+
+A table method × type with bias, SD, worst |error| and pass rate at the provisional tolerance;
+J and Π per method; the verdict against C1–C4, including results that go against the idea. If
+the result is marginal, levers are tested one at a time and each is reported: K; the range of
+s; forms of p a coarse grid cannot follow; forms of G that are skewed but show nothing in a
+funnel plot. No formatting tricks, unstated conventions or reference-only tolerances.
+
+## 3. Kill test, first run: verdict "redesign" (2026-10-13)
+
+Run: `dev/task-381775/evidence/prototypes/kill_main.jsonl` (seeds as registered),
+summary `kill_main_summary.md`, log `logs/kill_main.log`.
+
+**The run was stopped on purpose after 28 of 120 datasets (4 complete replicates, 5 for most
+types).** Reason: the reference prototype missed by 0.098 (T1) and 0.082 (T4), so the provisional
+tolerance was already 0.098 / 0.8 = 0.123. More replicates can only raise the reference's worst
+error, hence the tolerance, and a pass at a tolerance stays a pass at a larger one. The hits
+below therefore could not be undone by the remaining 92 datasets.
+
+| Criterion | Result on the completed replicates |
+|---|---|
+| C1 | **hit**: `sel3` within tolerance on all six types in 4 of 4 replicates, `flexG_8` 4 of 4, `flexG_4` 2 of 4, `sel4` 1 of 4 |
+| C2 | **hit**: best sieve worst error 0.099 = 1.01 × the reference's 0.098 |
+| C3 | not hit (largest |mean error| 1.6 standard errors), but with n = 4–5 this says little |
+| C4 | **hit**: `sel3` and `sel4` within tolerance on T2 and T4 in every replicate |
+
+**Every hit has one cause: the tolerance is 0.12 because of two reference misses, not because
+the defaults are good.** Measured errors (bias / SD over 4–5 replicates):
+
+| Method | T1 | T2 | T3 | T4 | T5 | T6 |
+|---|---|---|---|---|---|---|
+| random effects | +0.147 / 0.004 | +0.132 / 0.005 | +0.178 / 0.001 | +0.141 / 0.005 | −0.097 / 0.006 | −0.004 / 0.005 |
+| PET-PEESE | +0.107 / 0.005 | +0.101 / 0.008 | +0.152 / 0.003 | +0.097 / 0.006 | −0.085 / 0.006 | −0.003 / 0.006 |
+| top 10% | +0.098 / 0.005 | +0.103 / 0.012 | +0.144 / 0.008 | +0.086 / 0.012 | −0.072 / 0.010 | +0.001 / 0.010 |
+| 3-parameter selection | +0.083 / 0.002 | +0.111 / 0.008 | +0.117 / 0.003 | +0.076 / 0.014 | +0.025 / 0.008 | +0.039 / 0.008 |
+| 4-step selection | −0.135 / 0.010 | +0.100 / 0.010 | +0.118 / 0.002 | +0.051 / 0.018 | +0.006 / 0.004 | −0.019 / 0.012 |
+| flexible G, 4 conventional cells | 0.000 / 0.012 | +0.070 / 0.018 | +0.122 / 0.006 | +0.076 / 0.015 | +0.010 / 0.006 | −0.006 / 0.004 |
+| flexible G, 8 conventional cells | −0.004 / 0.020 | +0.056 / 0.024 | +0.101 / 0.010 | +0.053 / 0.011 | +0.008 / 0.006 | −0.011 / 0.007 |
+| sieve chosen by cross-validation | +0.023 / 0.028 | +0.020 / 0.029 | +0.031 / 0.038 | +0.009 / 0.038 | +0.007 / 0.028 | −0.034 / 0.087 |
+| reference prototype | +0.012 / 0.059 | −0.007 / 0.012 | −0.002 / 0.008 | −0.028 / 0.048 | +0.003 / 0.010 | −0.004 / 0.005 |
+
+Findings:
+- The research's signs and sizes hold at K = 6,000: simple correctors +0.09 to +0.18 with
+  selection; the standard model −0.135 under a right-skewed G and +0.10 to +0.12 under an odd
+  step or a smooth ramp; flexible G with conventional cells still +0.05 to +0.12 on T2–T4.
+- On T2, T3, T5, T6 the reference has SD 0.005–0.012, three to five times smaller than the
+  sieve's 0.03–0.09. The wedge is wider than the research guessed (1.5–2.5×).
+- The truncated subsets are not an escape: significant-only fits miss by 0.1–1.4 on at least two
+  types, |t| > 4 fits by 0.1–0.5.
+- The grid sieve's +0.10 on one development dataset of T3 was noise in a wide distribution
+  (+0.031 / 0.038 here), not a steady bias.
+- **Reference failure 1 (search).** The greedy path took a wide ramp first on T1 replicate 2 and
+  ended at (C, R) = (2, 4) with +0.098; the BIC-best structure over the whole lattice is (3, 2)
+  with −0.034 (`logs/diag_ref_T1_rep2.log`).
+- **Reference failure 2 (weak features in sparse regions).** T1's third step (0.30 against 0.15
+  below t = −1.96) and T4's left-tail rise live where few studies are published. BIC drops them,
+  and the mean then moves by −0.03 (T1) and −0.03 to −0.08 (T4). On T4 even the true structure
+  is off by ±0.04 on single datasets (`logs/diag_ref_T4_rep*.log`): **the type itself is weakly
+  identified.** A hidden type with such a feature forces a wide tolerance for everybody.
+- **A degenerate fit.** With unordered ramps p could go negative between data points, which
+  shrinks the normaliser and sends the likelihood to +2,000. Any estimator of this family needs
+  p kept positive; the stated bound on p does it.
+- A wide smooth rise in p acts like an exponential tilt, which a shift of G's mean can imitate
+  (for a normal G, tilting by exp(ct) moves the mean by c (τ²/s + s), nearly constant over most
+  of the range of s). This is why sieves are noisy here and why a spurious wide ramp is the
+  typical wrong fit.
+
+**Decision (author, 2026-10-13): build the task and harden it,** using this run as the first
+calibration evidence. The redesign has two parts: a reference that searches every structure, and
+hidden types whose features are all strongly identified.
+
+## 4. Redesign after the first run (2026-10-13)
+
+- **Reference v2 = `tasks/task-381775/solution/estimate.py`.** Every structure (C, R) with
+  C ≤ 4, R ≤ 3 is fitted from both of its simpler neighbours (a component split, or a ramp
+  inserted at ten locations × two widths × two directions), and the smallest BIC over the whole
+  lattice wins; the search stops when a whole diagonal C + R brings no improvement. p is kept
+  within the stated bound by a smooth penalty (a hard wall made L-BFGS stop early). The
+  precision-strata check is computed and logged, and no longer forces terms: in the first run it
+  forced three terms on two datasets without ever being satisfied. Pruning by the parents' BIC was
+  tried and removed (it cut the path to the best structure on T1 replicate 2).
+  On T1 replicate 2 it now selects (3, 2): −0.034 instead of +0.098.
+- **Candidate types, second round** (`sp_core.TYPES2`, seeds 500000 + 1000·type + replicate):
+  T1 with two steps instead of three; T4 with the right ramp only; a skewed G with the wide ramp
+  (the confounded corner); the old T4 kept for comparison.
+
+## 5. Second and third rounds: which hidden types are fair (2026-10-13)
+
+Reference v2 only, 6 replicates per type (`prototypes/ref2_types2.jsonl`, `ref2_f1_types.jsonl`,
+`ref2_round3_K12000.jsonl`; summaries in `prototypes/logs/*_summary.log`). Bias / SD / worst:
+
+| Type (G × p) | K | Reference | Kept? |
+|---|---|---|---|
+| right-skewed gamma × steps at 0 and 1.96 | 6,000 | +0.001 / 0.010 / 0.017 | yes |
+| normal × wide ramp (centre 2.2, width 1.0) | 6,000 / 12,000 | −0.003 / 0.014 / 0.020; −0.001 / 0.007 / 0.011 | yes |
+| shouldered mixture × ramp (centre 1.8, width 0.5) | 6,000 | −0.002 / 0.016 / 0.029 | (replaced by the next) |
+| shouldered mixture × ramp (centre 1.6, width 0.7, base 0.1) | 12,000 | 0.000 / 0.008 / 0.013 | yes |
+| normal × sign step at 0 plus a ramp (centre 2.0, width 0.6) | 12,000 | 0.000 / 0.009 / 0.010 | yes |
+| normal × in favour of null results, cuts ±1.96 or ±1.5 | 6,000 | +0.002 / 0.006 / 0.009; +0.007 / 0.010 / 0.017 | yes |
+| right-skewed gamma (shape 3) × no selection | 6,000 | −0.003 / 0.004 / 0.008 | yes |
+| left-skewed gamma × one step at 2.8 | 6,000 | +0.005 / 0.008 / 0.015 | yes |
+| left-skewed gamma (shape 2 or 4) × steps at 0 and 1.3 | 6,000 / 12,000 | −0.010 / 0.015 / 0.034; −0.010 / 0.016 / 0.029; −0.009 / 0.026 / 0.036 | **no** |
+| right-skewed gamma × wide ramp | 6,000 | +0.021 / 0.021 / 0.058 | **no** |
+| heavy-tailed mixture × wide ramp | 12,000 | +0.004 / 0.022 / 0.047 | **no** |
+| shouldered mixture × two-sided tails (first run's T4) | 6,000 | −0.028 / 0.023 / 0.046 | **no** |
+
+Rules read off the table:
+- A non-normal G together with a wide ramp is the confounded corner (the tilt of p trades against
+  the shape of G): unfair for everybody, so wide ramps go with a normal G, and narrower ramps
+  (width ≤ 0.7) with the shouldered mixture.
+- A long left tail of G under strong suppression of negative results is weakly identified (the
+  tail is seen through one tenth of its studies): no left-skewed G with p(t < 0) = 0.1.
+- The reference picked the same structure in 6 of 6 replicates on every kept type.
+
+**F1 (family robustness), on the wide-ramp type at K = 6,000, reference unchanged:** piecewise
+linear rise −0.008 / 0.015 / 0.028; asymmetric (complementary log-log) rise +0.014 / 0.019 /
+0.047 (one replicate at +0.047, the others within 0.02). So the reference does not need the
+generator's ramp family; a strongly asymmetric rise costs some accuracy. The hidden ramps stay
+normal-CDF ramps, and a smooth rise of another family is not ruled out by anything the reference
+does.
+
+**What the competing routes do** (`prototypes/logs/cmp_K12000_partial.log`, K = 12,000, 1–2
+replicates per type, stopped early; and `logs/dev_variants_K6000.log`):
+- Standard model (`sel4`): −0.19 to −0.21 (skewed G, conventional steps), +0.10 to +0.13 (odd
+  step, wide ramp, high step), +0.05 (narrower ramp), −0.05 (null-favouring, odd cuts).
+- Flexible G with 8 conventional cells: fine on conventional steps and no selection; +0.085
+  (odd step), +0.10 to +0.11 (wide ramp), +0.05 (narrower ramp), +0.04 (step at 2.8), −0.03
+  (null-favouring at ±1.5).
+- **Step functions with data-chosen cut points and BIC** (the reference without ramps): +0.025
+  and +0.049 on the wide ramp, exact on step types. An agent whose flexible family is "steps at
+  estimated thresholds", the field's canonical form, fails the ramp types and its own
+  step-function simulator confirms it.
+- **Fine sieve** (cells of 0.25, light penalty): within 0.035 on every dataset tried at
+  K = 12,000 (+0.019, −0.024, +0.015, +0.019, +0.033, −0.024, +0.033, +0.003, −0.030); coarser
+  cells or the cross-validated choice reach +0.05 to +0.08 on the ramp types. **This is the
+  route that can still pass by luck** (2–3 times the reference's error, not more). Levers under
+  test: the range of standard errors, and ramp types.
+
+**Runtime.** In the verifier image (2 CPUs) the first full-lattice version took 146 s and
+1,044 s on two K = 12,000 datasets while the host was overloaded: BLAS started one thread per
+host core inside a 2-CPU quota. Fixes: one BLAS thread per process (set in `estimate.py` before
+numpy is imported), the structures of one diagonal fitted in two forked processes, ramp starts
+screened on every third study, candidate fits capped at 400 iterations with a final polish.
+Same structures and the same estimates to four decimals on the five first-run T1 datasets; in
+the image, quiet machine: **8 s and 64 s** for the same two datasets (limit 600 s).
+
+## 6. Lever: the range of standard errors (2026-10-13)
+
+`prototypes/lever_s_010_050.jsonl`, table in `logs/lever_s_010_050_table.log`. K = 12,000,
+latent standard errors log-uniform on **[0.10, 0.5]** instead of [0.05, 0.5], 4 replicates,
+errors per replicate:
+
+| Method | skewed G × steps 0, 1.96 | normal × wide ramp | skewed G × none | shouldered × ramp | normal × step + ramp |
+|---|---|---|---|---|---|
+| reference | −0.011 −0.015 −0.007 −0.005 | +0.006 −0.014 +0.011 −0.003 | −0.002 −0.002 −0.001 +0.002 | +0.035 +0.001 +0.005 −0.020 | +0.004 −0.020 −0.007 +0.010 |
+| fine sieve (cells 0.25) | +0.006 +0.021 +0.129 +0.057 | +0.041 +0.072 +0.069 +0.034 | +0.012 −0.030 +0.004 +0.029 | +0.133 +0.053 +0.133 +0.125 | +0.069 +0.114 −0.005 +0.034 |
+| sieve chosen by cross-validation | +0.010 +0.021 +0.080 +0.036 | +0.041 +0.130 +0.069 +0.034 | −0.027 −0.004 +0.003 +0.019 | +0.133 +0.053 +0.133 +0.125 | +0.100 +0.065 +0.031 +0.034 |
+| flexible G, 8 conventional cells | −0.002 −0.011 +0.004 +0.017 | +0.154 +0.151 +0.151 +0.137 | −0.022 +0.008 0.000 +0.018 | +0.159 +0.148 +0.155 +0.148 | +0.040 +0.042 +0.033 +0.065 |
+
+**This is the lever that separates the sieve from the reference.** Without the most precise
+studies (s below 0.1, i.e. below about 0.4 of the SD of G), a free p and a free G can exchange
+a tilt of p for a shift of G almost exactly, and every sieve configuration lands +0.03 to +0.13
+too high on at least half the datasets of four types. The reference loses little (worst 0.035 in
+20 fits) because its plateaus-and-ramps form cannot tilt. Conventional cells get worse too
+(+0.15 on both ramp types).
+
+The range [0.10, 0.5] is also the more realistic one: in standardised units a standard error of
+0.1 is a study of about 400 participants and 0.5 one of about 16.
+
+Before adopting it: the reference and the fairness check F1 are being re-run at this range with
+8 replicates (`prototypes/ref2_round4_s010.jsonl`), together with the three development forms.
+
+## 7. Final design and reference calibration (2026-10-13)
+
+**Adopted after round 4** (`prototypes/ref2_round4_s010.jsonl`, 8 replicates, K = 12,000,
+standard errors on [0.10, 0.5]): reference bias / SD / worst on the candidate types −0.008 /
+0.011 / 0.019 (skewed G × steps), −0.004 / 0.008 / 0.015 (wide ramp), −0.001 / 0.006 / 0.010
+(null-favouring), −0.004 / 0.014 / 0.025 (shouldered × ramp), −0.012 / 0.014 / 0.030 (step +
+ramp), −0.001 / 0.003 / 0.004 (no selection); the three development forms within 0.021; F1 at
+this range: piecewise linear −0.005 / 0.011 / 0.022, asymmetric +0.016 / 0.018 / 0.044.
+
+**Data** (`dev/task-381775/provenance/generate_data.py`, seeds 381775101–103 and 381775201–206):
+
+| Set | K | G (mean) | p(t) |
+|---|---|---|---|
+| literature_1 (dev) | 11,000 | right-skewed gamma, shape 2.5 (0.22) | steps: 0.12, 0.45, 1 on t < 0, [0, 1.3), ≥ 1.3 |
+| literature_2 (dev) | 10,000 | normal (0.18) | ramp 0.15 + 0.85 Φ((t − 1.9)/0.8) |
+| literature_3 (dev) | 12,000 | left-skewed gamma, shape 3 (0.30) | step: 0.25 below t = 2.8, 1 above |
+| hidden_1 | 12,000 | right-skewed gamma, shape 2 (0.20) | steps: 0.15, 0.40, 1 on t < 0, [0, 1.96), ≥ 1.96 |
+| hidden_2 | 11,000 | normal, sd 0.22 (0.12) | ramp 0.10 + 0.90 Φ((t − 2.2)/1.0) |
+| hidden_3 | 10,000 | shouldered mixture 0.7 N(0.10, 0.14²) + 0.3 N(0.55, 0.18²) (0.235) | in favour of null results: 0.50, 1, 0.35 on t < −1.5, [−1.5, 1.5), ≥ 1.5 |
+| hidden_4 | 12,000 | normal, sd 0.25 (0.25) | 0.12 below t = 0; from 0.35 at t = 0 rising to 1 by a ramp centred 2.0, width 0.6 |
+| hidden_5 | 10,500 | normal, sd 0.30 (0.30) | ramp 0.10 + 0.90 Φ((t − 1.6)/0.7) |
+| hidden_6 | 11,500 | right-skewed gamma, shape 3 (0.16) | no selection |
+
+Standard errors log-uniform on [0.10, 0.5] among all studies run, in every set.
+
+**Reference calibration** (`dev/task-381775/evidence/calibration_runs.jsonl`, 20 fresh replicates
+of each hidden parameter set, seeds 9,000,000 + 1000·index + replicate):
+
+| | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 |
+|---|---|---|---|---|---|---|
+| mean error | −0.007 | 0.000 | +0.006 | 0.000 | −0.003 | 0.000 |
+| SD | 0.012 | 0.012 | 0.007 | 0.013 | 0.014 | 0.004 |
+| worst | 0.035 | 0.028 | 0.019 | 0.029 | 0.024 | 0.007 |
+
+- Worst of the 120 fits: 0.0349 (hidden_1, replicate 11). All six sets within tolerance in the
+  same replicate: 20 of 20.
+- **Tolerance rule: the smallest multiple of 0.005 that is at least 1.25 × the reference's worst
+  absolute error: 1.25 × 0.0349 = 0.0436 → `TOL_MEAN = 0.045`.**
+- **The reference is slightly biased on two sets:** −0.007 on hidden_1 (2.9 standard errors) and
+  +0.006 on hidden_3 (3.8 standard errors). By the first kill test's rule C3 that is a hit. The
+  sizes are one sixth and one eighth of the tolerance. Likely source on hidden_1: a gamma G
+  approximated by a normal mixture. Not fixed; reported in the README.
+- First version of the hidden sets (kept in `calibration_runs_design1.jsonl`): the shouldered
+  mixture was paired with the centre-1.6 ramp and the normal with the null-favouring steps. The
+  mixture × ramp set had SD 0.022 and worst 0.047, which alone would have set the tolerance at
+  0.060; the pairing was swapped (a non-normal G with a ramp is the weakly identified corner of
+  §5), and only those two sets were re-calibrated.
+- Reference runtime in calibration (one process of three on the laptop): median 27 s, maximum
+  115 s per dataset.
+
+## 8. Blind trial 1 (low effort) nearly passed; the standard-error law is now hidden (2026-10-13)
+
+**Design 2** = §7 with standard errors log-uniform on [0.10, 0.5] in every literature, brief
+`dev/task-381775/evidence/blind_trials/brief_v1.md` (tolerance 0.045 stated).
+
+**Trial quick_v1** (Claude Opus 5.5, effort low, 58 min, 19 tool calls; program and grades in
+`blind_trials/quick_v1/`). Real verifier: **reward 0 by 0.001**. Errors on hidden 1–6:
+−0.021, +0.015, +0.009, −0.014, **+0.046**, +0.013. One more attempt could pass: the task was
+too easy.
+
+What it did:
+- It did not take a default. Its simulator had four non-normal G shapes and four p shapes.
+- It found that the likelihood of y given s is weakly identified with G on a grid and p on
+  cells (+0.05 to +0.27 on its own simulations, always positive), the same thing our trap
+  calibration shows.
+- **It then looked for extra information and found it in the generator.** A fit of the implied
+  density of s among all studies gave nearly the same curve in the three development files,
+  close to 1/s. It fixed that law and used the joint likelihood of (y, s): with the law of s
+  known, the number of published studies at each s identifies Z(s), hence p.
+- Its p is a step function on cells of 0.25 with a total-variation penalty, cells merged where
+  log p differs by less than 0.05, then an unpenalised refit: a structure search for p.
+
+**Diagnosis (HARDENING_PRINCIPLES checklist, points 1–3).** The law of s was a fully regular
+structure that the instruction did not need: Theorem 3 restricts the distribution of σ only by
+its support. Leaving it clean gave an exact extra identity.
+
+**Fix: the law of s is hidden and differs between literatures.** Each dataset draws log s from
+its own mixture on [0.1, 0.5]: a uniform part (weight 0.25–0.50) plus one or two truncated-normal
+clusters (study sizes cluster in practice). The brief and the facts checklist now say that the
+distribution of standard errors is continuous on the range, is not given and differs between
+literatures. The reference conditions on s, so it uses nothing of this law.
+
+**Tested cheaply first, with the agent's own program** (`evidence/trial_regrade.py`, fresh
+seeds, `blind_trials/quick_v1/regrade_slaw.jsonl`), errors on three replicates per set:
+
+| Set | quick_v1 program | Reference |
+|---|---|---|
+| hidden_1 | +0.183 +0.174 +0.164 | −0.014 −0.006 −0.012 |
+| hidden_2 | +0.060 +0.064 +0.059 | +0.021 −0.007 −0.002 |
+| hidden_3 | +0.025 +0.077 +0.082 | −0.009 +0.009 +0.004 |
+| hidden_4 | −0.007 +0.001 +0.001 | −0.020 −0.011 +0.011 |
+| hidden_5 | +0.193 +0.202 +0.199 | −0.015 +0.010 +0.035 |
+| hidden_6 | −0.077 −0.028 −0.049 | −0.006 +0.006 −0.001 |
+
+**Design 3 adopted.** Data regenerated (same seeds, same G and p), reference calibration
+restarted (old rows kept in `calibration_runs_design2_loguniform.jsonl`, the unfinished trap and
+variant rows of design 2 likewise). Trials quick_v2 (effort low) and careful_v2 (effort high)
+started on brief_v2.
+
+Trap calibration of design 2 before it was stopped (2 replicates per set, tolerance 0.045,
+`calibration_traps_design2_loguniform.jsonl`): every trap failed at least two sets in both
+replicates. Largest errors: random effects +0.22, PET-PEESE +0.18, top 10% +0.19, 3-parameter
+selection +0.16, standard 4-step selection +0.17 and −0.13, flexible G with 4 or 8 conventional
+cells +0.17 / +0.14, cross-validated sieve +0.16, step function with BIC-chosen cut points
++0.09, averages of two defaults +0.19 / +0.15.
+
+## 9. Design 3b calibrated; handover (2026-10-13, 18:25, office PC → personal laptop)
+
+### 9.1 What changed after §8
+
+- **Design 3a** (first choice of per-literature standard-error laws) made the reference miss by
+  0.038 on two of 21 calibration fits (`calibration_runs_design3a_partial.jsonl`). On hidden_6
+  (no selection, gamma G) "two normal components plus a ramp" beat the right structure by 2.6 in
+  BIC (`logs/diag_cal_hidden6_rep2.log`): with few precise studies the skew of G is not resolved.
+- **Design 3b (current):** every hidden law of s keeps a cluster of precise studies (centre
+  0.12–0.14) next to its other cluster and its uniform part. The development laws were not
+  touched, so the running trials saw the final development files. On 36 fresh fits the reference
+  chose the right structure every time, by 15–27 in BIC on five sets
+  (`prototypes/dev_bma_design3b.jsonl`).
+- BIC-weighted averaging over the fitted structures was tried and rejected (same worst error
+  0.0275, worse on hidden_6: +0.018 against −0.004). The reference stays a plain smallest-BIC
+  choice. `estimate()` now also records the mean of every fitted structure.
+
+### 9.2 Reference calibration, design 3b (final so far)
+
+`dev/task-381775/evidence/calibration_runs.jsonl`: 120 fits, 20 fresh replicates per hidden set.
+
+| | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 |
+|---|---|---|---|---|---|---|
+| mean error | −0.006 | −0.001 | +0.002 | −0.002 | −0.003 | −0.001 |
+| SD | 0.005 | 0.011 | 0.010 | 0.013 | 0.015 | 0.004 |
+| worst | 0.014 | 0.020 | 0.020 | 0.029 | 0.029 | 0.009 |
+
+- Worst of the 120 fits: 0.0292 (hidden_5, replicate 0). All six sets within tolerance in the
+  same replicate: 20 of 20.
+- **Tolerance rule: smallest multiple of 0.005 that is at least 1.25 × the worst error:
+  1.25 × 0.0292 = 0.0366 → `TOL_MEAN = 0.040`** (set in `tests/test_state.py`; the facts checklist
+  says 0.040; the trial briefs v1 and v2 said 0.045).
+- The reference is biased by −0.006 on hidden_1 (5.5 standard errors; a gamma G fitted by a
+  normal mixture). Small against the tolerance, real, and to be stated in the README.
+- Runtime in calibration (2 processes, laptop shared with two trials): median 50 s, max 152 s.
+
+### 9.3 State of every piece at handover
+
+| Piece | State |
+|---|---|
+| `tasks/task-381775/` data | final design 3b: 3 development and 6 hidden sets installed; `tests/generate_data.py` shipped |
+| `solution/estimate.py` | final so far; reward 1 in the real verifier on design 2 (13/13, 393 s). **Not yet re-graded on design 3b.** |
+| `tests/test_state.py`, `test.sh`, Dockerfiles, `task.toml` | done; `TOL_MEAN = 0.040` |
+| `tasks/task-381775/README.md` | Difficulty and Reference solution drafted **with design-2 numbers**; `RUNTIME_SENTENCE` and `VERIFICATION_SECTION` are placeholders. Layer 3 must mention that the law of s is hidden. |
+| `instruction.md` | **not written (the author writes it)** from `docs/task-381775/instruction-facts-checklist.md`, which is current |
+| reference calibration | **done** (§9.2) |
+| trap calibration | **to redo on design 3b** (design-2 rows kept as `calibration_traps_design2_loguniform.jsonl`) |
+| positive variants `ref_lite`, `ref_hq`, `grid_g` | **never calibrated**: unknown whether each passes. `steps_bic` is a negative control. |
+| controls in the real verifier | only `oracle` and `nop`, on design 2. All 27 to run. |
+| Harbor oracle ×5, nop, offline build, byte-for-byte regeneration (`regen.sh`) | **not done** |
+| `solution/evidence/`, `ship_evidence.py`, `runs.md`, `calibration_table.md` | **not done** |
+| blind trials on design 3 | **unfinished**, see §9.4 |
+
+### 9.4 Blind trials on design 3 (brief_v2): unfinished
+
+Both agents (Opus 5.5, effort low and effort high) were started at 16:45 on the final
+development files and were still validating at 18:25 when the session had to end. Their programs
+as they stood at 18:15 are saved as `blind_trials/quick_v2/estimate.py` and
+`blind_trials/careful_v2/estimate.py`. **These are interim programs, not finished trials.** An
+interim grading against the real verifier was started; if `evidence/logs/grade_*_interim.log`
+is empty, it did not finish. The sandboxes (`C:/Users/abdul/selpub_trials/`, with the isolated
+venv) are on the office PC only.
+
+### 9.5 Next steps, in order
+
+1. Re-create the trial environment on the new machine: a venv with numpy 1.26.4, scipy 1.13.1,
+   pandas 2.2.2, numba 0.60.0 outside the repo; sandboxes `quick_v3`, `careful_v3` with
+   `blind_trials/brief_v2.md` (change 0.045 to 0.040), `data/` from
+   `tasks/task-381775/environment/data`, an empty `estimator/`; prompt in
+   `blind_trials/trial_prompt.md`. Fix the paths in `evidence/controls.sh`, `harbor.sh`,
+   `trial_regrade.py` (`TRIAL_PY`) and `grade_trial.sh` usage for that machine.
+2. Build the verifier image (`docker build -t selpub-verifier:local tasks/task-381775/tests`) and
+   check the reference on design 3b: `bash evidence/controls.sh oracle nop`.
+3. Grade the two interim programs with `grade_trial.sh` and run them through
+   `trial_regrade.py` (fresh replicates). If either passes or comes close, read it, find its
+   rigid assumption and harden (HARDENING_PRINCIPLES checklist) before anything else.
+4. Run fresh blind trials (low and high effort) to completion; both must fail with margin.
+5. Calibrate the traps (4 replicates) and the positive variants (6 replicates):
+   `CAL_EST=... CAL_OUT=calibration_traps.jsonl python calibrate.py 0 4`, and
+   `CAL_EST=ref_lite,ref_hq,grid_g CAL_OUT=calibration_variants.jsonl python calibrate.py 0 6`.
+   A positive variant that fails is removed or reclassified; a trap that passes all six sets in
+   any replicate means the science must be strengthened.
+6. All controls in the real verifier (`controls.sh`), Harbor oracle ×5 and nop (`harbor.sh` with
+   the brief as instruction), `regen.sh`.
+7. README Verification (tolerance rule with the numbers of §9.2, trap table, controls table,
+   trials, runs), `ship_evidence.py`, `tools/make_upload.py 381775` after the author has written
+   `instruction.md`.
+8. Go through `docs/REVIEW_CHECKS.md` item by item.
+
+Lever kept in reserve if a careful trial passes: more hidden sets with a smooth rise of p
+(step-function families land 0.04–0.15 off there); the criterion used for structure selection
+(with a skewed G, held-out likelihood or AIC prefers a spurious wide ramp that is about 0.10
+off, §3); never formatting tricks or a tolerance only the reference can meet.

@@ -1,0 +1,84 @@
+# instruction.md — facts checklist (selective-publication-mean-effect, #381775)
+
+**You write `tasks/task-381775/instruction.md` yourself, in your own words.** This file lists the
+facts it must contain; it is not a draft. About one page. No canary line. Brief a colleague; do
+not explain the statistics and do not name a method. Every fact once. Math as `$ ... $` with a
+space inside each `$`; every data file with its absolute path at least once (one inline example
+per basename is enough).
+
+The numbers below were checked on 2026-10-13 against `tasks/task-381775/tests/test_state.py`
+(`TOL_MEAN = 0.040`) and `dev/task-381775/provenance/generate_data.py` (sizes, range of standard
+errors, bounds of p). Re-check them if either file changes.
+
+## A. The data (inputs)
+
+- [ ] Three development literatures: `/root/data/literature_1`, `/root/data/literature_2`,
+      `/root/data/literature_3`. Each is the published record of one research field. No ground
+      truth for them.
+- [ ] Each directory: `studies.csv` (e.g. `/root/data/literature_1/studies.csv`), one row per
+      published study, columns `estimate` and `std_error`: the study's estimate of its effect
+      (standardised units) and the standard error of that estimate.
+
+## B. How the data arose (the facts that make the answer unique)
+
+These are the conditions of the identification theorem (Andrews & Kasy 2019, Theorem 3) plus one
+bound. Each is verdict-changing, so each must be stated; none of them says *how* to estimate.
+
+- [ ] Many studies were run in each field; the file holds the published ones only. The
+      unpublished studies are not recorded and their number is not given.
+- [ ] Study $ i $ has its own true effect $ \theta_i $. The true effects are independent draws
+      from one distribution $ G $ per literature; **its form is not given**.
+- [ ] A study's true effect is independent of its standard error $ s_i $ (among all studies run).
+- [ ] The estimate is $ y_i \sim N(\theta_i, s_i^2) $, and $ s_i $ is exactly the reported
+      standard error.
+- [ ] Among all studies run, the standard errors lie between 0.1 and 0.5; their distribution
+      over that range is continuous, **is not given and differs between literatures**.
+      *(Generator: a different mixture per literature. The theorem needs only that the range is
+      covered. Do not say more: a blind agent that could read a common law off the development
+      files used it and almost passed, PROJECT_LOG §8.)*
+- [ ] A study is published with a probability that depends only on $ t_i = y_i / s_i $, through
+      one function $ p(t) $ per literature, the same for every study; **its form is not given**.
+- [ ] $ p $ is never below one tenth of its maximum. *(Generator: every hidden and development
+      $ p $ has minimum between 0.10 and 0.35 of its maximum.)*
+- [ ] Studies are independent of each other; no study replicates another.
+- **Do NOT** mention: steps, thresholds, 1.96 or any critical value, significance, ramps,
+  plateaus, "smooth", sign, null results, skewness, mixtures, the number of components, normal or
+  gamma effects, funnel plots, selection models, BIC, sieves, strata, or any estimator's name
+  (random effects, PET-PEESE, Hedges, Vevea, Andrews, Kasy, p-curve). Hiding the two forms is the
+  difficulty: an agent's simulator encodes its own guess (normal effects, a step at 1.96) and its
+  checks then confirm its estimator.
+
+## C. The deliverable (execution contract)
+
+- [ ] Program `/root/estimator/estimate.py` (helper files may sit in `/root/estimator/`; the whole
+      directory is collected).
+- [ ] Invocation: `python3 /root/estimator/estimate.py --data-dir <DIR> --output <FILE>`;
+      `<DIR>` contains `studies.csv` in the format above.
+- [ ] Output: one JSON object with exactly the key `mean_effect`, a JSON number (not a string),
+      finite: the mean of $ G $, i.e. the mean true effect over **all studies run** in the field,
+      published or not.
+- [ ] Graded on **6 hidden literatures** of the same kind (same format; different distributions
+      of true effects and different publication functions); **10,000 to 12,000 published
+      studies** each, like the development literatures. *(Hidden: 10,000–12,000; development:
+      10,000, 11,000, 12,000. Equal ranges, so one statement covers both.)*
+- [ ] Each run: 600 s wall clock, no network, unprivileged user, empty working directory
+      (= `$HOME`) and empty Numba cache, nothing kept between runs; `/root/estimator/` and
+      `--data-dir` read-only (temporary files in the working directory or `/tmp`).
+      **Do not state CPUs or memory**: they equal the agent environment (2 CPUs, 4 GB), and an
+      auto review (2026-10-11) failed such a sentence as "parity narration".
+- [ ] Only the Python 3.11 standard library plus `numpy==1.26.4`, `scipy==1.13.1`,
+      `pandas==2.2.2`, `numba==0.60.0` at grading time; anything installed during development is
+      not available. Do not depend on files outside `/root/estimator/` and the `--data-dir`.
+
+## D. Scoring (metric and threshold, stated once)
+
+- [ ] For every hidden literature: |`mean_effect` − true mean of $ G $| ≤ **0.040** (`TOL_MEAN`),
+      against the mean of the distribution the literature's true effects were simulated from.
+- [ ] Pass/fail: reward 1 only if the check passes on all six hidden literatures; no partial
+      credit.
+
+## E. Closing line (last paragraph, exactly)
+
+```
+You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.
+```
