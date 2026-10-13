@@ -9,10 +9,13 @@ project "Terminal Bench Science", projectId 198).
 
 | Task | Status | Folder |
 |---|---|---|
-| #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | in progress, see [docs/task-381730/PROJECT_LOG.md](docs/task-381730/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
-| #381774 — `rough-volatility-inference` (mathematical-sciences / statistics) | in progress, see [docs/task-381774/PROJECT_LOG.md](docs/task-381774/PROJECT_LOG.md) | [tasks/task-381774/](tasks/task-381774/) |
-| #381775 — `preferential-sampling-site-mean` (mathematical-sciences / statistics) | in progress (rough-field v3: calibration + careful blind trial pending), see [docs/task-381775/PROJECT_LOG.md](docs/task-381775/PROJECT_LOG.md) | [tasks/task-381775/](tasks/task-381775/) |
-| #382828 — `tully-fisher-malmquist-calibration` (mathematical-sciences / statistics) | v5b built and calibrated (v4 was too easy in blind trials); blind trials, controls, Harbor and README still to finish: [docs/task-382828/PROJECT_LOG.md](docs/task-382828/PROJECT_LOG.md) §9 | [tasks/task-382828/](tasks/task-382828/) |
+| #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | completed and approved (both pass5 models failed), see [docs/task-381730/PROJECT_LOG.md](docs/task-381730/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
+| #381774 — `rough-volatility-inference` (mathematical-sciences / statistics) | completed and approved (both pass5 models failed), see [docs/task-381774/PROJECT_LOG.md](docs/task-381774/PROJECT_LOG.md) | [tasks/task-381774/](tasks/task-381774/) |
+| #382876 — `incubation-period-truncated-linelist` (mathematical-sciences / statistics) | completed and approved (both pass5 models failed), see [docs/task-382876/PROJECT_LOG.md](docs/task-382876/PROJECT_LOG.md) | [tasks/task-382876/](tasks/task-382876/) |
+
+Status as stated by the author on 2026-10-13. The approved upload bundles are in
+[uploads/](uploads/). Two further task slots were dropped on that date as too weak and removed
+from the repository; a new idea is being researched for them.
 
 ## Repository layout
 

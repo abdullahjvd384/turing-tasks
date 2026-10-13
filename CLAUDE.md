@@ -38,8 +38,8 @@ only runs when both models failed.
   `storage_mb`, `build_timeout_sec` explicitly there, equal to `[environment]`. In
   `instruction.md` state the per-run time limit, what is reset between runs (working dir, caches
   such as Numba) and the size range of the hidden inputs relative to the dev data. State CPUs and
-  memory **only if they differ** from the agent environment: when they are equal, #382828's auto
-  review failed the sentence as "parity narration".
+  memory **only if they differ** from the agent environment: when they are equal, an auto
+  review (2026-10-11) failed the sentence as "parity narration".
 - **`test.sh` exit codes:** reward 1 only for pytest exit 0, reward 0 only for exit 1; any other
   status is a verifier fault: write no reward and exit non-zero.
 - **Output contract types:** check JSON types (numbers are int/float, not bool or str; exact
@@ -57,11 +57,11 @@ only runs when both models failed.
 - **Ship the evidence the README cites** in `solution/evidence/` (sanitised copies; agents never
   see `solution/`), never as claims without records.
 
-## Reviewer rules learned on #382828 (auto review 2026-10-11, failed 4.2: apply to EVERY task)
+## Reviewer rules learned from the auto review of 2026-10-11 (failed 4.2: apply to EVERY task)
 
 - **No padding in instruction.md.**
   - Do not list every file path. Give one inline absolute example per basename
-    ("`galaxies.csv` (for example `/root/data/survey_1/galaxies.csv`)").
+    ("`events.csv` (for example `/root/data/dataset_1/events.csv`)").
   - Do not restate CPUs/memory that equal the agent environment ("parity narration"). State only
     grading conditions that *differ*. This overrides the older "state CPUs and memory" advice
     whenever both `task.toml` sections are equal.

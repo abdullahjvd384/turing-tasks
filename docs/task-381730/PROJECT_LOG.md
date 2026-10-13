@@ -438,8 +438,7 @@ structure.
   after diagnosing persistence, 3 h 45 min, **reward 1** (25/25).
 - Ops: the verifier image had been deleted in a Docker cleanup and was rebuilt (pip downloads
   ~10 min). While restarting the calibration, a `Stop-Process` matched on `*calibrate.py*`
-  also killed another session's task-381775 calibration (started 10:46, killed ~10:48; rows up
-  to then are in its jsonl). Lesson: stop processes by recorded PID only.
+  also killed another session's calibration of a different task (started 10:46, killed ~10:48). Lesson: stop processes by recorded PID only.
 
 **Verification of v5 (2026-10-10):**
 - 19 controls with the real verifier image under 2 CPUs / 4 GB and Harbor reward emulation: all
@@ -504,14 +503,6 @@ in `docs/REVIEW_CHECKS.md` (A1.1, C2.1) and `docs/task-381730/instruction-facts-
 Project-wide (2026-10-08): #381774 was brought in line on request (authoring/ → `dev/task-381774/`,
 `task.toml` personal info, protected `test.sh`, `reward_daemon` control); see
 `docs/task-381774/PROJECT_LOG.md`.
-
-**#381775 (2026-10-08):** the earlier draft was discarded by the author and never committed. The
-slot held `joint-model-association` (v1 too easy in blind trials; new idea research modelled on the approved #381774).
-**2026-10-10:** at the author's request all #381775 contents (`tasks/`, `dev/`, `docs/task-381775/`) were removed
-to restart the slot from scratch; the previous work (logs, idea research, blind-trial evidence) is in git
-history, commit `ac1766a`.
-**2026-10-10/11:** the slot was rebuilt as `preferential-sampling-site-mean` (preferentially sampled
-geostatistics, rough Matérn field, sparse SPDE reference); see `docs/task-381775/PROJECT_LOG.md`.
 
 ## 8. Lessons for the next task
 

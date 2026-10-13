@@ -26,11 +26,11 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
    by "zero beyond 600 s") and a definition repeated almost word for word in the output bullet.
    Before every upload, read each sentence and ask "does an earlier sentence already imply
    this?"; delete it or reduce it to a reference (e.g. "is the estimate of $ A[i][j] $").
-   **Failed again on #382828 (2026-10-11, score 4.2) for two more kinds of padding:**
-   - *Listing every file path.* "The files are /root/data/survey_1/galaxies.csv, …" (all six) after
+   **Failed again in the auto review of 2026-10-11 (score 4.2) for two more kinds of padding:**
+   - *Listing every file path.* "The files are /root/data/dataset_1/events.csv, …" (every file) after
      the directories and basenames were already given. To satisfy Check 5 (absolute paths) without
-     padding, give **one inline example per basename**: "`galaxies.csv` (for example
-     `/root/data/survey_1/galaxies.csv`)".
+     padding, give **one inline example per basename**: "`events.csv` (for example
+     `/root/data/dataset_1/events.csv`)".
    - *Parity narration.* "Each run has … 2 CPUs and 4 GB of memory" when `[verifier.environment]`
      equals `[environment]`. **State only grading conditions that differ from the agent's
      environment** (time limit, no network, unprivileged user, read-only dirs, emptied working
@@ -126,7 +126,7 @@ Hard gates: instruction, `task.toml`, oracle and verifier readable.
    agent timeout ≥ 1/10 of it or justified.
 6. **Agentic workflow**: examining the data must drive a modelling revision; the brief must not
    prescribe it.
-7. **Crux survives baselines** (failed on #382828, 2026-10-11): **no submission that omits the
+7. **Crux survives baselines** (failed in the auto review of 2026-10-11): **no submission that omits the
    claimed crux may earn reward 1 on the real hidden sets, not even by compensating biases.**
    The reviewer reads the controls table. An "informational" control that lacks the crux and
    passes counts as evidence against the task. Rules:
@@ -173,8 +173,8 @@ Hard gates: instruction and verifier present.
    complete contract function (exact keys, types, finiteness, ranges, ordering) before comparing.
 5. **Runtime gate** enforced (timeout on submitted code).
 6. **Determinism by inspection** (no verdict-affecting RNG, ordering, network or locale).
-7. **Acceptance-threshold rationale** (tolerances calibrated, documented). **Failed on #382828
-   (2026-10-11):** the README said "worst error ÷ 0.8", which gives 0.18 for the slope, but
+7. **Acceptance-threshold rationale** (tolerances calibrated, documented). **Failed in the auto review of
+   2026-10-11:** the README said "worst error ÷ 0.8", which gives 0.18 for the slope, but
    `TOL_SLOPE` was 0.20. The reviewer recomputes the arithmetic, so:
    - write **one exact rule** that reproduces **every** constant in `test_state.py`, with the
      numbers plugged in (e.g. "smallest value on a 0.01 grid ≥ max(1.25 × reference worst,

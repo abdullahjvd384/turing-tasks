@@ -61,7 +61,7 @@ Math as `$ ... $` with a space inside each `$`; every data file with its absolut
       (= `$HOME`) and empty Numba cache, nothing kept between runs; `/root/estimator/` and
       `--data-dir` read-only (temporary files in the working directory or `/tmp`).
       **Do not state CPUs or memory**: they equal the agent environment (2 CPUs, 4 GB), and
-      #382828's auto review failed such a sentence as "parity narration".
+      an auto review (2026-10-11) failed such a sentence as "parity narration".
 - [ ] Only the Python 3.11 standard library plus `numpy==1.26.4`, `scipy==1.13.1`,
       `pandas==2.2.2`, `numba==0.60.0` at grading time; anything installed during development is
       not available. Do not depend on files outside `/root/estimator/` and the `--data-dir`.

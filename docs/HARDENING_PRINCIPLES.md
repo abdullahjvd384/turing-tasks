@@ -20,14 +20,12 @@ Seen in our tasks:
 
 - **#381730.** Versions v1–v3 announced every confound, and all of them were solved. The careful
   Opus blind trial passed v4 and v5.
-- **#382828 (Tully–Fisher / Malmquist).**
-  - The careful trial passed the v1 build: a full selection + errors-in-variables likelihood,
-    validated on 9 of its own simulated scenarios. Its hidden-set errors were at reference
-    precision.
-  - Further features fully absorbed by a model that simply assumes them away (a uniform-density
-    r² prior, Gaussian velocities) bias it by only ≈ 0.01 mag, inside any fair tolerance. The
-    features tested were a non-uniform density along the line of sight and heavy-tailed peculiar
-    velocities.
+- **A second task (a fully stated selection and measurement-error likelihood problem).**
+  - The careful trial passed the first build: a full likelihood with selection and errors in
+    variables, validated on 9 of its own simulated scenarios. Its hidden-set errors were at
+    reference precision.
+  - Further features that a model simply assumes away biased it only slightly, well inside any
+    fair tolerance, so they added no difficulty.
 
 ## 2. Difficulty survives only when the agent's own checks cannot see the error
 
@@ -40,7 +38,7 @@ This happens in three ways.
   trial.
 - **Beyond simulation.** The answer needs exact precision or a proof, so simulation cannot check
   it.
-  - Caveat from the dropped #382828 eigenvalue concept: a precision wall fails when arbitrary
+  - Caveat from a concept we dropped (exact far-tail p-values): a precision wall fails when arbitrary
     precision is in the standard library (`decimal`, `fractions`) and the exact method is
     published.
 
