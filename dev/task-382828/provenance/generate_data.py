@@ -13,11 +13,12 @@ Model (per survey):
   relation   M = a + b (eta - 2.5) + eps with E[eps | eta] = 0 (B band). The population is a hidden
              mixture of normal star-forming discs and an under-luminous population (bulge-dominated
              and low-surface-brightness discs; Rubin et al. 1985) that is Delta mag fainter at fixed
-             eta. The under-luminous population dominates (fraction fe_hi) except in one or two
+             eta. The under-luminous population is the majority (fraction fe_hi) except in two
              bands of line width, where normal discs take over (fraction fe_lo):
                f(eta) = fe_hi - (fe_hi - fe_lo) sum_k [L((eta - lo_k) / dip_w) - L((eta - hi_k) / dip_w)],
              L(x) = 1 / (1 + exp(-x)), for the bands (lo_k, hi_k) in `dips`. So the fraction does not
-             change monotonically with line width, and the bands lie between the graded line widths.
+             change monotonically with line width. The bands start or end 0.03-0.04 dex from the
+             graded line widths (2.35, 2.55, 2.75), which therefore sit on narrow plateaus.
              eps is (1 - f) Delta + N(0, sig^2) for the under-luminous population and
              -f Delta + N(0, sig^2) for the other, so the mean is exactly a + b (eta - 2.5) at every
              eta while the shape of the scatter changes with eta.
@@ -47,50 +48,50 @@ COMMON = dict(eta_lo=1.7, sm_lo=0.03, sm_hi=0.08)
 
 DEV = {
     # development surveys: the same kind of structure as the hidden ones with a milder magnitude offset
-    "survey_1": dict(seed=382828751, n=22000, a=-19.85, b=-7.00, eta_star=2.58, alpha=-0.75, beta=2.7,
-                     s_f=0.30, k=0.9, eta_b=2.45, fe_lo=0.10, fe_hi=0.80, dips=((2.40, 2.50), (2.60, 2.70)),
-                     dip_w=0.025, Delta=0.50,
+    "survey_1": dict(seed=382828951, n=22000, a=-19.85, b=-7.00, eta_star=2.58, alpha=-0.75, beta=2.7,
+                     s_f=0.30, k=0.9, eta_b=2.45, fe_lo=0.10, fe_hi=0.72, dips=((2.385, 2.515), (2.585, 2.715)),
+                     dip_w=0.022, Delta=0.50,
                      mag_limit=15.5, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.015, sx_i=0.06),
-    "survey_2": dict(seed=382828752, n=20000, a=-19.60, b=-7.50, eta_star=2.55, alpha=-1.05, beta=2.4,
-                     s_f=0.32, k=0.7, eta_b=2.40, fe_lo=0.15, fe_hi=0.75, dips=((2.59, 2.71),),
-                     dip_w=0.030, Delta=0.45,
+    "survey_2": dict(seed=382828952, n=20000, a=-19.60, b=-7.50, eta_star=2.55, alpha=-1.05, beta=2.4,
+                     s_f=0.32, k=0.7, eta_b=2.40, fe_lo=0.12, fe_hi=0.70, dips=((2.39, 2.515), (2.585, 2.71)),
+                     dip_w=0.024, Delta=0.45,
                      mag_limit=15.8, cz_min=1200.0, cz_max=14000.0, sigma_v=195.0, sx0=0.012, sx_i=0.05),
-    "survey_3": dict(seed=382828753, n=24000, a=-20.05, b=-6.50, eta_star=2.61, alpha=-0.55, beta=2.9,
-                     s_f=0.27, k=1.2, eta_b=2.50, fe_lo=0.08, fe_hi=0.85, dips=((2.39, 2.51),),
-                     dip_w=0.025, Delta=0.60,
+    "survey_3": dict(seed=382828953, n=24000, a=-20.05, b=-6.50, eta_star=2.61, alpha=-0.55, beta=2.9,
+                     s_f=0.27, k=1.2, eta_b=2.50, fe_lo=0.08, fe_hi=0.74, dips=((2.385, 2.52), (2.58, 2.715)),
+                     dip_w=0.020, Delta=0.60,
                      mag_limit=15.2, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.018, sx_i=0.07),
 }
 
 HIDDEN = {
-    # strong width dependence of the spread, two bands
-    "hidden_1": dict(seed=382828651, n=24000, a=-19.75, b=-7.20, eta_star=2.59, alpha=-0.70, beta=2.8,
-                     s_f=0.26, k=1.3, eta_b=2.50, fe_lo=0.08, fe_hi=0.85, dips=((2.40, 2.50), (2.60, 2.70)),
+    # strong width dependence of the spread
+    "hidden_1": dict(seed=382828851, n=24000, a=-19.75, b=-7.20, eta_star=2.59, alpha=-0.70, beta=2.8,
+                     s_f=0.26, k=1.3, eta_b=2.50, fe_lo=0.08, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)),
                      dip_w=0.020, Delta=1.15,
                      mag_limit=15.5, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.015, sx_i=0.06),
-    # one band among fast rotators with smoother edges, mid-depth survey
-    "hidden_2": dict(seed=382828652, n=22000, a=-19.95, b=-6.80, eta_star=2.57, alpha=-0.85, beta=2.6,
-                     s_f=0.30, k=0.9, eta_b=2.45, fe_lo=0.12, fe_hi=0.80, dips=((2.59, 2.71),),
-                     dip_w=0.025, Delta=1.10,
+    # smoother band edges, mid-depth survey
+    "hidden_2": dict(seed=382828852, n=22000, a=-19.95, b=-6.80, eta_star=2.57, alpha=-0.85, beta=2.6,
+                     s_f=0.30, k=0.9, eta_b=2.45, fe_lo=0.10, fe_hi=0.72, dips=((2.39, 2.515), (2.585, 2.71)),
+                     dip_w=0.022, Delta=1.10,
                      mag_limit=15.6, cz_min=1100.0, cz_max=15000.0, sigma_v=160.0, sx0=0.015, sx_i=0.06),
-    # many slow rotators (steep low-width end), deep survey, one band among slower rotators
-    "hidden_3": dict(seed=382828653, n=24000, a=-19.60, b=-7.80, eta_star=2.54, alpha=-1.20, beta=2.3,
-                     s_f=0.32, k=1.0, eta_b=2.40, fe_lo=0.06, fe_hi=0.84, dips=((2.39, 2.51),),
-                     dip_w=0.020, Delta=1.25,
+    # many slow rotators (steep low-width end), deep survey, sharpest band edges
+    "hidden_3": dict(seed=382828853, n=24000, a=-19.60, b=-7.80, eta_star=2.54, alpha=-1.20, beta=2.3,
+                     s_f=0.32, k=1.0, eta_b=2.40, fe_lo=0.06, fe_hi=0.68, dips=((2.385, 2.52), (2.58, 2.715)),
+                     dip_w=0.018, Delta=1.25,
                      mag_limit=16.0, cz_min=1000.0, cz_max=13000.0, sigma_v=195.0, sx0=0.012, sx_i=0.05),
-    # shallow survey, large line-width errors, two bands with smoother edges
-    "hidden_4": dict(seed=382828654, n=22000, a=-20.10, b=-6.40, eta_star=2.62, alpha=-0.60, beta=3.0,
-                     s_f=0.28, k=1.2, eta_b=2.50, fe_lo=0.10, fe_hi=0.85, dips=((2.40, 2.51), (2.60, 2.71)),
-                     dip_w=0.025, Delta=1.15,
+    # shallow survey, large line-width errors, smoother band edges
+    "hidden_4": dict(seed=382828854, n=22000, a=-20.10, b=-6.40, eta_star=2.62, alpha=-0.60, beta=3.0,
+                     s_f=0.28, k=1.2, eta_b=2.50, fe_lo=0.10, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)),
+                     dip_w=0.022, Delta=1.15,
                      mag_limit=15.0, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.02, sx_i=0.08),
-    # steep relation, large peculiar velocities, two bands
-    "hidden_5": dict(seed=382828655, n=24000, a=-19.80, b=-8.00, eta_star=2.56, alpha=-0.95, beta=2.5,
-                     s_f=0.33, k=0.8, eta_b=2.40, fe_lo=0.06, fe_hi=0.86, dips=((2.40, 2.51), (2.61, 2.70)),
+    # steep relation, large peculiar velocities, highest plateau fraction
+    "hidden_5": dict(seed=382828855, n=24000, a=-19.80, b=-8.00, eta_star=2.56, alpha=-0.95, beta=2.5,
+                     s_f=0.33, k=0.8, eta_b=2.40, fe_lo=0.06, fe_hi=0.74, dips=((2.39, 2.52), (2.58, 2.71)),
                      dip_w=0.020, Delta=1.25,
                      mag_limit=15.7, cz_min=1200.0, cz_max=14000.0, sigma_v=200.0, sx0=0.015, sx_i=0.06),
-    # shallow relation, smallest sample, one band among fast rotators
-    "hidden_6": dict(seed=382828656, n=20000, a=-19.70, b=-6.30, eta_star=2.60, alpha=-0.80, beta=2.7,
-                     s_f=0.29, k=1.1, eta_b=2.55, fe_lo=0.10, fe_hi=0.82, dips=((2.60, 2.70),),
-                     dip_w=0.022, Delta=1.10,
+    # shallow relation, smallest sample
+    "hidden_6": dict(seed=382828856, n=20000, a=-19.70, b=-6.30, eta_star=2.60, alpha=-0.80, beta=2.7,
+                     s_f=0.29, k=1.1, eta_b=2.55, fe_lo=0.08, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)),
+                     dip_w=0.020, Delta=1.10,
                      mag_limit=15.3, cz_min=1000.0, cz_max=15000.0, sigma_v=160.0, sx0=0.015, sx_i=0.07),
 }
 

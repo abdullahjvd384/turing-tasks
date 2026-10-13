@@ -7,7 +7,7 @@ the scatter about it are compared with the generating values (known by construct
   * zero_point within TOL_ZP magnitudes (absolute error)
   * slope within TOL_SLOPE magnitudes per dex (absolute error)
   * scatter_quantiles: the 10th and 90th percentiles of M - (a + b (eta - 2.5)) at true
-    eta = 2.35, 2.55 and 2.75, each within TOL_Q magnitudes (absolute error)
+    eta = 2.35, 2.55 and 2.75, each within the TOL_Q magnitudes of its row (absolute error)
 The task passes only if every hidden survey passes every check.
 Tolerance derivation: README.md, section Verification (Monte Carlo calibration).
 """
@@ -36,7 +36,7 @@ QUANTILE_ETAS = (2.35, 2.55, 2.75)     # true line widths of the rows of scatter
 
 TOL_ZP = 0.03
 TOL_SLOPE = 0.13
-TOL_Q = 0.15
+TOL_Q = (0.15, 0.15, 0.15)              # per row of scatter_quantiles (eta = 2.35, 2.55, 2.75)
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
 RUNNER = "runner"
@@ -222,11 +222,13 @@ def test_slope(results, s):
 def test_scatter_quantiles(results, s):
     """The output satisfies the contract and the 10th and 90th percentiles of the scatter
     M - (a + b (eta - 2.5)) in the population at true eta = 2.35 (first row), eta = 2.55 (second
-    row) and eta = 2.75 (third row) are each within TOL_Q of the true values."""
+    row) and eta = 2.75 (third row) are each within the tolerance of their row, TOL_Q[row], of the
+    true values."""
     _, _, q = _contract(results, s)
     truth = TRUTH[s]["scatter_quantiles"]
-    errs = [(abs(q[i][j] - truth[i][j]), i, j) for i in range(len(QUANTILE_ETAS)) for j in range(2)]
-    err, i, j = max(errs)
+    errs = [(abs(q[i][j] - truth[i][j]) / TOL_Q[i], abs(q[i][j] - truth[i][j]), i, j)
+            for i in range(len(QUANTILE_ETAS)) for j in range(2)]
+    ratio, err, i, j = max(errs)
     eta = QUANTILE_ETAS[i]; pct = (10, 90)[j]
-    assert err <= TOL_Q, (f"{s}: {pct}th percentile of the scatter at eta = {eta}: {q[i][j]:.4f}, "
-                          f"abs error {err:.4f} > {TOL_Q}")
+    assert all(e <= TOL_Q[r] for _, e, r, _ in errs), (
+        f"{s}: {pct}th percentile of the scatter at eta = {eta}: {q[i][j]:.4f}, abs error {err:.4f} > {TOL_Q[i]}")

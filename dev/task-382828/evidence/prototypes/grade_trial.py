@@ -2,7 +2,7 @@
 scored quantity. The official verdict comes from the real verifier image
 (run_controls.py <task_dir> <label>=<estimator dir>); this script shows the detail.
 
-usage: python grade_trial.py <estimate.py> <python> <out.json> [tol_zp tol_slope tol_q]
+usage: python grade_trial.py <estimate.py> <python> <out.json> [tol_zp tol_slope tol_q1 tol_q2 tol_q3]
 Default tolerances: the constants of tests/test_state.py. The run limit is 600 s as in the
 verifier; a slower run is recorded as a failure with its time.
 """
@@ -12,8 +12,12 @@ from pathlib import Path
 TASK = Path(__file__).resolve().parents[4] / "tasks" / "task-382828"
 est, py, outp = sys.argv[1], sys.argv[2], sys.argv[3]
 src = (TASK / "tests" / "test_state.py").read_text(encoding="utf-8")
-const = {k: float(re.search(rf"^{k} = ([0-9.]+)", src, re.M).group(1)) for k in ("TOL_ZP", "TOL_SLOPE", "TOL_Q", "CALL_TIMEOUT_SEC")}
-tz, ts, tq = (float(x) for x in sys.argv[4:7]) if len(sys.argv) > 6 else (const["TOL_ZP"], const["TOL_SLOPE"], const["TOL_Q"])
+const = {k: float(re.search(rf"^{k} = ([0-9.]+)", src, re.M).group(1)) for k in ("TOL_ZP", "TOL_SLOPE", "CALL_TIMEOUT_SEC")}
+const["TOL_Q"] = [float(x) for x in re.search(r"^TOL_Q = \(([^)]*)\)", src, re.M).group(1).split(",")]
+if len(sys.argv) > 8:
+    tz, ts, tq = float(sys.argv[4]), float(sys.argv[5]), [float(x) for x in sys.argv[6:9]]
+else:
+    tz, ts, tq = const["TOL_ZP"], const["TOL_SLOPE"], const["TOL_Q"]
 limit = const["CALL_TIMEOUT_SEC"]
 truth = json.loads((TASK / "tests/data/ground_truth.json").read_text())
 
@@ -44,7 +48,7 @@ for s in sorted(truth):
             eq = [[q[i][j] - truth[s]["scatter_quantiles"][i][j] for j in range(2)] for i in range(len(q))]
             mq = max(abs(e) for r in eq for e in r)
             res[s] = dict(zero_point=o["zero_point"], slope=o["slope"], scatter_quantiles=q, err_zp=ez, err_slope=es,
-                          err_q=eq, max_err_q=mq, pass_zp=abs(ez) <= tz, pass_slope=abs(es) <= ts, pass_q=mq <= tq, sec=sec)
+                          err_q=eq, max_err_q=mq, pass_zp=abs(ez) <= tz, pass_slope=abs(es) <= ts, pass_q=all(abs(e) <= tq[i] for i, r in enumerate(eq) for e in r), sec=sec)
     except subprocess.TimeoutExpired:
         res[s] = dict(error=f"timed out after {limit:.0f} s", sec=round(time.time() - t))
     except Exception as e:

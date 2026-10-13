@@ -906,3 +906,219 @@ they were are in `blind_trials/quick_v5b_partial/` and `careful_v5b_partial/`.
 - Another Claude Code session cleans the temp directory at start-up, which removes the output
   files of background tasks: keep logs inside the repository or in `.calib_tmp/`.
 - `git status` also shows uncommitted #381775 files of another session; they were not staged.
+
+## 10. Home laptop, 2026-10-12 evening → 2026-10-13: v5b blind trials, careful agent PASSES → v6 hardening
+
+Machine: home laptop (repository `C:\Users\abdul\OneDrive\Desktop\Turing-tasks`, 2-core i5-7200U,
+8 GB). Trial venv `C:/Users/abdul/tf_trials/venv` (numpy 1.26.4, scipy 1.13.1, pandas 2.2.2,
+numba 0.60.0). Fits take 50–170 s here.
+
+### 10.1 Unfinished office-PC programs graded on the v5b hidden surveys (`grade_trial.py`)
+- `quick_v5b_partial/estimate.py` (the later 28 KB histogram program): **reward 0**; quantiles
+  0.205–0.262 on all six, slope −0.24 … +0.17 (fails 5). `grade_late_program_hidden_v5b.json`.
+- `careful_v5b_partial/estimate.py`: **reward 0**; quantiles 0.229–0.280 on all six.
+  `grade_hidden_v5b.json`.
+
+### 10.2 Blind trials v5b from scratch (sandboxes `tf_trials/quick7`, `careful7`, started 20:16)
+- **quick (effort low, 33 min)**: two-normal scatter mixture with every parameter linear in η,
+  distance errors as extra magnitude variance, no validation, 420-s guard. Not graded (stopped
+  when v5b was abandoned; its family `mix_linear` fails every v5b survey). `blind_trials/quick_v5b/`.
+- **careful (effort high, 4 h 04 min): PASSED, reward 1** at 0.03 / 0.13 / 0.15. Three-component
+  normal mixture whose weights, means and log-widths are cubic B-splines in η (20 basis functions,
+  knots ≈ 0.07 dex, light penalty), free line-width function, full selection over the volume,
+  47 self-made validation surveys including step-shaped scatter laws. Hidden errors: zero-point
+  ≤ 0.016, slope ≤ 0.074, quantiles ≤ 0.123. `blind_trials/careful_v5b/` (report, grades).
+- **Conclusion:** within the v5b instruction (only the line-width function and the scatter
+  distribution open) a careful agent's flexible model reaches reference quality. v5b is not shipped.
+
+### 10.3 Narrow bands (`proto_v5.py` candidates `nar2`, `nar3`): rejected
+Bands ≈ 0.055 dex wide, edges 0.008, 0.035 dex from a graded width; finer reference `mix_f025`
+(knots 0.025 dex). Worst quantile error on hidden_1 / 4 / 6 (one replicate):
+- nar2: careful program 0.119 / **0.216** / 0.073; `mix_f025` 0.072 / **0.403** / 0.150;
+  reference 0.115 / crash (`ZeroDivisionError` in the variant path, not investigated) / 0.081.
+- nar3: careful 0.068 / 0.117 / 0.066; `mix_f025` 0.062 / 0.331 / 0.138; reference 0.110 / 0.083 / 0.268.
+Finer resolution makes a fair reference noisier faster than it hurts the careful program (the
+10th percentile on the plateau sits in the sparse bright component and jumps with the fraction).
+Logs `prototypes/logs/proto_v6_nar*.log`.
+
+### 10.4 Author's decision (2026-10-13, ~01:30): a new hidden structure, catalogue incompleteness
+Options shown: new hidden structure / keep tuning v5b / pause / ship v5b anyway. The author chose a
+new realistic hidden structure: the catalogue completeness fades in near the magnitude limit
+(depends only on measured `mag`, form not given). It is identified because the density is
+uniform: at fixed `mag` the completeness is the same at every distance while the population shifts
+with μ.
+
+`prototypes/proto_v7.py` (v5b surveys + completeness shapes `logi`, `ramp`, `stair`) and
+`prototypes/compl.py` (reference with a completeness staircase C(m) = Σ c_j 1[m ≤ limit − δ_j],
+δ = 0 … 1.2 by 0.05: selection = Σ c_j T(L − δ_j) on the same table, plus log C(mag_i); modes
+`oracle`, `free` (softmax weights), `logistic`; gradients checked to ≈ 1e-8,
+`compl_gradcheck.py`).
+
+**Effect test** (one replicate; zero-point / slope / worst quantile):
+
+| Shape, survey | sharp-cut reference | careful_v5b program |
+|---|---|---|
+| ramp, hidden_1 | −0.093 / +0.097 / 0.058 | **−0.040** / −0.105 / 0.090 |
+| ramp, hidden_4 | −0.117 / +0.137 / 0.080 | **−0.046** / −0.038 / 0.096 |
+| logi, hidden_1 | −0.118 / +0.179 / 0.076 | **−0.051** / −0.083 / 0.107 |
+| logi, hidden_4 | −0.149 / +0.233 / 0.076 | **−0.063** / +0.005 / 0.129 |
+
+Every sharp-cut model misses the zero-point (tolerance 0.03). Next: completeness-aware references
+(`c_oracle`, `c_free`, `c_logistic`) on `ramp` and `stair`.
+
+**Completeness-aware references** (`proto_v7c_*.log`; zero-point / slope / worst quantile):
+
+| Shape, survey | `c_free` (free staircase) | `c_logistic` | `c_oracle` (true C) |
+|---|---|---|---|
+| ramp, hidden_1 | +0.015 / −0.057 / 0.018 | +0.020 / −0.059 / 0.020 | +0.013 / −0.055 / 0.017 |
+| ramp, hidden_4 | +0.009 / +0.011 / 0.020 | +0.016 / +0.008 / 0.026 | −0.006 / +0.034 / 0.023 |
+| ramp, hidden_6 | +0.010 / −0.056 / 0.047 | +0.021 / −0.059 / 0.043 | +0.013 / −0.056 / 0.044 |
+| stair, hidden_1 | +0.017 / −0.088 / 0.017 | +0.030 / −0.129 / 0.024 | +0.015 / −0.084 / 0.017 |
+| stair, hidden_4 | +0.003 / +0.037 / 0.015 | +0.008 / +0.036 / 0.016 | — |
+
+The free staircase recovers the true completeness closely, so the structure is fairly solvable;
+but the textbook logistic completeness, the obvious choice once the instruction says the catalogue
+is incomplete near the limit, is as good on the ramp and only marginally worse on the staircase
+(one survey at the limits, one well inside). Since the instruction must state that incompleteness
+exists (A4), a careful agent would model it and pass. **Rejected as a single lever** (03:15).
+
+### 10.5 Author's instruction (2026-10-13, ~03:20): keep hardening until every model fails
+Options offered after the completeness result: rethink the concept / one last combined try / ship
+v5b / pause. The author asked for continued, thorough hardening within the rules ("make all the
+mentioned models fail").
+
+### 10.6 Where the careful program is actually wrong (v5b real hidden surveys)
+Error-by-error comparison with the reference on the same six surveys: zero-point and slope errors
+are the same as the reference's (shared sampling noise), but the scatter at η = 2.55 and 2.75 is
+systematically too wide (90th percentile +0.01 … +0.07, 10th percentile at 2.75 −0.02 … −0.05),
+while the reference is unbiased there. The cause: its B-spline knots (≈ 0.07 dex, not at the
+graded widths) plus the smoothing penalty pull the neighbouring band into the plateau. The
+reference's 0.05-dex fraction grid contains 2.35, 2.55 and 2.75, so it estimates the plateau value
+where it is graded. In calibration v5b the reference's quantile noise is 0.01–0.015 (SD) at 2.55,
+≈ 0.02 at 2.75 and ≈ 0.03 at 2.35, so a single quantile tolerance (set by η = 2.35) hid the bias.
+
+### 10.7 Islands (`proto_v5.py` candidates `isl`, `isl_s20`, `isl_s20_48k`)
+Two bands per survey, edges 0.03–0.04 dex from the graded widths, so each graded width sits on a
+narrow plateau ("island", 0.07 dex at 2.55); plateau fraction 0.70 instead of 0.80–0.86 so the 10th
+percentile lies inside the bright population, not in the gap between the populations.
+- `isl` (edges 0.010): careful program biased +0.04 … +0.06, but the reference is biased too
+  (−0.02 … −0.04: its piecewise-linear logit cannot follow such sharp edges). Rejected.
+- **`isl_s20` (edges 0.020), two replicates × six settings** (`protosum.py`): reference unbiased
+  (mean −0.020 … +0.004 per entry, worst 0.014–0.060), careful program biased +0.036 … +0.042 at
+  the 90th percentiles at 2.35/2.55 and the 10th at 2.75 (worst 0.071–0.091). Rule tolerances
+  from these fits (reference and `mix_alt5`): zero-point 0.035, slope 0.10, quantiles
+  0.065 / 0.05 / 0.075 at η = 2.35 / 2.55 / 2.75. **Careful program: 7 of 12 surveys, 0 of 2
+  replicates; reference 12/12; `mix_alt5` 6/6.**
+- `isl_s20_48k` (n = 48,000; careful program with a 1400-s budget): the careful program's bias
+  shrinks too (0.024–0.041 on hidden_1) and the reference is not better (0.067 on hidden_4), so
+  the survey size stays at 20,000–24,000. Stopped after two surveys.
+
+### 10.8 v6 as built (2026-10-13, 05:00–05:40)
+- **Generator:** every survey has two bands; edges 2.385–2.39 / 2.515–2.52 and 2.58–2.585 /
+  2.71–2.715, edge width 0.018–0.022 (hidden) and 0.020–0.024 (development); plateau fraction
+  0.68–0.74, band fraction 0.06–0.12; Δ, spread, line-width function, errors, selection and sizes
+  as in v5b. New seeds 382828851–856 (hidden) and 382828951–953 (development). Comments and
+  docstring updated; copied to `tests/`.
+- **Byte check** (`regen_check.sh`, verifier image): all 13 hidden files, the 6 development files
+  and the generator copy identical; sha256 of `ground_truth.json`
+  `54be74ad964ea233a25735720180af4a6f1889ecde202e4426801fbdfdccce53`
+  (`prototypes/logs/regen_check_v6.log`).
+- **Verifier:** `TOL_Q` is now one tolerance per row of `scatter_quantiles` (η = 2.35, 2.55,
+  2.75), checked row by row (placeholders until calibrated). `grade_trial.py` and
+  `summarize_calibration.py` apply per-row tolerances; the rule is applied separately per row.
+- **Variants:** `mix_alt` (positive variant) now uses the reference's fraction grid with a
+  separate scale for the second population, 4 spread knots and 9 width-function knots; the old
+  0.06-dex version is kept as `mix_res006`.
+- **Records:** v5b files archived as `calibration_runs_v5b.jsonl`, `real_hidden_runs_v5b.jsonl`,
+  `control_results_v5b.json`, `calibration_table_v5b.md`.
+- **Calibration v6** (reference and `mix_alt`, 6 replicates × 6 settings) started 05:41.
+
+### 10.9 Calibration v6 (05:41–06:45) and the careful program on the v6 hidden surveys: v6 alone is NOT enough
+`calibration_runs.jsonl` (72 rows: reference and `mix_alt`, 6 replicates × 6 settings, v6 seeds).
+Rule per quantity (README rule, quantiles per line width), `summarize_calibration.py`:
+- zero_point: max(1.25 × 0.0241, 0.0277) = 0.0302 → 0.035; slope: max(1.25 × 0.1555, 0.1512) =
+  0.1944 → 0.20;
+- quantiles: η = 2.35: max(1.25 × 0.0750, 0.1073) → 0.11; η = 2.55: max(1.25 × 0.0672, 0.0626) =
+  0.0840 → 0.085; η = 2.75: max(1.25 × 0.0762, 0.1107) → 0.115.
+Both pass 6/6 joint. The worst cases come from hidden_4 (shallow, largest line-width errors) and the
+90th percentile at 2.35 (faint tail of slow rotators), plus a small reference bias (−0.02 … −0.03)
+on the soft island tops at 2.55. Dropping hidden_4 would not help enough (2.55 stays 0.08).
+
+**The v5b careful program on the v6 hidden surveys** at these tolerances: **reward 1**
+(`blind_trials/careful_v5b/grade_hidden_v6_calibrated_tolerances.json`): worst quantile errors
+0.083 / 0.069 / 0.065 at η = 2.35 / 2.55 / 2.75; slope −0.127 … +0.046 (mean −0.05). Its quantile
+errors equal the reference's own worst cases, so no fair rule separates them on the scatter shape
+alone. **Conclusion: the scatter-shape lever is exhausted against this careful agent.**
+`test_state.py` still holds `TOL_ZP = 0.03`, `TOL_SLOPE = 0.13`, `TOL_Q = (0.15, 0.15, 0.15)`
+(placeholders; v6 tolerances NOT applied).
+
+### 10.10 Second, independent lever: large peculiar velocities in the hidden surveys (07:00–08:05)
+Following docs/HARDENING_PRINCIPLES.md §2–3 (misleading self-check + default attractor): the
+development surveys have σ_v = 160–195 km/s, where any distance shortcut works. The careful program
+integrates distance with 5 Gauss–Hermite nodes only for cz < 3500 km/s and a moment-matched normal
+in μ above (a fixed threshold that suits the dev regime); the reference uses 25 exact
+equal-mass nodes for cz < 12 σ_v. The instruction already says σ_v and the velocity range differ
+between surveys and `survey.json` gives σ_v, so no instruction change is needed. Physics: the
+(inhomogeneous) Malmquist / distance-uncertainty problem of local Tully–Fisher samples.
+
+Candidates (`proto_v5.py`, islands `isl_s20` + the survey changes; one replicate; worst quantile
+error, careful program vs reference):
+
+| Candidate | hidden_1 | hidden_3 | hidden_6 | Rule tolerances from these 3 reference fits |
+|---|---|---|---|---|
+| `isl_sv500` (σ_v 500, cz_min 500) | **0.211** vs 0.059 | 0.054 vs 0.037 | **0.091** vs 0.051 | 0.075 / 0.05 / 0.045 → careful passes 0/3 surveys |
+| `isl_sv350` (σ_v 350, cz_min 600) | **0.125** vs 0.032 | **0.097** vs 0.039 | **0.080** vs 0.026 | 0.04 / 0.03 / 0.05 → careful passes 0/3 |
+| `isl_local` (σ_v 450, cz 500–8000) | **0.112** vs (stopped) | — | — | — |
+
+Reference run time on the laptop: 90–138 s at σ_v = 350, 132–263 s at σ_v = 500 (many galaxies get
+the 25-node quadrature). Logs `prototypes/logs/proto_v6_isl_sv*.log`, `proto_v6_isl_local.log`.
+
+### 10.11 HANDOVER (2026-10-13, 08:10, laptop → office PC)
+All processes of this task were stopped; nothing runs. Committed and pushed.
+
+**State of the files.**
+- `tasks/task-382828/` holds **v6 islands data** (byte-checked, `ground_truth.json` sha256
+  `54be74ad…`), the v6 generator in `tests/`, and `test_state.py` with **per-row `TOL_Q` code but
+  placeholder values** (0.03 / 0.13 / (0.15, 0.15, 0.15)). `instruction.md` is still the v5b text
+  (0.03 / 0.13 / 0.15): NOT consistent with any final design yet. Not shippable.
+- `README.md`, `solution/evidence/`, `uploads/task-382828.zip` are stale (v2). `solution/estimate.py`
+  is unchanged since v5b (17 fraction knots 0.05 dex, `FTOL` 1e-8).
+- `dev/task-382828/evidence/`: `variants.py` (`mix_alt` = 0.05 grid + separate scale + 4 spread +
+  9 width knots; `mix_res006` = old 0.06-dex variant; protos `mix_f04/f03/f025`),
+  `calibration_runs.jsonl` = v6 islands calibration (reference + mix_alt only; becomes stale when
+  the hidden σ_v changes), `summarize_calibration.py` and `prototypes/grade_trial.py` handle
+  per-row `TOL_Q` (grade_trial CLI: `tol_zp tol_slope tol_q1 tol_q2 tol_q3`),
+  `prototypes/protosum.py` (summaries of proto logs), `prototypes/proto_v7.py` + `compl.py`
+  (completeness prototypes, rejected), brief template with per-row tolerances
+  (`TOL_Q1_VALUE`, `TOL_Q2_VALUE`, `TOL_Q3_VALUE`).
+- Blind-trial evidence: `blind_trials/careful_v5b/` (passed v5b; grades on v5b and v6),
+  `blind_trials/quick_v5b/` (not graded). Sandboxes on the laptop only (`tf_trials/quick7`,
+  `careful7`). The careful_v5b program is THE test object for every new candidate.
+
+**TODO, in order (office PC).**
+1. Finish the peculiar-velocity prototype: `proto_v5.py isl_local 0 hidden_1,hidden_4,hidden_6
+   careful7=<careful_v5b estimate.py>,reference` and a second replicate of the best candidate on
+   all six settings (`protosum.py` to summarise). Pick hidden σ_v / cz_min per survey (suggested:
+   σ_v 300–450, cz_min 500–800, some surveys with cz_max 8000–10000), keeping the reference under
+   ~150 s per survey on the office PC. Check whether the reference's distance step can be made
+   faster without changing results (fewer nodes or a smaller `NEAR` multiple; compare on the same
+   data).
+2. Write the chosen σ_v / cz_min / cz_max into `generate_data.py` HIDDEN (development surveys keep
+   σ_v 160–195), regenerate (`python generate_data.py tasks/task-382828`), copy to `tests/`,
+   byte check (`prototypes/regen_check.sh` from WSL), new sha256 in the log.
+3. Calibration: `calibrate.py calibration_runs.jsonl 0 6 reference,mix_alt` (archive the v6 rows
+   first as `calibration_runs_v6.jsonl`), `summarize_calibration.py` → tolerances by the rule; put
+   them into `test_state.py` (`TOL_ZP`, `TOL_SLOPE`, `TOL_Q` tuple).
+4. Grade the careful_v5b program on the real hidden surveys with the real tolerances
+   (`grade_trial.py`): it must fail clearly. If not, harden further before any trial.
+5. Instruction: numbers only (author's text kept): the size range is unchanged; the tolerance
+   sentence becomes "… and X mag, Y mag and Z mag for the scatter quantiles at $ \eta $ = 2.35, 2.55
+   and 2.75" (add to the disclosure list in §9.5). `prototypes/check_instruction.py` must be
+   updated for the tuple.
+6. Blind trials from scratch (quick: Opus effort low; careful: Opus effort high), fresh sandboxes
+   outside the repo with the v6b dev data and the brief (fill `TOL_*_VALUE`). Both must fail. If
+   either passes: do not ship, harden again.
+7. Then the rest of §9.4: negative-variant calibration (`chain_v5b.sh` adapted), controls (incl.
+   `trial_careful_v5b`, `trial_quick_v5b`, `mix_res006`), Harbor oracle ×5 + nop, README from
+   `README_draft_v5b.md` (rewrite Difficulty for islands + peculiar velocities), `blind_trials.md`,
+   `runs.md`, `ship_evidence.py`, `tools/make_upload.py 382828`, REVIEW_CHECKS pass.

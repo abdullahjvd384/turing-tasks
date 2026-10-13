@@ -1,11 +1,13 @@
-"""Estimator variants for calibration and controls (task #382828, v5).
+"""Estimator variants for calibration and controls (task #382828, v6).
 
 All variants share the reference likelihood engine (solution/estimate.py) and differ only in the
 modelling choices for the parts the task leaves open or that are easy to get wrong:
   scatter shape   'mix'       zero-mean two-component mixture whose fraction is a free function of
                               line width: logit piecewise linear on 17 knots 0.05 dex apart (reference)
-                  'mix_alt'   same with 14 knots 0.06 dex apart (shifted) and a separate scale for
-                              component 2
+                  'mix_alt'   same fraction knots, a separate scale for component 2, 4 spread knots
+                              and 9 width-function knots (positive variant)
+                  'mix_res006' same with 14 knots 0.06 dex apart (2.07, 2.13, ...): coarser than the
+                              plateaus around the graded widths
                   'mix_res010' same with 10 knots 0.10 dex apart: as wide as the bands it must resolve
                   'mix_graded' same with knots at the graded line widths only (2.3, 2.55, 2.8)
                   'mix_coarse' same with 4 knots 0.25 dex apart (the v4 reference): too coarse to
@@ -38,16 +40,19 @@ except ImportError:                     # in the repository
     sys.path.insert(0, str(ROOT / "tasks" / "task-382828" / "solution"))
     import estimate as E  # noqa: E402
 
-FRAC = {"mix": E.FRAC_KNOTS, "mix_alt": tuple(round(2.07 + 0.06 * k, 2) for k in range(14)),
+FRAC = {"mix": E.FRAC_KNOTS, "mix_alt": E.FRAC_KNOTS, "mix_res006": tuple(round(2.07 + 0.06 * k, 2) for k in range(14)),
         "mix_res010": tuple(round(2.0 + 0.1 * k, 2) for k in range(10)), "mix_graded": (2.3, 2.55, 2.8),
         "mix_coarse": (2.1, 2.35, 2.6, 2.85), "mix_linear": (2.1, 2.85), "mix_const": (2.5,), "fixed": None,
-        "mix_f04": tuple(round(2.05 + 0.04 * k, 2) for k in range(21))}
-PROTO = {k: dict(shape=k, scat="flex", prior="flex", dist="malmquist") for k in ("mix_f04",)}
+        "mix_f04": tuple(round(2.05 + 0.04 * k, 2) for k in range(21)),
+        "mix_f03": tuple(round(2.05 + 0.03 * k, 2) for k in range(27)),
+        "mix_f025": tuple(round(2.05 + 0.025 * k, 3) for k in range(33))}
+PROTO = {k: dict(shape=k, scat="flex", prior="flex", dist="malmquist") for k in ("mix_f04", "mix_f03", "mix_f025")}
 
 VARIANTS = {
     "reference":       dict(shape="mix", scat="flex", prior="flex", dist="malmquist"),
     "mix_alt":         dict(shape="mix_alt", scat="flex4", prior="flex9", dist="malmquist"),
     "mix_cz_exact":    dict(shape="mix", scat="flex", prior="flex", dist="exact"),
+    "mix_res006":      dict(shape="mix_res006", scat="flex", prior="flex", dist="malmquist"),
     "mix_res010":      dict(shape="mix_res010", scat="flex", prior="flex", dist="malmquist"),
     "mix_graded":      dict(shape="mix_graded", scat="flex", prior="flex", dist="malmquist"),
     "mix_coarse":      dict(shape="mix_coarse", scat="flex", prior="flex", dist="malmquist"),

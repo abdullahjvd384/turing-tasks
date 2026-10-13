@@ -46,6 +46,26 @@ CANDIDATES = {
     "comb2": dict(NONE, fe_lo=0.08, fe_hi=0.85, dips=((2.40, 2.50), (2.60, 2.70)), dip_w=0.02),
     "comb2w": dict(NONE, fe_lo=0.08, fe_hi=0.85, dips=((2.39, 2.51), (2.59, 2.71)), dip_w=0.025),
     "dip1": dict(NONE, fe_lo=0.08, fe_hi=0.85, dips=((2.60, 2.70),), dip_w=0.02),
+    # v6 candidates: bands about 0.055 dex wide with sharp edges, 0.035 dex from a graded width, so a
+    # scatter model with ~0.07-dex resolution blurs band into plateau at the graded width
+    "nar2": dict(NONE, fe_lo=0.08, fe_hi=0.85, dips=((2.385, 2.44), (2.585, 2.64)), dip_w=0.008),
+    "nar3": dict(NONE, fe_lo=0.08, fe_hi=0.85, dips=((2.385, 2.44), (2.46, 2.515), (2.585, 2.64)), dip_w=0.008),
+    # islands: each graded width sits on a narrow plateau (0.07 dex) between bands with sharp edges,
+    # plateau fraction 0.70 so the 10th percentile lies inside the bright population, not in the gap
+    "isl": dict(NONE, fe_lo=0.08, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)), dip_w=0.010),
+    "isl_soft": dict(NONE, fe_lo=0.08, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)), dip_w=0.015),
+    "isl_s20": dict(NONE, fe_lo=0.08, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)), dip_w=0.020),
+    "isl_s25": dict(NONE, fe_lo=0.08, fe_hi=0.70, dips=((2.38, 2.52), (2.58, 2.72)), dip_w=0.025),
+    "isl_s20_48k": dict(NONE, fe_lo=0.08, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)), dip_w=0.020, n=48000),
+    # islands plus large peculiar velocities and a low velocity cut (many nearby, distance-uncertain galaxies)
+    "isl_sv350": dict(NONE, fe_lo=0.08, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)), dip_w=0.020,
+                      sigma_v=350.0, cz_min=600.0),
+    "isl_sv500": dict(NONE, fe_lo=0.08, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)), dip_w=0.020,
+                      sigma_v=500.0, cz_min=500.0),
+    # islands in a local-volume survey: every galaxy has sigma_v / cz >= 0.056
+    "isl_local": dict(NONE, fe_lo=0.08, fe_hi=0.70, dips=((2.385, 2.515), (2.585, 2.715)), dip_w=0.020,
+                      sigma_v=450.0, cz_min=500.0, cz_max=8000.0),
+    "isl85": dict(NONE, fe_lo=0.08, fe_hi=0.85, dips=((2.385, 2.515), (2.585, 2.715)), dip_w=0.010),
     # the shipped v5b structure at other sample sizes
     "v5b": dict(NONE),
     "v5b_48k": dict(NONE, n=48000),
@@ -102,7 +122,7 @@ def run_program(path, gal, meta):
     (d / "survey.json").write_text(json.dumps(meta))
     try:
         subprocess.run([TRIAL_PYTHON, path, "--data-dir", str(d), "--output", str(work / "o.json")], cwd=work,
-                       capture_output=True, text=True, timeout=1500)
+                       capture_output=True, text=True, timeout=1800)
         o = json.loads((work / "o.json").read_text())
         return o["zero_point"], o["slope"], o["scatter_quantiles"]
     finally:
