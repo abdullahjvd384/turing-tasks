@@ -1,7 +1,7 @@
 # Platform review checks (eval.turing.com, TB-Science) — pre-upload checklist
 
 Source: the auto-review reports for #381730 (quality checks review #430182 and post-eval review
-#430645, 2026-10-08) and the human reviews (§6.9, §6.10 of `docs/PROJECT_LOG.md`). Go through
+#430645, 2026-10-08) and the human reviews (§6.9, §6.10 of `docs/task-381730/PROJECT_LOG.md`). Go through
 **every** item below before saying a task is ready to upload.
 
 ## Pipeline

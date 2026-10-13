@@ -73,6 +73,6 @@ default-attractor crux) are in [HARDENING_PRINCIPLES.md](HARDENING_PRINCIPLES.md
 
 ## 6. Then
 
-Write a one-page design brief (see `hawkes-design-brief.md`): the model, the traps, the data,
+Write a one-page design brief (see `docs/task-381730/design-brief.md`): the model, the traps, the data,
 the output contract, the grading, the tolerance calibration, the folder layout and the open
 decisions. Get the author's choice of framing, then build.

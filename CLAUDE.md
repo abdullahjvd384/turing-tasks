@@ -1,6 +1,6 @@
 # CLAUDE.md — Turing TB-Science tasks
 
-Read `docs/PROJECT_LOG.md` first: it records every decision, validator message and fix so far.
+Read `docs/task-381730/PROJECT_LOG.md` first (the first task; each task has its own log in `docs/task-<id>/`): it records every decision, validator message and fix so far.
 **Before calling any task ready to upload, go through `docs/REVIEW_CHECKS.md` item by item**: it lists
 every check the platform's auto reviewers and the human reviewers run.
 

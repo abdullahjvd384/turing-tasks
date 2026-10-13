@@ -215,7 +215,7 @@ was edited outside the repo. Fixed in the repo version by deleting sentences onl
 
 ### 7.3 Project-wide reviewer rules applied (2026-10-08, from #381730's human review)
 
-Brought in line with the rules learned on #381730 (see `docs/PROJECT_LOG.md` §6.9), on the
+Brought in line with the rules learned on #381730 (see `docs/task-381730/PROJECT_LOG.md` §6.9), on the
 author's request:
 
 - **`authoring/` → `dev/task-381774/{evidence,provenance}`** (git mv, history kept; never

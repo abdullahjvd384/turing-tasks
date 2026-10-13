@@ -298,7 +298,7 @@ weaker trap (−0.04 to −0.09), so 15 minutes was kept.
 - `instruction.md`: paragraph 4 (background) replaced by a minimal factual version stating
   shape × level, the 15-minute blocks and the lognormal draws, and "does not depend on previous
   events" instead of "deterministic". **AI edit — the author must rewrite it in their own
-  words and disclose it.** The facts are in `docs/instruction-facts-checklist.md` §B.
+  words and disclose it.** The facts are in `docs/task-381730/instruction-facts-checklist.md` §B.
 - Blind agent trials added as a gate before any upload (see `authoring/evidence/blind_trials.md`).
 
 ### 6.8 v4 outcome (2026-10-07): all platform checks passed
@@ -408,7 +408,7 @@ structure.
   unchanged; all nine datasets regenerated. Hidden sets 18,443–32,408 recorded events (inside
   the instruction's 18,000–34,000; largest = 1.47× the largest dev set).
 - Instruction (minimal factual AI edit, **disclose**; the author must rewrite in their own
-  words, facts in `docs/instruction-facts-checklist.md` §B and §D): the two 15-minute-block /
+  words, facts in `docs/task-381730/instruction-facts-checklist.md` §B and §D): the two 15-minute-block /
   lognormal sentences replaced by "random process that varies within every session; its form is
   not given; independent of the events, between instruments and between sessions; same
   statistical behaviour for every instrument and session of a dataset"; the tolerances
@@ -470,7 +470,7 @@ structure.
 
 The scoring and execution-contract sentences the author wrote earlier the same day passed review
 (Scoring transparency, Contested conventions, Execution contract all PASS). Lessons are recorded
-in `docs/REVIEW_CHECKS.md` (A1.1, C2.1) and `docs/instruction-facts-checklist.md`.
+in `docs/REVIEW_CHECKS.md` (A1.1, C2.1) and `docs/task-381730/instruction-facts-checklist.md`.
 
 ## 7. Status / next steps (task #381730, updated 2026-10-08 11:30)
 

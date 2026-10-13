@@ -39,7 +39,7 @@ def main():
         text = (HERE / name).read_text(encoding="utf-8")
         for a, b in REWRITE:
             text = text.replace(a, b)
-        for bad in ("dev/task-", "authoring/", ".calib_tmp", "docs/PROJECT_LOG"):
+        for bad in ("dev/task-", "authoring/", ".calib_tmp", "PROJECT_LOG"):
             assert bad not in text, f"{name} still references {bad}"
         if name.endswith(".json"):
             json.loads(text)                                  # must stay valid JSON

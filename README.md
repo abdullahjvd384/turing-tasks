@@ -9,7 +9,7 @@ project "Terminal Bench Science", projectId 198).
 
 | Task | Status | Folder |
 |---|---|---|
-| #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | in progress, see [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
+| #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | in progress, see [docs/task-381730/PROJECT_LOG.md](docs/task-381730/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
 | #381774 — `rough-volatility-inference` (mathematical-sciences / statistics) | in progress, see [docs/task-381774/PROJECT_LOG.md](docs/task-381774/PROJECT_LOG.md) | [tasks/task-381774/](tasks/task-381774/) |
 | #381775 — `preferential-sampling-site-mean` (mathematical-sciences / statistics) | in progress (rough-field v3: calibration + careful blind trial pending), see [docs/task-381775/PROJECT_LOG.md](docs/task-381775/PROJECT_LOG.md) | [tasks/task-381775/](tasks/task-381775/) |
 | #382828 — `tully-fisher-malmquist-calibration` (mathematical-sciences / statistics) | v5b built and calibrated (v4 was too easy in blind trials); blind trials, controls, Harbor and README still to finish: [docs/task-382828/PROJECT_LOG.md](docs/task-382828/PROJECT_LOG.md) §9 | [tasks/task-382828/](tasks/task-382828/) |
@@ -21,11 +21,11 @@ project "Terminal Bench Science", projectId 198).
 ├── README.md                     this file
 ├── CLAUDE.md                     working rules for Claude Code on any machine
 ├── docs/
-│   ├── PROJECT_LOG.md            every step taken on task #381730, all feedback and fixes
+│   ├── REVIEW_CHECKS.md          every check the auto and human reviewers run
 │   ├── IDEA_GENERATION.md        how to find and vet a TB-Science task idea
 │   ├── HARDENING_PRINCIPLES.md   how to make a task break frontier models (author research)
-│   ├── hawkes-design-brief.md    original design brief for the Hawkes task
-│   ├── instruction-facts-checklist.md   facts instruction.md must contain (author writes prose)
+│   ├── task-<id>/                per task: PROJECT_LOG.md (every step, feedback, fix),
+│   │                             instruction-facts-checklist.md, design brief if any
 │   └── resources/
 │       ├── TB Science Trainer guidelines v2.docx
 │       ├── [Terminal-Bench-Science] Data Quality.docx
@@ -79,4 +79,4 @@ python dev/task-381730/evidence/summarize_calibration.py runs.jsonl 0.10 0.07 0.
 Upload the **contents** of the task folder (not the folder itself) so the task root shows exactly:
 `environment/  solution/  tests/  instruction.md  README.md  task.toml` — nothing
 else (no `.gitignore`, no `jobs/`). Then *Save progress* → *Submit & continue*. Details and every
-validator / auto-reviewer rule we hit are in [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md).
+validator / auto-reviewer rule we hit are in [docs/task-381730/PROJECT_LOG.md](docs/task-381730/PROJECT_LOG.md).
