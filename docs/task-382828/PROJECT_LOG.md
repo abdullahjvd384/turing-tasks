@@ -218,3 +218,127 @@ Levers **not yet tested** (ideas only, no numbers):
    equal), `docs/REVIEW_CHECKS.md` item by item.
 4. Root `README.md` has no row for this task yet (it carried another session's uncommitted edit
    on 2026-10-13, so it was left alone).
+
+## 7. Session 2 (2026-10-14, office PC, Fable 5.1 xhigh): the storm-type coupling lever
+
+Rule applied (author, 2026-10-14): hardening work on Fable 5.1 at extra-high effort; blind trials
+stay on Opus 5.5 (quick = low, careful = high) — ask before each launch.
+
+### 7.1 Idea
+
+The independent-component model is beaten only by a structure it cannot represent. Physically
+standard in rainfall: **convective storms are intense, with fast and wide hour-to-hour variation;
+stratiform rain is calmer, slower and steadier.** So the fast factor's law and dwell depend on the
+storm type, which is itself a slow regime. A product of *independent* factors has one fast law
+and one fast dwell for all storms; its simulator confirms its estimator; nothing in a residual
+plot shows the coupling unless the residual tail is split by regime (long diagnostic). The slow
+seasonal/annual factors stay in the design: they are what defeats the general K-state HMM.
+
+Generators: `gen3.py` (geometric runs), `gen4.py` (every run of every factor lasts at least m
+intervals, type changes do not cut fast runs). Engine `pjg.py`: product of axes with dense
+transition matrices (components `Redraw`, `Coupled` [type × fast on type-specific values],
+`AR`, `SMRedraw`, and in `pjg2.py` `SMCoupled2` [type × fast on a shared fast grid, fast runs
+≥ m, phase-expanded]); exact gradient (Fisher identity for ξ, μ and values; central differences
+of the K²-term function Σ N log T for the transition parameters); gradient-checked to 1e-6.
+`search.py`: forward selection by BIC with coupled-block candidates; agent proxies `agent_a2`
+(Redraw(5) × Redraw(5)), `agent_a3`, `agent_a2ar` (AR(7) × AR(7)).
+
+### 7.2 Geometric runs, n = 40,000, true ξ = 0.10 (`p4.py`, `p5.py`, `p6.py`; logs in `prototype/logs/`)
+
+Forms (fast factor coupled to a 2-type regime, type dwell 120–150; slow factors dwell 400 and
+3,000, SD 0.3 each): `cpl1` levels ±0.4, fast (dwell 4, SD 0.6) vs (20, 0.15), types 50/50;
+`cpl4` levels +0.7/−0.3, fast (4, 0.7) vs (25, 0.15), types 30/70; `base` one independent fast
+factor (8, 0.4).
+
+| Form, rep | oracle (true structure, 5 fast points, started at the truth) | indep. binary sieve (BIC) | a2 (2 indep. free 5-pt) | a3 | K-state BIC | coupled search |
+|---|---|---|---|---|---|---|
+| cpl1 0 | 0.119 | 0.132 (C=6) | 0.136 | 0.131 | 0.140 | 0.118 |
+| cpl1 1 | 0.100 | 0.108 (C=6) | 0.118 | 0.107 | 0.142 | — |
+| cpl1 2 | 0.098 | — | — | — | — | — |
+| cpl4 0 | 0.089 | 0.090 (C=5) | 0.103 | 0.096 | 0.108 | — |
+| cpl4 1 | 0.099 | 0.088 (C=6) | 0.122 | 0.087 | 0.130 | — |
+| cpl4 2 | 0.093 | — | — | — | — | — |
+| base 0–2 | 0.095, 0.091, 0.101 | 0.093, 0.090, 0.101 | 0.096, 0.090, 0.101 | 0.093, 0.090, 0.100 | 0.124, 0.111, 0.124 | — |
+
+Readings:
+- **The coupling biases the fixed two-component model by +0.014 to +0.023 above the oracle on
+  the same data** (cpl1: +0.017, +0.018; cpl4: +0.014, +0.023), and the K-state model by +0.02 to
+  +0.04. On uncoupled data all independent models equal the oracle.
+- **A flexible independent sieve (5–6 binary factors) escapes partly**: +0.013/+0.008 above the
+  oracle on cpl1, ±0.01 on cpl4 (it mimics the type-dependent width with several fast binaries
+  of different amplitudes and goes down the ξ–mixing ridge).
+- **The noise floor is the problem**: the oracle itself is at 0.119 on cpl1 rep 0 (+0.019) and
+  0.089 on cpl4 rep 0, SD about 0.01 with outliers 0.02, because fast and wide variation (dwell 4,
+  SD 0.6) is hard to separate from the tail. At a tolerance near 0.02 a model biased by +0.017
+  still passes a set about 60 % of the time.
+- Dropped as too slow/noisy for the decision: geometric forms `cpl2` (SD-only coupling), `cpl3`
+  (dwell-only), `cpl5` (no level offset): runs killed before any row.
+- Standard EM would be hopeless here; even L-BFGS-B with exact gradients needs 100–450
+  evaluations per fit; the coupled search took 25–45 min per dataset on the shared machine.
+
+### 7.3 Semi-Markov runs (stated minimum run length) — running
+
+To cut the noise floor without weakening the coupling: every factor holds each value for **at
+least m = 3 consecutive wet intervals** (runs = 3 + geometric), a fact the instruction can state
+exactly (it also settles identifiability, §2, without naming the number of factors, their
+timescales, their laws or the coupling). Forms `cpl1m3` (as cpl1, type-A dwell 4.5) and
+`cpl8m3` (levels +0.5/−0.33, fast (4, 0.8) vs (30, 0.1), types 40/60). Fits: oracle
+(`SMCoupled2(2, 4, 3)` + two binary slow factors, 96 states), `a2g` (geometric Redraw(5)²: an
+agent ignoring the minimum run), `a2sm` (`SMRedraw(4, 3)`²: an agent using it). Results go to
+`prototype/logs/p7_*.log` (`p7.py`).
+
+Decision rule: build this design if the oracle's worst error over the replicates is ≤ 0.012 and
+both agent proxies are off by ≥ 2× that on the coupled forms; otherwise test 3 types / larger
+records before reporting that the idea cannot meet the both-models rule.
+
+Verifier-time budget noted: the reference must run one hidden set in ≤ 600 s on 2 CPUs, so the
+shipped reference needs binary slow factors, a 4-point fast grid, warm starts and the two
+initialisations run in parallel (fork), or hidden sets of ≤ 30,000 intervals.
+
+Also fixed today: `tasks/task-382828/task.toml` (slug `rainfall-tail-shape-hidden-scale`,
+verifier resources equal to the agent's, no personal information) and `solution/solve.sh`
+(gauge paths); Dockerfile comments.
+
+### 7.4 Semi-Markov results, and why the coupled block changed twice (2026-10-14, afternoon)
+
+`p7.py` (fast runs not cut by type changes, **shared** 4-point fast grid, 96 states):
+
+| Form, rep | oracle | a2g (geometric 5-pt × 2) | a2sm (semi-Markov 4-pt × 2) |
+|---|---|---|---|
+| cpl1m3 0 / 1 | 0.0995 / 0.113 | 0.085 / 0.115 | 0.109 / 0.132 |
+| cpl8m3 0 / 1 (fast SD 0.8) | 0.117 / 0.120 | 0.087 / 0.108 | 0.123 / 0.128 |
+| cplBm3 0 (fast SD 0.5) | 0.108 | — | 0.142 |
+
+The "oracle" itself was +0.008 to +0.020 on four of five replicates: a shared grid cannot carry a
+wide and a narrow fast law at once, and the geometric oracle with type-specific values (§7.2) had
+not shown that bias. Independent models were off by −0.015 to +0.042, i.e. the coupling lever is
+large, but a biased reference cannot be shipped.
+
+**Design settled on (`gen5.py`, `pjg3.SMCoupled3`, now in the generator and the reference):** the
+storm type changes only when a new fast run starts (a type visit is a geometric number of fast
+runs), each type has its own level, fast run-length rate, fast law and 4-point value grid; both
+factors hold every value for at least 3 intervals. Exact likelihood, 24-state block, gradient
+checked. `p8.py` (n = 40,000, oracle = true structure started at the truth):
+
+| Form (fast SD type A / B, dwell A / B, levels) | rep | oracle | a2g | a2sm |
+|---|---|---|---|---|
+| s1: 0.6 / 0.15, 4.5 / 25, ±0.4 | 0 | 0.105 | 0.0895 | 0.114 |
+| s2: 0.5 / 0.15, 5 / 25, ±0.4 | 0 | 0.106 | **0.132** | **0.147** |
+
+More replicates and forms s3 (rare wide type, SD 0.7/0.10) and s0 (uncoupled control) running.
+
+**Reference (`solution/estimate.py`, v1):** stage 0 plain GPD → stage 1 one semi-Markov fast
+factor (4 free values, free law, runs ≥ 3) → stage 2 slow binary factors by BIC (≤ 3) → stage 3
+storm-type coupling (2 initialisations, parallel on 2 CPUs via fork, at most 2 slow factors kept
+with the coupled block) accepted by BIC. L-BFGS-B with the exact gradient and an early stop once
+ξ is stable. Speed work: the per-block allocation in the numba axis loop was hoisted (large win);
+`fastmath`. Timing on this loaded PC: uncoupled dev record 669 s before the stage-3 trim (BIC
+rejected the coupling there, ξ −0.006); coupled dev record 156–214 s. The generator was then
+switched to the synchronised design and the dev records regenerated; re-timing running.
+
+Also written today: `dev/task-382828/evidence/controls.py` (POT, plain GPD, pair likelihood,
+K-state HMM, single fast factor + slow (the reference without coupling), two independent factors
+geometric / semi-Markov, richer sieve, two latent AR(1); positive variants with 3- and 5-point
+grids; exploits and contract probes), `run_controls.py`, `calibrate.py`,
+`provenance/install_data.sh`, and the facts checklist `docs/task-382828/instruction-facts-checklist.md`
+(tolerance and hidden sizes provisional).
