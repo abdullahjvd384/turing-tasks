@@ -2,6 +2,7 @@
 # Harbor oracle x5 and nop on a copy of the task (inside WSL Ubuntu-24.04).
 # usage: bash harbor.sh <instruction file to use>   (the author's instruction.md, or the facts brief)
 set -uo pipefail
+REPO=$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)   # repo root on any machine
 mkdir -p ~/selpub-runs/bin && cd ~/selpub-runs
 REAL=$(command -v docker)
 # Harbor's preflight runs a bare `docker info` with a 10 s timeout; on this machine `docker info`
@@ -17,7 +18,6 @@ WRAP
 chmod +x bin/docker
 export PATH=~/selpub-runs/bin:$PATH
 docker info && echo "preflight ping ok"
-REPO=/mnt/c/Users/abdul/OneDrive/Desktop/TB-tasks
 rm -rf task-381775 && cp -r $REPO/tasks/task-381775 task-381775
 if [ -n "${1:-}" ]; then
   cp "$1" task-381775/instruction.md

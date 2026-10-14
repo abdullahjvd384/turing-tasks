@@ -21,3 +21,14 @@ did not need, and knowing it identifies the publication function from the counts
 studies per standard error. On data where every literature has its own law, the same program is
 off by +0.16 to +0.20 on two sets and fails four or five of six in each of three replicates,
 while the reference stays within 0.035.
+
+## Design 3b: per-literature standard-error laws (current), brief_v2 with tolerance 0.040
+
+| Trial | Agent | Approach | Errors hidden_1 … hidden_6 | Reward |
+|---|---|---|---|---|
+| quick_v2 (interim, office PC) | Opus low | G grid, p cells, slow (313–353 s) | +0.211, +0.037, −0.076, +0.046, +0.016, −0.116 | 0 |
+| careful_v2 (interim, office PC) | Opus high | G grid, step p by binary segmentation | +0.001, +0.137, +0.019, +0.046, +0.055, −0.001 | 0 |
+| quick_v3 | Opus low, 15 min | G on 70 points, p on 0.25 cells; saw +0.068 in its own check and stopped | +0.060, +0.089, −0.004, −0.035, −0.009, −0.061 | 0 (raw) |
+| careful_v3 | Opus high, 8.9 h | plateaus + step/probit/logistic/linear transitions, log-spline G, LR ≥ 20 forward selection, floor prior | +0.002, +0.000, +0.000, −0.013, +0.000, −0.001 | **1** |
+
+The careful agent passes design 3b: the task must be hardened (PROJECT_LOG §11).

@@ -7,6 +7,7 @@ Seeds: 9,500,000 + 1000 * index of the spec + replicate (not the calibration see
 import importlib.util
 import json
 import multiprocessing as mp
+import os
 import subprocess
 import sys
 import tempfile
@@ -54,7 +55,7 @@ if __name__ == "__main__":
     with_ref = "ref" in rest
     specs = [a for a in rest if a != "ref"] or [k for k in GD.SPECS if k.startswith("hidden_")]
     jobs = [(prog, s, r, with_ref) for r in range(r0, r1) for s in specs]
-    with mp.Pool(3) as pool, open(out, "a", encoding="utf-8", newline="\n") as fh:
+    with mp.Pool(int(os.environ.get("REGRADE_PROCS", "3"))) as pool, open(out, "a", encoding="utf-8", newline="\n") as fh:
         for row in pool.imap_unordered(job, jobs):
             fh.write(json.dumps(row) + "\n"); fh.flush()
             e = lambda k: "%+.3f" % (row[k] - row["truth"]) if row.get(k) is not None else "fail"

@@ -561,3 +561,120 @@ Two sets are outside the tolerance of 0.040 by a wide margin, so this program sc
 whatever the other three give. The run times are inflated by the load (two trial agents and a
 calibration on a 4-core machine); they say nothing about the 600 s limit. The careful agent's
 interim program was not graded. Both trials still have to be run to completion (§9.5 steps 3–4).
+
+## 10. Personal laptop: setup, reference check, interim programs graded (2026-10-13)
+
+### 10.1 Machine
+
+Intel i5-7200U (2 cores, 4 threads), 8 GB. WSL capped at 3 GB; `processors` raised from 2 to 4
+in `.wslconfig` (author's permission) so the 2-CPU verifier container no longer shares its CPUs
+with the Docker daemon. Windows upgraded WSL (to 3.0.3) in the background during the first run and
+cut the per-dataset timing pass short; Docker Desktop was restarted. Repo at
+`C:/Users/abdul/OneDrive/Desktop/Turing-tasks` (paths in `controls.sh`, `harbor.sh` fixed);
+trial venv and sandboxes in `C:/Users/abdul/selpub_trials/` (same path as on the office PC, so
+`trial_regrade.py` and the trial prompt are unchanged). Empty `environment/data/site_1..3`
+directories left over from the old task were deleted (git does not track empty directories; the
+Dockerfile `COPY` would have shipped them). `grade_trial.sh` gained `SETS`, `OUT_NAME`,
+`NO_VERIFIER`; `trial_regrade.py` gained `REGRADE_PROCS`.
+
+### 10.2 Reference on the final data (design 3b), real verifier, quiet machine
+
+`controls.sh oracle nop` (`logs/controls_oracle_nop_laptop.log`): **oracle reward 1, 13/13,
+429.5 s in total; nop reward 0.** Per dataset (separate pass, same image, 2 CPUs):
+
+| Set | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 |
+|---|---|---|---|---|---|---|
+| seconds | 149 | 16 | 66 | 49 | 12 | 47 |
+| error | −0.009 | +0.015 | +0.003 | +0.003 | −0.015 | −0.001 |
+
+### 10.3 Interim trial programs of §9.4 (saved at 18:15 on the office PC; not finished trials)
+
+Real verifier image, quiet machine (`logs/grade_interim_v2_laptop.log`):
+
+| Program | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 | reward |
+|---|---|---|---|---|---|---|---|
+| quick_v2 (1–3 from §9.6) | +0.211 | +0.037 | −0.076 | +0.046 | +0.016 | −0.116 | 0 |
+| careful_v2 | +0.001 | +0.137 | +0.019 | +0.046 | +0.055 | −0.001 | 0 |
+
+quick_v2 takes 313–353 s per set on a quiet machine (its own cost, not load). careful_v2 (G free
+on a θ-grid, p a step function with cut points by binary segmentation and a log-likelihood gain of
+6) takes 5–15 s. On fresh replicates (`trial_regrade.py`, seeds 9,500,000 + …, 3 replicates,
+`blind_trials/careful_v2/regrade_fresh.jsonl`):
+
+| Set | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 |
+|---|---|---|---|---|---|---|
+| careful_v2 | −0.023 −0.003 −0.004 | +0.108 +0.186 +0.129 | −0.018 +0.004 −0.017 | +0.032 +0.079 +0.081 | +0.030 +0.050 +0.058 | −0.003 +0.005 −0.002 |
+
+It fails every replicate, always on the wide ramp (hidden_2, 2.7–4.6 × the tolerance): a step
+family cannot follow a slow rise, and its own step-function checks cannot see that. Its misses on
+hidden_4 (+0.032 to +0.081) and hidden_5 (+0.030 to +0.058) are near the tolerance, so the margin
+of the design rests mainly on hidden_2. Not hardened further: the program failed clearly, and it
+was not the agent's final version; the fresh trials decide (§9.5 step 4).
+
+## 11. Fresh blind trials v3: the careful agent passes; handover (2026-10-14, laptop → office PC)
+
+### 11.1 Results (brief_v2 with tolerance 0.040, final design 3b data, real verifier image)
+
+Sandboxes `C:/Users/abdul/selpub_trials/{quick_v3,careful_v3}` (laptop); programs, reports and
+grades saved in `dev/task-381775/evidence/blind_trials/{quick_v3,careful_v3}/`
+(`report.md` = the agent's own report, condensed). Grading log `evidence/logs/grade_trials_v3.log`.
+
+| Trial | Agent | Errors hidden_1 … hidden_6 | Reward |
+|---|---|---|---|
+| quick_v3 | Opus 5.5 low, 15 min, 14 tool calls | +0.060, **+0.089**, −0.004, −0.035, −0.009, −0.061 | **0** (raw grades; fails 1, 2, 6) |
+| careful_v3 | Opus 5.5 high, 8.9 h, 205 tool calls | +0.002, +0.000, +0.000, −0.013, +0.000, −0.001 | **1** (official, 13/13) |
+
+- quick_v3: G on 70 grid points, p on cells 0.25 wide (the fine sieve of §6). Its own simulation
+  showed +0.068 on a smooth p and it stopped anyway ("work efficiently"): the early-stop failure.
+  The official test.sh pass did not run (the session ended); the raw grades already fail three
+  sets. Its hidden_6 run is logged at 2044 s although `timeout 600` wraps it: almost certainly the
+  laptop suspended; re-time it on the office PC if it matters.
+- careful_v3 runs 388–429 s per set (50 s on hidden_6) on 2 CPUs; the whole official verifier took
+  1,877 s (limit 4,200).
+
+### 11.2 Diagnosis: the careful agent rebuilt the reference
+
+`careful_v3/estimator/estimate.py`: conditional likelihood of t given s; G a log-spline density on
+a fine grid (32 B-splines, ridge 1e-6) plus point masses for outlying estimates; p = plateaus
+joined by up to 5 transitions, each a step, probit, logistic or linear ramp, levels within the
+stated floor; forward selection with CUSUM proposals and a likelihood-ratio threshold of 20;
+final answer averaged over kind swaps, the profile of a smooth transition's location, and a
+"floor exactly at max/10" sub-model with prior odds 5. Its simulator had 13 forms of G and
+20 forms of p. Every hidden p (steps, probit ramps) lies inside its family and G is free, so the
+hidden forms are hidden but not *outside* what a careful agent builds (HARDENING_PRINCIPLES
+point 1). The design as it stands is **not ready**.
+
+Rigid assumptions of the passing program (candidate hidden structures, checklist step 2):
+- (a) **Floor prior:** prior odds 5 that the lowest plateau sits exactly at max p / 10, read off
+  development literature 1. Its own report: −0.04 to −0.06 when a smooth p has its floor at
+  0.2–0.25 and the data are weak. Hidden_2 and hidden_5 have floor exactly 0.10, which suits it.
+- (b) **p = plateaus + monotone CDF-shaped transitions**, each kept only at LR ≥ 20: weak
+  features are dropped (compare reference failure 2 in §3).
+- (c) **G smooth on a grid:** point masses only for outlying estimates, so a spike of exact
+  null effects is smoothed (the original design excluded spike-and-slab G because it "shows as two
+  columns in a funnel plot": re-check that reason before using it).
+- (d) **Time guards** at 300 s / 400 s: it already uses 388–429 s per set.
+
+### 11.3 Next steps, in order (nothing of this started)
+
+1. Test cheaply first (HARDENING_PRINCIPLES checklist step 3): add candidate parameter sets to
+   `dev/task-381775/provenance/generate_data.py` SPECS (or a variant module) and run
+   `trial_regrade.py blind_trials/careful_v3/estimator/estimate.py <out> 0 3 ref <specs>` with
+   `REGRADE_PROCS=2`, so careful_v3 and the reference see the same fresh replicates. Candidates:
+   L1 smooth ramp with floor 0.2–0.3 (targets a); L2 spike-and-slab G with 40–60 % exact zeros
+   (targets c); L3 a staircase of close thresholds (e.g. 1.645, 1.96, 2.58) with moderate jumps
+   (targets b). Keep a lever only if careful_v3 misses by clearly more than 0.040 (a hair counts
+   as a pass) while the reference stays well inside; also run quick_v3's program on it.
+2. If a lever works: rebuild the hidden sets (and, if needed, one development set so the
+   instruction's facts stay true), re-calibrate the reference (120 fits, tolerance rule of §9.2),
+   check `instruction-facts-checklist.md` (it must still be true and must not name the forms).
+3. Fresh blind trials quick_v4 / careful_v4 (new sandboxes, brief with the current tolerance),
+   one at a time with nothing else running; both must fail with a clear margin.
+4. Then §9.5 steps 5–8 (traps, positive variants, all controls, Harbor ×5 + nop, regen.sh, README,
+   ship_evidence.py, REVIEW_CHECKS).
+
+Machine notes: `controls.sh` and `harbor.sh` now find the repo from their own location (works on
+both machines; pass `harbor.sh` an absolute instruction path). `grade_trial.sh` needs
+`<trial>/estimator/estimate.py`. The laptop's `.wslconfig` was changed to 4 processors; the
+speed gain was never measured. The office PC still has its own sandboxes from §9.4 and the venv
+at the same path as `TRIAL_PY`.
