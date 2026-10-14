@@ -11,7 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TASK = HERE.parents[2] / "tasks" / "task-381775"
 DEST = TASK / "solution" / "evidence"
-FILES = ["calibration_table.md", "calibration_runs.jsonl", "calibration_traps.jsonl", "control_results.json",
+FILES = ["calibration_table.md", "calibration_runs.jsonl", "calibration_runs_variants.jsonl", "calibration_traps.jsonl", "control_results.json",
          "runs.md", "blind_trials.md"]
 
 INDEX = """# Evidence records
@@ -22,7 +22,8 @@ solution for reviewers; agents never see `solution/`.
 | File | What it records |
 |---|---|
 | `calibration_table.md` | Per-estimator error summaries and pass rates at the stated tolerances, and the tolerance rule |
-| `calibration_runs.jsonl` | One row per (hidden parameter set, replicate): the estimates of the reference and of the positive variants, with that replicate's truth |
+| `calibration_runs.jsonl` | One row per (hidden parameter set, replicate): the reference's estimate, runtime and that replicate's truth (120 rows) |
+| `calibration_runs_variants.jsonl` | The positive variants and the free-G variant, 6 replicates per hidden set |
 | `calibration_traps.jsonl` | The same for the trap controls (the mistakes the task is built to catch) |
 | `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |
 | `runs.md` | Harbor oracle x5, nop, the offline (no-network) oracle run and the generator reproduction check |

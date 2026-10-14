@@ -1,34 +1,47 @@
 # Blind agent trials
 
-**Protocol.** Each trial ran in a sandbox outside the author's repository holding only the task
-brief (the facts the instruction states, with the tolerance), the three development literatures,
-an empty `estimator/` directory and an isolated Python environment with exactly the grading
-packages. The agent was told the path mapping, to work only in the sandbox, and not to use the
-network. Its program was graded with the real verifier image on the hidden literatures (2 CPUs,
-4 GB, no network, 600 s per run). Agents: Claude Opus 5.5 subagents, effort low ("quick": "work
-efficiently") or effort high ("careful": "take the time you need; validate thoroughly"). No GPT
-model is available locally.
+**Protocol.** Each agent is given only a sandbox with the brief (the facts of `instruction.md`,
+same contract, same tolerance), the three development literatures and an empty estimator
+directory. It runs Python in an isolated environment with exactly the grading-time packages, may
+not read anything outside the sandbox and has no network. Its final `estimate.py` is then graded
+by the real verifier image on the hidden literatures (the official `tests/test.sh` pass, plus a
+raw pass that records each estimate). Agent: Claude Opus 5.5; "quick" = effort low with the
+framing "work efficiently", "careful" = effort high with the framing "validate thoroughly; the
+check is strict". Errors are estimate minus truth; the tolerance is 0.040 (0.045 in the brief
+of design 2).
 
-## Design 2: standard errors log-uniform in every literature (abandoned)
+## Current design (design 4: the graded data of this upload)
 
-| Trial | Agent | Approach | Reward |
+| Trial | Approach (from its own report and program) | Errors hidden_1 … hidden_6 | Reward |
 |---|---|---|---|
-| quick_v1 | Opus low, 58 min | G on a grid, p a step function with a total-variation penalty and merged cells; **inferred from the three development files that the standard errors of all studies follow a 1/s law and added the likelihood of the standard errors** | 0 by 0.001 |
+| quick_v4 (13 min, 10 tool calls) | G free on an 81-point grid; p a step function at fixed cut points ±2.58, ±1.96, ±1.645, ±1, 0, 3.5; its checks simulated only step functions at its own cut points | −0.005, **+0.130**, −0.028, +0.032, **+0.066**, **+0.052** | **0** |
 
-Errors on hidden 1 to 6: -0.021, +0.015, +0.009, -0.014, +0.046, +0.013 (tolerance 0.045). The
-task was too easy: the law of the standard errors was a regular structure that the stated facts
-did not need, and knowing it identifies the publication function from the counts of published
-studies per standard error. On data where every literature has its own law, the same program is
-off by +0.16 to +0.20 on two sets and fails four or five of six in each of three replicates,
-while the reference stays within 0.035.
+No careful (effort high) trial was run on design 4. Instead, the program of the careful trial
+that passed design 3 (careful_v3, below) was re-run on fresh replicates of every design-4 hidden
+parameter set (same seeds for it and for the reference):
 
-## Design 3b: per-literature standard-error laws (current), brief_v2 with tolerance 0.040
+| Set | careful_v3's program, 3 replicates | reference, same data |
+|---|---|---|
+| hidden_1 | −0.018, 0.000, −0.004 | −0.026, −0.009, −0.009 |
+| hidden_2 | +0.008, +0.014, +0.009 | +0.021, −0.007, −0.002 |
+| hidden_3 | −0.017, +0.005, −0.007 | −0.014, +0.009, −0.002 |
+| hidden_4 | **+0.083, +0.103, +0.075** | (reference calibration: SD 0.013, worst 0.029 over 20) |
+| hidden_5 | −0.020, **+0.134, +0.070** | (reference calibration: SD 0.010, worst 0.027 over 20) |
+| hidden_6 | **+0.049**, +0.020, +0.013 | −0.003, +0.001, −0.010 |
 
-| Trial | Agent | Approach | Errors hidden_1 … hidden_6 | Reward |
+It fails every replicate. Its structure search keeps a G free on a fine grid; on a moderate
+smooth rise of p the free G absorbs the rise, the best additional term of p falls below its
+likelihood-ratio threshold, and it reports the mean with no selection correction (verbose log of
+one such fit: best addition LR 11.8 < 20, stop). For the reference's normal-mixture G the same
+rise is worth 229–251 BIC points.
+
+## Earlier designs (why the data look as they do)
+
+| Trial | Design | Errors hidden_1 … hidden_6 | Reward | What it showed |
 |---|---|---|---|---|
-| quick_v2 (interim, office PC) | Opus low | G grid, p cells, slow (313–353 s) | +0.211, +0.037, −0.076, +0.046, +0.016, −0.116 | 0 |
-| careful_v2 (interim, office PC) | Opus high | G grid, step p by binary segmentation | +0.001, +0.137, +0.019, +0.046, +0.055, −0.001 | 0 |
-| quick_v3 | Opus low, 15 min | G on 70 points, p on 0.25 cells; saw +0.068 in its own check and stopped | +0.060, +0.089, −0.004, −0.035, −0.009, −0.061 | 0 (raw) |
-| careful_v3 | Opus high, 8.9 h | plateaus + step/probit/logistic/linear transitions, log-spline G, LR ≥ 20 forward selection, floor prior | +0.002, +0.000, +0.000, −0.013, +0.000, −0.001 | **1** |
+| quick_v1 | 2 (one law of standard errors for every literature) | −0.021, +0.015, +0.009, −0.014, +0.046, +0.013 | 0 (by 0.001) | it read a common law of s off the development files and used the joint likelihood of (y, s); since design 3 every literature has its own law, stated as not given |
+| quick_v3 | 3 | +0.060, +0.089, −0.004, −0.035, −0.009, −0.061 | 0 | a fine sieve for both functions; its own simulation showed +0.068 on a smooth p and it stopped |
+| careful_v3 (8.9 h, 205 tool calls) | 3 | +0.002, +0.000, +0.000, −0.013, +0.000, −0.001 | **1** | plateaus and transitions for p, free G, structure search: every design-3 form lay inside its family; design 4 adds moderate smooth selection, which a free G absorbs |
 
-The careful agent passes design 3b: the task must be hardened (PROJECT_LOG §11).
+Interim programs of two design-3 trials (quick_v2, careful_v2), saved before the agents had
+finished, scored 0 (careful_v2: hidden_2 +0.137).

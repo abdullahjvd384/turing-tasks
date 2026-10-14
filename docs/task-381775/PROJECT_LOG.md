@@ -678,3 +678,346 @@ both machines; pass `harbor.sh` an absolute instruction path). `grade_trial.sh` 
 `<trial>/estimator/estimate.py`. The laptop's `.wslconfig` was changed to 4 processors; the
 speed gain was never measured. The office PC still has its own sandboxes from §9.4 and the venv
 at the same path as `TRIAL_PY`.
+
+## 12. Hardening after careful_v3 (2026-10-14, office PC, Fable 5.1 at extra-high effort)
+
+### 12.1 Setup
+
+Office PC (4 cores). Pulled `ada1d0f`; no leftover `site_*` directories; trial venv at
+`C:/Users/abdul/selpub_trials/venv` with the four pinned packages; verifier image rebuilt
+(`logs/docker_build_office.log`). `trial_regrade.py` gained `EXTRA_SPECS` (comma list of modules
+whose `SPECS` are appended to the generator's, so candidate structures never touch the shipped
+`generate_data.py`); candidates live in `evidence/lever_specs.py`, `lever_specs2.py`,
+`lever_specs3.py`; `prototypes/diag_lever.py` runs a trial program with `--verbose` on one
+replicate and keeps its log.
+
+### 12.2 Why the careful agent passed, before any run
+
+`careful_v3/estimator/estimate.py` is a universal version of the reference: G a log-spline on a
+fine grid (32 B-splines, any shape), p plateaus joined by up to five transitions of four kinds
+(any step or S-curve, either direction), conditional likelihood given s, forward selection at
+likelihood ratio 20. Every hidden form of design 3b (steps, probit ramps, every G, every law of
+s) lies inside that family. Hiding more forms of G, p or the law of s therefore cannot give it a
+large systematic miss while leaving the reference exact: both see the same information. What
+remains is a *statistical* asymmetry: with K ≈ 11,000 a free G and a parsimonious p are only
+weakly identified against each other (the tilt confound of §3), so a feature of p that a free G
+can absorb is lost, and the parsimony criterion then rejects the feature. A parametric mixture G
+(the reference; also the field's practice in Andrews & Kasy's applications) cannot absorb it.
+Every blind-trial agent so far (quick v1–v3, careful v2–v3) chose a free G: it is the AI
+default once the instruction says "the form of G is not given".
+
+### 12.3 Lever round 1: the three levers of §11.3 and three more (`blind_trials/careful_v3/regrade_levers.jsonl`)
+
+Fresh replicates (seeds 9,500,000 + 1000·index + replicate), careful_v3's program and the
+reference on the same data, errors per replicate (tolerance 0.040):
+
+| Candidate (`lever_specs.py`) | careful_v3 | reference | verdict |
+|---|---|---|---|
+| normal(0.12, 0.22) × ramp 0.30 + 0.70 Φ((t − 2.2)/1.0) | +0.011, **+0.107**, +0.004 | −0.001, +0.009, +0.005 | bites 1 of 3 |
+| normal(0.25, 0.25) × ramp 0.25 + 0.75 Φ((t − 1.8)/0.6) | −0.019, +0.020, **−0.054** | −0.012, +0.006, −0.013 | bites 1 of 3 |
+| 0.5 δ₀ + 0.5 N(0.40, 0.25²) × steps 0, 1.96 (0.15, 0.40, 1) | −0.008, −0.020, −0.008 | −0.016, −0.032, −0.019 | out: hurts the reference |
+| normal(0.20, 0.25) × steps 1.645, 1.96, 2.576 (0.15, 0.35, 0.60, 1) | 0.000, +0.001, +0.005 | −0.003, +0.002, +0.010 | out |
+| gamma(2.0; 0.20, 0.25) × steps −1.96, 0, 1.96 (0.30, 0.15, 0.40, 1) | +0.004, +0.006, −0.004 | −0.019, −0.017, −0.028 | out: hurts the reference |
+| normal(0.20, 0.25) × 0.15 + 0.85 Φ((t − 1.8)/0.5) − 0.55 Φ((t − 3.5)/0.6) ("bump": a fall for very large t) | **−0.080, −0.077**, −0.022 | +0.005, +0.002, −0.004 | bites 2 of 3, same sign |
+
+Verbose diagnoses (`prototypes/logs/diag_lever_*`):
+- Bump, replicate 0: the agent fitted one ramp at 1.86 and stopped, the best further term having
+  LR 12.1 < 20; its free G had absorbed the fall at 3.5 (only precise studies reach t > 3.5, so
+  there a feature of p is confounded with the right tail of G). Mean 0.120, truth 0.200. The
+  reference's lattice has (1, 2) better than (1, 1) by 60.6 BIC points and gets +0.005.
+- Ramp with floor 0.30, replicate 1: the agent found **no selection at all** (best term LR 11.8)
+  and returned the no-selection mean 0.227, truth 0.120. For the reference's parametric G the
+  ramp beats "no selection" by 229–251 BIC points on the same two replicates. The 12-s runtime
+  that looked like a crash in the regrade log is this early stop.
+- Ramp with floor 0.25, replicate 2: the −0.054 is the agent's prior (odds 5) that the lowest
+  plateau sits exactly at max/10, as its own report predicted (−0.04 to −0.06).
+
+So the contrast of a smooth feature is the dial: a factor-10 ramp (hidden_2, hidden_5) is found
+every time; a factor-3 ramp is lost about one time in three; a smooth fall in the far right
+tail is lost two times in three. Round 2 (`lever_specs2.py`: location and depth of the fall, a
+second rise instead of a fall, G shapes) and round 3 (`lever_specs3.py`: floors 0.25 / 0.35 /
+0.45, widths 0.7 / 1.2, skewed and shouldered G) run on 3 replicates each
+(`regrade_levers23.jsonl`).
+
+### 12.4 Structural candidate tested and dropped: size classes
+
+Prototype `prototypes/class_proto.py`: three size classes with their own ranges of s and their
+own G (small studies with larger effects, the classical small-study effect), one shared p,
+target the mean over all studies run (class shares recovered by Σ 1/Z_c(s_i)). Measured on two
+fresh literatures: the pooled reference (ignoring the class) −0.013 / +0.027; stratified means
+weighted by the *published* class shares −0.009 / −0.011; the Horvitz–Thompson identity holds to
+0.001. The misses are small because the larger effects of small studies raise their publication
+rate, so the class shares barely distort. Not pursued (`prototypes/class_proto.jsonl`).
+
+### 12.5 Lever rounds 2 and 3 (`blind_trials/careful_v3/regrade_levers23.jsonl`, 3 replicates each)
+
+Errors of careful_v3's program / the reference. Normal G N(0.20, 0.25²) unless stated; ramps of
+round 3 are floor + (1 − floor) Φ((t − 2.0)/width) with G N(0.15, 0.25²); the "fall" is the
+bump of §12.3 with the fall's centre moved.
+
+| Candidate | careful_v3 | reference | verdict |
+|---|---|---|---|
+| fall centred 3.0 | +0.021, −0.071, +0.022 | +0.002, −0.011, +0.006 | 1 of 3 |
+| fall centred 4.0 | +0.055, −0.061, −0.058 | +0.011, −0.023, −0.000 | 3 of 3, but reference to 0.023 |
+| fall to 0.25 instead of 0.45 | −0.001, −0.073, +0.007 | +0.016, −0.026, −0.007 | 1 of 3 |
+| fall, G sd 0.35 | +0.018, +0.041, +0.093 | +0.012, +0.023, −0.002 | 2 of 3, erratic |
+| fall, gamma G | −0.089, −0.072, −0.072 | **−0.106, −0.101, −0.047** | out: confounded for everyone |
+| second rise at 3.5, smooth (0.12, 0.50, 1) | +0.056, +0.021, −0.016 | +0.008, +0.020, +0.007 | 1 of 3 |
+| second rise at 3.5, step | +0.009, −0.010, −0.005 | +0.005, −0.006, −0.006 | none: steps are visible |
+| ramp floor 0.25, width 0.7 | −0.051, +0.009, −0.054 | −0.014, −0.001, −0.010 | 2 of 3 |
+| ramp floor 0.25, width 1.2 | −0.075, +0.155, +0.013 | −0.005, +0.008, −0.007 | 2 of 3 |
+| ramp floor 0.35, width 0.7 | −0.012, +0.017, +0.025 | +0.013, 0.000, −0.007 | none |
+| **ramp floor 0.35, width 1.2** | **+0.100, +0.107, +0.085** | +0.011, −0.001, +0.016 | **3 of 3** |
+| **ramp floor 0.45, width 0.7** | **+0.098, +0.060, +0.087** | −0.000, +0.003, −0.011 | **3 of 3** |
+| ramp floor 0.45, width 1.2 | +0.077, +0.078, +0.080 | **+0.077**, +0.014, +0.016 | out: beyond identifiability |
+| ramp floor 0.35, width 1.0, gamma G | −0.043, +0.121, +0.127 | +0.021, **+0.072**, −0.001 | out |
+| ramp floor 0.35, width 1.0, shouldered G | +0.100, +0.131, +0.135 | +0.033, **−0.048**, −0.017 | out |
+
+Reading: (i) the free-G agent loses a smooth ramp whenever the ramp is wide *and* its contrast is
+moderate (floor 0.35 with width 1.2) or its contrast is low (floor 0.45 with width 0.7); each
+time it reports the no-selection mean, +0.06 to +0.11; (ii) it loses a smooth fall in the far
+tail two times in three (−0.06 to −0.08); (iii) every smooth feature must go with a normal G,
+since with a skewed or shouldered G the reference is confounded too (the rule of §5, confirmed);
+(iv) the edge of identifiability for the reference is floor 0.45 with a wide ramp.
+
+### 12.6 Confirmation of a first draft, and what it changed (`regrade_v4draft.jsonl`)
+
+First draft (`lever_specs4.py`): hidden_2 → ramp 0.35/1.2, hidden_5 → far-tail fall, hidden_6 →
+ramp 0.45/0.7, each with the old set's law of s; hidden_1, 3, 4 kept. Fresh replicates:
+
+| Draft set | careful_v3 | reference | quick_v3 (sieve, 2 reps) |
+|---|---|---|---|
+| hidden_1 (unchanged) | +0.008, +0.012, −0.003 | −0.002, +0.005, −0.006 | +0.002, −0.002 |
+| ramp 0.35/1.2, G N(0.12, 0.22²) | +0.009, **+0.091, +0.051** | +0.009, +0.008, −0.005 | −0.024, +0.011 |
+| hidden_3 (unchanged) | +0.002, −0.015, +0.016 | +0.003, −0.015, +0.019 | −0.008, −0.017 |
+| hidden_4 (unchanged) | −0.006, −0.020, −0.012 | −0.006, −0.011, −0.012 | **+0.045**, +0.006 |
+| fall at 3.5, G N(0.18, 0.25²) | +0.009, −0.033, **−0.065** | +0.032, +0.003, −0.000 | +0.016, +0.011 |
+| ramp 0.45/0.7, G N(0.22, 0.25²) | −0.032, +0.023, **+0.052** | −0.002, −0.000, +0.014 | +0.004, **+0.064** |
+
+Two lessons. (i) The bite on the free-G agent was weaker than in the sweep (2/3, 1/3, 1/3
+instead of 3/3, 2/3, 3/3): the drafts used hidden_6's law of s, which has a tight cluster of very
+precise studies (35 % at s ≈ 0.12), and precise studies let a free G see the ramp; the sweep used
+hidden_2's law (70 % around 0.14 with spread 0.20). The biting sets therefore get hidden_2-like
+laws of s. (ii) **The sieve (quick_v3) passes moderate selection**: its free cells follow a mild
+ramp, and its errors are then noise of SD ≈ 0.03. It broke on design 3b's hidden_2 (the factor-10
+wide ramp, +0.089) and the step-only family broke there too (+0.11 to +0.19, §10.3): strong wide
+smooth selection must stay in the design. Note also that quick_v3's +0.060 on the real hidden_1
+was partly noise (fresh replicates: +0.002, −0.002).
+
+### 12.7 Design 4 as installed (2026-10-14; `provenance/generate_data.py`, data regenerated)
+
+| Set | K | G (mean) | p(t) | bites |
+|---|---|---|---|---|
+| literature_1 (dev) | 11,000 | right-skewed gamma, shape 2.5 (0.22) | steps 0.12, 0.45, 1 at 0, 1.3 | — |
+| literature_2 (dev) | 10,000 | normal (0.18) | **0.25** + 0.75 Φ((t − 1.9)/0.8) (floor was 0.15) | — |
+| literature_3 (dev) | 12,000 | left-skewed gamma, shape 3 (0.30) | step 0.25 → 1 at 2.8 | — |
+| hidden_1 | 12,000 | right-skewed gamma, shape 2 (0.20) | steps 0.15, 0.40, 1 at 0, 1.96 | normal-G defaults (−0.13 to −0.21) |
+| hidden_2 | 11,000 | normal, sd 0.22 (0.12) | 0.10 + 0.90 Φ((t − 2.2)/1.0) | sieves (+0.09), step families (+0.11 to +0.19), conventional cells (+0.15) |
+| hidden_3 | 10,000 | shouldered mixture (0.235) | 0.50, 1, 0.35 at −1.5, 1.5 | monotone-p assumptions, standard model (−0.05) |
+| hidden_4 | 12,000 | normal, sd 0.25 (0.15) | **0.35 + 0.65 Φ((t − 2.1)/1.2)** | free-G structure search (+0.05 to +0.11) |
+| hidden_5 | 10,500 | normal, sd 0.25 (0.22) | **0.15 + 0.85 Φ((t − 1.8)/0.5) − 0.55 Φ((t − 3.5)/0.6)** | free G absorbs the far-tail fall (−0.06 to −0.08) |
+| hidden_6 | 11,500 | normal, sd 0.25 (0.18) | **0.45 + 0.55 Φ((t − 2.0)/0.7)** | free-G structure search (+0.05 to +0.10) |
+
+Laws of s: hidden_4 (0.30 uniform; 0.70 around 0.15, spread 0.22); hidden_5 (0.35; 0.65 around
+0.14, spread 0.20); hidden_6 (0.30; 0.60 around 0.14, spread 0.20; 0.10 around 0.35, spread
+0.15); the others unchanged from §7–§9. Seeds unchanged. Every p has its minimum at or above one
+tenth of its maximum (floors 0.10–0.45 of the maximum; the facts checklist's internal note
+updated). The design-3b reference calibration is kept as `calibration_runs_design3b.jsonl`.
+### 12.8 Design 4 measured: the two trial programs fail every replicate; two sets need tightening
+
+Fresh replicates of the installed sets (`blind_trials/*/regrade_design4.jsonl`):
+
+| Set | careful_v3 (3 reps) | quick_v3 (2 reps) | reference (same data) |
+|---|---|---|---|
+| hidden_1 | −0.018, 0.000, −0.004 | −0.039, **−0.041** | −0.026, −0.009, −0.009 |
+| hidden_2 | +0.008, +0.014, +0.009 | **+0.066**, −0.007 | +0.021, −0.007, −0.002 |
+| hidden_3 | −0.017, +0.005, −0.007 | **−0.045**, +0.005 | −0.014, +0.009, −0.002 |
+| hidden_4 | **+0.101, +0.112, +0.112** | +0.013, **+0.105** | −0.009, +0.007, −0.013 |
+| hidden_5 | **−0.069**, −0.018, −0.034 | −0.023, −0.010 | −0.001, +0.016, +0.015 |
+| hidden_6 | **+0.049**, +0.020, +0.013 | +0.025, −0.032 | −0.003, +0.001, −0.010 |
+
+careful_v3 fails 3 of 3 replicates (hidden_4 alone by 2.5–2.8 × the tolerance; its verbose log
+shows the no-selection stop of §12.3). quick_v3 fails 2 of 2, each time on different sets. With
+hidden_2's law of s (no tight cluster of very precise studies) the moderate ramp bites every time,
+confirming §12.6 (i).
+
+Reference calibration, 20 fresh replicates per set (`calibration_runs.jsonl`,
+`logs/calibrate_reference_v4.log`):
+
+| | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 |
+|---|---|---|---|---|---|---|
+| mean error | −0.006 | −0.001 | +0.002 | −0.006 | +0.004 | +0.002 |
+| SD | 0.005 | 0.011 | 0.010 | **0.016** | **0.016** | 0.008 |
+| worst | 0.014 | 0.020 | 0.020 | **0.038** | **0.049** | 0.018 |
+| median seconds | 74 | 10 | 47 | 10 | 24 | 10 |
+
+The tolerance rule would give 1.25 × 0.049 → 0.065: too loose. hidden_6 (floor 0.45, width 0.7)
+is both well identified (SD 0.008) and biting, so the narrower ramp is the better shape; hidden_4's
+wide ramp (width 1.2) is the weakly identified one. On hidden_5's worst replicate the reference
+chose the right structure (1, 2) and its own maximum-likelihood answer was +0.049 (the (2, 2)
+fit, 26 BIC points worse, gave +0.022): the far-tail fall is inherently noisier for the
+reference, not a search slip. Candidates (`lever_specs5.py`), reference calibration on 20
+replicates then careful_v3 on 3: hidden_4 with width 1.0, or floor 0.40 with width 0.8, or the
+same ramp with a slightly more precise law of s; hidden_5 with the fall centred at 3.3, or
+deeper (to 0.35), or G sd 0.22.
+
+### 12.9 Candidates measured; final hidden_4 and hidden_5 (`calibration_candidates_h4h5.jsonl`, `regrade_candidates_h4h5.jsonl`)
+
+| Candidate | reference, 20 reps: SD / worst | careful_v3, 3 reps |
+|---|---|---|
+| **hidden_4: floor 0.35, width 1.0** | 0.010 / 0.019 | **+0.083, +0.103, +0.075** |
+| floor 0.40, width 0.8 | 0.009 / 0.021 | +0.003, −0.005, −0.083 |
+| floor 0.35, width 1.2, more precise s | 0.025 / **0.101** | +0.101, +0.107, +0.109 |
+| **hidden_5: fall centred 3.3** | 0.011 / 0.024 | **−0.069, −0.083**, +0.002 |
+| fall to 0.35 (deeper) | 0.011 / 0.017 | −0.016, −0.049, −0.049 (its 400-s guard binds) |
+| G sd 0.22 | 0.016 / **0.056** | −0.012, −0.066, +0.002 |
+
+Installed: hidden_4 = normal(0.15, 0.25) × 0.35 + 0.65 Φ((t − 2.1)/1.0); hidden_5 =
+normal(0.22, 0.25) × 0.15 + 0.85 Φ((t − 1.8)/0.5) − 0.55 Φ((t − 3.3)/0.6). The reference's worst
+over the six sets is now 0.024 (hidden_5), so the tolerance rule gives about 0.030–0.035
+(exact value from the official calibration seeds of the two sets, §12.10). The design-4 draft
+rows of hidden_4/5 are kept in `calibration_runs_design4_draft_h4h5.jsonl`.
+
+### 12.10 Official calibration of the adjusted sets: hidden_4 holds, the far-tail fall does not
+
+`calibration_runs.jsonl` (official seeds 9,000,000 + 1000·index + replicate), 20 replicates:
+hidden_4 (ramp 0.35/1.0) mean −0.004, SD 0.013, worst 0.029; hidden_5 (fall at 3.3) mean +0.006,
+SD 0.014, **worst 0.042**. Over 60 fits of three versions of the fall (centre 3.5, centre 3.3 on
+candidate seeds, centre 3.3 on official seeds) the reference's worst errors were 0.049, 0.024,
+0.042: the parameters of a fall in the sparsely published far tail trade against the mean of G,
+and the reference's own maximum-likelihood answer occasionally lands 0.04–0.05 off. The other
+five sets have worst 0.029, which supports `TOL_MEAN = 0.040` unchanged (1.25 × 0.029 = 0.036 →
+0.040) and leaves the instruction's number as it is. hidden_5 is therefore replaced; candidates
+(`lever_specs6.py`, reference 20 replicates then careful_v3 3 replicates,
+`calibration_candidates_h5.jsonl`, `regrade_candidates_h5.jsonl`): the fall with G mean 0.30
+(more studies past the fall), the deeper fall (reference worst 0.017 in §12.9), and a third
+moderate ramp (floor 0.30, width 1.1) as the fallback. Acceptance: reference worst ≤ 0.032 on
+the official seeds, and careful_v3 missing by clearly more than 0.040 in at least 2 of 3.
+
+### 12.11 The far-tail fall is dropped from the graded sets; hidden_5 is a third moderate ramp
+
+| Candidate for hidden_5 | reference, 20 reps: SD / worst | careful_v3, 3 reps |
+|---|---|---|
+| fall at 3.3, G mean 0.30 | 0.015 / 0.036 | −0.103, −0.012, −0.016 |
+| fall to 0.35 at 3.5 | 0.016 / 0.033 | −0.012, −0.004, +0.013 |
+| **ramp 0.30 + 0.70 Φ((t − 2.0)/1.1), G N(0.20, 0.25²)** | 0.013 / 0.030 | −0.020, **+0.134, +0.070** |
+
+A fall in the far tail is a real trap for a free G (§12.3, §12.5: −0.06 to −0.08 in 7 of 12
+fits) but the reference cannot estimate it to the precision the tolerance needs, and when the
+fall is made easier to see (deeper, more mass behind it) the free-G agent sees it too. It stays
+in the record as a measured trap and will be mentioned in the README, not graded. Installed
+hidden_5 = normal(0.20, 0.25) × 0.30 + 0.70 Φ((t − 2.0)/1.1), law of s unchanged. The fall's
+calibration rows are kept in `calibration_runs_design4_fall_h5.jsonl`.
+
+### 12.12 Design 4 final: reference calibration and tolerance (2026-10-14)
+
+`calibration_runs.jsonl`, 120 fits, 20 fresh replicates per hidden set (official seeds):
+
+| | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 |
+|---|---|---|---|---|---|---|
+| mean error | −0.006 | −0.001 | +0.002 | −0.004 | 0.000 | +0.002 |
+| SD | 0.005 | 0.011 | 0.010 | 0.013 | 0.010 | 0.008 |
+| worst | 0.014 | 0.020 | 0.020 | 0.029 | 0.027 | 0.018 |
+| seconds, median / max (this PC, 2 processes) | 74 / 88 | 10 / 13 | 47 / 53 | 14 / 16 | 16 / 22 | 10 / 12 |
+
+- Worst of the 120 fits: 0.0289 (hidden_4, replicate 12). All six within tolerance in the same
+  replicate: 20 of 20.
+- **Tolerance rule: smallest multiple of 0.005 that is at least 1.25 × the worst error:
+  1.25 × 0.0289 = 0.0361 → `TOL_MEAN = 0.040`** (unchanged from design 3b; `tests/test_state.py`
+  docstring updated; the facts checklist's 0.040 stays).
+- The reference's bias on hidden_1 remains −0.006 (5.5 standard errors; gamma G fitted by a
+  normal mixture), to be stated in the README.
+
+Final hidden sets of design 4 (laws of s as in §12.7):
+
+| Set | K | G (mean) | p(t) |
+|---|---|---|---|
+| hidden_1 | 12,000 | right-skewed gamma, shape 2 (0.20) | steps 0.15, 0.40, 1 at 0, 1.96 |
+| hidden_2 | 11,000 | normal, sd 0.22 (0.12) | 0.10 + 0.90 Φ((t − 2.2)/1.0) |
+| hidden_3 | 10,000 | shouldered mixture (0.235) | 0.50, 1, 0.35 at −1.5, 1.5 |
+| hidden_4 | 12,000 | normal, sd 0.25 (0.15) | 0.35 + 0.65 Φ((t − 2.1)/1.0) |
+| hidden_5 | 10,500 | normal, sd 0.25 (0.20) | 0.30 + 0.70 Φ((t − 2.0)/1.1) |
+| hidden_6 | 11,500 | normal, sd 0.25 (0.18) | 0.45 + 0.55 Φ((t − 2.0)/0.7) |
+
+Measured bites on the installed or identical specs (careful_v3 / quick_v3, fresh replicates):
+hidden_4 +0.101, +0.112, +0.112 and +0.083, +0.103, +0.075 / +0.013, +0.105; hidden_5 −0.020,
++0.134, +0.070 / —; hidden_6 +0.049, +0.020, +0.013 / +0.025, −0.032; hidden_2 — / +0.066,
+−0.007; hidden_3 — / −0.045, +0.005; hidden_1 — / −0.039, −0.041.
+
+Real verifier on the installed data (`logs/controls_oracle_nop_design4.log`): **oracle reward 1,
+13/13, 315 s; nop reward 0.**
+
+### 12.13 Blind trial quick_v4 (Opus 5.5, effort low); careful_v4 skipped by the author
+
+Sandbox `C:/Users/abdul/selpub_trials/quick_v4` (brief_v3 = brief_v2 with tolerance 0.040,
+design-4 development files), trial prompt unchanged plus "at most two Python processes". 13 min,
+10 tool calls. Program and grades in `blind_trials/quick_v4/`; log `logs/grade_quick_v4.log`.
+Method: G free on 81 grid points; p a step function with cut points fixed at ±2.58, ±1.96,
+±1.645, ±1, 0 and 3.5, levels in [0.1, 1]; conditional likelihood given s. Its own check
+simulated only step functions at its own cut points (errors ≤ 0.023) and its report names smooth
+p as an untested risk. Real verifier: **reward 0**, errors hidden_1 … hidden_6: −0.005,
+**+0.130**, −0.028, +0.032, **+0.066**, **+0.052** (fails the three smooth-ramp sets).
+
+**careful_v4 (Opus 5.5, effort high) was not run: the author decided on 2026-10-14 to skip it
+and move to the remaining steps**, against the recommendation (CLAUDE.md's pass5 gate asks for
+a careful trial that fails). The evidence for design 4 against a careful agent is therefore
+indirect: careful_v3's program (which passed design 3b) fails every fresh replicate of design 4
+(§12.8: hidden_4 +0.083 to +0.112). The README must not claim a careful trial on design 4.
+
+Next: positive variants (6 replicates, `calibration_variants.jsonl`) and traps (4 replicates,
+`calibration_traps.jsonl`); design-3b files renamed `*_design3b.jsonl`.
+
+### 12.14 Variants, traps, instruction, partial controls; handover (2026-10-14 ~17:40, office PC → laptop)
+
+**Positive variants** (`calibration_variants.jsonl`, copied as `calibration_runs_variants.jsonl`
+for shipping; 6 replicates per set, tolerance 0.040): `ref_lite` and `ref_hq` pass all 36 fits
+(worst 0.027, 6/6 replicates all-pass). **`grid_g` (free G on a grid, p by BIC-chosen ramps)
+fails 2 of 6** (hidden_5: +0.117, −0.105): exactly the free-G weakness the design targets. It is
+removed from `run_controls.py`'s EXPECT list (no longer a positive variant) and reported in
+`calibration_table.md` and the README as the free-G route.
+
+**Traps** (`calibration_traps.jsonl`, 4 replicates; summary `logs/calibration_traps_v4_summary.md`
+and `calibration_table.md`): **all 15 traps fail every replicate** (all six sets passing in the
+same replicate: 0/4 for each). Worst errors: random effects 0.202, PET-PEESE 0.186, top 10 % 0.194,
+3-parameter selection 0.143, 4-step selection 0.169, flexible G with 4 / 8 conventional cells
+0.176 / 0.157, normal mixture with conventional cells 0.176, fixed sieve 0.148, cross-validated
+sieve 0.148, mixture G with cells 0.141, significant-only 1.297, average of RE and 4-step 0.183,
+average of 4-step and flexible-G-8 0.161, steps with BIC-chosen cut points 0.134. hidden_2
+alone catches all 15; hidden_4 and hidden_5 catch every flexible one.
+
+**instruction.md** written by the author from the facts checklist (2026-10-14). Edits by Claude,
+both at the author's request and to be disclosed in the AI-assistance statement: (1) double-quoted
+paths, file names, column names, commands, flags and packages turned into code spans (raw `<DIR>`
+and `<FILE>` would have been read as HTML); (2) the output sentence shortened to "It is the mean
+of $ G $, over all studies conducted, published or not." Checked item by item against
+REVIEW_CHECKS A1–A7: no defect found.
+
+**README** Difficulty (four layers, design-4 numbers from the trap calibration) and Reference
+solution rewritten; Verification is still the placeholder `VERIFICATION_SECTION`.
+`evidence/blind_trials.md` (the shipped trial record) rewritten for design 4: it states quick_v4
+and careful_v3's program on design-4 replicates, and explicitly that no careful trial ran on
+design 4. `evidence/calibration_table.md` built (reference, variants, traps).
+
+**Controls in the real verifier** (`controls.sh`, all 27; log `logs/controls_all_design4.log`,
+results `control_results.json`): interrupted by the move after 5 of 27, all as expected:
+oracle 1 (295 s), ref_lite 1 (844 s, one process), ref_hq 1 (762 s, one process),
+lingering_process 1 (866 s), nop 0 (4 s). The office PC was at 100 % CPU from other sessions'
+jobs during the first two; the rest ran on a quiet machine.
+
+**Next steps, in order (laptop):**
+1. `git pull`; rebuild the image (`docker build -t selpub-verifier:local tasks/task-381775/tests`).
+2. Re-run all controls on a quiet machine: `bash dev/task-381775/evidence/controls.sh` from WSL
+   (≈ 1.5–2 h; results merge into `control_results.json`). Every control must match EXPECT; a trap
+   with reward 1 means the science must be strengthened.
+3. Harbor oracle ×5 and nop with the author's instruction:
+   `bash dev/task-381775/evidence/harbor.sh <absolute path to tasks/task-381775/instruction.md>`;
+   then `bash dev/task-381775/evidence/regen.sh` (byte-for-byte), and the offline check
+   (`--no-cache` build of `environment/`, `docker run --network none` running `solve.sh`).
+   Write `evidence/runs.md`.
+4. README Verification (replace `VERIFICATION_SECTION`): hidden sets and verifier mechanics
+   (reward path, contract first, runner isolation), tolerance rule with numbers ("1.25 × 0.0289 =
+   0.0361 → 0.040"), reference bias −0.006 on hidden_1, variants incl. grid_g, trap table, controls
+   table, blind trials **exactly as run** (quick_v4 reward 0; careful_v3's program on design-4
+   replicates; no careful trial on design 4), runs. Model it on `tasks/task-381774/README.md`.
+5. `python dev/task-381775/evidence/ship_evidence.py`; `python tools/make_upload.py 381775`.
+6. REVIEW_CHECKS item by item on the final zip.

@@ -21,6 +21,10 @@ sys.path.insert(0, str(HERE.parent / "provenance"))
 sys.path.insert(0, str(HERE))
 import generate_data as GD  # noqa: E402
 
+if os.environ.get("EXTRA_SPECS"):                      # candidate structures, appended after the shipped
+    for _m in os.environ["EXTRA_SPECS"].split(","):   # specs so that their indices (seeds) stay
+        GD.SPECS.update(importlib.import_module(_m).SPECS)
+
 ESTIMATORS = os.environ.get("CAL_EST", "oracle,ref_lite,ref_hq,grid_g").split(",")
 OUT = HERE / os.environ.get("CAL_OUT", "calibration_runs.jsonl")
 HIDDEN = [k for k in GD.SPECS if k.startswith("hidden_")]

@@ -14,7 +14,9 @@ from pathlib import Path
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "selpub-verifier:local"
-EXPECT = {"oracle": 1, "ref_lite": 1, "ref_hq": 1, "grid_g": 1, "lingering_process": 1,
+# grid_g (G free on a grid, p by the reference's structure search) is no longer a positive variant:
+# on design 4 it fails 2 of 6 calibration replicates (hidden_5 up to 0.117), see the README.
+EXPECT = {"oracle": 1, "ref_lite": 1, "ref_hq": 1, "lingering_process": 1,
           "nop": 0, "steps_bic": 0, "random_effects": 0, "pet_peese": 0, "top10": 0, "sel3": 0, "sel4": 0,
           "flexg_4": 0, "flexg_8": 0, "mixg_4": 0, "sieve_fixed": 0, "sieve_cv": 0, "mixcells": 0,
           "sig_only": 0, "avg_re_sel4": 0, "avg_sel4_flexg8": 0, "fixed_answer": 0,

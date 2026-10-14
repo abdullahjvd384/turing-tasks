@@ -6,9 +6,11 @@ not explain the statistics and do not name a method. Every fact once. Math as `$
 space inside each `$`; every data file with its absolute path at least once (one inline example
 per basename is enough).
 
-The numbers below were checked on 2026-10-13 against `tasks/task-381775/tests/test_state.py`
-(`TOL_MEAN = 0.040`) and `dev/task-381775/provenance/generate_data.py` (sizes, range of standard
-errors, bounds of p). Re-check them if either file changes.
+The numbers below were checked on 2026-10-13 and re-checked on 2026-10-14 (design 4) against
+`tasks/task-381775/tests/test_state.py` (`TOL_MEAN = 0.040`) and
+`dev/task-381775/provenance/generate_data.py` (sizes, range of standard errors, bounds of p):
+nothing an agent is told changed between design 3b and design 4. Re-check them if either file
+changes.
 
 ## A. The data (inputs)
 
@@ -38,8 +40,8 @@ bound. Each is verdict-changing, so each must be stated; none of them says *how*
       files used it and almost passed, PROJECT_LOG §8.)*
 - [ ] A study is published with a probability that depends only on $ t_i = y_i / s_i $, through
       one function $ p(t) $ per literature, the same for every study; **its form is not given**.
-- [ ] $ p $ is never below one tenth of its maximum. *(Generator: every hidden and development
-      $ p $ has minimum between 0.10 and 0.35 of its maximum.)*
+- [ ] $ p $ is never below one tenth of its maximum. *(Generator, design 4: every hidden and
+      development $ p $ has minimum between 0.10 and 0.45 of its maximum.)*
 - [ ] Studies are independent of each other; no study replicates another.
 - **Do NOT** mention: steps, thresholds, 1.96 or any critical value, significance, ramps,
   plateaus, "smooth", sign, null results, skewness, mixtures, the number of components, normal or

@@ -8,7 +8,7 @@ effects of each literature were simulated from (known in closed form, not estima
 The task passes only if every hidden literature passes.
 Tolerance rule (README.md, Verification): TOL_MEAN is the smallest multiple of 0.005 that is at
 least 1.25 x the reference's worst absolute error over 120 Monte Carlo replicates of the hidden
-parameter sets (1.25 x 0.0292 = 0.0366 -> 0.040).
+parameter sets (1.25 x 0.0289 = 0.0361 -> 0.040).
 """
 import json
 import math

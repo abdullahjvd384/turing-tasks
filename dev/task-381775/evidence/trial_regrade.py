@@ -19,14 +19,21 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent / "provenance"))
 import generate_data as GD  # noqa: E402
 
+if os.environ.get("EXTRA_SPECS"):                      # candidate structures (lever tests), appended
+    sys.path.insert(0, str(HERE))                      # after the shipped specs so their indices stay
+    for _m in os.environ["EXTRA_SPECS"].split(","):   # (comma list of modules, in this order)
+        GD.SPECS.update(importlib.import_module(_m).SPECS)
+
 TRIAL_PY = "C:/Users/abdul/selpub_trials/venv/Scripts/python.exe"
+TMP_ROOT = ROOT / ".calib_tmp" / "regrade_tmp"       # %TEMP% is wiped periodically on this machine
+TMP_ROOT.mkdir(parents=True, exist_ok=True)
 
 
 def job(args):
     prog, name, rep, with_ref = args
     seed = 9_500_000 + 1000 * list(GD.SPECS).index(name) + rep
     row = dict(spec=name, rep=rep, seed=seed, truth=GD.truth(GD.SPECS[name])["mean_effect"])
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(dir=TMP_ROOT) as td:
         GD.write_dataset(Path(td), GD.SPECS[name], seed)
         t0 = time.time()
         out = Path(td) / "out.json"
@@ -54,7 +61,12 @@ if __name__ == "__main__":
     rest = sys.argv[5:]
     with_ref = "ref" in rest
     specs = [a for a in rest if a != "ref"] or [k for k in GD.SPECS if k.startswith("hidden_")]
-    jobs = [(prog, s, r, with_ref) for r in range(r0, r1) for s in specs]
+    done = set()                                       # finished (spec, rep) pairs are skipped
+    if Path(out).exists():
+        for line in Path(out).read_text(encoding="utf-8").splitlines():
+            r = json.loads(line); done.add((r["spec"], r["rep"]))
+    jobs = [(prog, s, r, with_ref) for r in range(r0, r1) for s in specs if (s, r) not in done]
+    print(f"{len(jobs)} jobs ({len(done)} already done)", flush=True)
     with mp.Pool(int(os.environ.get("REGRADE_PROCS", "3"))) as pool, open(out, "a", encoding="utf-8", newline="\n") as fh:
         for row in pool.imap_unordered(job, jobs):
             fh.write(json.dumps(row) + "\n"); fh.flush()
