@@ -13,22 +13,23 @@ FORMS = {
     "s2": (0.10, [("coupled", [25, 6], [0.4, -0.4], [5, 25], [0.5, 0.15], ["normal", "normal"], [0.5, 0.5])] + SLOW),
     "s3": (0.10, [("coupled", [30, 5], [0.5, -0.33], [4, 30], [0.7, 0.10], ["normal", "normal"], [0.4, 0.6])] + SLOW),
     "s4": (0.10, [("coupled", [25, 6], [0.4, -0.4], [4.5, 25], [0.6, 0.15], ["two", "normal"], [0.5, 0.5])] + SLOW),
+    "s2d": (0.10, [("coupled", [25, 6], [0.4, -0.4], [5, 25], [0.5, 0.15], ["four", "four"], [0.5, 0.5])] + SLOW),
     "s0": (0.10, [("coupled", [20, 20], [0.0, 0.0], [8, 8], [0.4, 0.4], ["normal", "normal"], [0.5, 0.5])] + SLOW),
 }
 
 
-def oracle_fit(x, comps):
+def oracle_fit(x, comps, KF=4):
     mcomps, blocks = [], []
     mu0 = 0.5
     for c in comps:
         if c[0] == "coupled":
             _, tr, lev, fd, fs, fk, tp = c
-            KT, KF = len(lev), 4
+            KT = len(lev)
             comp = pjg3.SMCoupled3(KT, KF, M)
             tpar = []
             vF = []
             for j in range(KT):
-                z = norm.ppf([0.125, 0.375, 0.625, 0.875]) * fs[j]
+                z = norm.ppf((np.arange(KF) + 0.5) / KF) * fs[j]
                 tpar += [pjg._logit(1 / (fd[j] - M + 1)), pjg._logit(1 / tr[j])] + [0.0] * (KF - 1)
                 vF += list(z[1:] - z[0])
             tpar += [np.log(tp[j] / tp[0]) for j in range(1, KT)]
@@ -58,6 +59,10 @@ def run(form, rep0, rep1, n, which):
         x, ls, meta = gen5.simulate(n, xi, comps, M, rng)
         o = {"sd_logs": round(float(ls.std()), 3)}
         t0 = time.time()
+        for w in which:
+            if w.startswith("oracle") and w != "oracle":
+                kf = int(w[6:])
+                o[w], _, _, o[w + "_desc"], _, _ = oracle_fit(x, comps, KF=kf)
         if "oracle" in which:
             o["oracle"], ll0, ll1, o["oracle_desc"], nev, NS = oracle_fit(x, comps)
             o["oracle_ll"] = (round(ll0, 1), round(ll1, 1))

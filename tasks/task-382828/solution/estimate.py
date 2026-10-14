@@ -14,7 +14,7 @@ Structure is chosen from the data by BIC:
     storm-type-coupled factor (a 2-state type regime, changing only when a new fast run starts,
     that carries its own level and selects the fast factor's run-length rate, law and 4-point
     grid);
-  * 0-3 slow binary factors (two values, one redraw rate each) for seasons, years, etc.
+  * 0-2 slow binary factors (two values, one redraw rate each) for seasons, years, etc.
 Usage: python3 estimate.py --data-dir <DIR> --output <FILE>   (<DIR>/depths.csv -> {"xi": ...})
 """
 import argparse
@@ -553,8 +553,9 @@ def estimate(x, verbose=False, workers=None):
     th, ll = fit_stable(m1, th0, 120)
     cur = dict(th=th, ll=ll, comps=[fast], bic=bic(ll, m1.npar(), n))
     log("fast: xi %.4f ll %.2f %s" % (th[0], ll, m1.describe(th)), verbose)
-    # stage 2: slow binary factors while BIC improves (at most 3)
-    for stage in range(3):
+    # stage 2: slow binary factors while BIC improves (at most 2: a third one changes xi by
+    # less than the coupling test below and costs a 96-state chain)
+    for stage in range(2):
         if time.time() - T0 > 0.4 * TIME_BUDGET:
             log("time budget: no more slow factors", verbose)
             break
@@ -562,7 +563,7 @@ def estimate(x, verbose=False, workers=None):
         th0 = np.concatenate([cur["th"], comps[-1].init(500.0 if stage == 0 else 3000.0)])
         th0[1] -= 0.25
         m = Model(x, comps)
-        thc, llc = fit_stable(m, th0, 120)
+        thc, llc = fit_stable(m, th0, 80)
         b = bic(llc, m.npar(), n)
         log("slow +%d: xi %.4f ll %.2f bic %.1f (cur %.1f) %s" % (stage + 1, thc[0], llc, b, cur["bic"], m.describe(thc)), verbose)
         if b < cur["bic"]:
@@ -573,7 +574,7 @@ def estimate(x, verbose=False, workers=None):
     # The coupled chain has 24 states, so at most two slow factors are kept with it (the third slow
     # factor, when present, changes xi by less than its BIC margin suggests; see README).
     base = cur
-    if len(cur["comps"]) > 3:
+    if len(cur["comps"]) > 3:                      # not reached with at most 2 slow factors
         comps = cur["comps"][:3]
         m = Model(x, comps)
         th0 = cur["th"][:2 + sum(c.size for c in comps)]

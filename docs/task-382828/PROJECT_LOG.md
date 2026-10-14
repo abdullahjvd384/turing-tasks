@@ -336,7 +336,43 @@ with the coupled block) accepted by BIC. L-BFGS-B with the exact gradient and an
 rejected the coupling there, ξ −0.006); coupled dev record 156–214 s. The generator was then
 switched to the synchronised design and the dev records regenerated; re-timing running.
 
-Also written today: `dev/task-382828/evidence/controls.py` (POT, plain GPD, pair likelihood,
+Second replicates (`p8`, same forms): s1 rep 1 oracle 0.105, a2g 0.101, a2sm 0.120; s2 rep 1
+oracle 0.111, a2g 0.114, a2sm 0.146. Over the four coupled replicates: oracle +0.005 … +0.011,
+a2sm +0.014 … +0.047, a2g −0.010 … +0.032. Reference v1 on the regenerated (synchronised) dev
+records: gauge_1 (ξ 0.11) 0.120 in 460 s, gauge_2 (ξ 0.07) 0.072 in 311 s; its own uncoupled
+stage gave 0.167 on gauge_1 (the `single_fast` trap is +0.06 there).
+
+**Open point:** the correct-structure model is +0.005 … +0.011 on coupled data. Suspected cause:
+a 4-point grid for a normal fast law of SD 0.5–0.6 (its tails go into ξ). Check launched but not
+finished (`p9_s2.log`: oracle with 4 / 5 / 6 grid points on the same data; `p9_s2d.log`: data
+whose fast law is itself a 4-point law, so the reference class contains the truth). If the grid
+is the cause: use 5 points, or give the hidden records 4-point fast laws (hidden, legitimate), or
+both. Also unfinished: `p8` forms s3 (rare wide type) and s0 (uncoupled control), reps 2.
+
+### 7.5 State at the end of session 2 (2026-10-14, evening) and what to do next
+
+Done: generator (synchronised design, provisional SPECS: 3 dev + 6 hidden), reference v1
+(two slow factors at most, coupling stage trimmed; re-timing on gauge_1 / hidden_1 was cut
+short: stage 2 reached 97 s at n = 28,000), verifier, `task.toml`, `solve.sh`, controls,
+`run_controls.py`, `calibrate.py`, `install_data.sh`, facts checklist. Not done: data not
+installed in the task folder; no controls run; no calibration; no blind trial; no README; no
+`solution/evidence`; `tools/make_upload.py` not run.
+
+Next steps, in order:
+1. Finish the grid check (`run_p9.sh`, logs `p9_*.log`) and the `p8` replicates; decide KF (4 or 5)
+   and the fast laws of the hidden records; if needed set `Fast(KF=5)` / `CoupledFast(KF=5)` in
+   `estimate.py` (states 30 instead of 24; re-time).
+2. Re-time the reference on the largest hidden record (n = 46,000) on a quiet machine; target
+   ≤ 400 s on 2 CPUs (fork parallel inits). If over, cut the hidden sizes to 34,000–40,000.
+3. Freeze SPECS (6 hidden: two-type coupling of both kinds, a rare wide type, a 3-type set, a
+   reversed-level set, an uncoupled set with 3 slow factors), `install_data.sh`, build the
+   verifier image, `run_controls.py` (all 22 controls), then `calibrate.py` for the reference and
+   the traps (≥ 10 replicates per hidden set; `single_fast`, `indep2_sm`, `indep2_geo`,
+   `indep3_sm`, `ar2`, `kstate_bic` must fail every replicate at the chosen tolerance).
+4. Tolerance rule: smallest multiple of 0.005 ≥ 1.25 × the reference's worst error; write the
+   arithmetic in `test_state.py` and the README.
+5. Blind trials on Opus 5.5 (quick low, careful high) in a sandbox outside the repository with
+   the facts-based brief; both must fail. Then README, `ship_evidence.py`, `make_upload.py`.
 K-state HMM, single fast factor + slow (the reference without coupling), two independent factors
 geometric / semi-Markov, richer sieve, two latent AR(1); positive variants with 3- and 5-point
 grids; exploits and contract probes), `run_controls.py`, `calibrate.py`,

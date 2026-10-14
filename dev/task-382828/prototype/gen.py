@@ -23,6 +23,9 @@ def law(kind, sd, **kw):
         return lambda m, rng: -sd * (rng.exponential(1.0, m) - 1.0)
     if kind == "unif":
         return lambda m, rng: rng.uniform(-sd * 3 ** 0.5, sd * 3 ** 0.5, m)
+    if kind == "four":     # symmetric 4-point law with the given sd
+        c = sd / np.sqrt(1.05)
+        return lambda m, rng: c * rng.choice(np.array([-1.5, -0.5, 0.5, 1.5]), m, p=[0.2, 0.3, 0.3, 0.2])
     if kind == "three":
         return lambda m, rng: sd * np.sqrt(1.5) * rng.choice([-1.0, 0.0, 1.0], m)
     raise ValueError(kind)
