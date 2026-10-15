@@ -15,6 +15,8 @@ Structure is chosen from the data by BIC:
     that carries its own level and selects the fast factor's run-length rate, law and 4-point
     grid);
   * 0-2 slow binary factors (two values, one redraw rate each) for seasons, years, etc.
+The structure is searched on the first N_SEARCH intervals and the chosen model is then fitted to
+the whole record, warm-started (the slow structure is decided on the prefix; see README).
 Usage: python3 estimate.py --data-dir <DIR> --output <FILE>   (<DIR>/depths.csv -> {"xi": ...})
 """
 import argparse
@@ -28,6 +30,8 @@ from numba import njit
 from scipy.optimize import minimize
 
 MIN_RUN = 3
+KF = int(os.environ.get("ESTIMATE_KF", "4"))        # points of the fast factor's value grid
+N_SEARCH = int(os.environ.get("ESTIMATE_NSEARCH", "20000"))   # prefix used for the structure search
 TIME_BUDGET = float(os.environ.get("ESTIMATE_BUDGET_SEC", "480"))
 T0 = time.time()
 
@@ -237,7 +241,8 @@ class Binary:
 
 class Fast:
     """one fast factor: KF free values on a grid, free law, one redraw rate; runs >= MIN_RUN"""
-    def __init__(self, KF=4, m=MIN_RUN):
+    def __init__(self, KF=None, m=MIN_RUN):
+        KF = KF or globals()["KF"]
         self.KF, self.m = KF, m
         self.K = KF * m
         self.nT = 1 + (KF - 1)
@@ -288,7 +293,8 @@ class CoupledFast:
     starts: the type stays (prob 1 - qT[j], new value from piF[j]) or is redrawn from piT (new type
     j2, value from piF[j2]).  Values vT[j] + vF[j][k] on type-specific KF-point grids.  Both factors
     hold every value for at least MIN_RUN intervals."""
-    def __init__(self, KT=2, KF=4, m=MIN_RUN):
+    def __init__(self, KT=2, KF=None, m=MIN_RUN):
+        KF = KF or globals()["KF"]
         self.KT, self.KF, self.m = KT, KF, m
         self.K = KT * KF * m
         self.nT = KT * (1 + KF) + (KT - 1)          # per type: logit rF, logit qT, etaF (KF-1); etaT
@@ -538,69 +544,76 @@ def _fit_many(x, cands, maxiter, workers):
 
 
 def estimate(x, verbose=False, workers=None):
+    """Structure search on a prefix of the record (N_SEARCH intervals), then one fit of the chosen
+    structure on the whole record, warm-started.  Stages: plain GPD -> one fast factor (two
+    initial run lengths) -> slow binary factors by BIC (at most two) -> storm-type coupling of the
+    fast factor (three initialisations: two level orderings and two run-length ratios), accepted
+    kept when its likelihood on the prefix is at least the uncoupled model's (it nests it)."""
     n = x.size
     if workers is None:
         workers = max(1, min(2, os.cpu_count() or 1))
+    xs = x[:min(n, N_SEARCH)]
+    ns = xs.size
     # stage 0: plain GPD
-    m0 = Model(x, [])
-    th, ll = fit_stable(m0, np.array([0.15, np.log(np.mean(x))]), 100)
+    m0 = Model(xs, [])
+    th, ll = fit_stable(m0, np.array([0.15, np.log(np.mean(xs))]), 100)
     log("gpd: xi %.4f ll %.2f" % (th[0], ll), verbose)
-    # stage 1: one fast factor
+    # stage 1: one fast factor, started at two run lengths, best log-likelihood kept
     fast = Fast()
-    m1 = Model(x, [fast])
-    th0 = np.concatenate([th, fast.init(6.0)])
-    th0[1] -= 0.45 * 1.5
-    th, ll = fit_stable(m1, th0, 120)
-    cur = dict(th=th, ll=ll, comps=[fast], bic=bic(ll, m1.npar(), n))
+    m1 = Model(xs, [fast])
+    cands = []
+    for dwell in (4.0, 20.0):
+        th0 = np.concatenate([th, fast.init(dwell)])
+        th0[1] -= 0.45 * 1.5
+        cands.append(([fast], th0))
+    res = _fit_many(xs, cands, 120, workers)
+    th, ll = res[int(np.argmax([r[1] for r in res]))]
+    cur = dict(th=th, ll=ll, comps=[fast], bic=bic(ll, m1.npar(), ns))
     log("fast: xi %.4f ll %.2f %s" % (th[0], ll, m1.describe(th)), verbose)
-    # stage 2: slow binary factors while BIC improves (at most 2: a third one changes xi by
-    # less than the coupling test below and costs a 96-state chain)
+    # stage 2: slow binary factors while BIC improves (at most two)
     for stage in range(2):
-        if time.time() - T0 > 0.4 * TIME_BUDGET:
-            log("time budget: no more slow factors", verbose)
-            break
         comps = cur["comps"] + [Binary()]
         th0 = np.concatenate([cur["th"], comps[-1].init(500.0 if stage == 0 else 3000.0)])
         th0[1] -= 0.25
-        m = Model(x, comps)
+        m = Model(xs, comps)
         thc, llc = fit_stable(m, th0, 80)
-        b = bic(llc, m.npar(), n)
+        b = bic(llc, m.npar(), ns)
         log("slow +%d: xi %.4f ll %.2f bic %.1f (cur %.1f) %s" % (stage + 1, thc[0], llc, b, cur["bic"], m.describe(thc)), verbose)
         if b < cur["bic"]:
             cur = dict(th=thc, ll=llc, comps=comps, bic=b)
         else:
             break
-    # stage 3: storm-type coupling of the fast factor (two initialisations, in parallel if possible).
-    # The coupled chain has 24 states, so at most two slow factors are kept with it (the third slow
-    # factor, when present, changes xi by less than its BIC margin suggests; see README).
-    base = cur
-    if len(cur["comps"]) > 3:                      # not reached with at most 2 slow factors
-        comps = cur["comps"][:3]
-        m = Model(x, comps)
-        th0 = cur["th"][:2 + sum(c.size for c in comps)]
-        thb, llb = fit_stable(m, th0, 60)
-        base = dict(th=thb, ll=llb, comps=comps, bic=bic(llb, m.npar(), n))
-        log("coupling base (2 slow): xi %.4f ll %.2f" % (thb[0], llb), verbose)
-    fast_th = base["th"][2:2 + fast.size]
+    # stage 3: storm-type coupling of the fast factor.  Three initialisations (fast run lengths
+    # (4, 20) with the wide type above or below the calm type, and (6, 40)), each fitted briefly
+    # on the prefix; the best is refined and compared with the uncoupled model by BIC.
+    fast_th = cur["th"][2:2 + fast.size]
     ftp, fvp = fast.split(fast_th)
-    dwell = fast.m - 1 + 1 / _sig(ftp[0])
     cands = []
-    for lev, (fa, fb) in (((0.35, -0.35), (max(dwell / 1.6, 1.6), dwell * 4)),
-                          ((0.5, -0.3), (max(dwell / 2, 1.6), dwell * 2.5))):
+    for lev, (fa, fb) in (((0.35, -0.35), (4.0, 20.0)), ((-0.35, 0.35), (4.0, 20.0)), ((0.5, -0.3), (6.0, 40.0))):
         cf = CoupledFast()
         th_c = cf.init((fa, fb), (25.0, 6.0), [lev[1] - lev[0]], fvp, fast_eta=[ftp[1:], ftp[1:]])
-        th0 = np.concatenate([base["th"][:2], th_c, base["th"][2 + fast.size:]])
+        th0 = np.concatenate([cur["th"][:2], th_c, cur["th"][2 + fast.size:]])
         th0[1] += lev[0]
-        cands.append(([cf] + base["comps"][1:], th0))
-    res = _fit_many(x, cands, 40, workers)
+        cands.append(([cf] + cur["comps"][1:], th0))
+    res = _fit_many(xs, cands, 40, workers)
     k = int(np.argmax([r[1] for r in res]))
     comps, thc = cands[k][0], res[k][0]
-    m = Model(x, comps)
+    m = Model(xs, comps)
     thc, llc = fit_stable(m, thc, 100)
-    b = bic(llc, m.npar(), n)
-    log("coupled: xi %.4f ll %.2f bic %.1f (cur %.1f) %s" % (thc[0], llc, b, cur["bic"], m.describe(thc)), verbose)
-    if b < cur["bic"]:
+    b = bic(llc, m.npar(), ns)
+    log("coupled (init %d): xi %.4f ll %.2f bic %.1f (cur %.1f) %s" % (k, thc[0], llc, b, cur["bic"], m.describe(thc)), verbose)
+    # The coupled model nests the uncoupled one (equal levels, laws and run lengths for both
+    # types), so it is kept whenever its likelihood is at least as high; a lower likelihood means
+    # the coupled fit stopped in a poor local optimum and the uncoupled fit is kept.
+    if llc >= cur["ll"]:
         cur = dict(th=thc, ll=llc, comps=comps, bic=b)
+    # final: the chosen structure on the whole record, warm-started from the prefix fit
+    if n > ns:
+        m = Model(x, cur["comps"])
+        left = TIME_BUDGET - (time.time() - T0)
+        thf, llf = fit_stable(m, cur["th"], 100 if left > 0.5 * TIME_BUDGET else 40)
+        log("full record: xi %.4f ll %.2f %s" % (thf[0], llf, m.describe(thf)), verbose)
+        cur = dict(th=thf, ll=llf, comps=cur["comps"], bic=bic(llf, m.npar(), n))
     log("final: xi %.4f %s" % (cur["th"][0], Model(x, cur["comps"]).describe(cur["th"])), verbose)
     return float(cur["th"][0]), cur
 

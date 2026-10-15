@@ -90,6 +90,71 @@ class AR:
         return ("ar", round(float(oc._sig(th[0])), 4))
 
 
+class FreeChain:
+    """K free values with a free K x K transition matrix, phase-expanded so that every value is held
+    for at least m intervals (a general hidden Markov chain for the fast factor, as an agent who
+    does not assume independent redraws would write it)"""
+    def __init__(self, K, m=MIN_RUN):
+        self.KV, self.m = K, m
+        self.K = K * m
+        self.nT = K * (K - 1)
+        self.size = self.nT + (K - 1)
+
+    def init(self, hold=0.75, amp=0.3):
+        K = self.KV
+        off = np.log((1 - hold) / (K - 1) / hold)
+        return np.array([off] * self.nT + list(amp * np.arange(1, K)))
+
+    def bounds(self):
+        return ([-9.0] * self.nT + [-4.0] * (self.KV - 1), [9.0] * self.nT + [4.0] * (self.KV - 1))
+
+    def split(self, th):
+        return th[:self.nT], th[self.nT:]
+
+    def join(self, tp, vp):
+        return np.concatenate([tp, vp])
+
+    def values(self, vp):
+        return np.repeat(np.concatenate([[0.0], vp]), self.m)
+
+    def matrix(self, tp):
+        K = self.KV
+        P = np.empty((K, K))
+        pos = 0
+        for k in range(K):
+            e = np.zeros(K)
+            e[[j for j in range(K) if j != k]] = tp[pos:pos + K - 1]
+            pos += K - 1
+            e -= e.max()
+            P[k] = np.exp(e) / np.exp(e).sum()
+        return P
+
+    def trans(self, tp):
+        K, m = self.KV, self.m
+        P = self.matrix(tp)
+        T = np.zeros((K * m, K * m))
+        for k in range(K):
+            for p in range(m - 1):
+                T[k * m + p, k * m + p + 1] = 1.0
+            last = k * m + m - 1
+            T[last, last] = P[k, k]
+            for k2 in range(K):
+                if k2 != k:
+                    T[last, k2 * m] = P[k, k2]
+        w = np.ones(K) / K
+        for _ in range(200):
+            w = w @ P
+        p0 = np.zeros(K * m)
+        for k in range(K):
+            p0[k * m:(k + 1) * m] = w[k] * oc._phase_law(1 - P[k, k], m)
+        return T, p0
+
+    def describe(self, th):
+        tp, vp = self.split(th)
+        P = self.matrix(tp)
+        return ("freechain", self.KV, [round(float(self.m - 1 + 1 / (1 - P[k, k])), 1) for k in range(self.KV)])
+
+
 def _fit_fixed(x, comps, blocks_list, maxiter=150):
     """fit a fixed structure from several initialisations; returns xi of the best log-likelihood"""
     m0 = oc.Model(x, [])
@@ -314,19 +379,47 @@ def ar2(x):
                              (c[0].init(0.98, 0.3, 0.15), c[1].init(0.6, 0.8, 0.25))])
 
 
+def hmm_free(x, K=6):
+    """phase-expanded free K-state chain for the fast factor (runs >= MIN_RUN) + two slow binary
+    factors, all independent: the natural general-HMM reading of the stated model"""
+    m0 = oc.Model(x, [])
+    th, ll = oc.fit_stable(m0, np.array([0.15, np.log(np.mean(x))]), 100)
+    fc = FreeChain(K)
+    comps = [fc, oc.Binary(), oc.Binary()]
+    best = None
+    for hold, amp in ((0.75, 0.3), (0.5, 0.25)):
+        th0 = np.concatenate([th, fc.init(hold, amp), comps[1].init(500.0), comps[2].init(3000.0)])
+        th0[1] -= amp * (K - 1) / 2 + 0.25
+        m = oc.Model(x, comps)
+        r = oc.fit_stable(m, th0, 250)
+        if best is None or r[1] > best[1]:
+            best = r
+    return float(best[0][0])
+
+
+def hmm_free8(x):
+    """hmm_free with K = 8"""
+    return hmm_free(x, K=8)
+
+
 # ----------------------------------------------------------------------------- positive variants
 def ref_fine(x):
-    """the reference with a 5-point fast grid"""
-    oc.Fast.__init__.__defaults__ = (5, MIN_RUN)
-    oc.CoupledFast.__init__.__defaults__ = (2, 5, MIN_RUN)
+    """the reference with one more point on the fast factor's value grid"""
+    oc.KF = oc.KF + 1
     xi, _ = oc.estimate(x)
     return xi
 
 
 def ref_coarse(x):
-    """the reference with a 3-point fast grid"""
-    oc.Fast.__init__.__defaults__ = (3, MIN_RUN)
-    oc.CoupledFast.__init__.__defaults__ = (2, 3, MIN_RUN)
+    """the reference with one point fewer on the fast factor's value grid"""
+    oc.KF = oc.KF - 1
+    xi, _ = oc.estimate(x)
+    return xi
+
+
+def ref_full(x):
+    """the reference with the structure search on the whole record (no prefix)"""
+    oc.N_SEARCH = 10 ** 9
     xi, _ = oc.estimate(x)
     return xi
 
@@ -336,7 +429,8 @@ METHODS = {
     "gpd_all": lambda x: gpd_mle(x), "pot90": lambda x: pot(x, 0.90), "pot99": lambda x: pot(x, 0.99),
     "pair_ratio": pair_ratio, "kstate_bic": kstate_bic, "single_fast": single_fast,
     "indep2_geo": indep2_geo, "indep2_sm": indep2_sm, "indep3_sm": indep3_sm, "ar2": ar2,
-    "ref_fine": ref_fine, "ref_coarse": ref_coarse,
+    "hmm_free": hmm_free, "hmm_free8": hmm_free8,
+    "ref_fine": ref_fine, "ref_coarse": ref_coarse, "ref_full": ref_full,
 }
 
 

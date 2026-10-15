@@ -1,0 +1,51 @@
+"""Copy the evidence records the README cites into tasks/task-382828/solution/evidence/ (shipped with
+the upload; agents never see solution/) and the generator into tests/generate_data.py. Text that
+points into the author's repository is refused, so the shipped copies are self-contained.
+
+usage: python ship_evidence.py
+"""
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TASK = HERE.parents[2] / "tasks" / "task-382828"
+DEST = TASK / "solution" / "evidence"
+FILES = ["calibration_table.md", "calibration_runs.jsonl", "control_results.json", "runs.md", "blind_trials.md"]
+
+INDEX = """# Evidence records
+
+These files are the raw records behind the README's Verification section. They are shipped with the
+solution for reviewers; agents never see `solution/`.
+
+| File | What it records |
+|---|---|
+| `calibration_table.md` | Error summaries and pass rates of the reference, the positive variants and the trap controls at the stated tolerance, with the tolerance rule |
+| `calibration_runs.jsonl` | One row per (hidden parameter set, replicate, estimator): estimate, that replicate's truth, error, record length, seconds |
+| `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |
+| `runs.md` | Harbor oracle x5, nop, the offline (no-network) oracle run, reference timings and the generator reproduction check |
+| `blind_trials.md` | Blind agent trials: protocol, approach, reward and errors on the hidden records |
+"""
+
+
+def main():
+    DEST.mkdir(parents=True, exist_ok=True)
+    for name in FILES:
+        text = (HERE / name).read_text(encoding="utf-8")
+        for bad in ("dev/task-", "authoring/", ".calib_tmp", "docs/", "C:/Users", "blind828"):
+            assert bad not in text, f"{name} still references {bad}"
+        if name.endswith(".json"):
+            json.loads(text)
+        if name.endswith(".jsonl"):
+            for line in text.splitlines():
+                if line.strip():
+                    json.loads(line)
+        (DEST / name).write_text(text, encoding="utf-8", newline="\n")
+    (DEST / "README.md").write_text(INDEX, encoding="utf-8", newline="\n")
+    print(f"shipped {len(FILES) + 1} files to {DEST}")
+    gen = (HERE.parent / "provenance" / "generate_data.py").read_text(encoding="utf-8")
+    (TASK / "tests" / "generate_data.py").write_text(gen, encoding="utf-8", newline="\n")
+    print("shipped the generator to tests/generate_data.py")
+
+
+if __name__ == "__main__":
+    main()

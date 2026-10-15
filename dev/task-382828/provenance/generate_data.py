@@ -41,6 +41,9 @@ def law(kind, sd, rng, m):
         return sd * (rng.exponential(1.0, m) - 1.0)
     if kind == "unif":
         return rng.uniform(-sd * 3 ** 0.5, sd * 3 ** 0.5, m)
+    if kind == "four":                      # symmetric 4-point law, mean 0, sd as given
+        c = sd / np.sqrt(1.05)
+        return c * rng.choice(np.array([-1.5, -0.5, 0.5, 1.5]), m, p=[0.2, 0.3, 0.3, 0.2])
     raise ValueError(kind)
 
 

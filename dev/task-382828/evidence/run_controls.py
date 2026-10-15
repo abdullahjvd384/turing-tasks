@@ -14,7 +14,7 @@ from pathlib import Path
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "rainfall-verifier:local"
-EXPECT = {"oracle": 1, "ref_fine": 1, "ref_coarse": 1, "lingering_process": 1,
+EXPECT = {"oracle": 1, "ref_fine": 1, "ref_coarse": 1, "ref_full": 1, "lingering_process": 1,
           "nop": 0, "fixed_answer": 0, "gpd_all": 0, "pot90": 0, "pot99": 0, "pair_ratio": 0, "kstate_bic": 0,
           "single_fast": 0, "indep2_geo": 0, "indep2_sm": 0, "indep3_sm": 0, "ar2": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,

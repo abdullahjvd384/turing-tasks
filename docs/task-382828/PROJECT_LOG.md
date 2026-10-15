@@ -378,3 +378,103 @@ geometric / semi-Markov, richer sieve, two latent AR(1); positive variants with 
 grids; exploits and contract probes), `run_controls.py`, `calibrate.py`,
 `provenance/install_data.sh`, and the facts checklist `docs/task-382828/instruction-facts-checklist.md`
 (tolerance and hidden sizes provisional).
+
+## 8. Session 3 (2026-10-15, laptop i5-7200U 2 cores / 8 GB, Fable 5.1 xhigh): finishing the build
+
+Machine: WSL Docker has 4 CPUs and about 3 GB; Harbor 0.24.0; `.venv` is Python 3.12.10 with the
+grading versions of numpy / scipy / numba / pandas (the images use 3.11; the generator uses only
+numpy's RNG, so the data are identical). Scratch outside OneDrive and the repository:
+`C:\Users\abdul\.calib_tmp\xi382828\` (logs, run scripts); blind-trial sandbox `C:\Users\abdul\blind828\`.
+Speed: one 96-state gradient evaluation costs about 0.5 s at n = 6,000, so an oracle fit at
+n = 40,000 takes about 17 min here (the office PC did it in 7–9 min).
+
+### 8.1 Found on arrival
+
+- The grid check never ran: `p9_s2.log` and `p9_s2d.log` are empty; `p8` forms s3 and s0 have no
+  rows. The run scripts point at the office PC path (`TB-tasks/.calib_tmp`).
+- `p8` already shows the two-mistake control problem: `a2g` (two geometric 5-point factors, i.e.
+  an agent that ignores the stated minimum run) is −0.010 … +0.032 over the four coupled
+  replicates, so at a tolerance near 0.015 it passes about half of the replicates by chance,
+  while `a2sm` (the same with runs ≥ 3) is +0.014 … +0.047. Its mechanism, read from the fitted
+  structures: on s2 the fixed two-factor model abandons the fast factor (fitted "fast" dwell 38)
+  and reads the within-storm variation as tail (+0.047); on s1 it keeps a fast factor at dwell 8
+  (+0.014 … +0.020). Reviewer rule B1.7 wants every crux-free control, including two-mistake
+  combinations, to score 0 on the real hidden sets and to fail the joint replicates.
+- `ref_gauge_1.log` (v1): the stage-1 fast factor latched onto the storm-type regime (dwell 69–116,
+  ξ 0.19) and the coupled inits were derived from that dwell. Fragile.
+
+### 8.2 Changes
+
+- `p10.py` (prototype): grid check and replicates with the **shipped** engine and the shipped
+  generator (oracle = `CoupledFast(KT, KF)` + one `Binary` per slow factor, started at the truth;
+  `ref` = the shipped search; traps from `controls.py`). Queues `queueA.sh` (s2 reps 0–2 with
+  KF 4/5/6) and `queueB.sh` (s2d, s3 + indep2_geo + indep2_sm, s0) in the scratch dir.
+- Generator: law kind `four` (symmetric 4-point law) added.
+- **Reference v2** (`solution/estimate.py`): structure search on the first `N_SEARCH = 20,000`
+  intervals (stage 0 GPD; stage 1 one fast factor from two run lengths 4 and 20, best
+  likelihood; stage 2 slow binaries by BIC; stage 3 three coupled initialisations: fast runs
+  (4, 20) with the wide type above or below the calm one, and (6, 40)), the coupled model kept
+  when its prefix likelihood is at least the uncoupled one's (it nests it), then one warm-started
+  fit of the chosen structure on the whole record. `KF` and `N_SEARCH` are module constants
+  (env `ESTIMATE_KF`, `ESTIMATE_NSEARCH`). A smoke test with a 4,000 prefix showed why the
+  decision must not be BIC on the prefix: BIC rejected the coupling at that size and the full fit
+  without it gave 0.141 for ξ = 0.09.
+- Controls: `ref_fine` / `ref_coarse` now move `KF` by ±1; new positive variant `ref_full`
+  (search on the whole record). `run_controls.py` expects it to pass.
+- New evidence scripts: `calibration_table.py` (tolerance rule 1.25 ×, multiple of 0.005; joint
+  pass rates), `ship_evidence.py`, `grade_trial.sh`, `harbor.sh`, `blind_trials/brief_v1.md`
+  (facts brief for the trials; tolerance 0.015 and sizes 36,000–46,000 provisional).
+- `tests/test_state.py` docstring: rule 1.2 → 1.25 (the constant itself is set after calibration).
+
+### 8.3 Results of session 3 and state at its end (2026-10-15, 11:10; laptop shut down)
+
+Grid check with the shipped engine and generator (`prototype/logs/p10_*.log`; n = 40,000,
+ξ = 0.10, oracle = true structure started at the truth, 4-point grid):
+
+| Form | rep | oracle (KF = 4) | note |
+|---|---|---|---|
+| s2d (fast law = 4-point law: the reference class contains the truth) | 0 | **0.1150** (+0.015) | fitted type-B dwell 84 (true 25), slow 936 / 1059 (true 400 / 3000); 185 evals, 742 s |
+| s2 (normal fast laws, SD 0.5 / 0.15, dwell 5 / 25) | 0 | 0.1021 (+0.002) | 333 evals, 1,299 s with three fits sharing two cores |
+
+**Reading.** The 4-point grid is not the cause of the oracle's upward errors (+0.005 … +0.011
+in §7.4, now +0.002 and +0.015): with the exact class the error is as large. The cause is the
+low information of a fast, wide type-A factor (runs of 3–5 intervals, each depth carrying GPD
+noise of log-SD about 1.2): run boundaries are diffuse, the MLE of ξ is noisy (SD about 0.007)
+and so far always positive (7 of 7 coupled replicates over §7.4 and today). The KF 5 / 6 fits were
+stopped as no longer decisive. **The decision on KF is "4" for now; the law of the hidden fast
+factors stays normal.** Not run (killed at shutdown): s2d rep 1, s3 (oracle4, indep2_geo,
+indep2_sm), s0, and every `hmm_free` fit (`queueB.sh`, `queueC.sh` list them; `run_p10.sh` is the
+runner, paths are the laptop's and must be edited for the office PC).
+
+**Open design risk (decide before calibrating).** A phase-expanded free-transition K-state chain
+for the fast factor times two slow binaries (`hmm_free`, K = 6 or 8 in `controls.py`) is what a
+careful agent writes from the stated model, and a free chain can represent a two-cluster regime
+(type A values with fast within-cluster transitions, type B values with slow ones). If it lands
+within ±0.015 on coupled data, the storm-type coupling is representable and the hidden form must
+change (candidates noted in §8.4). Its smoke test at n = 3,000 gave 0.0085 (degenerate at that
+size; not informative). Also still unmeasured: `indep2_geo` on the synchronised forms (it passed
+about half of the §7.4 replicates by chance).
+
+### 8.4 Next steps (resume here)
+
+1. On the office PC: pull; edit `prototype/run_p10.sh` (repo path, scratch path, Python) and run
+   the stopped items: `p10.py s2d 0 2 40000 hmm_free`, `p10.py s2 0 1 40000 hmm_free`,
+   `p10.py s3 0 2 40000 oracle4,indep2_geo,indep2_sm,hmm_free`, `p10.py s0 0 2 40000 oracle4,
+   indep2_geo`, `p10.py s2d 1 3 40000 oracle4` (two at a time; each oracle fit 7–9 min there).
+2. Decide: if `hmm_free` fails every coupled replicate by ≥ 0.02 and the oracle's worst error
+   over the replicates is ≤ 0.012, keep the design; else change the hidden form. Candidates, in
+   order of promise: (a) the fast factor's law and run length depend on the product of two slow
+   factors (season × year), which an agent models as independent binaries and a free fast chain
+   would need K ≥ 12 to encode; (b) a slowly varying width of the fast law (a 3–4 level
+   "storminess" process the reference fits as the type regime with a scaled grid); (c) three or
+   more types with distinct laws and dwells. Test each with `p10.py` (oracle vs `hmm_free`,
+   `indep3_sm`, `indep2_geo`) before building.
+3. Then the build as listed in §7.5 steps 2–5 with reference v2 (`solution/estimate.py`): re-time
+   on the largest hidden record (target ≤ 400 s on 2 CPUs; `N_SEARCH` prefix and the
+   likelihood-based coupling choice are new, see §8.2), freeze `SPECS`, `install_data.sh`, verifier
+   image, `run_controls.py` (now 25 controls incl. `ref_full`, `hmm_free`, `hmm_free8`),
+   `calibrate.py` (≥ 10 reference replicates per set, ≥ 4 per trap), `calibration_table.py`
+   (rule 1.25 ×, multiple of 0.005), blind trials on Opus 5.5 with
+   `evidence/blind_trials/brief_v1.md` and `TRIAL_PROMPT_TEMPLATE.md` (sandbox outside the repo,
+   graded by `grade_trial.sh` in WSL), README, `ship_evidence.py`, `harbor.sh`, `docs/REVIEW_CHECKS.md`
+   item by item, `tools/make_upload.py 382828`.

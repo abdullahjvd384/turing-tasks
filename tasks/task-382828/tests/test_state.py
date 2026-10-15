@@ -8,8 +8,8 @@ estimate):
   * xi: absolute error at most TOL_XI
 The task passes only if every hidden record passes.
 Tolerance rule (README.md, Verification): TOL_XI is the smallest multiple of 0.005 that is at
-least 1.2 x the reference's worst absolute error over the Monte Carlo replicates of the hidden
-parameter sets.
+least 1.25 x the reference's worst absolute error over the Monte Carlo replicates of the hidden
+parameter sets (the arithmetic is written out in the README).
 """
 import json
 import math
