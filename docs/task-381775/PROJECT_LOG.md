@@ -1021,3 +1021,34 @@ jobs during the first two; the rest ran on a quiet machine.
    replicates; no careful trial on design 4), runs. Model it on `tasks/task-381774/README.md`.
 5. `python dev/task-381775/evidence/ship_evidence.py`; `python tools/make_upload.py 381775`.
 6. REVIEW_CHECKS item by item on the final zip.
+
+### 12.15 Laptop: controls, Harbor, README, upload zip (2026-10-15, personal laptop)
+
+- Pulled (41332b6 and the office PC's 087b548 with 13 interim controls); Docker started; verifier
+  image rebuilt (every layer cached).
+- **All 27 controls, real verifier** (`logs/controls_all_design4_laptop.log`): 25 as expected on
+  the first pass. `ref_hq` and `lingering_process` scored 0, each failing only hidden_1 with no
+  output (600 s limit): another session's CPU-heavy `p10.py` jobs started on the laptop at 10:34
+  during those two runs. The jobs were stopped (author's permission) and both re-run on the quiet
+  machine scored **1, 13/13** (1038 s, 1033 s; `logs/controls_rerun_quiet_laptop.log`). Final
+  `control_results.json`: 27/27 as expected; neither reward exploit left a `reward.json`. On the
+  real files hidden_2 catches all 15 traps and hidden_5 every flexible one; `steps_bic` also
+  exceeds 600 s on hidden_1 and hidden_2.
+- **Harbor** with the author's instruction (`logs/harbor_design4_laptop.log`): oracle ×5 reward 1
+  in 5/5 (oracle 95–105 s, verifier 146–158 s, `reward.txt` only), nop 0. **regen.sh**: all six
+  hidden files and `ground_truth.json` identical. **Offline check** (new `offline_check.sh`):
+  `--no-cache` build 119 s, `solve.sh` with `--network none` exit 0 in 120 s, `/root/estimator`
+  empty, no leaks. Record: `evidence/runs.md`.
+- **README Verification** written (hidden sets, verifier mechanics, reward path, tolerance rule
+  1.25 × 0.0289 = 0.0361 → 0.040, reference bias, variants incl. grid_g, 27-row controls table
+  with trap calibration, blind trials exactly as run: quick_v4 reward 0, no careful trial on
+  design 4, careful_v3's program on design-4 replicates). `ref_lite` and `ref_hq` have identical
+  summary rows because their estimates differ by at most 2e-6 (stated). The far-tail fall of
+  §12.11 is *not* mentioned: its numbers live in unshipped records.
+- `ship_evidence.py`, `tools/make_upload.py 381775`: `uploads/task-381775.zip` (30 files,
+  0.79 MB). REVIEW_CHECKS gone through on the zip: no defect found (environment/tests share only
+  `Dockerfile` and `requirements.txt`, as in 381774; instruction unchanged; no caches, canary,
+  personal data or CRLF; base images pinned by digest; every test has a docstring; the oracle has
+  no `except` paths).
+- Open risk (author's decision, §12.13): no careful trial on design 4; pass5 may still be passed
+  by a careful Opus run.

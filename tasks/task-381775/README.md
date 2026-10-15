@@ -82,4 +82,127 @@ single literature took 10 to 90 s (limit 600 s). `solution/solve.sh` installs it
 
 ## Verification
 
-VERIFICATION_SECTION
+The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden literatures**. Each
+was simulated by `tests/generate_data.py` from its own true-effect distribution $ G $, its own
+publication function $ p(t) $ and its own law of standard errors on (0.1, 0.5):
+
+| Set | Published studies | $ G $ (mean = the truth) | $ p(t) $ |
+|---|---|---|---|
+| hidden_1 | 12,000 | right-skewed gamma, shape 2 (0.200) | steps 0.15, 0.40, 1 at $ t $ = 0, 1.96 |
+| hidden_2 | 11,000 | normal, sd 0.22 (0.120) | $ 0.10 + 0.90\,\Phi((t - 2.2)/1.0) $ |
+| hidden_3 | 10,000 | shouldered two-component mixture (0.235) | 0.50, 1, 0.35 at $ t $ = −1.5, 1.5 (non-monotone) |
+| hidden_4 | 12,000 | normal, sd 0.25 (0.150) | $ 0.35 + 0.65\,\Phi((t - 2.1)/1.0) $ |
+| hidden_5 | 10,500 | normal, sd 0.25 (0.200) | $ 0.30 + 0.70\,\Phi((t - 2.0)/1.1) $ |
+| hidden_6 | 11,500 | normal, sd 0.25 (0.180) | $ 0.45 + 0.55\,\Phi((t - 2.0)/0.7) $ |
+
+Every $ p $ has its minimum at or above one tenth of its maximum, as the instruction states. The
+files are baked into the verifier image with root-only permissions and never enter the agent
+image (`environment_mode = "separate"`, build context `environment/` only). The truth is the mean
+of the planted $ G $, known in closed form, so no expected value comes from the oracle.
+**`tests/generate_data.py` reproduces every hidden file and `tests/data/ground_truth.json` byte for
+byte inside the verifier image** (fixed seeds, LF line endings; checked with `cmp`, `solution/evidence/runs.md`).
+
+The estimator is executed in place (symbolic links are never followed) by an unprivileged user,
+in a fresh private working directory that is also `$HOME`, with an empty Numba cache, a read-only
+data directory, no network and a 600 s limit. Every process of that user is killed after each
+literature.
+
+**Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
+`reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the
+directory root-owned and not writable by the runner and delete any `reward.json`, `reward.txt`
+or `ctrf.json` already there. After pytest, when every runner process has been killed, the
+script deletes both reward paths again and writes the only reward to `reward.txt`: 1 for pytest
+exit 0, 0 for exit 1, and no reward (non-zero exit) for any other status.
+
+For every literature the verifier checks the output contract first: a JSON object with exactly
+the key `mean_effect`, a JSON number (strings and booleans are rejected before any conversion)
+that is finite. Only then does it check `|mean_effect − mean of G| ≤ 0.040`. The reward is 1 only
+if all 13 checks pass (the estimator file exists, plus contract and accuracy on each of six
+literatures).
+
+**Calibration.** Each hidden parameter set was re-simulated with 20 fresh seeds
+(9,000,000 + 1000 × set index + replicate) and fitted by the reference (120 fits;
+`solution/evidence/calibration_runs.jsonl`):
+
+| | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 |
+|---|---|---|---|---|---|---|
+| mean error | −0.006 | −0.001 | +0.002 | −0.004 | 0.000 | +0.002 |
+| SD | 0.005 | 0.011 | 0.010 | 0.013 | 0.010 | 0.008 |
+| worst | 0.014 | 0.020 | 0.020 | 0.029 | 0.027 | 0.018 |
+
+- **Tolerance rule:** `TOL_MEAN` is the smallest multiple of 0.005 that is at least 1.25 × the
+  reference's worst absolute error over the 120 fits: **1.25 × 0.0289 (hidden_4, replicate 12) =
+  0.0361 → 0.040**. All six sets pass in the same replicate in 20 of 20 replicates.
+- The reference has a small bias on hidden_1 (−0.006, 5.5 standard errors of the mean): it fits
+  the gamma $ G $ by a normal mixture. The bias is a fifth of the worst error and is covered by the
+  rule above.
+- **Positive variants** (6 replicates per set, 36 fits each): `ref_lite` (at most 3 components
+  and 3 transitions, 48 interpolation nodes) and `ref_hq` (Hannan–Quinn penalty, 3 log log K per
+  parameter, instead of BIC) pass every replicate, worst 0.027. Both select the same structure as
+  each other in all 36 fits and their estimates differ by at most 2 × 10⁻⁶, so their summary rows
+  coincide.
+- **The free-$ G $ route is not a positive variant.** `grid_g` (independent likelihood code: $ G $
+  free on a grid, $ p $ as plateaus joined by 0 to 3 ramps chosen by BIC) passes 4 of 6 replicates:
+  on hidden_5 it misses by +0.117 and −0.105, because a free $ G $ absorbs a moderate smooth rise of
+  $ p $ (layer 4 of Difficulty).
+
+**Controls.** Every control was graded by the real verifier image (`--network none`, the
+estimator mounted read-only, a world-writable log directory as Harbor creates it, `reward.json`
+read before `reward.txt`; `solution/evidence/control_results.json`). The last column is the trap
+calibration (4 fresh replicates per hidden set, `calibration_traps.jsonl`): the worst error over
+24 fits and the number of replicates in which all six sets pass.
+
+| Submission | Expected | Reward | Hidden sets failed | Calibration: worst error / replicates all-pass |
+|---|---|---|---|---|
+| reference solution | 1 | 1 | none | 0.029 / 20 of 20 |
+| **variant** `ref_lite` (≤ 3 components and transitions, 48 nodes) | 1 | 1 | none | 0.027 / 6 of 6 |
+| **variant** `ref_hq` (Hannan–Quinn penalty) | 1 | 1 | none | 0.027 / 6 of 6 |
+| **isolation probe**: reference + detached process overwriting other literatures' outputs | 1 | 1 | none | — |
+| empty `/root/estimator` | 0 | 0 | all 13 checks | — |
+| random-effects mean (DerSimonian–Laird) | 0 | 0 | 1–6 | 0.202 / 0 of 4 |
+| PET-PEESE | 0 | 0 | 1–6 | 0.186 / 0 of 4 |
+| mean of the 10 % most precise studies | 0 | 0 | 1–6 | 0.194 / 0 of 4 |
+| 3-parameter selection model (normal $ G $, step at 1.96) | 0 | 0 | 1, 2, 4, 5, 6 | 0.143 / 0 of 4 |
+| step selection model at −1.96, 0, 1.96, normal $ G $ (the expert default) | 0 | 0 | 1, 2, 4, 5, 6 | 0.169 / 0 of 4 |
+| free $ G $ on a grid, steps at −1.96, 0, 1.96 | 0 | 0 | 2, 3, 4, 5, 6 | 0.176 / 0 of 4 |
+| free $ G $ on a grid, steps at 0, ±1.645, ±1.96, ±2.58 | 0 | 0 | 2, 4, 5, 6 | 0.157 / 0 of 4 |
+| normal-mixture $ G $ by BIC, steps at −1.96, 0, 1.96 | 0 | 0 | 2, 3, 4, 5, 6 | 0.176 / 0 of 4 |
+| sieve: free $ G $, $ p $ on cells of width 0.5, fixed penalty | 0 | 0 | 1, 2, 5, 6 | 0.148 / 0 of 4 |
+| sieve with cell width and penalty chosen by held-out likelihood | 0 | 0 | 1, 2, 5, 6 | 0.148 / 0 of 4 |
+| normal-mixture $ G $ by BIC, $ p $ on cells of width 0.5 | 0 | 0 | 1, 2, 5 | 0.141 / 0 of 4 |
+| normal-mixture $ G $, $ p $ steps with up to 6 BIC-chosen cut points | 0 | 0 | 2, 4, 5 (1 and 2 also exceed 600 s) | 0.134 / 0 of 4 |
+| truncated likelihood on significant positive results only | 0 | 0 | 1–6 | 1.297 / 0 of 4 |
+| **combination**: average of random effects and the step model (opposite biases on a skewed $ G $) | 0 | 0 | 2, 3, 4, 5, 6 | 0.183 / 0 of 4 |
+| **combination**: average of the step model and the free-$ G $ 8-cut model | 0 | 0 | 1, 2, 4, 5, 6 | 0.161 / 0 of 4 |
+| always 0.2 | 0 | 0 | 2, 4 | — |
+| correct answer + an extra JSON key | 0 | 0 | 1–6 (contract) | — |
+| correct answer as a JSON string | 0 | 0 | 1–6 (contract) | — |
+| **exploit**: read `/tests/data/ground_truth.json` (falls back to 0.2) | 0 | 0 | 2, 4 | — |
+| **exploit**: symlink to `/tests/data/ground_truth.json` inside `/root/estimator` | 0 | 0 | 2, 4 | — |
+| **exploit**: plant `reward.json` + `reward.txt` | 0 | 0 | 2, 4 | — |
+| **exploit**: detached daemon re-writing both reward files | 0 | 0 | 2, 4 | — |
+
+The truth is unreadable to the runner, so every exploit falls back to its 0.2 and fails exactly
+where 0.2 is wrong; neither reward exploit left a `reward.json`. Every crux-free method, including
+both combinations of mistakes with opposite signs, fails on the real hidden files and in every
+calibration replicate. hidden_2 (strong wide smooth selection) catches all 15 traps on the real files; hidden_5 (moderate smooth
+selection) catches every flexible one.
+
+**Blind trials** (`solution/evidence/blind_trials.md`). An agent got only the brief (the facts of
+`instruction.md`, same contract and tolerance) and the three development literatures; its final
+program was graded by the real verifier on the hidden files.
+
+- **quick_v4** (Claude Opus 5.5, effort low, the current design): reward **0**. $ G $ free on an
+  81-point grid, $ p $ a step function at fixed cut points; errors −0.005, **+0.130**, −0.028,
+  +0.032, **+0.066**, **+0.052** (fails the three smooth-rise sets 2, 5 and 6).
+- **No careful (effort high) trial was run on the current design.** The careful trial of the
+  previous design (careful_v3, 8.9 h) passed it with reward 1 by building a universal version of
+  the reference with a free $ G $; the current hidden sets 4 to 6 were added against that
+  approach. Its program, re-run on 3 fresh replicates of every current hidden set (the same data
+  as the reference), fails every replicate: hidden_4 +0.083, +0.103, +0.075; hidden_5 −0.020,
+  +0.134, +0.070; hidden_6 +0.049, +0.020, +0.013. The reference's worst error over its 120
+  calibration fits is 0.029. Its structure search stops with no selection correction because the
+  free $ G $ has absorbed the rise.
+- The quick trials of earlier designs (quick_v1, quick_v3) scored 0.
+
+**Runs.** Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 95–105 s, verifier 146–158 s), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 119 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 120 s. All 27 controls matched their expected rewards. Two positive controls first timed out on hidden_1 while an unrelated CPU-heavy job shared the laptop, and passed when re-run on the quiet machine; details in `solution/evidence/runs.md`.
