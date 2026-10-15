@@ -66,8 +66,13 @@ bound. Each is verdict-changing, so each must be stated; none of them says *how*
 - [ ] Each run: 600 s wall clock, no network, unprivileged user, empty working directory
       (= `$HOME`) and empty Numba cache, nothing kept between runs; `/root/estimator/` and
       `--data-dir` read-only (temporary files in the working directory or `/tmp`).
-      **Do not state CPUs or memory**: they equal the agent environment (2 CPUs, 4 GB), and an
-      auto review (2026-10-11) failed such a sentence as "parity narration".
+      **State the CPUs and memory of `[verifier.environment]` as limits of each run, in the same
+      sentence as the time limit** (e.g. "600-second wall-clock limit, 2 CPUs and 4096 MB of
+      memory"), never as a comparison with the development environment. The blocking Execution
+      contract check failed #381775 (2026-10-15) for omitting them; the 2026-10-11 "parity
+      narration" verdict concerned a separate sentence comparing with the agent environment.
+- [ ] A run counts only if the program exits with status 0 (the verifier ignores the output of a
+      crashed or non-zero run; required by the Reference-Object Anti-Cheat isolation check).
 - [ ] Only the Python 3.11 standard library plus `numpy==1.26.4`, `scipy==1.13.1`,
       `pandas==2.2.2`, `numba==0.60.0` at grading time; anything installed during development is
       not available. Do not depend on files outside `/root/estimator/` and the `--data-dir`.

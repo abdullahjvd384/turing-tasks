@@ -21,7 +21,7 @@ EXPECT = {"oracle": 1, "ref_lite": 1, "ref_hq": 1, "lingering_process": 1,
           "flexg_4": 0, "flexg_8": 0, "mixg_4": 0, "sieve_fixed": 0, "sieve_cv": 0, "mixcells": 0,
           "sig_only": 0, "avg_re_sel4": 0, "avg_sel4_flexg8": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
-          "string_numbers": 0}
+          "string_numbers": 0, "crash_after_output": 0}
 
 
 def stage(name, root):

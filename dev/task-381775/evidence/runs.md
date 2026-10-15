@@ -4,7 +4,7 @@ Run on local Docker (Docker Desktop 29.8, WSL2 Ubuntu 24.04, Harbor 0.24.0) on 2
 4-thread laptop with the Docker VM capped at 4 CPUs and 3 GB. The instruction used is the
 uploaded `instruction.md`.
 
-## Harbor oracle ×5 (`harbor run -p <task> -a oracle -k 5 -n 1`, job 2026-10-15__14-39-48)
+## Harbor oracle ×5, previous verifier (`harbor run -p <task> -a oracle -k 5 -n 1`, job 2026-10-15__14-39-48)
 
 | Trial | Reward | Environment (s) | Oracle (s) | Verifier (s) |
 |---|---|---|---|---|
@@ -53,7 +53,7 @@ sha256 of `ground_truth.json`: `0b1dce506699b4855376e26e3eb43f0d36f1cca0c4ac26bb
 
 ## Controls
 
-`run_controls.py` graded all 27 controls with the verifier image (`--network none`, 2 CPUs,
+`run_controls.py` graded all 27 controls of the previous upload with the verifier image (`--network none`, 2 CPUs,
 4096 MB, artifact mounted read-only, log directory world-writable as Harbor creates it,
 `reward.json` read before `reward.txt`) on 2026-10-15. Every one matched its expected outcome
 (`control_results.json`).
@@ -63,6 +63,30 @@ Two positive controls (`ref_hq`, `lingering_process`) first scored 0 because the
 Re-run on the quiet machine they scored 1 (13/13, 1038 s and 1033 s in total); those runs are the
 recorded results. The controls built on the reference run it in a single process, hence the longer
 totals than the oracle's.
+
+## Re-check after the exit-status verifier change (2026-10-15, uploaded verifier)
+
+The uploaded verifier differs from the one used above in one function (`_run` in
+`tests/test_state.py`): the program's stdin and stdout are `/dev/null` and its stderr goes to a
+root-only file instead of pipes, and its output is used only if it exits with status 0. A control
+that exits 0 is graded identically by both versions; none of the 27 earlier controls exits
+non-zero. The controls that exercise the change were graded again with the uploaded verifier
+image (same settings as above); `verifier_version` in `control_results.json` says which version
+graded each entry.
+
+| Control | Expected | Reward | Checks failed | Total (s) |
+|---|---|---|---|---|
+| `crash_after_output` (new: reference answer written, then an uncaught exception) | 0 | 0 | 12 of 13 (every contract and accuracy check: "program exited with status 1; output ignored") | 652 |
+| `oracle` | 1 | 1 | 0 of 13 | 118 |
+| `lingering_process` (reference + detached process attacking other outputs) | 1 | 1 | 0 of 13 | 804 |
+| `nop` (empty `/root/estimator`) | 0 | 0 | 13 of 13 | 3 |
+
+No run left a `reward.json`.
+
+Harbor with the uploaded task (`harbor run -p <task> -a oracle -k 1 -n 1`, job
+2026-10-15__16-01-31): reward 1.0, 0 exceptions (environment 115 s, oracle 97 s, verifier 154 s;
+the verifier directory holds `reward.txt` only). Harbor nop (job 2026-10-15__16-07-54): reward 0.0,
+0 exceptions. The Harbor oracle ×5 and nop runs above used the previous verifier.
 
 ## Verifier determinism
 

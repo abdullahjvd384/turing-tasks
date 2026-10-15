@@ -86,9 +86,22 @@ def _kill_runner_processes():
         time.sleep(0.2)
 
 
+def _stderr_tail(path, limit=4000):
+    """The last `limit` bytes of the run's stderr log (read by the verifier, never by the runner)."""
+    with open(path, "rb") as fh:
+        fh.seek(max(0, os.fstat(fh.fileno()).st_size - limit))
+        return fh.read().decode("utf-8", errors="replace")
+
+
 def _run(dataset):
     """Run /root/estimator/estimate.py on one hidden literature as the unprivileged runner, in a
-    fresh private working directory. Returns (parsed JSON or None, log)."""
+    fresh private working directory. The run counts only if the program exits with status 0
+    within the time limit and leaves a regular output file; a crash, a signal or a non-zero exit
+    yields no usable output even if a valid file was written. The program gets no pipe to the
+    verifier: stdin and stdout are /dev/null and stderr goes to a file in a root-only directory,
+    opened by the verifier and inherited as a descriptor. Returns (parsed JSON or None, log)."""
+    logdir = Path(tempfile.mkdtemp(prefix="runlog_"))      # 0700, root-owned: not reachable by path
+    errlog = logdir / "stderr.log"
     work = Path(tempfile.mkdtemp(prefix="literature_"))    # 0700
     data = work / "data"
     data.mkdir()
@@ -105,22 +118,28 @@ def _run(dataset):
         kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
     cmd = ["python3", str(ESTIMATOR_DIR / ENTRY), "--data-dir", str(data), "--output", str(out)]
     try:
-        proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=CALL_TIMEOUT_SEC,
-                              env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work),
-                                   "NUMBA_CACHE_DIR": str(work / ".numba")}, **kwargs)
-        log = f"exit={proc.returncode}\n{proc.stdout[-2000:]}\n{proc.stderr[-4000:]}"
-    except subprocess.TimeoutExpired:
-        return None, f"timed out after {CALL_TIMEOUT_SEC} s"
-    finally:
-        _kill_runner_processes()
-    if not out.is_file() or out.is_symlink():
-        return None, "no output file written\n" + log
-    try:
-        return json.loads(out.read_text()), log
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        return None, f"output is not valid JSON: {exc}\n" + log
+        with open(errlog, "wb") as err:
+            try:
+                proc = subprocess.run(cmd, cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                      stderr=err, timeout=CALL_TIMEOUT_SEC,
+                                      env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work),
+                                           "NUMBA_CACHE_DIR": str(work / ".numba")}, **kwargs)
+            except subprocess.TimeoutExpired:
+                return None, f"timed out after {CALL_TIMEOUT_SEC} s"
+            finally:
+                _kill_runner_processes()
+        log = f"exit={proc.returncode}\nstderr (last 4000 bytes):\n{_stderr_tail(errlog)}"
+        if proc.returncode != 0:
+            return None, f"program exited with status {proc.returncode}; output ignored\n" + log
+        if not out.is_file() or out.is_symlink():
+            return None, "no output file written\n" + log
+        try:
+            return json.loads(out.read_text()), log
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            return None, f"output is not valid JSON: {exc}\n" + log
     finally:
         shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(logdir, ignore_errors=True)
 
 
 def _lock_reward_dir():
@@ -162,10 +181,11 @@ def _is_number(x):
 
 
 def _contract(results, ds):
-    """The complete output contract, checked in this order before any value is used: an output was
-    produced; it is a JSON object with exactly the key mean_effect; the value is a JSON number (int
-    or float, never a string or a boolean, checked before any conversion); it is finite. Returns the
-    value only if every check holds. The accuracy test calls this first, so no comparison ever runs
+    """The complete output contract, checked in this order before any value is used: the program
+    exited with status 0 within the time limit and wrote the output file (see _run); it is a JSON
+    object with exactly the key mean_effect; the value is a JSON number (int or float, never a
+    string or a boolean, checked before any conversion); it is finite. Returns the value only if
+    every check holds. The accuracy test calls this first, so no comparison ever runs
     on a non-conforming artifact."""
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
@@ -186,8 +206,8 @@ def test_estimator_present():
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_output_contract(results, ds):
-    """Output JSON is an object with exactly the key mean_effect, a finite JSON number (strings and
-    booleans are rejected); see _contract."""
+    """The program exits with status 0 within 600 s and writes a JSON object with exactly the key
+    mean_effect, a finite JSON number (strings and booleans are rejected); see _contract."""
     _contract(results, ds)
 
 

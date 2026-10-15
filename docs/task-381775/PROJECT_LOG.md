@@ -1052,3 +1052,45 @@ jobs during the first two; the rest ran on a quiet machine.
   no `except` paths).
 - Open risk (author's decision, §12.13): no careful trial on design 4; pass5 may still be passed
   by a careful Opus run.
+
+### 12.16 Auto review FAIL 4.3 (2026-10-15): Execution contract and Reference-Object Anti-Cheat
+
+Report (pasted by the author): every dimension passed except two blocking ones.
+1. **instruction.md, Execution contract** (Checks 4 and 7): "instruction.md omits the grading
+   caps of 2 CPUs and 4096 MB memory from task.toml [verifier.environment]". The CPUs/memory had
+   been left out on purpose because the 2026-10-11 review called such a sentence "parity
+   narration". The two verdicts conflict; the blocking Execution contract check wins. The
+   writing-quality judge of this same review accepted grading-time conditions as contract-bound,
+   so the caps are now stated as per-run limits in the existing limits sentence.
+2. **tests, Reference-Object Anti-Cheat, Isolation**: "stdout and stderr are captured through
+   pipes (test_state.py:108), and a nonzero exit does not invalidate an otherwise valid output
+   file (111-120). Thus a crash can still earn reward 1."
+
+Fixes:
+- `tests/test_state.py` `_run`: stdin and stdout `/dev/null`, stderr to a file in a root-only
+  `mkdtemp` directory, opened by the verifier and inherited as a descriptor (no pipes); the output
+  is ignored unless `returncode == 0`; the workdir and the log dir are removed in an outer
+  `finally` (previously the workdir leaked on timeout). Docstrings of `_run`, `_contract` and
+  `test_output_contract` name the exit-status rule.
+- `instruction.md`, **minimal factual edits by Claude at the author's request (disclose on the
+  form)**: in the limits sentence "Each run has a 600-second wall-clock limit, no network access,
+  …" inserted ", 2 CPUs and 4096 MB of memory" after "limit"; added the sentence "A run counts
+  only if the program exits with status 0." after it. Nothing else changed.
+- New control `crash_after_output` (reference answer written, then an uncaught exception; expected 0)
+  in `controls.py` / `run_controls.py`; README mechanics paragraph and controls table updated.
+- Prevention (all tasks): `tools/make_upload.py` now refuses an instruction without the
+  `[verifier.environment]` CPUs and memory, a `[verifier.environment]` without `cpus`/`memory_mb`,
+  a `test_state.py` with `capture_output=True`/`subprocess.PIPE` or without a `returncode … 0`
+  check, and an instruction without the exit-status sentence. CLAUDE.md, `docs/REVIEW_CHECKS.md`
+  (A1.1, A6.4, C1) and the facts checklists of 381775, 382828 and 382876 updated.
+  Dry run of the new checks: 381775 passes; 381730 (pipes), 381774 (no cpus/memory in
+  `[verifier.environment]`), 382876 (CPUs/memory not stated) would be refused; 382828 has no
+  instruction yet.
+- Re-verification (shorter path chosen by the author to save time): with the new verifier image,
+  `crash_after_output` 0 (12/13 fail, "exited with status 1; output ignored"), `nop` 0, `oracle` 1
+  (13/13, 118 s), `lingering_process` 1 (13/13, 804 s) (`logs/controls_exitcode.log`,
+  `logs/controls_short_recheck.log`); Harbor oracle ×1 reward 1 (97 s / verifier 154 s, `reward.txt`
+  only), nop 0 (`logs/harbor_short_recheck.log`). The other 24 controls keep their results from the
+  previous verifier (they exit 0, so the change cannot alter them); `verifier_version` in
+  `control_results.json`, README and `runs.md` say so. Full 28-control run stopped after 2 controls.
+  Then `ship_evidence.py` and `make_upload.py 381775`.

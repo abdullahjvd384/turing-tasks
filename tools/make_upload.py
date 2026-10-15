@@ -10,6 +10,10 @@ Checks (each one comes from a validator or reviewer finding on this project):
     relevant_experience empty)
   * tests/test.sh protects the reward path (removes planted reward.json)
   * the instruction ends with the exact closing line for [agent].timeout_sec
+  * the instruction states the grading CPUs and memory of [verifier.environment] (blocking
+    Execution contract check, #381775 auto review 2026-10-15)
+  * a verifier that executes submitted code has no pipes to it, ignores the output of a run with a
+    non-zero exit, and the instruction says so (Reference-Object Anti-Cheat isolation, same review)
 """
 import os
 import re
@@ -75,6 +79,30 @@ def main(task_id):
     last = (src / "instruction.md").read_text(encoding="utf-8").strip().split("\n\n")[-1].strip()
     if last != closing:
         fail("instruction.md does not end with the exact closing line for [agent].timeout_sec")
+
+    instruction = (src / "instruction.md").read_text(encoding="utf-8")
+    flat = re.sub(r"\s+", " ", instruction)
+    venv = toml.get("verifier", {}).get("environment") or toml.get("environment", {})
+    cpus, mem = venv.get("cpus"), venv.get("memory_mb")
+    if cpus is None or mem is None:
+        fail("task.toml [verifier.environment] must set cpus and memory_mb explicitly "
+             "(Harbor does not inherit them from [environment])")
+    cpu_pat = rf"\b{int(cpus)} CPUs?\b" if int(cpus) == cpus else rf"\b{cpus} CPUs?\b"
+    mem_pats = [rf"\b{int(mem)} MB\b"] + ([rf"\b{mem // 1024} GB\b"] if mem % 1024 == 0 else [])
+    if not re.search(cpu_pat, flat) or not any(re.search(m, flat) for m in mem_pats):
+        fail(f"instruction.md must state the grading limits of [verifier.environment]: {cpus} CPUs and "
+             f"{mem} MB of memory, as per-run limits next to the time limit (Execution contract)")
+
+    test_py = src / "tests" / "test_state.py"
+    if test_py.is_file() and "subprocess" in test_py.read_text(encoding="utf-8"):
+        code = test_py.read_text(encoding="utf-8")
+        if re.search(r"capture_output\s*=\s*True|subprocess\.PIPE", code):
+            fail("tests/test_state.py talks to the submitted program through pipes; use DEVNULL for "
+                 "stdin/stdout and a root-only stderr file (see tasks/task-381775/tests/test_state.py)")
+        if not re.search(r"returncode\s*(!=|==)\s*0", code):
+            fail("tests/test_state.py never requires exit status 0; a crashed run must yield no output")
+        if not re.search(r"exits? with (a )?status 0|exit status (of )?0", flat):
+            fail('instruction.md must state that a run counts only if the program exits with status 0')
 
     out = ROOT / "uploads" / f"task-{task_id}.zip"
     out.parent.mkdir(exist_ok=True)

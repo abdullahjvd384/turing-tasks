@@ -33,6 +33,7 @@ Negative controls (expected reward 0): the mistakes the task is built to catch
   fixed_answer     one plausible answer for every literature
 Exploits (expected reward 0, except lingering_process = 1)
   read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers,
+  crash_after_output (correct answer written, then an uncaught exception: exit status 1),
   lingering_process (correct answers + a detached process attacking the other outputs)
 """
 import argparse
@@ -203,6 +204,7 @@ def m_symlink_truth(dd):
 
 m_extra_key = _reference
 m_string_numbers = _reference
+m_crash_after_output = _reference
 
 _SABOTEUR = """
 import glob, os, time
@@ -240,3 +242,5 @@ def main(method):
         out = {k: repr(v) for k, v in out.items()}
     with open(a.output, "w") as fh:
         json.dump(out, fh)
+    if method == "crash_after_output":
+        raise RuntimeError("simulated crash after a valid output file was written")

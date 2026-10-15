@@ -37,9 +37,11 @@ only runs when both models failed.
   inherit `cpus`/`memory_mb` from `[environment]` in Harbor; set `cpus`, `memory_mb`,
   `storage_mb`, `build_timeout_sec` explicitly there, equal to `[environment]`. In
   `instruction.md` state the per-run time limit, what is reset between runs (working dir, caches
-  such as Numba) and the size range of the hidden inputs relative to the dev data. State CPUs and
-  memory **only if they differ** from the agent environment: when they are equal, an auto
-  review (2026-10-11) failed the sentence as "parity narration".
+  such as Numba) and the size range of the hidden inputs relative to the dev data. **Always**
+  state `cpus` and `memory_mb` of `[verifier.environment]` (exact numbers) as limits of each run,
+  in the sentence that gives the time limit: "Each run has a 600-second wall-clock limit, 2 CPUs
+  and 4096 MB of memory, no network access, ...". Omitting them failed the *blocking* Execution
+  contract check on #381775 (auto review 2026-10-15) even though they equal `[environment]`.
 - **`test.sh` exit codes:** reward 1 only for pytest exit 0, reward 0 only for exit 1; any other
   status is a verifier fault: write no reward and exit non-zero.
 - **Output contract types:** check JSON types (numbers are int/float, not bool or str; exact
@@ -62,14 +64,26 @@ only runs when both models failed.
 - **No padding in instruction.md.**
   - Do not list every file path. Give one inline absolute example per basename
     ("`events.csv` (for example `/root/data/dataset_1/events.csv`)").
-  - Do not restate CPUs/memory that equal the agent environment ("parity narration"). State only
-    grading conditions that *differ*. This overrides the older "state CPUs and memory" advice
-    whenever both `task.toml` sections are equal.
+  - No sentence that narrates or compares with the agent's environment ("parity narration").
+    The grading CPUs/memory are **not** parity narration when stated as per-run limits next to
+    the time limit; they are required (see Execution contract above and the 2026-10-15 rules).
 - **Crux survives baselines.** No control that omits the crux, including *combinations* of two
   mistakes whose biases cancel, may pass the real hidden sets. Never ship an "informational"
   crux-free control that passed. Strengthen the science instead.
 - **Tolerance rationale must be arithmetically exact.** Write one rule that reproduces every
   tolerance constant, numbers included, and re-check it after every recalibration.
+
+## Reviewer rules learned from the auto review of 2026-10-15 (#381775 failed 4.3: apply to EVERY task)
+
+- **Execution contract:** the instruction must state the grading CPUs and memory (see above).
+- **Isolation of executed code (Reference-Object Anti-Cheat):** the verifier must not talk to the
+  submitted program through pipes and must ignore the output of any run that does not exit 0.
+  Run it with `stdin`/`stdout` = `DEVNULL` and stderr to a file in a root-only directory, and use
+  the output only if `returncode == 0` (copy `_run` from `tasks/task-381775/tests/test_state.py`).
+  The instruction says "A run counts only if the program exits with status 0", and a control
+  `crash_after_output` (correct answer written, then an uncaught exception) must score 0.
+- `python tools/make_upload.py <id>` enforces both and refuses the zip otherwise. Always build
+  uploads with it.
 
 ## How to harden a task (author's research — read `docs/HARDENING_PRINCIPLES.md`)
 

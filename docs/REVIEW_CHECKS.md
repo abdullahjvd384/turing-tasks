@@ -31,12 +31,15 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
      the directories and basenames were already given. To satisfy Check 5 (absolute paths) without
      padding, give **one inline example per basename**: "`events.csv` (for example
      `/root/data/dataset_1/events.csv`)".
-   - *Parity narration.* "Each run has … 2 CPUs and 4 GB of memory" when `[verifier.environment]`
-     equals `[environment]`. **State only grading conditions that differ from the agent's
-     environment** (time limit, no network, unprivileged user, read-only dirs, emptied working
-     dir and caches, held-out input sizes). Keep CPUs/memory identical in both `task.toml`
-     sections (Harbor does not inherit them) and leave them out of the instruction; state them
-     only if they differ.
+   - *Parity narration.* A sentence that narrates the development environment or compares
+     grading with it ("the verifier has the same 2 CPUs and 4 GB as your environment").
+     **Superseded for CPUs/memory (2026-10-15):** "leave CPUs/memory out when they equal the
+     agent's" made #381775 fail the *blocking* Execution contract check (A6.4, A6.7). The two
+     checks are reconciled by stating the caps **as limits of each run of the program, inside the
+     one sentence that already gives the time limit**: "Each run has a 600-second wall-clock
+     limit, 2 CPUs and 4096 MB of memory, no network access, …". The writing-quality judge of the
+     same review accepted such grading-time conditions as contract-bound. Never add a separate
+     sentence about the agent's environment.
 2. **No method prescription.** No estimator, algorithm, library or order of steps required.
 3. **No test internals.** No pytest names, framework, test functions, assertion counts or
    `/tests/` paths. Held-out input structure, scored quantities and execution conditions are
@@ -106,7 +109,11 @@ Applies when the verifier runs submitted code.
    affect valid execution are stated. Human review #2 failed this: state the CPUs and memory,
    set them under `[verifier.environment]` (Harbor does not inherit `[environment]` there),
    state what is reset per run (working dir, Numba cache) and the **size range of the hidden
-   inputs** relative to the dev data.
+   inputs** relative to the dev data. **Failed again on #381775 (auto review 2026-10-15, score
+   4.3)**: "instruction.md omits the grading caps of 2 CPUs and 4096 MB memory from task.toml
+   [verifier.environment]". **Always** state `cpus` and `memory_mb` of `[verifier.environment]`,
+   with those exact numbers, as per-run limits, even when they equal `[environment]` (see A1.1
+   for the phrasing). `tools/make_upload.py` refuses an instruction without them.
 5. **Invocation contract**: location, CLI and flags, input dir contents, output path, output keys.
 6. **Runtime gate**: per-run time limit and number of runs stated.
 7. **Agent-visible text**: none of the above only in private notes.
@@ -155,6 +162,20 @@ fails, even if never triggered), no reads from `tests/`.
 
 ### C1. Reference-object anti-cheat
 Compared reference objects must be verifier-private, not agent-obtainable or echoable from inputs.
+Sub-checks (from the #381775 report, 2026-10-15): authorised inputs; independent recomputation;
+**isolation**; reference-object anchoring. **Isolation failed on #381775** because (a) the
+submitted program's stdout/stderr were captured through pipes (`capture_output=True`) and (b) a
+non-zero exit did not invalidate an otherwise valid output file, "so a crash can still earn
+reward 1". Required in every verifier that runs submitted code:
+- `stdin=DEVNULL`, `stdout=DEVNULL`, stderr to a file in a root-only (0700) directory opened by
+  the verifier and passed as a descriptor: no pipes between the program and pytest
+  (reference: `tasks/task-381775/tests/test_state.py`, `_run`);
+- **the output is used only if the return code is 0** (and no timeout); otherwise the run yields
+  no output and fails the contract test;
+- the instruction says "A run counts only if the program exits with status 0";
+- a control `crash_after_output` (writes the correct answer, then raises) must score 0.
+`tools/make_upload.py` refuses a `test_state.py` that captures output or never checks the
+return code.
 
 ### C2. Correctness, coverage and determinism
 Hard gates: instruction and verifier present.

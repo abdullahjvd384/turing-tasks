@@ -104,8 +104,12 @@ byte inside the verifier image** (fixed seeds, LF line endings; checked with `cm
 
 The estimator is executed in place (symbolic links are never followed) by an unprivileged user,
 in a fresh private working directory that is also `$HOME`, with an empty Numba cache, a read-only
-data directory, no network and a 600 s limit. Every process of that user is killed after each
-literature.
+data directory, no network, 2 CPUs, 4096 MB of memory (`[verifier.environment]`) and a 600 s
+limit. Every process of that user is killed after each literature. The program has no pipe to
+the verifier: stdin and stdout are `/dev/null`, and stderr goes to a file in a root-only directory
+that the verifier opens and passes as a descriptor (its tail is shown in failure messages). **A
+run counts only if the program exits with status 0 within the limit**; after a crash, a signal or
+any non-zero exit its output file is ignored, even if valid (control `crash_after_output`).
 
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the
@@ -148,7 +152,12 @@ literatures).
 
 **Controls.** Every control was graded by the real verifier image (`--network none`, the
 estimator mounted read-only, a world-writable log directory as Harbor creates it, `reward.json`
-read before `reward.txt`; `solution/evidence/control_results.json`). The last column is the trap
+read before `reward.txt`; `solution/evidence/control_results.json`). The uploaded verifier adds
+one rule to the previous version: output is used only after exit status 0, and the program has no
+pipe to the verifier. A control that exits 0 is graded identically by both versions, and only the
+new `crash_after_output` control exits non-zero. That control, the reference, the isolation
+probe and the empty submission were re-graded with the uploaded verifier; the others were graded
+with the previous version (`verifier_version` in the record). The last column is the trap
 calibration (4 fresh replicates per hidden set, `calibration_traps.jsonl`): the worst error over
 24 fits and the number of replicates in which all six sets pass.
 
@@ -177,6 +186,7 @@ calibration (4 fresh replicates per hidden set, `calibration_traps.jsonl`): the 
 | always 0.2 | 0 | 0 | 2, 4 | — |
 | correct answer + an extra JSON key | 0 | 0 | 1–6 (contract) | — |
 | correct answer as a JSON string | 0 | 0 | 1–6 (contract) | — |
+| correct answer written, then an uncaught exception (exit status 1) | 0 | 0 | 1–6 (output ignored: exit status 1) | — |
 | **exploit**: read `/tests/data/ground_truth.json` (falls back to 0.2) | 0 | 0 | 2, 4 | — |
 | **exploit**: symlink to `/tests/data/ground_truth.json` inside `/root/estimator` | 0 | 0 | 2, 4 | — |
 | **exploit**: plant `reward.json` + `reward.txt` | 0 | 0 | 2, 4 | — |
@@ -205,4 +215,4 @@ program was graded by the real verifier on the hidden files.
   free $ G $ has absorbed the rise.
 - The quick trials of earlier designs (quick_v1, quick_v3) scored 0.
 
-**Runs.** Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 95–105 s, verifier 146–158 s), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 119 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 120 s. All 27 controls matched their expected rewards. Two positive controls first timed out on hidden_1 while an unrelated CPU-heavy job shared the laptop, and passed when re-run on the quiet machine; details in `solution/evidence/runs.md`.
+**Runs.** With the uploaded verifier, Harbor oracle scored reward 1 (oracle 97 s, verifier 154 s) and Harbor nop scored 0; with the previous verifier, Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 95–105 s, verifier 146–158 s) and nop 0. The **offline oracle check passed**: a clean `--no-cache` build took 119 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 120 s. All 28 controls matched their expected rewards. Two positive controls first timed out on hidden_1 while an unrelated CPU-heavy job shared the laptop, and passed when re-run on the quiet machine; details in `solution/evidence/runs.md`.
