@@ -85,6 +85,15 @@ only runs when both models failed.
 - `python tools/make_upload.py <id>` enforces both and refuses the zip otherwise. Always build
   uploads with it.
 
+## Script-validation rules learned on 2026-10-16 (#381775 qualityChecks run #83484: apply to EVERY task)
+
+The static validator matches text literally (`docs/REVIEW_CHECKS.md` section 0; enforced by
+`tools/make_upload.py`): `solution/` holds only `solve.sh` and code/data files (evidence as `.txt`,
+never `.md`); each Dockerfile `pip install` is its own `RUN` line of `name==x.y.z` pins (no
+`-r requirements.txt`, no `&&`); `tests/Dockerfile` has `RUN pip install pytest==8.4.1
+pytest-json-ctrf==0.3.5`; `test.sh` writes `--ctrf /logs/verifier/ctrf.json` and
+`echo 0/1 > /logs/verifier/reward.txt` with literal paths.
+
 ## Reviewer rules learned from the post-eval review of 2026-10-15 (#381775 Task Clarity 4.5: apply to EVERY task)
 
 - **Identifiability (Task Clarity check 4).** Hiding the *form* of an object is allowed; leaving

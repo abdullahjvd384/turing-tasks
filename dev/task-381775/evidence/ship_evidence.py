@@ -21,15 +21,24 @@ solution for reviewers; agents never see `solution/`.
 
 | File | What it records |
 |---|---|
-| `calibration_table.md` | Per-estimator error summaries and pass rates at the stated tolerances, and the tolerance rule |
+| `calibration_table.txt` | Per-estimator error summaries and pass rates at the stated tolerances, and the tolerance rule |
 | `calibration_runs.jsonl` | One row per (hidden parameter set, replicate): the reference's estimate, runtime and that replicate's truth (120 rows) |
 | `calibration_runs_variants.jsonl` | The positive variants and the free-G variant, 6 replicates per hidden set |
 | `calibration_traps.jsonl` | The same for the trap controls (the mistakes the task is built to catch) |
 | `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |
-| `runs.md` | Harbor oracle x5, nop, the offline (no-network) oracle run and the generator reproduction check |
-| `blind_trials.md` | Blind agent trials: protocol, approach, reward and errors on the hidden literatures |
-| `g_bounds.md` | The stated restriction on $ G $ (standard deviation, mass outside $ [-3, 3] $), checked exactly for every literature |
+| `runs.txt` | Harbor oracle x5, nop, the offline (no-network) oracle run and the generator reproduction check |
+| `blind_trials.txt` | Blind agent trials: protocol, approach, reward and errors on the hidden literatures |
+| `g_bounds.txt` | The stated restriction on $ G $ (standard deviation, mass outside $ [-3, 3] $), checked exactly for every literature |
 """
+
+
+# Turing's script validation accepts only code or data extensions in solution/ (.md is refused,
+# 2026-10-16), so the Markdown records are shipped as .txt with the same content.
+MD_STEMS = [n[:-3] for n in FILES if n.endswith(".md")]
+
+
+def shipped_name(name):
+    return name[:-3] + ".txt" if name.endswith(".md") else name
 
 
 def main():
@@ -43,8 +52,12 @@ def main():
         if name.endswith(".jsonl"):
             for line in text.splitlines():
                 json.loads(line)
-        (DEST / name).write_text(text, encoding="utf-8", newline="\n")
-    (DEST / "README.md").write_text(INDEX, encoding="utf-8", newline="\n")
+        for stem in MD_STEMS:                                 # references between shipped records
+            text = text.replace(f"{stem}.md", f"{stem}.txt")
+        (DEST / shipped_name(name)).write_text(text, encoding="utf-8", newline="\n")
+    (DEST / "README.txt").write_text(INDEX, encoding="utf-8", newline="\n")
+    for stale in DEST.glob("*.md"):                           # earlier uploads shipped .md copies
+        stale.unlink()
     print(f"shipped {len(FILES) + 1} files to {DEST}")
     # the seeded generator is the reviewable, independent source of tests/data/ground_truth.json
     gen = (HERE.parent / "provenance" / "generate_data.py").read_text(encoding="utf-8")

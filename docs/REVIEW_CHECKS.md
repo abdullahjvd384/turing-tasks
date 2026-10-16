@@ -15,6 +15,23 @@ Source: the auto-review reports for #381730 (quality checks review #430182 and p
 
 Each dimension scores 1–5; a dimension below its threshold fails the review.
 
+## 0. Script validation (`qualityChecks` static checks, run before any auto review)
+
+Failed on #381775 (run #83484, 2026-10-16) with six literal-match findings. The validator parses
+files as text, so satisfy it literally (`tools/make_upload.py` enforces all of these):
+1. `solution/` holds `solve.sh` plus **code or data files only** (.py .sh .r .jl .c .h .cpp .hpp
+   .f .f90 .m .csv .tsv .json .jsonl .ndjson .npy .npz .parquet .parq .h5 .hdf5 .fits .pkl .txt
+   .dat .nc .mat .xyz .pdb .cif .fasta .fa .fastq .vcf .sdf .mol2 .gz). **No `.md`**: ship
+   evidence records as `.txt`.
+2. Every `pip install` in a Dockerfile is **its own `RUN` line of exact `name==x.y.z` pins**: no
+   `-r requirements.txt`, no `&&` chains, no line continuations (it read `python`, `pip`,
+   `install`, `rm` after `&&` as unpinned packages).
+3. `tests/Dockerfile` literally contains `RUN pip install pytest==8.4.1 pytest-json-ctrf==0.3.5`
+   (pins inside a requirements file are not seen).
+4. `tests/test.sh` literally contains `pytest -rA --ctrf /logs/verifier/ctrf.json` and
+   `echo 1 > /logs/verifier/reward.txt` / `echo 0 > /logs/verifier/reward.txt` (no `$LOGS`
+   variables in those lines).
+
 ## A. `instruction.md` dimensions
 
 ### A1. Writing quality and form

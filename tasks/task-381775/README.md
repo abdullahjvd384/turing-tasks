@@ -108,7 +108,7 @@ such as $ (1-10^{-6})\,\delta_0 + 10^{-6}\,\delta_{10^5} $ (standard deviation 1
 stated class, the mass outside $ [-3, 3] $ moves the mean by at most
 $ \sqrt{10^{-6} \times 0.5^2} = 0.0005 $ (Cauchy–Schwarz). Every development and hidden $ G $
 satisfies both bounds with margin (standard deviations 0.22 to 0.28; largest mass outside
-$ [-3, 3] $ is $ 3.4 \times 10^{-7} $; exact values in `solution/evidence/g_bounds.md`). The bound
+$ [-3, 3] $ is $ 3.4 \times 10^{-7} $; exact values in `solution/evidence/g_bounds.txt`). The bound
 $ p \ge 0.1 \max p $ keeps every region of $ t $ represented among the published studies.
 Attainability at this sample size and tolerance is shown by the calibration below: the reference
 is within 0.040 in all 120 fits (worst 0.029).
@@ -118,7 +118,7 @@ files are baked into the verifier image with root-only permissions and never ent
 image (`environment_mode = "separate"`, build context `environment/` only). The truth is the mean
 of the planted $ G $, known in closed form, so no expected value comes from the oracle.
 **`tests/generate_data.py` reproduces every hidden file and `tests/data/ground_truth.json` byte for
-byte inside the verifier image** (fixed seeds, LF line endings; checked with `cmp`, `solution/evidence/runs.md`).
+byte inside the verifier image** (fixed seeds, LF line endings; checked with `cmp`, `solution/evidence/runs.txt`).
 
 The estimator is executed in place (symbolic links are never followed) by an unprivileged user,
 in a fresh private working directory that is also `$HOME`, with an empty Numba cache, a read-only
@@ -216,7 +216,7 @@ both combinations of mistakes with opposite signs, fails on the real hidden file
 calibration replicate. hidden_2 (strong wide smooth selection) catches all 15 traps on the real files; hidden_5 (moderate smooth
 selection) catches every flexible one.
 
-**Blind trials** (`solution/evidence/blind_trials.md`). An agent got only the brief (the facts of
+**Blind trials** (`solution/evidence/blind_trials.txt`). An agent got only the brief (the facts of
 `instruction.md`, same contract and tolerance) and the three development literatures; its final
 program was graded by the real verifier on the hidden files.
 
@@ -233,4 +233,4 @@ program was graded by the real verifier on the hidden files.
   free $ G $ has absorbed the rise.
 - The quick trials of earlier designs (quick_v1, quick_v3) scored 0.
 
-**Runs.** With the uploaded verifier, Harbor oracle scored reward 1 (oracle 97 s, verifier 154 s) and Harbor nop scored 0; with the previous verifier, Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 95–105 s, verifier 146–158 s) and nop 0. The **offline oracle check passed**: a clean `--no-cache` build took 119 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 120 s. All 28 controls matched their expected rewards. Two positive controls first timed out on hidden_1 while an unrelated CPU-heavy job shared the laptop, and passed when re-run on the quiet machine; details in `solution/evidence/runs.md`.
+**Runs.** With the uploaded verifier, Harbor oracle scored reward 1 (oracle 97 s, verifier 154 s) and Harbor nop scored 0; with the previous verifier, Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 95–105 s, verifier 146–158 s) and nop 0. The **offline oracle check passed**: a clean `--no-cache` build took 119 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 120 s. All 28 controls matched their expected rewards. Two positive controls first timed out on hidden_1 while an unrelated CPU-heavy job shared the laptop, and passed when re-run on the quiet machine; details in `solution/evidence/runs.txt`.

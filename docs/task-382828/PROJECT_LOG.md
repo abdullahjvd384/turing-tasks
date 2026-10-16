@@ -478,3 +478,56 @@ about half of the §7.4 replicates by chance).
    `evidence/blind_trials/brief_v1.md` and `TRIAL_PROMPT_TEMPLATE.md` (sandbox outside the repo,
    graded by `grade_trial.sh` in WSL), README, `ship_evidence.py`, `harbor.sh`, `docs/REVIEW_CHECKS.md`
    item by item, `tools/make_upload.py 382828`.
+
+## 9. Session 4 (2026-10-15, office PC i5-6500 4 cores / 16 GB, Fable 5.1 xhigh): the 2-type design falls
+
+Scratch: `C:\Users\abdul\.calib_tmp\xi382828\` (logs, run scripts, provisional data); Docker in WSL
+4 CPUs / 7.8 GB; both images built (pip layers cached). `run_p10.sh` edited for this machine
+(`queueD.sh`, `queueE.sh` = the stopped items of §8.4 step 1, two at a time).
+
+### 9.1 Results (n = 40,000, true ξ = 0.10; `prototype/logs/p10_*.log`)
+
+| Form, rep | oracle (true structure) | hmm_free (free 6-state fast chain × 2 slow binaries) | indep2_geo | indep2_sm |
+|---|---|---|---|---|
+| s2 0 | 0.1021 (+0.002) | **0.1020 (+0.002)** | — | — |
+| s2d 0 | 0.1150 (+0.015) | **0.1095 (+0.010)** | — | — |
+| s2d 1 | (running) | **0.1043 (+0.004)** | — | — |
+| s3 1 | 0.1093 (+0.009) | (running) | **0.1059 (+0.006)** | (running) |
+
+**Reading (decision of §8.4 step 2: change the hidden form).** The factorial HMM with a free
+phase-expanded 6-state chain for the fast factor represents the two-cluster regime (type-A values
+with fast within-cluster transitions, type-B values with slow ones) and is as accurate as the
+oracle on every coupled replicate finished so far; on s3 rep 1 even the fixed two-factor geometric
+model is within +0.006. The §8.3 risk is real: a 2-type coupling is representable by the natural
+general-HMM reading of the stated model.
+
+Also found:
+- **Reference v2 on 3-type data is biased.** On the provisional `hidden_3` (3 types, n = 46,000,
+  ξ = 0.06) the reference (2-type coupled model) gives 0.0821 (+0.022) in 353 s in the verifier
+  image at 2 CPUs: the middle type is merged and the slowest type is read as a slow factor. The
+  reference must carry a 3-type candidate if the hidden records have 3 types.
+- **Sparse engine** (`prototype/engine_s.py`): transitions as fixed-pattern CSR (phase-expanded
+  factors have one non-zero per row except at the last phase); identical log-likelihood and
+  gradient to the dense engine (diff ≤ 2e-8), but only 1.3–1.5× faster: the transition matvec is
+  not the dominant cost (emissions, per-state loops and the per-axis skip propagations are).
+  Chunked two-thread E-step added (`_estep_par`, each chunk started from the stationary law;
+  log-likelihood differs from the exact one by the boundary term, −0.004 at n = 6,000); speed-up
+  to be measured on a quiet machine. New component `SeasonCoupledFast(KS, KT, KF)`:
+  season regime (KS levels, changes at fast-run starts) that shifts the level and multiplies the
+  width of the type-coupled fast factor; gradient checked against finite differences (rel 3e-5).
+
+### 9.2 Candidate hidden forms under test (`prototype/p10b.py`, `queueF.sh`, `queueG.sh`)
+
+- **t3** (= provisional hidden_3): three types, levels +0.5 / 0 / −0.5, fast dwell 4.5 / 10 / 40,
+  fast SD 0.60 / 0.35 / 0.10, type runs 30 / 14 / 4, probabilities 0.3 / 0.4 / 0.3, two slow
+  factors (400, 3000). Oracle = `CoupledFast(3, 4)` + 2 binaries (144 states).
+- **b1**: two types as s2 (levels ±0.4, dwell 5 / 25, SD 0.50 / 0.15) × three seasons (visit =
+  40 fast runs ≈ 500 intervals; level shifts +0.3 / 0 / −0.3; **width multipliers 1.5 / 1.0 /
+  0.6**, i.e. six distinct fast widths 0.75 / 0.5 / 0.3 and 0.225 / 0.15 / 0.09) + one year
+  factor (3000). Oracle = `SeasonCoupledFast(3, 2, 4)` + 1 binary (144 states). **b2**: the same
+  with multipliers 1.3 / 1.0 / 0.7.
+- Agent proxies: `hmm_free` (K = 6), `hmm_free8` (K = 8). Rationale: a free chain represents any
+  finite set of (value, dynamics) regimes with enough states; the wall must be the number of
+  width regimes (≥ 4–6 widths need K ≥ 12–18, beyond what an agent fits in 600 s at n = 46,000
+  and beyond what BIC on a parameter-hungry free chain selects), while the structured reference
+  stays at 144 states.

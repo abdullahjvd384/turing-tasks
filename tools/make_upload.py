@@ -15,6 +15,10 @@ Checks (each one comes from a validator or reviewer finding on this project):
   * a verifier that executes submitted code has no pipes to it, ignores the output of a run with a
     non-zero exit, and the instruction says so (Reference-Object Anti-Cheat isolation, same review)
   * the README has an Identifiability paragraph (Task Clarity check 4, post-eval review 2026-10-15)
+  * script validation (qualityChecks, 2026-10-16): solution/ holds solve.sh plus code/data files only;
+    every Dockerfile `pip install` is its own RUN line of exact name==x.y.z pins (no -r, no &&, no
+    continuation); tests/Dockerfile installs pytest==8.4.1 pytest-json-ctrf==0.3.5; test.sh uses the
+    literal paths --ctrf /logs/verifier/ctrf.json and echo 0/1 > /logs/verifier/reward.txt
 """
 import os
 import re
@@ -27,6 +31,10 @@ ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = {"environment", "solution", "tests", "instruction.md", "README.md", "task.toml"}
 REQUIRED = {"environment", "solution", "tests", "instruction.md", "task.toml"}
 SKIP_DIRS = {"__pycache__", ".numba", ".pytest_cache", ".ipynb_checkpoints"}
+# extensions Turing's script validation accepts in solution/ besides solve.sh
+SOLUTION_EXT = set(".py .sh .r .jl .c .h .cpp .hpp .f .f90 .m .csv .tsv .json .jsonl .ndjson .npy .npz "
+                   ".parquet .parq .h5 .hdf5 .fits .pkl .txt .dat .nc .mat .xyz .pdb .cif .fasta .fa "
+                   ".fastq .vcf .sdf .mol2 .gz".split())
 
 
 def fail(msg):
@@ -109,6 +117,41 @@ def main(task_id):
     if readme.is_file() and "Identifiability" not in readme.read_text(encoding="utf-8"):
         fail("README.md has no Identifiability paragraph: state the restrictions that identify the scored "
              "quantity, the bound they imply and the evidence (Task Clarity check 4, #381775 post-eval review)")
+
+    # Turing script validation (qualityChecks run #83484, 2026-10-16) matches these literally
+    sol = src / "solution"
+    if not (sol / "solve.sh").is_file():
+        fail("solution/solve.sh missing")
+    for p in files:
+        if sol in p.parents and p.name != "solve.sh" and p.suffix.lower() not in SOLUTION_EXT:
+            fail(f"{p.relative_to(src)}: solution/ may hold only solve.sh and code/data files "
+                 f"({' '.join(sorted(SOLUTION_EXT))}); ship Markdown records as .txt")
+    for df in (src / "environment" / "Dockerfile", src / "tests" / "Dockerfile"):
+        if not df.is_file():
+            continue
+        text = df.read_text(encoding="utf-8")
+        logical = re.sub(r"\\\n", " ", text).splitlines()
+        for line in logical:
+            if "pip install" not in line:
+                continue
+            cmd = line.split("pip install", 1)[1]
+            if not line.lstrip().startswith("RUN ") or re.search(r"&&|;|\|", cmd):
+                fail(f"{df.relative_to(src)}: put each pip install in its own RUN line with nothing after it: {line.strip()}")
+            for tok in cmd.split():
+                if tok.startswith("-"):
+                    if tok in ("-r", "--requirement", "-e", "--editable"):
+                        fail(f"{df.relative_to(src)}: list exact pins in the Dockerfile instead of {tok}")
+                    continue
+                if not re.fullmatch(r"[A-Za-z0-9_.\-\[\]]+==[0-9][A-Za-z0-9_.+\-]*", tok):
+                    fail(f"{df.relative_to(src)}: '{tok}' is not pinned as name==x.y.z")
+    tdf = src / "tests" / "Dockerfile"
+    if tdf.is_file() and not re.search(r"pip install[^\n]*pytest==8\.4\.1[^\n]*pytest-json-ctrf==0\.3\.5",
+                                       tdf.read_text(encoding="utf-8")):
+        fail("tests/Dockerfile must contain RUN pip install pytest==8.4.1 pytest-json-ctrf==0.3.5")
+    for literal in ("--ctrf /logs/verifier/ctrf.json", "echo 1 > /logs/verifier/reward.txt",
+                    "echo 0 > /logs/verifier/reward.txt"):
+        if literal not in test_sh:
+            fail(f"tests/test.sh must contain the literal '{literal}'")
 
     out = ROOT / "uploads" / f"task-{task_id}.zip"
     out.parent.mkdir(exist_ok=True)
