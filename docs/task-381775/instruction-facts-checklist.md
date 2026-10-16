@@ -30,6 +30,8 @@ bound. Each is verdict-changing, so each must be stated; none of them says *how*
       unpublished studies are not recorded and their number is not given.
 - [ ] Study $ i $ has its own true effect $ \theta_i $. The true effects are independent draws
       from one distribution $ G $ per literature; **its form is not given**.
+- [ ] Restriction on $ G $ (identifiability, post-eval review 2026-10-15): its standard deviation is
+      at most 0.5, and less than $ 10^{-6} $ of its mass lies outside $ [-3, 3] $.
 - [ ] A study's true effect is independent of its standard error $ s_i $ (among all studies run).
 - [ ] The estimate is $ y_i \sim N(\theta_i, s_i^2) $, and $ s_i $ is exactly the reported
       standard error.

@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 TASK = HERE.parents[2] / "tasks" / "task-381775"
 DEST = TASK / "solution" / "evidence"
 FILES = ["calibration_table.md", "calibration_runs.jsonl", "calibration_runs_variants.jsonl", "calibration_traps.jsonl", "control_results.json",
-         "runs.md", "blind_trials.md"]
+         "runs.md", "blind_trials.md", "g_bounds.md"]
 
 INDEX = """# Evidence records
 
@@ -28,6 +28,7 @@ solution for reviewers; agents never see `solution/`.
 | `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |
 | `runs.md` | Harbor oracle x5, nop, the offline (no-network) oracle run and the generator reproduction check |
 | `blind_trials.md` | Blind agent trials: protocol, approach, reward and errors on the hidden literatures |
+| `g_bounds.md` | The stated restriction on $ G $ (standard deviation, mass outside $ [-3, 3] $), checked exactly for every literature |
 """
 
 

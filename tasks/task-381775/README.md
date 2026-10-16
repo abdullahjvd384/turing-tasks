@@ -14,8 +14,9 @@ AER, Theorem 3): every study has its own true effect, drawn from a distribution 
 independently of the study's standard error; the estimate is normal around the true effect with
 the reported standard error; publication depends only on $ t = $ estimate / standard error,
 through one function $ p(t) $ per literature; standard errors spread continuously over a range
-(0.1 to 0.5), with a law that is not given and differs between literatures. It adds a bound
-($ p $ never below one tenth of its maximum) and says that **neither the form of $ G $ nor the
+(0.1 to 0.5), with a law that is not given and differs between literatures. It adds two bounds
+($ p $ never below one tenth of its maximum; $ G $ with standard deviation at most 0.5 and less
+than $ 10^{-6} $ of its mass outside $ [-3, 3] $) and says that **neither the form of $ G $ nor the
 form of $ p $ is given**. The crux has four layers; each defeats a standard approach (numbers
 are mean errors on fresh replicates of the hidden sets, tolerance 0.040; full tables in
 Verification):
@@ -95,7 +96,24 @@ publication function $ p(t) $ and its own law of standard errors on (0.1, 0.5):
 | hidden_5 | 10,500 | normal, sd 0.25 (0.200) | $ 0.30 + 0.70\,\Phi((t - 2.0)/1.1) $ |
 | hidden_6 | 11,500 | normal, sd 0.25 (0.180) | $ 0.45 + 0.55\,\Phi((t - 2.0)/0.7) $ |
 
-Every $ p $ has its minimum at or above one tenth of its maximum, as the instruction states. The
+Every $ p $ has its minimum at or above one tenth of its maximum, as the instruction states.
+
+**Identifiability.** Under the stated conditions (true effects independent of the standard
+errors, normal sampling error with the reported standard error, publication through one $ p(t) $,
+standard errors spread continuously over a range) the mean of $ G $ over all studies run is
+identified from the published studies (Andrews & Kasy 2019, Theorem 3). The instruction also
+bounds $ G $: its standard deviation is at most 0.5 and less than $ 10^{-6} $ of its mass lies
+outside $ [-3, 3] $. This excludes constructions in which a vanishing mass far out moves the mean,
+such as $ (1-10^{-6})\,\delta_0 + 10^{-6}\,\delta_{10^5} $ (standard deviation 100): within the
+stated class, the mass outside $ [-3, 3] $ moves the mean by at most
+$ \sqrt{10^{-6} \times 0.5^2} = 0.0005 $ (Cauchy–Schwarz). Every development and hidden $ G $
+satisfies both bounds with margin (standard deviations 0.22 to 0.28; largest mass outside
+$ [-3, 3] $ is $ 3.4 \times 10^{-7} $; exact values in `solution/evidence/g_bounds.md`). The bound
+$ p \ge 0.1 \max p $ keeps every region of $ t $ represented among the published studies.
+Attainability at this sample size and tolerance is shown by the calibration below: the reference
+is within 0.040 in all 120 fits (worst 0.029).
+
+The
 files are baked into the verifier image with root-only permissions and never enter the agent
 image (`environment_mode = "separate"`, build context `environment/` only). The truth is the mean
 of the planted $ G $, known in closed form, so no expected value comes from the oracle.

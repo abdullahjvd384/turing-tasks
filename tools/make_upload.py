@@ -14,6 +14,7 @@ Checks (each one comes from a validator or reviewer finding on this project):
     Execution contract check, #381775 auto review 2026-10-15)
   * a verifier that executes submitted code has no pipes to it, ignores the output of a run with a
     non-zero exit, and the instruction says so (Reference-Object Anti-Cheat isolation, same review)
+  * the README has an Identifiability paragraph (Task Clarity check 4, post-eval review 2026-10-15)
 """
 import os
 import re
@@ -103,6 +104,11 @@ def main(task_id):
             fail("tests/test_state.py never requires exit status 0; a crashed run must yield no output")
         if not re.search(r"exits? with (a )?status 0|exit status (of )?0", flat):
             fail('instruction.md must state that a run counts only if the program exits with status 0')
+
+    readme = src / "README.md"
+    if readme.is_file() and "Identifiability" not in readme.read_text(encoding="utf-8"):
+        fail("README.md has no Identifiability paragraph: state the restrictions that identify the scored "
+             "quantity, the bound they imply and the evidence (Task Clarity check 4, #381775 post-eval review)")
 
     out = ROOT / "uploads" / f"task-{task_id}.zip"
     out.parent.mkdir(exist_ok=True)

@@ -1094,3 +1094,26 @@ Fixes:
   previous verifier (they exit 0, so the change cannot alter them); `verifier_version` in
   `control_results.json`, README and `runs.md` say so. Full 28-control run stopped after 2 controls.
   Then `ship_evidence.py` and `make_upload.py 381775`.
+
+### 12.17 Pass@1: both models failed; post-eval auto review FAIL 4.5 (Task Clarity, Identifiability)
+
+Pass@1 / pass5: gpt-6-sol (max) reward 0, claude-opus-5-5 (low) reward 0 (both miss hidden_3 by
+0.21). Post-eval review #457603: every dimension passed except **Task Clarity check 4,
+Identifiability**: the instruction left $ G $ unrestricted (no tail or moment bound), so
+$ \delta_0 $ and $ (1-10^{-6})\delta_0 + 10^{-6}\delta_{100000} $ fit the stated model, differ in mean
+by 0.10 and are indistinguishable in 12,000 studies; the generator's narrower class was not
+disclosed.
+
+Fix:
+- `instruction.md`, **minimal factual edit by Claude at the author's request (disclose)**: after
+  "The form of $ G $ is not given." added "Its standard deviation is at most 0.5, and less than
+  $ 10^{-6} $ of its mass lies outside $ [-3, 3] $." Bounds checked exactly for all nine
+  literatures (`evidence/g_bounds.py` -> `g_bounds.md`, shipped): SD 0.22–0.28, largest mass outside
+  $ [-3, 3] $ 3.4e-7. They imply that far-tail mass moves the mean by at most 0.0005 and are loose
+  enough to say nothing about the form of $ G $ or $ p $.
+- README: Difficulty sentence names both bounds; new **Identifiability** paragraph (Andrews & Kasy
+  Theorem 3, the restriction, the 0.0005 bound, evidence, calibration 120/120).
+- Verifier, data, oracle and controls unchanged (instruction and README only), so no re-runs.
+- Prevention: `REVIEW_CHECKS.md` D1 now lists the seven Task Clarity sub-checks and the
+  identifiability rules; CLAUDE.md rule; `make_upload.py` refuses a README without an
+  Identifiability paragraph.

@@ -227,7 +227,30 @@ Plus (human review): base images pinned by digest.
 ### D1. Task clarity
 Hard gate: usable trajectories exist. The instruction must be complete and precise, and the
 trajectories must show the agents understood the intended task; failures must not trace to
-ambiguous wording.
+ambiguous wording. Sub-checks (from the #381775 report, review #457603, 2026-10-15):
+1. Conventions and definitions; 2. Hidden requirements (every verifier check has a basis in the
+instruction); 3. Execution contract; **4. Identifiability**; 5. Thresholds and submittability;
+6. Communication and consistency; 7. Trajectory misunderstanding.
+**Identifiability failed on #381775 (score 4.5)** after both models failed pass5: "the form of G
+is not given, imposes no tail or moment restriction ... $ G_0 = \delta_0 $ and
+$ G_1 = (1-10^{-6})\delta_0 + 10^{-6}\delta_{100000} $ both satisfy the stated model; their means
+differ by 0.10 ... The verifier's hidden distributions are much narrower than this agent-visible
+class; that restriction is not disclosed." The reviewer builds two members of the *stated* class
+that the data cannot tell apart but whose scored values differ by more than twice the tolerance.
+Rules:
+- Every object whose form is "not given" (a distribution, a function, a hidden process) must come
+  with a **disclosed quantitative restriction** (a moment bound, a tail or support bound, a floor
+  or a ceiling) that every generated set satisfies with margin. Pick bounds loose enough that they
+  reveal nothing about the form (#381775: SD of $ G $ at most 0.5 against 0.22–0.28; mass outside
+  $ [-3, 3] $ below $ 10^{-6} $ against at most $ 3.4 \times 10^{-7} $).
+- Before upload, attack the stated class yourself: try a tiny far mass, a heavy tail, a
+  near-degenerate or a high-frequency perturbation of every free object, and check that the scored
+  quantity cannot move by more than the tolerance without a visible change in the data at the
+  stated sample size.
+- The README carries an **Identifiability** paragraph: the identification result, the disclosed
+  restrictions, the bound they imply (with numbers), shipped evidence that every set satisfies
+  them, and the calibration showing attainability. `tools/make_upload.py` refuses a README without
+  it.
 
 ### D2. Test failure attribution
 Hard gate: usable run evidence. Every model failure must be **fair**: caused by the model

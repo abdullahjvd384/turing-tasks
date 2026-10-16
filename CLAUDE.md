@@ -85,6 +85,18 @@ only runs when both models failed.
 - `python tools/make_upload.py <id>` enforces both and refuses the zip otherwise. Always build
   uploads with it.
 
+## Reviewer rules learned from the post-eval review of 2026-10-15 (#381775 Task Clarity 4.5: apply to EVERY task)
+
+- **Identifiability (Task Clarity check 4).** Hiding the *form* of an object is allowed; leaving
+  it *unrestricted* is not. The reviewer constructs two members of the stated class (e.g. a point
+  mass vs. the same plus $ 10^{-6} $ mass at $ 10^5 $) that the data cannot separate but whose
+  scored values differ by more than the tolerance. For every "form not given" object, disclose a
+  quantitative restriction (moment, tail/support, floor/ceiling) that all generated sets satisfy
+  with margin and that is loose enough to reveal nothing about the form; attack the stated class
+  yourself before upload; write an **Identifiability** paragraph in the README with the numbers
+  and shipped evidence (template: `tasks/task-381775/README.md`, `solution/evidence/g_bounds.md`).
+  `tools/make_upload.py` refuses a README without it. See `docs/REVIEW_CHECKS.md` D1.
+
 ## How to harden a task (author's research — read `docs/HARDENING_PRINCIPLES.md`)
 
 Apply on every design, and every time a blind trial or pass5 shows an agent passing:
