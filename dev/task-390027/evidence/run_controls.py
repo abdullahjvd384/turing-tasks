@@ -20,7 +20,7 @@ EXPECT = {"oracle": 1, "hmm_coarse": 1, "shared_ar1": 1,
           "fixed_effects": 0, "fixed_effects_60": 0, "session_level": 0, "shared_profile": 0,
           "const": 0, "poisson_only": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0, "string_numbers": 0,
-          "crash_after_output": 0, "lingering_process": 1}
+          "crash_after_output": 0, "lingering_process": 1, "state_carry": 1, "needs_network": 0}
 
 
 def stage(name, root):

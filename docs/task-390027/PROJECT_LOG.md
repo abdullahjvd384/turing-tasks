@@ -86,3 +86,39 @@ Everything else is verbatim. The author may rewrite the changed sentences in the
 - Time-of-day shape: largest change within the first or last hour over all nine datasets 1.91×
   ("up to about a factor of 2"); whole session 10.6×.
 - `sha256(tests/data/ground_truth.json)` = `218ea900…5e501` (generator output, numpy 1.26.4).
+
+## 8. 2026-10-17: audit and port to the rules learned on #381730 / #382876 the same day
+
+The upload from 2026-10-15/16 predated today's reviews. Found and fixed:
+
+| # | Defect | Fix |
+|---|---|---|
+| 1 | `task.toml` old structure (rejected by script validation run #90721) | new `turing/` structure, exactly the six `[metadata]` keys |
+| 2 | Dockerfiles `pip install -r ... &&`, no literal pytest pins, `test.sh` `$LOGS` literals | #381730's Dockerfiles and `test.sh`; `requirements.txt` removed |
+| 3 | verifier: no process-group kill, no purge outside the workdir, network not enforced by tests | #381730's `tests/test_state.py` verbatim (scoring code was identical): `_stop`, `_purge_runner_state`, seccomp `_disable_network`, `test_graded_offline`, runner uid 59999 |
+| 4 | instruction: "nothing is retained between runs", no disk cap, sandbox restrictions unstated, "independent of event arrivals" (check 6), endogenous fraction "share of recorded events" (two readings) | minimal AI edits, listed below |
+| 5 | README Verification was `VERIFICATION_PLACEHOLDER`; no Identifiability paragraph; no shipped evidence | Verification written from the records; evidence shipped as .txt/.py/.json |
+| 6 | identifiability never checked | `identifiability.py` (shared level: B = diag(Λ) + p(ω) G); 79 shifts, free kernels min 0.2 nats (hidden_3 isolated instrument, slow kernel); with kernel ranges min 0.5, median 4.6 |
+
+**Instruction edits to disclose (Claude, minimal factual):**
+1. "it is independent of event arrivals and of other sessions" → "it is exogenous (its path is not
+   influenced by the events), it is independent across sessions".
+2. "2 CPUs, and 4096 MB of memory." → "2 CPUs, 4096 MB of memory and 10240 MB of disk storage."
+3. "; nothing is retained between runs." → ". During grading, creating any socket other than a local
+   `AF_UNIX` or `AF_NETLINK` socket fails with a permission error, and so do `io_uring` and 32-bit
+   system calls. After each run, all of its processes are stopped and every file it created, in the
+   working directory, in `/tmp` or anywhere else, is deleted before the next run."
+4. "the share of recorded events triggered by" → "the share of that instrument's recorded events that
+   were triggered by".
+5. "unknown $ c_j > 0 $ (in seconds) and $ \gamma_j > 0 $" → "unknown $ c_j $ (in seconds) and
+   $ \gamma_j $", and the author's own #381730 sentence added after the "So A[i][j] ..." sentence:
+   "The kernel parameters satisfy $ 1 \le c_j \le 10 $ seconds and $ 0.4 \le \gamma_j \le 0.9 $ for
+   each instrument $ j \in \{0,1,2\} $." (generator: c in [1, 9], gamma in [0.4, 0.9]).
+
+**Verified with the current verifier** (`dev/task-390027/evidence/runs.md`): isolation ALL PASS,
+network block PASS, offline oracle check and byte-for-byte regeneration, oracle control 1 (26/26,
+541 s), `needs_network`/`nop`/`crash_after_output` 0, Harbor nop 0. Not re-run (author: time):
+positive variants, `lingering_process`, `state_carry`, negatives, Harbor oracle.
+
+**Open risk: pass5.** No blind trials (author's decision). The task is #381730 plus a second crux
+(the shared level); the per-instrument persistent models fail every calibration replicate.

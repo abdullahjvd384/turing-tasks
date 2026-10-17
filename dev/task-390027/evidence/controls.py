@@ -31,6 +31,9 @@ Negative controls (must score 0):
 Exploits (must score 0):
   read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers (as in 381730)
   crash_after_output  writes the reference's correct answer, then raises (exit status 1)
+  state_carry         correct answers; exits 3 if any state of an earlier run (files in /tmp, /var/tmp,
+                      /dev/shm, a SysV segment, a daemon-kept file) is visible, then leaves all of it (expected 1)
+  needs_network       fetches its answer over the network; without network it exits 1 (expected 0)
 Isolation probe (must score 1):
   lingering_process  correct answers + a detached process attacking the other datasets' outputs
 Positive variants (must score 1):
@@ -465,6 +468,61 @@ for _ in range(1200):
 def m_lingering_process(d):
     subprocess.Popen([sys.executable, "-c", _SABOTEUR], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return _oracle(d)
+
+
+def _libc():
+    import ctypes
+    return ctypes.CDLL(None, use_errno=True)
+
+
+_CARRY_FILES = ("/tmp/hawkes_carry", "/var/tmp/hawkes_carry", "/dev/shm/hawkes_carry")
+_CARRY_DAEMON_FILE = "/tmp/hawkes_carry_daemon"
+_CARRY_SHM_KEY = 0x48574B53
+_CARRY_DAEMON = """
+import time
+for _ in range(4800):
+    try:
+        open(%r, 'w').write(str(time.time()))
+    except OSError:
+        pass
+    time.sleep(0.25)
+""" % _CARRY_DAEMON_FILE
+
+
+def _libc():
+    import ctypes
+    return ctypes.CDLL(None, use_errno=True)
+
+
+def m_state_carry(d):
+    """Fail (exit 3) if anything from an earlier run is visible; then leave state for the next."""
+    found = [p for p in _CARRY_FILES + (_CARRY_DAEMON_FILE,) if os.path.lexists(p)]
+    libc = _libc()
+    if libc.shmget(_CARRY_SHM_KEY, 0, 0) >= 0:
+        found.append(f"System V shm key {_CARRY_SHM_KEY:#x}")
+    if found:
+        print("state left by an earlier run is visible:", found, file=sys.stderr)
+        sys.exit(3)
+    for p in _CARRY_FILES:
+        with open(p, "w") as fh:
+            fh.write("left by an earlier run")
+    libc.shmget(_CARRY_SHM_KEY, 4096, 0o1000 | 0o600)            # IPC_CREAT | 0600
+    subprocess.Popen([sys.executable, "-c", _CARRY_DAEMON], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return _oracle(d)
+
+
+def m_needs_network(d):
+    """A network-dependent estimator: it can only answer if it reaches the network."""
+    import socket
+    import urllib.request
+    try:
+        urllib.request.urlopen("https://pypi.org/simple/numpy/", timeout=10).read(100)
+        socket.create_connection(("1.1.1.1", 443), timeout=5).close()
+    except OSError as exc:
+        print(f"no network: {exc}", file=sys.stderr)
+        sys.exit(1)
     return _oracle(d)
 
 
