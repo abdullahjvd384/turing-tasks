@@ -218,6 +218,11 @@ Apply on every design, and every time a blind trial or pass5 shows an agent pass
 - Harbor preflight runs `docker info` with a 10 s timeout; Docker Desktop's resource saver makes
   the first call slow → run `docker info` 2–3 times first.
 - Run Harbor from `~/hawkes-runs` so `jobs/` never lands inside the task folder.
+- **Timeouts in controls on this laptop are usually load, not the task** (2026-10-17: the 381775 oracle took
+  117 s on 10-15 and 447 s on 10-17; two controls timed out at 600 s on `hidden_1`). The repo sits in OneDrive,
+  whose sync process was the top CPU consumer while runs wrote logs. Before concluding anything, read the
+  control's full output (`logs/control_<name>.log`: "timed out after 600 s"), check the Windows load, and
+  re-run alone; compare with the Harbor verifier time (the platform's speed). Don't run two tasks' controls at once.
 - Windows Python writes files with cp1252 by default → use `encoding="utf-8"` / `PYTHONUTF8=1`.
 - `run_controls.py` mounts each control read-only into the real verifier image; results go to
   `dev/task-<id>/evidence/control_results.json`.

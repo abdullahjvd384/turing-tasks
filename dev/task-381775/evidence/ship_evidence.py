@@ -12,7 +12,9 @@ HERE = Path(__file__).resolve().parent
 TASK = HERE.parents[2] / "tasks" / "task-381775"
 DEST = TASK / "solution" / "evidence"
 FILES = ["calibration_table.md", "calibration_runs.jsonl", "calibration_runs_variants.jsonl", "calibration_traps.jsonl", "control_results.json",
-         "runs.md", "blind_trials.md", "g_bounds.md"]
+         "runs.md", "blind_trials.md", "g_bounds.md", "isolation_check.py"]
+# run logs shipped under a record name: {source under this directory: shipped name}
+LOGS = {"logs/isolation_check.log": "isolation_check.txt"}
 
 INDEX = """# Evidence records
 
@@ -28,6 +30,7 @@ solution for reviewers; agents never see `solution/`.
 | `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |
 | `runs.txt` | Harbor oracle x5, nop, the offline (no-network) oracle run and the generator reproduction check |
 | `blind_trials.txt` | Blind agent trials: protocol, approach, reward and errors on the hidden literatures |
+| `isolation_check.py`, `isolation_check.txt` | The verifier's run isolation on every exit path (ok, crash, no output, invalid JSON, timeout): a probe leaves files in /tmp, /var/tmp and /dev/shm, a System V segment, a same-group child ignoring SIGTERM and a detached process; processes, files anywhere and IPC objects of the runner are audited after each run |
 | `g_bounds.txt` | The stated restriction on $ G $ (standard deviation, mass outside $ [-3, 3] $), checked exactly for every literature |
 """
 
@@ -55,6 +58,8 @@ def main():
         for stem in MD_STEMS:                                 # references between shipped records
             text = text.replace(f"{stem}.md", f"{stem}.txt")
         (DEST / shipped_name(name)).write_text(text, encoding="utf-8", newline="\n")
+    for src, dst in LOGS.items():
+        (DEST / dst).write_text((HERE / src).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     (DEST / "README.txt").write_text(INDEX, encoding="utf-8", newline="\n")
     for stale in DEST.glob("*.md"):                           # earlier uploads shipped .md copies
         stale.unlink()

@@ -93,3 +93,17 @@ the verifier directory holds `reward.txt` only). Harbor nop (job 2026-10-15__16-
 The reference estimator uses no random number generator (deterministic starts and screening;
 the process pool only splits independent structure fits). The verifier uses no randomness. Every
 oracle run in this file and in `control_results.json` returned reward 1.
+
+## 2026-10-17/18 (final verifier: isolation purge, no-network filter; final instruction)
+
+- Harbor oracle x1: reward 1.0, 0 exceptions (job 2026-10-18__00-06-17); Harbor nop: reward 0.0
+  (job 2026-10-18__00-11-34). Earlier oracle x5 runs (5/5) used the previous verifier.
+- Exit-path isolation check: all five paths clean (isolation_check.txt).
+- Controls re-graded with the final verifier: oracle, ref_lite, nop, read_truth, write_reward,
+  reward_daemon, symlink_truth, crash_after_output, lingering_process, state_carry (new): all as
+  expected. The other controls keep their 2026-10-15 grading (verifier_version in control_results.json).
+- Load note: lingering_process and state_carry first timed out at 600 s on hidden_1 (and hidden_3)
+  while two tasks' controls, a Harbor run and other sessions' jobs shared the laptop (the oracle
+  control took 447 s for six literatures, against 118 s on 2026-10-15); both passed all 14 checks
+  when re-run alone (state_carry 670 s, lingering_process 636 s in total). Full grader output:
+  logs/control_*.log in the author's notes. The Harbor verifier takes about 25 s per literature.

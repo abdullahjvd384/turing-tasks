@@ -122,8 +122,19 @@ byte inside the verifier image** (fixed seeds, LF line endings; checked with `cm
 
 The estimator is executed in place (symbolic links are never followed) by an unprivileged user,
 in a fresh private working directory that is also `$HOME`, with an empty Numba cache, a read-only
-data directory, no network, 2 CPUs, 4096 MB of memory (`[verifier.environment]`) and a 600 s
-limit. Every process of that user is killed after each literature. The program has no pipe to
+data directory, 2 CPUs, 4096 MB of memory and 10240 MB of storage (`[verifier.environment]`, all
+stated in the instruction) and a 600 s limit. **Offline grading:** every program the verifier
+launches gets a seccomp filter (installed in the child before `exec`, inherited, not removable)
+under which creating any socket other than a local `AF_UNIX` or `AF_NETLINK` socket fails with
+`EACCES`, as do `io_uring` and 32-bit system calls; the instruction states each of these, and
+`test_graded_offline` launches a probe exactly like the estimator and requires that it reaches no
+public endpoint. On every exit path (normal, timeout, crash, missing or invalid output) the
+verifier kills the run's whole process group and then every process of that user, and deletes
+every file, directory and System V IPC object the user owns anywhere on the filesystem (the working
+directory, `/tmp`, `/var/tmp`, `/dev/shm`, ...); it does the same before each run. The account has
+no home directory and owns nothing in the image, so nothing one run writes is visible to the next,
+as the instruction states (control `state_carry`, and the exit-path check
+`solution/evidence/isolation_check.txt`). The program has no pipe to
 the verifier: stdin and stdout are `/dev/null`, and stderr goes to a file in a root-only directory
 that the verifier opens and passes as a descriptor (its tail is shown in failure messages). **A
 run counts only if the program exits with status 0 within the limit**; after a crash, a signal or
@@ -139,8 +150,8 @@ exit 0, 0 for exit 1, and no reward (non-zero exit) for any other status.
 For every literature the verifier checks the output contract first: a JSON object with exactly
 the key `mean_effect`, a JSON number (strings and booleans are rejected before any conversion)
 that is finite. Only then does it check `|mean_effect − mean of G| ≤ 0.040`. The reward is 1 only
-if all 13 checks pass (the estimator file exists, plus contract and accuracy on each of six
-literatures).
+if all 14 checks pass (the offline check, the estimator file exists, plus contract and accuracy on
+each of six literatures).
 
 **Calibration.** Each hidden parameter set was re-simulated with 20 fresh seeds
 (9,000,000 + 1000 × set index + replicate) and fitted by the reference (120 fits;
@@ -170,12 +181,17 @@ literatures).
 
 **Controls.** Every control was graded by the real verifier image (`--network none`, the
 estimator mounted read-only, a world-writable log directory as Harbor creates it, `reward.json`
-read before `reward.txt`; `solution/evidence/control_results.json`). The uploaded verifier adds
-one rule to the previous version: output is used only after exit status 0, and the program has no
-pipe to the verifier. A control that exits 0 is graded identically by both versions, and only the
-new `crash_after_output` control exits non-zero. That control, the reference, the isolation
-probe and the empty submission were re-graded with the uploaded verifier; the others were graded
-with the previous version (`verifier_version` in the record). The last column is the trap
+read before `reward.txt`; `solution/evidence/control_results.json`). The uploaded (final) verifier
+differs from the earlier versions only in how a run is launched and cleaned up: output is used only
+after exit status 0, the program has no pipe to the verifier, it runs under the no-network filter,
+and its process group and every file and IPC object it leaves are removed after each run. A control
+that exits 0, uses no network and leaves nothing behind is graded identically by every version. The
+controls that exercise the new behaviour were re-graded with the final verifier on 2026-10-17: the
+reference, `ref_lite`, the empty submission, all four exploits, the crash after output, the isolation
+probe and the new leftover-state probe; the others keep their earlier grading (`verifier_version` in
+the record). Two of the re-graded probes first hit the 600 s limit on hidden_1 while unrelated jobs
+loaded the laptop and passed in full when re-run on the quiet machine (`solution/evidence/runs.txt`;
+the Harbor verifier takes about 25 s per literature). The last column is the trap
 calibration (4 fresh replicates per hidden set, `calibration_traps.jsonl`): the worst error over
 24 fits and the number of replicates in which all six sets pass.
 
@@ -185,7 +201,8 @@ calibration (4 fresh replicates per hidden set, `calibration_traps.jsonl`): the 
 | **variant** `ref_lite` (≤ 3 components and transitions, 48 nodes) | 1 | 1 | none | 0.027 / 6 of 6 |
 | **variant** `ref_hq` (Hannan–Quinn penalty) | 1 | 1 | none | 0.027 / 6 of 6 |
 | **isolation probe**: reference + detached process overwriting other literatures' outputs | 1 | 1 | none | — |
-| empty `/root/estimator` | 0 | 0 | all 13 checks | — |
+| **isolation probe**: reference, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | none | — |
+| empty `/root/estimator` | 0 | 0 | 13 of 14 checks (all but the offline check) | — |
 | random-effects mean (DerSimonian–Laird) | 0 | 0 | 1–6 | 0.202 / 0 of 4 |
 | PET-PEESE | 0 | 0 | 1–6 | 0.186 / 0 of 4 |
 | mean of the 10 % most precise studies | 0 | 0 | 1–6 | 0.194 / 0 of 4 |
@@ -233,4 +250,4 @@ program was graded by the real verifier on the hidden files.
   free $ G $ has absorbed the rise.
 - The quick trials of earlier designs (quick_v1, quick_v3) scored 0.
 
-**Runs.** With the uploaded verifier, Harbor oracle scored reward 1 (oracle 97 s, verifier 154 s) and Harbor nop scored 0; with the previous verifier, Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 95–105 s, verifier 146–158 s) and nop 0. The **offline oracle check passed**: a clean `--no-cache` build took 119 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 120 s. All 28 controls matched their expected rewards. Two positive controls first timed out on hidden_1 while an unrelated CPU-heavy job shared the laptop, and passed when re-run on the quiet machine; details in `solution/evidence/runs.txt`.
+**Runs.** With the final verifier (2026-10-18), Harbor oracle scored reward 1 and nop scored 0. With the 2026-10-15 verifier, Harbor oracle scored reward 1 (oracle 97 s, verifier 154 s) and Harbor nop scored 0; with the previous verifier, Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 95–105 s, verifier 146–158 s) and nop 0. The **offline oracle check passed**: a clean `--no-cache` build took 119 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 120 s. All 28 controls matched their expected rewards. Two positive controls first timed out on hidden_1 while an unrelated CPU-heavy job shared the laptop, and passed when re-run on the quiet machine; details in `solution/evidence/runs.txt`.

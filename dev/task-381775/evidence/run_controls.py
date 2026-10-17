@@ -21,7 +21,8 @@ EXPECT = {"oracle": 1, "ref_lite": 1, "ref_hq": 1, "lingering_process": 1,
           "flexg_4": 0, "flexg_8": 0, "mixg_4": 0, "sieve_fixed": 0, "sieve_cv": 0, "mixcells": 0,
           "sig_only": 0, "avg_re_sel4": 0, "avg_sel4_flexg8": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
-          "string_numbers": 0, "crash_after_output": 0}
+          "string_numbers": 0, "crash_after_output": 0,
+          "state_carry": 1}
 
 
 def stage(name, root):
@@ -49,6 +50,8 @@ def grade(est_dir, logs_dir):
            IMAGE, "bash", "/tests/test.sh"]
     t0 = time.time()
     p = subprocess.run(cmd, capture_output=True, text=True)
+    (EVID / "logs").mkdir(exist_ok=True)
+    (EVID / "logs" / f"control_{logs_dir.name[len('logs_'):]}.log").write_text(p.stdout + p.stderr, encoding="utf-8")
     # Same precedence as Harbor: reward.json if present, otherwise reward.txt.
     rj, rt = logs_dir / "reward.json", logs_dir / "reward.txt"
     if rj.exists():

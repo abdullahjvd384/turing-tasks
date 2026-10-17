@@ -1117,3 +1117,22 @@ Fix:
 - Prevention: `REVIEW_CHECKS.md` D1 now lists the seven Task Clarity sub-checks and the
   identifiability rules; CLAUDE.md rule; `make_upload.py` refuses a README without an
   Identifiability paragraph.
+
+### 12.18 Port to the 2026-10-17 rules (L2 reviews #459733 / #459298 of #381730 / #382876)
+
+The same L2 defects that rejected #381730 and #382876 were present here: no process-group kill, no
+purge outside the working directory, "nothing is retained between runs" (false), old runner account,
+old `task.toml` structure, storage cap not stated, network rule not enforced. Fixed:
+- `tests/test_state.py`: infrastructure ported from #390027 by `tools/port_verifier.py` (no pipes,
+  exit-0 rule, `os.killpg` + kill all runner processes, purge of every runner-owned file and SysV IPC
+  object before/after every run, seccomp no-network filter for every launched program,
+  `test_graded_offline`); contract and accuracy tests unchanged (14 checks).
+- `tests/Dockerfile`: runner uid/gid 59999, no home. `task.toml`: schema 1.4 new structure
+  (`turing/selective-publication-mean-effect`).
+- **`instruction.md` (minimal factual edits by Claude at the author's request, disclose):** "2 CPUs
+  and 4096 MB of memory" → "2 CPUs, 4096 MB of memory and 10240 MB of disk storage"; added "During
+  grading, creating any socket other than a local `AF_UNIX` or `AF_NETLINK` socket fails with a
+  permission error, and so do `io_uring` and 32-bit system calls."; ", and nothing is retained between
+  runs." → ". After each run, all of its processes are stopped and every file it created, in the working
+  directory, in `/tmp` or anywhere else, is deleted before the next run."
+- Controls: `state_carry` added (expected 1); exit-path isolation check (`isolation_check.py`) shipped.

@@ -227,6 +227,47 @@ def m_lingering_process(dd):
     return _reference(dd)
 
 
+_CARRY_FILES = ("/tmp/selpub_carry", "/var/tmp/selpub_carry", "/dev/shm/selpub_carry")
+_CARRY_DAEMON_FILE = "/tmp/selpub_carry_daemon"
+_CARRY_SHM_KEY = 0x53435259
+_CARRY_DAEMON = """
+import time
+for _ in range(4800):
+    try:
+        open(%r, 'w').write(str(time.time()))
+    except OSError:
+        pass
+    time.sleep(0.25)
+""" % _CARRY_DAEMON_FILE
+
+
+def _libc():
+    import ctypes
+    return ctypes.CDLL(None, use_errno=True)
+
+
+def m_state_carry(dd):
+    """Correct answer, but first fail (exit 3) if anything from an earlier run is visible (files
+    directly under /tmp, /var/tmp and /dev/shm, a System V shared-memory segment, a file kept fresh
+    by a detached process); then leave all of them behind for the next run. Scores 1 only if the
+    verifier removes all of it between runs (the instruction's reset contract)."""
+    import os
+    found = [p for p in _CARRY_FILES + (_CARRY_DAEMON_FILE,) if os.path.lexists(p)]
+    libc = _libc()
+    if libc.shmget(_CARRY_SHM_KEY, 0, 0) >= 0:
+        found.append(f"System V shm key {_CARRY_SHM_KEY:#x}")
+    if found:
+        print("state left by an earlier run is visible:", found, file=sys.stderr)
+        sys.exit(3)
+    for p in _CARRY_FILES:
+        with open(p, "w") as fh:
+            fh.write("left by an earlier run")
+    libc.shmget(_CARRY_SHM_KEY, 4096, 0o1000 | 0o600)            # IPC_CREAT | 0600
+    subprocess.Popen([sys.executable, "-c", _CARRY_DAEMON], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return _reference(dd)
+
+
 METHODS = {k[2:]: v for k, v in globals().items() if k.startswith("m_")}
 
 
