@@ -47,6 +47,8 @@ packages not listed", "read-only" next to "not next to estimate.py".
   - `endogenous_fraction`: list of 3 floats in [0, 1], one per instrument in label order. Define it as the share of the recorded events of that instrument that were triggered by an earlier event of any instrument (recorded or not), as opposed to background arrivals.
 - [ ] Grading runs the program on **6 hidden datasets** drawn from the same family (same format, 3 instruments, 20 sessions, same session times, different parameters). Don't reveal anything else about them.
 - [ ] Each call has a **600 s** wall-clock limit, runs with **no network**, as an unprivileged user, in a fresh working directory.
+- [ ] **Between-run reset, exactly as the verifier does it** (L2 review #459733, 2026-10-17): after each run all of its processes are stopped and every file it created, in the working directory, in `/tmp` or anywhere else, is deleted before the next run. Never the vague "nothing is kept between runs".
+- [ ] **A run counts only if the program exits with status 0** (a crash after writing a valid file scores nothing).
 - [ ] Only the Python standard library plus `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, `numba==0.60.0` are available at grading time (Python 3.11). Anything else installed during the session will not be available.
 - [ ] The program must not depend on files outside `/root/estimator/` and its `--data-dir`.
 - [ ] Resources during the session: 2 CPUs, 4 GB RAM.

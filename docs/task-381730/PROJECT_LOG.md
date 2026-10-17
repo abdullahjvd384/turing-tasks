@@ -471,6 +471,84 @@ The scoring and execution-contract sentences the author wrote earlier the same d
 (Scoring transparency, Contested conventions, Execution contract all PASS). Lessons are recorded
 in `docs/REVIEW_CHECKS.md` (A1.1, C2.1) and `docs/task-381730/instruction-facts-checklist.md`.
 
+### 6.13 L2 review #459733 (2026-10-17, Saurabh; score 2): REJECTED after L1 approval
+
+The review covered the v5 upload, which predates the fixes made on #381775 on 2026-10-15/16.
+
+| # | Finding | Fix |
+|---|---|---|
+| QD 1 | Reference-Object Anti-Cheat, Isolation: output captured through pipes (`capture_output=True`); the timeout path does not kill the whole process group | `_run` rewritten: `Popen(start_new_session=True)`, stdin/stdout `/dev/null`, stderr to a file in a root-only `mkdtemp` dir; `_stop` = `os.killpg(SIGKILL)` + kill every runner process + reap, on every path; output used only on exit 0 |
+| QD 2 | Execution contract Checks 5 and 7: "nothing is kept between runs" is false; the per-run `/tmp` dir survived the timeout and missing-output paths (early `return` before the `rmtree`), and files written directly under `/tmp` were never cleared | One outer `try/finally` around the whole run. `_purge_runner_state()` before and after every run deletes every file/dir/link the runner owns anywhere (skips `/proc`, `/sys`, `/dev` except `/dev/shm`/`/dev/mqueue`, the deliverable, `/tests`, `/logs`) and its SysV IPC objects. **Instruction (minimal factual edit by Claude, disclose):** "; nothing is kept between runs." replaced by ". After each run, all of its processes are stopped and every file it created, in the working directory, in `/tmp` or anywhere else, is deleted before the next run. A run counts only if the program exits with status 0." |
+| SV 1 | `.md` files in `solution/evidence/` | `ship_evidence.py` ships them as `.txt` (same content, cross-references rewritten), deletes stale `.md`, index `README.txt` |
+| SV 2–3 | `pip install -r ... &&` chains read as unpinned `install, pip, python, rm` | One `RUN pip install` line of exact pins each; `requirements.txt` files removed (same versions) |
+| SV 4 | `tests/Dockerfile` lacks the literal pytest pins | `RUN pip install pytest==8.4.1 pytest-json-ctrf==0.3.5` |
+| SV 5–6 | `test.sh` used `$LOGS` variables, so the literals were missing | Literal `pytest -rA --ctrf /logs/verifier/ctrf.json` and `echo 1/0 > /logs/verifier/reward.txt` (same file as #381775) |
+
+Found while proving the fix (`dev/task-381730/evidence/isolation_check.py`, which calls the
+verifier's own `_run` on every exit path with a probe that leaves state everywhere):
+- **Root cannot remove the runner's SysV IPC objects inside Docker** (`shmctl(IPC_RMID)` → EPERM;
+  Docker drops `CAP_SYS_ADMIN`/`CAP_IPC_OWNER`). They are removed by `ipcrm --all` run *as the
+  runner*.
+- **uid collision:** host-mounted files show up with uid 1000, the uid `useradd` gives the first
+  user. A purge by owner would then hit files the program did not create. Runner is now
+  `--uid 59999 --gid 59999 --no-create-home --home-dir /nonexistent`, and runner-owned paths
+  recorded before any submitted code runs are never deleted.
+- Killed orphans stay zombies under a PID 1 that doesn't reap; they are dead, so
+  `_kill_runner_processes` skips state `Z`.
+
+Result of the exit-path check after the fixes: ok / crash / no output / invalid JSON / timeout
+all leave 0 live runner processes, 0 runner-owned files anywhere, 0 IPC objects; only the exit-0
+path yields output (`logs/isolation_check.log`).
+
+New controls: `state_carry` (expected 1: exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a
+SysV segment or a daemon-kept file from an earlier run is visible, then leaves all of them) and
+`crash_after_output` (expected 0). Full control suite re-run with the new verifier:
+`logs/controls_review459733.log`.
+
+Prevention (all tasks): `tools/make_upload.py` refuses a verifier without `os.killpg`, without
+`_purge_runner_state()` in a `finally`, a runner without `--no-create-home` and a uid ≥ 10000,
+and an instruction without an explicit reset sentence (or with "nothing is kept between
+runs"). `docs/REVIEW_CHECKS.md` C1 and A6.8, CLAUDE.md, the facts checklist and memory are updated.
+Dry run on 2026-10-17: **#381775 and #390027 carry the same isolation defect** (no `killpg`, no purge
+outside the workdir) and are refused until ported.
+
+**Results with the new verifier (2026-10-17):** all 21 controls as expected (`state_carry` 1,
+`crash_after_output` 0, reference 1, `hmm_coarse` 1, `lgcp_ar1` 1, `lingering_process` 1, every
+negative and exploit 0, no `reward.json`); exit-path check ALL PASS; Harbor oracle 1.0 (job
+2026-10-17__08-49-00), nop 0.0 (job 2026-10-17__09-01-40), `reward.txt` only.
+
+**Identifiability (make_upload gate; the author chose "analyse first").** `evidence/identifiability.py`:
+second-order Whittle analysis of the stated model, each instrument's level spectrum free (any
+non-negative spectrum; best one in closed form per frequency, b_k = max(Y_kk, Λ_k)), every scored
+quantity pushed to truth ± tolerance, KL minimised over (A', c', γ').
+- Level unrestricted: **not identified**: 35 of 127 shifts reproduce the spectral matrix exactly
+  (KL 0.0) on hidden 1–5 (fast level wiggles replace self-excitation; slow kernels replace
+  persistence). A Task Clarity reviewer could construct this.
+- With corr(level(t), level(t+u)) ≥ 1 − u/420 (variance ≤ 2× truth): 2 exact alternatives left
+  (hidden_3, slow kernels). A first run had a dual-solver bug (multipliers stuck near 0 in log
+  scale; restriction not enforced); fixed by normalised constraints and direct multipliers,
+  checked on a hand-made mimicking alternative (needed 131× the allowed structure function at
+  u = 2 s; KL 1.3 → 57 nats).
+- With the bound **and** kernel ranges c ∈ [1, 10] s, γ ∈ [0.4, 0.9] (generator ranges): no exact
+  alternative; min KL 0.7 nats, median 16.8 over 127 shifts. KL values are conservative lower
+  bounds (second order only, band above 1/hour, relaxed level class).
+- **Instruction: the author wrote both restriction sentences** (kernel ranges in paragraph 3,
+  correlation bound in paragraph 4). Claude only converted `\( \)` to `$ ... $` and removed the
+  list numbering. README: Difficulty (ranges, bound, and that the bound excludes clock-block
+  levels), Identifiability paragraph, two new control rows, Runs, evidence list.
+
+**Blind trials not re-run (author's decision, 2026-10-17, to save AI credits).** The README says
+the trials predate the restrictions. Risk: the careful v5 trial passed 25/25, and the bound
+points agents toward persistent-level models, so pass5 may fail.
+
+**AI edits in instruction.md to disclose on the form (this round):** (1) "; nothing is kept
+between runs." → ". After each run, all of its processes are stopped and every file it
+created, in the working directory, in `/tmp` or anywhere else, is deleted before the next run.";
+(2) added "A run counts only if the program exits with status 0."; (3) math delimiters in the
+author's two new sentences.
+
+`tools/make_upload.py --check 381730`: OK; `uploads/task-381730.zip` built (51 files, 1.02 MB).
+
 ## 7. Status / next steps (task #381730, updated 2026-10-08 11:30)
 
 **State: reviewer rework of v4 (§6.9) complete; ready to upload.** Task folder

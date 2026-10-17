@@ -10,10 +10,13 @@ multivariate Hawkes process and reading off the branching matrix and its spectra
 data are 20 trading sessions of event times for three related instruments. The deliverable is
 an estimator, graded on six unseen datasets from the same family.
 
-The excitation model is stated exactly (the truncated power-law kernel family), and so are the
+The excitation model is stated exactly (the truncated power-law kernel family, with the
+parameter ranges $ 1 \le c_j \le 10 $ s and $ 0.4 \le \gamma_j \le 0.9 $), and so are the
 metrics and the tolerances. The background is stated as a shared time-of-day shape times a
-random **activity level** that varies within every session and does not depend on the events,
-but the **form of that level process is not given**. In the data it is a persistent regime
+random **activity level** that varies within every session and does not depend on the events.
+The instruction bounds how fast the level can change (its correlation at lag $ u $ is at least
+$ 1 - u/420 $, the restriction that makes the scored quantities identifiable; see
+Verification), but the **form of that level process is not given**. In the data it is a persistent regime
 process: the level holds for minutes (on average 7–20 minutes, by dataset) and then jumps, at
 unobserved times. This is how activity behaves in real order flow (news, liquidity regimes),
 and it is the crux:
@@ -26,7 +29,10 @@ and it is the crux:
    it worse, not better. Free levels per block (fixed effects) are biased in the other
    direction (the Neyman–Scott incidental-parameter problem, ρ up to 0.13 too low), and one
    level per session over-estimates ρ by up to 0.44. Every one of these fails at least one
-   hidden set in every calibration replicate.
+   hidden set in every calibration replicate. (Read strictly, the stated correlation bound
+   already excludes levels that are independent between fixed clock blocks, because two times
+   on either side of a block boundary would be uncorrelated; an agent that takes the bound
+   seriously must model a level that is persistent at every time, which is the crux.)
 2. **An agent's own checks cannot see the error.** No ground truth is shipped. An agent that
    assumes a block model and validates it on simulations of that same assumption gets a
    clean bill of health. The structure is discoverable from the data: the kernel is zero
@@ -75,8 +81,16 @@ The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden da
 in the verifier image, 18,443–32,408 recorded events each): in place (links never followed), as an
 unprivileged user, in a fresh private working directory with an empty Numba cache, without
 network, 600 s per run. The verifier container has 2 CPUs and 4 GB of memory, set explicitly in
-`[verifier.environment]` and stated in the instruction. All that user's processes are killed after
-each dataset. Both images are pinned to the same `python:3.11-slim` digest.
+`[verifier.environment]` and stated in the instruction. The program gets no pipe to the verifier
+(stdin and stdout are `/dev/null`; stderr goes to a file in a root-only directory) and a run
+counts only if it exits with status 0, so a crash after writing a valid file scores nothing. On
+every exit path (normal, timeout, crash, missing or invalid output) the verifier kills the run's
+whole process group and then every process of that user, and deletes every file, directory and
+System V IPC object the user owns anywhere on the filesystem (the working directory, `/tmp`,
+`/var/tmp`, `/dev/shm`, ...); it does the same before each run. The account has no home directory
+and owns nothing in the image, so this removes exactly what the submission created, and nothing
+one run writes is visible to the next, as the instruction states. Both images are pinned to the
+same `python:3.11-slim` digest.
 
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the
@@ -108,6 +122,29 @@ simulated parent labels of the recorded events. Nothing is estimated. Running
 reproduces all six hidden datasets and `ground_truth.json` byte for byte (checked 2026-10-10;
 sha256 of `ground_truth.json`: `060bcab4…50ac153`).
 
+**Identifiability.** Without a restriction on the level, the scored quantities are not
+identified. A second-order (Whittle) analysis of the stated model, with each instrument's
+level spectrum left free (any non-negative spectrum, independent across instruments as stated),
+finds on hidden sets 1–5 alternatives that move a diagonal entry $ A[i][i] $, $ \rho $ or an
+endogenous fraction by the full tolerance and reproduce the spectral matrix exactly (KL 0.0
+nats; 35 of 127 tolerance-sized shifts): level fluctuations on the reaction-delay time scale
+stand in for self-excitation, and a kernel spread over hundreds of seconds stands in for a
+persistent level. The instruction therefore states two restrictions, both true of every
+development and hidden dataset: the kernel ranges $ 1 \le c_j \le 10 $ s and
+$ 0.4 \le \gamma_j \le 0.9 $ (the generator's ranges), and, within a session,
+$ \operatorname{corr}(\text{level}_i(t), \text{level}_i(t+u)) \ge 1 - u/420 $ (the generator's
+level redraws at Poisson times with mean spacing $ \tau \ge 420 $ s, so the correlation is
+$ e^{-u/\tau} \ge 1 - u/420 $). Under both, no alternative reproduces the second-order
+structure: for every hidden set, every scored quantity and both directions (127 shifts), the
+closest alternative is at least 0.7 nats away (median 16.8). With only the correlation bound,
+two exact alternatives remain (slow kernels), which is why the kernel ranges are stated too.
+These KL values are deliberately conservative lower bounds: only second-order information,
+only frequencies above 1/hour (the band where the shape has no features), any non-negative
+level spectrum meeting the bound, and a background variance of up to twice the truth. The
+full likelihood separates the alternatives further; the reference, which uses it, meets every
+tolerance on all six hidden sets in 100% of calibration replicates. Records:
+`solution/evidence/identifiability.py` and its three result files.
+
 **Calibration.** Each hidden parameter set was re-simulated with fresh seeds (6 replicates; 2 for
 the positive variants) and fitted by every estimator below:
 
@@ -133,6 +170,8 @@ world-writable log directory and Harbor's reward precedence:
 | variant: coarser HMM (60-s steps, 41 levels, 30-minute profile) | 1 | 1 | 0 |
 | variant: log-Gaussian AR(1) activity level (a different persistent form) | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
+| isolation probe: correct answers, but exits 3 if any state from an earlier run (files in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a daemon) is visible, then leaves all of it | 1 | 1 | 0 |
+| correct answers written, then a crash (exit status 1) | 0 | 0 | 24 |
 | empty `/root/estimator` | 0 | 0 | 25 |
 | iid random-effect levels on 15-minute blocks (the v4 reference) | 0 | 0 | 12 |
 | iid random-effect levels on 5-minute blocks | 0 | 0 | 15 |
@@ -154,8 +193,10 @@ their programs were graded on the hidden sets by the real verifier. A **low-effo
 free one-hour activity blocks, did no validation against known truth, and **failed 6 of 25**
 checks (hidden sets 3, 4 and 6). A careful run (default effort, 3 h 45 min) tested block,
 switching and persistent models on its own simulations, found no clock-aligned structure in the
-data, modelled the level as a latent AR(1) with MCMC, and **passed 25 of 25**.
+data, modelled the level as a latent AR(1) with MCMC, and **passed 25 of 25**. Both trials used
+the statement before the two identifiability restrictions (kernel ranges, level correlation
+bound) were added on 2026-10-17; they were not repeated with the current statement.
 
-**Runs** (2026-10-10). Harbor oracle ×5 scored reward 1 in 5 of 5 trials and Harbor nop scored 0 (neither left a `reward.json`). At the grading limits (2 CPUs, 4 GB, no network) the reference takes 94 s on the largest hidden set (32,408 events) and 52–69 s on the others measured, against the 600 s per-run limit. The **offline oracle check passed**: the agent image builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion with `--network none`.
+**Runs.** With the current verifier (2026-10-17): all 21 controls above as expected, the exit-path isolation check passed on every path, Harbor oracle reward 1 and Harbor nop reward 0 (each wrote only `reward.txt`). With the earlier verifier (2026-10-10), Harbor oracle ×5 scored reward 1 in 5 of 5 trials and Harbor nop scored 0 (neither left a `reward.json`). At the grading limits (2 CPUs, 4 GB, no network) the reference takes 94 s on the largest hidden set (32,408 events) and 52–69 s on the others measured, against the 600 s per-run limit. The **offline oracle check passed**: the agent image builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion with `--network none`.
 
-**Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see `solution/`): the calibration rows (`calibration_runs.jsonl`) and table, every control's verifier result (`control_results.json`), the run records (`runs.md`) and the blind trials (`blind_trials.md`).
+**Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see `solution/`): the calibration rows (`calibration_runs.jsonl`) and table, every control's verifier result (`control_results.json`), the run records (`runs.txt`), the blind trials (`blind_trials.txt`), the exit-path isolation check (`isolation_check.py`, `isolation_check.txt`) and the identifiability analysis (`identifiability.py`, `identifiability*.json`).

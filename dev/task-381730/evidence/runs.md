@@ -1,5 +1,29 @@
 # Run records (v5)
 
+## Re-verification after L2 review #459733 (2026-10-17): new verifier isolation
+
+The verifier now kills the program's whole process group and every runner process, and deletes
+every runner-owned file anywhere and its System V IPC objects, before and after each run, on
+every exit path; output counts only on exit status 0; no pipes. Machine: Docker Desktop 29.8 in
+WSL2 (4 CPUs, 3 GB for the Docker VM), shared with other jobs, so times are pessimistic.
+
+- **Exit-path isolation check** (`isolation_check.py`, log `isolation_check.txt`): the verifier's
+  own `_run` on hidden_1 with a probe that leaves files in `/tmp`, `/var/tmp`, `/dev/shm` and next
+  to its working directory, a SysV segment, a same-group child ignoring SIGTERM and a detached
+  process. ok / crash / no output / invalid JSON / timeout (limit shortened to 20 s): 0 live
+  runner processes, 0 runner-owned files anywhere, 0 IPC objects after every path; only the ok
+  path yields output. ALL PASS.
+- **Controls** (`run_controls.py`, 2 CPUs / 4 GB, Harbor reward emulation): **all 21 as
+  expected** (`control_results.json`). New: `state_carry` = 1 (no state of an earlier run was
+  visible to any later run), `crash_after_output` = 0 (24 of 25 checks failed: "exited with
+  status 1; output ignored"). Reference 1 (6 datasets in 1098 s), `hmm_coarse` 1, `lgcp_ar1` 1,
+  `lingering_process` 1; every negative control and exploit 0; no `reward.json` left.
+- **Harbor** (harbor 0.24.0, run from `~/hawkes-runs`): oracle ×1 **reward 1.0** (job
+  2026-10-17__08-49-00, 12 min 12 s), nop **reward 0.0** (job 2026-10-17__09-01-40, 1 min 10 s);
+  each job wrote only `reward.txt`, no `reward.json`.
+
+The sections below are the 2026-10-10 records of the earlier verifier.
+
 Run on local Docker (Docker Desktop 29.8, WSL2 Ubuntu 24.04, harbor 0.24.0) on 2026-10-10, after
 the v5 change (hidden persistent activity-level process, HMM reference, stated tolerances). The
 machine was shared with other jobs (controls, other sessions) during the Harbor run, so the
