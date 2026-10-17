@@ -10,7 +10,33 @@ Each task lives at `tasks/task-<platform id>/` (e.g. `tasks/task-381730/`) and h
 the upload contents**: `environment/ tests/ solution/ task.toml instruction.md README.md`.
 Generators, calibration, controls and other evidence live in **`dev/task-<id>/`** (provenance/,
 evidence/), which is never uploaded. The descriptive slug lives only inside `task.toml`
-(`name = "terminal-bench-science/<slug>"`, e.g. `hawkes-branching-inference`).
+(`name = "turing/<slug>"` for new tasks; older tasks use `terminal-bench-science/<slug>`).
+
+## task.toml schema pattern (PM announcement, 2026-10-17)
+
+- **New tasks must use the new structure**: copy `docs/TASK_TOML_TEMPLATE.toml`. Name is
+  `turing/<kebab-case-name>`; `[metadata]` has `domain`, `category`, `subcategory`,
+  `reward_type = "binary"`, `source`, `public_overlap`; `[task]` has `version`;
+  `[verifier]` and `[agent]` set `network_mode`.
+- **The old structure is REJECTED for every task, in-progress ones included** (script validation
+  run #90721 on #382876, 2026-10-17: "this gate accepts only the new structure", despite the PM
+  note saying in-progress tasks could keep it). Migrate every task before (re)upload: drop the
+  `authors` key and every old `[metadata]` key (`author_*`, `research_advisor`, `referred_by`,
+  `tags`, `expert_time_estimate_hours`, `relevant_experience`, `conflicts_of_interest`), rename
+  `field → category`, `subfield → subcategory`, add `version`, `reward_type`, `source`,
+  `public_overlap` and the four `network_mode`s (reference: `tasks/task-382876/task.toml`).
+  **Never mix the two**. The common mix (a
+  `turing/` name with `field`/`subfield`) is rejected with "task.toml does not match the schema 1.4
+  structure: [metadata] category is missing, [metadata] subcategory is missing". Fix: rename
+  `field → category` and `subfield → subcategory`, keeping the values.
+- **Fixed domain → category values (2nd PM announcement, 2026-10-17; the AR blocks anything
+  else).** `domain` is one of `life-sciences`, `physical-sciences`, `earth-sciences`,
+  `mathematical-sciences`, `engineering-sciences`; `category` (old: `field`) is one of that
+  domain's four categories, listed in `docs/TASK_TOML_TEMPLATE.toml` (ours: `mathematical-sciences`
+  / `statistics`). `subcategory` (old: `subfield`) is free text.
+- `tools/make_upload.py` refuses a mixed `task.toml` or a domain/category outside the list. The repo rules below (explicit
+  `[verifier.environment]` resources, no personal information, timeout 18000) still apply on top
+  of the PM's template.
 
 ## Platform pipeline (per upload)
 
@@ -38,10 +64,12 @@ only runs when both models failed.
   `storage_mb`, `build_timeout_sec` explicitly there, equal to `[environment]`. In
   `instruction.md` state the per-run time limit, what is reset between runs (working dir, caches
   such as Numba) and the size range of the hidden inputs relative to the dev data. **Always**
-  state `cpus` and `memory_mb` of `[verifier.environment]` (exact numbers) as limits of each run,
-  in the sentence that gives the time limit: "Each run has a 600-second wall-clock limit, 2 CPUs
-  and 4096 MB of memory, no network access, ...". Omitting them failed the *blocking* Execution
-  contract check on #381775 (auto review 2026-10-15) even though they equal `[environment]`.
+  state **every cap of `[verifier.environment]`** (`cpus`, `memory_mb`, **`storage_mb`**, `gpus`;
+  exact numbers) as limits of each run, in the sentence that gives the time limit: "Each run has
+  a 600-second wall-clock limit, 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, no
+  network access, ...". Omitting CPUs/memory failed the *blocking* Execution contract check on
+  #381775 (2026-10-15); omitting `storage_mb = 10240` failed it again on #382876 (2026-10-17).
+  `make_upload.py` checks every key, and refuses unknown keys there.
 - **`test.sh` exit codes:** reward 1 only for pytest exit 0, reward 0 only for exit 1; any other
   status is a verifier fault: write no reward and exit non-zero.
 - **Output contract types:** check JSON types (numbers are int/float, not bool or str; exact
@@ -105,6 +133,36 @@ pytest-json-ctrf==0.3.5`; `test.sh` writes `--ctrf /logs/verifier/ctrf.json` and
   yourself before upload; write an **Identifiability** paragraph in the README with the numbers
   and shipped evidence (template: `tasks/task-381775/README.md`, `solution/evidence/g_bounds.md`).
   `tools/make_upload.py` refuses a README without it. See `docs/REVIEW_CHECKS.md` D1.
+
+## Reviewer rules learned from L2 review #459733 of #381730 (2026-10-17, rejected: apply to EVERY task)
+
+A rejection costs the author fines and credibility. **When a review flags one task, audit every
+other task for the same defect immediately** (#381730 was rejected for defects already fixed on
+#381775 but never back-ported).
+- **Verifier isolation** (details: `docs/REVIEW_CHECKS.md` C1): no pipes; output counts only on exit 0;
+  `Popen(start_new_session=True)` + `os.killpg` + kill every runner process on every path; one
+  outer `finally` that deletes every runner-owned file **anywhere** (not just the workdir: files
+  written directly under `/tmp` must go too) and its SysV IPC objects, before and after each run.
+  Runner account: no home, fixed uid 59999. Reference: `tasks/task-381730/tests/test_state.py`.
+- **Instruction reset sentence must be literally true on every exit path** (A6.8): no vague "nothing
+  is kept between runs"; state what is stopped and deleted.
+- **Prove it**: the exit-path probe (`dev/task-381730/evidence/isolation_check.py`) and a
+  `state_carry` control (expected 1) plus `crash_after_output` (expected 0).
+- `tools/make_upload.py` enforces all of this; build every zip with it.
+- **Every grading condition in the instruction needs code in `tests/`** (auto review of #381730,
+  2026-10-17, Correctness/Coverage FAIL: "requires the program to run without network access, but
+  tests/test_state.py launches it without disabling network or testing that it works offline").
+  The reviewer reads `tests/`, not `task.toml`. Offline: **Harbor's verifier container can have
+  internet despite `network_mode = "no-network"`**, so never abort on network (it zeroed the
+  oracle); launch every program with `preexec_fn=_disable_network` (seccomp: IPv4/IPv6 sockets
+  refused) and check with `test_graded_offline` (reference: `tasks/task-381730/tests/test_state.py`). Before upload, map each "must / only / without /
+  read-only / unprivileged / limit / reset" sentence to the enforcing line (`REVIEW_CHECKS.md` C2.3).
+- **#382876 was rejected the same day (L2 review #459298) for exactly these defects plus the
+  script-validation ones**: its zip was built before the rules existed and never re-checked.
+  **At the start of every session and after adding any rule, run
+  `python tools/make_upload.py --check all`** (audits every task, writes no zip) and port each
+  refusal to the affected task before it is (re)uploaded. A zip in `uploads/` is stale the moment
+  a rule is added: rebuild it, never upload an old one.
 
 ## How to harden a task (author's research — read `docs/HARDENING_PRINCIPLES.md`)
 

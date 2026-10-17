@@ -4,6 +4,11 @@ Source: the auto-review reports for #381730 (quality checks review #430182 and p
 #430645, 2026-10-08) and the human reviews (§6.9, §6.10 of `docs/task-381730/PROJECT_LOG.md`). Go through
 **every** item below before saying a task is ready to upload.
 
+**Step zero, every session: `python tools/make_upload.py --check all`.** A rule learned on one
+task applies to all of them. #382876 (L2 review #459298, 2026-10-17) was rejected for the
+isolation, reset-contract and script-validation defects already fixed on #381775 and #381730,
+because its zip predated those rules and nobody re-checked it. Rebuild every zip after a new rule.
+
 ## Pipeline
 
 1. **Upload zip** → script validation + **auto review `qualityChecks`** (sections A–C below).
@@ -31,6 +36,17 @@ files as text, so satisfy it literally (`tools/make_upload.py` enforces all of t
 4. `tests/test.sh` literally contains `pytest -rA --ctrf /logs/verifier/ctrf.json` and
    `echo 1 > /logs/verifier/reward.txt` / `echo 0 > /logs/verifier/reward.txt` (no `$LOGS`
    variables in those lines).
+5. **`task.toml` schema pattern (PM announcement 2026-10-17; tightened by run #90721 the same
+   day).** **Only the new structure passes, for every task** (the gate rejected #382876's old-structure
+   file: "this gate accepts only the new structure"); `[metadata]` exactly domain, category,
+   subcategory, reward_type, source, public_overlap. Never a mix. New tasks: `name = "turing/<kebab-case-name>"` with `[metadata] category` / `subcategory`
+   (template: `docs/TASK_TOML_TEMPLATE.toml`). Old (in-progress tasks only):
+   `terminal-bench-science/<name>` with `field` / `subfield`. A `turing/` name with old keys fails:
+   "task.toml does not match the schema 1.4 structure: [metadata] category is missing, [metadata]
+   subcategory is missing". Fix: rename `field → category`, `subfield → subcategory`, same values.
+6. **Fixed domain/category values (PM announcement 2026-10-17; the AR blocks other values).**
+   `domain` is one of the 5 fixed domains and `category` (old: `field`) one of that domain's 4
+   categories (list in `docs/TASK_TOML_TEMPLATE.toml`); `subcategory` is free text.
 
 ## A. `instruction.md` dimensions
 
@@ -57,6 +73,7 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
      limit, 2 CPUs and 4096 MB of memory, no network access, …". The writing-quality judge of the
      same review accepted such grading-time conditions as contract-bound. Never add a separate
      sentence about the agent's environment.
+   **Check 6 (one reading only) failed on #381730 (auto review 2026-10-17)**: "It is independent of event arrivals" for a level that drives the arrival rate has two readings (statistically independent of the realised arrivals, impossible, vs exogenous). Write "exogenous: its path is not influenced by the events". Also check every pronoun after an inserted sentence ("It" now pointed at the inserted sentence) and every "Thus/therefore" after an insertion (it must still follow from what precedes it).
 2. **No method prescription.** No estimator, algorithm, library or order of steps required.
 3. **No test internals.** No pytest names, framework, test functions, assertion counts or
    `/tests/` paths. Held-out input structure, scored quantities and execution conditions are
@@ -131,9 +148,24 @@ Applies when the verifier runs submitted code.
    [verifier.environment]". **Always** state `cpus` and `memory_mb` of `[verifier.environment]`,
    with those exact numbers, as per-run limits, even when they equal `[environment]` (see A1.1
    for the phrasing). `tools/make_upload.py` refuses an instruction without them.
+   **Failed a third time on #382876 (auto review 2026-10-17, score 4.6), checks 4 and 7**: CPUs and
+   memory were stated but "omits that section's 10240 MB storage limit, a filesystem resource
+   cap". The reviewer reads **every** key of `[verifier.environment]` as a limit: state storage
+   ("10240 MB of disk storage") and GPUs too, or remove the key. `make_upload.py` now checks
+   storage_mb, gpus, refuses unknown keys there, and checks that `CALL_TIMEOUT_SEC` is stated.
+   **Failed again on #381730 (auto review 2026-10-17, check 4)** for an *undisclosed sandbox restriction*: "the runner's seccomp filter also makes Linux io_uring unavailable ... not disclosed". Every restriction the verifier places on the program (seccomp rules, blocked syscalls, socket families, rlimits, env vars) must be stated in the instruction, exactly. `make_upload.py` checks the filter's.
 5. **Invocation contract**: location, CLI and flags, input dir contents, output path, output keys.
 6. **Runtime gate**: per-run time limit and number of runs stated.
 7. **Agent-visible text**: none of the above only in private notes.
+8. **Between-run state contract matches the code on every path** (Checks 5 and 7; **failed on
+   #381730, L2 review #459733, 2026-10-17**). The instruction said "nothing is kept between runs"
+   while the verifier left the workdir on the timeout and missing-output paths and never cleared
+   files written directly under `/tmp`. A vague reset claim is checked against every exit path
+   of `_run`. Write what is actually done, e.g.: "After each run, all of its processes are stopped
+   and every file it created, in the working directory, in `/tmp` or anywhere else, is deleted
+   before the next run. A run counts only if the program exits with status 0." Then make the code
+   true to it (C1). Before upload, read `_run` and follow each `return` and exception: does the
+   promised cleanup happen on that path too?
 
 ### A7. Similarity
 No public duplicate (official TB-Science repo, web, GitHub).
@@ -194,6 +226,34 @@ reward 1". Required in every verifier that runs submitted code:
 `tools/make_upload.py` refuses a `test_state.py` that captures output or never checks the
 return code.
 
+**Isolation failed again on #381730 (L2 review #459733, 2026-10-17)**, on top of the pipes, for
+two more reasons. Both are now required in every verifier that runs submitted code:
+- **Process-group kill on timeout.** `subprocess.run(..., timeout=...)` kills only the child.
+  Use `Popen(..., start_new_session=True)` + `wait(timeout)` and, in a `finally`, call
+  `os.killpg(proc.pid, SIGKILL)` **and then** kill every process of the runner account (children
+  that left the group), then reap. Zombies (state `Z`) are dead: skip them.
+- **Cleanup on every exit path, including state outside the workdir.** The reviewer found that
+  the timeout and missing-output paths `return`ed before the `rmtree`, and that nothing cleared a
+  fixed path written directly under `/tmp`. Required: one outer `try/finally` around the whole
+  run that kills processes and then deletes **every file, directory and link the runner owns
+  anywhere on the filesystem** (skip `/proc`, `/sys`, `/dev` except `/dev/shm`/`/dev/mqueue`, the
+  deliverable, `/tests`, `/logs`) **and its System V IPC objects**, before and after every run.
+  Root in Docker lacks `CAP_SYS_ADMIN`/`CAP_IPC_OWNER` and gets EPERM on another user's IPC
+  objects: remove them as the runner (`ipcrm --all` run with `user=RUNNER`).
+- **Runner account:** `--no-create-home --home-dir /nonexistent` and a fixed unusual uid/gid
+  (59999). Host-mounted files appear with uid 1000 (seen in the WSL check), so a runner with uid
+  1000 would make the purge delete files it did not create. Also record what the runner owns
+  before any submitted code runs and never delete those paths.
+- Reference implementation: `tasks/task-381730/tests/test_state.py` (`_run`, `_stop`,
+  `_purge_runner_state`). Evidence: `dev/task-381730/evidence/isolation_check.py` calls `_run`
+  on every exit path (ok, crash, no output, invalid JSON, timeout) with a probe that leaves files
+  in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a same-group child that ignores SIGTERM and a
+  detached process, and audits the container after each; and the control `state_carry` (exits 3
+  if anything from an earlier run is visible, expected reward 1).
+- The instruction must describe the reset **exactly as implemented** (A6.8). `make_upload.py`
+  refuses a verifier without `os.killpg`, without `_purge_runner_state()` in a `finally`, or an
+  instruction without the reset sentence.
+
 ### C2. Correctness, coverage and determinism
 Hard gates: instruction and verifier present.
 1. **Independent source** of the reference values (not the oracle). **Decisive; failed on
@@ -205,6 +265,25 @@ Hard gates: instruction and verifier present.
 2. **Held-out inputs** absent from the agent image.
 3. **Bidirectional coverage with docstrings**: every instruction requirement tested, every
    reward-changing assertion traceable to the instruction; every test has a substantive docstring.
+   **Failed on #381730 (auto review 2026-10-17, score 4.6)**: "instruction.md:24 requires the
+   program to run without network access, but tests/test_state.py launches it without disabling
+   network or testing that it works offline; a network-dependent estimator could pass". The
+   reviewer reads `tests/` only: `network_mode = "no-network"` in `task.toml` does **not** count.
+   **Every grading condition the instruction states must be enforced or checked by code in
+   `tests/`.** Before upload, list each sentence of the instruction with "must", "only", "without",
+   "read-only", "unprivileged", "limit", "reset", "deleted" and name the line of `test_state.py`
+   that enforces it. **Network:** Harbor 0.24's separate verifier container **had internet access
+   despite `network_mode = "no-network"`** (probe reached 1.1.1.1:443, 2026-10-17), so a guard that
+   aborts grading when the container is online would zero the oracle (seen: Harbor oracle reward 0,
+   RewardFileNotFoundError). Instead disable the network **for the program**: every `Popen` gets
+   `preexec_fn=_disable_network`, a seccomp filter (PR_SET_NO_NEW_PRIVS + SECCOMP_MODE_FILTER, no
+   privilege needed) under which `socket()` fails with EACCES for every family except AF_UNIX and
+   AF_NETLINK and `io_uring_setup` is refused; then `test_graded_offline` runs a probe launched
+   exactly like the estimator and requires that it reaches nothing. Prove it: the verifier image
+   **with** network blocks a probe estimator (sockets refused, HTTPS fails) while numba parallel
+   still works; a `needs_network` control scores 0; all positive controls and Harbor oracle still
+   score 1. `tools/make_upload.py` refuses an instruction that mentions no network / unprivileged /
+   read-only without the matching code, and refuses a network abort guard.
 4. **Contract tests before correctness**, informative failure messages. **Failed on #382876
    (2026-10-12)**: the accuracy tests checked only presence and JSON types, so an output with an
    extra key or q95 < median could still pass them. Make every correctness test call the same
@@ -264,6 +343,23 @@ Rules:
   near-degenerate or a high-frequency perturbation of every free object, and check that the scored
   quantity cannot move by more than the tolerance without a visible change in the data at the
   stated sample size.
+- **Shift attack (found on #382876, 2026-10-17):** when an unknown function may be zero somewhere
+  (e.g. a relative risk "of unknown form" over the days of an exposure window), try moving the
+  event time by a whole unit and the delay the other way. On #382876, risk 0 on the arrival day
+  versus risk 0 on the departure day with an incubation one day longer gives identical data and
+  medians 1.0 day apart. A floor (e.g. "every value is at least a tenth of the largest") or a
+  stated anchor removes the exact equivalence; then check numerically that the residual near-
+  equivalence moves the scored value by less than the tolerance.
+- **Coarsening attack (failed #382876 post-eval, Task Clarity 4.5, 2026-10-17):** when times are
+  recorded by day (or any bin), a density of unrestricted form is seen only through its bin
+  probabilities, so two densities differing by period-one-bin oscillations (or a narrow spike vs
+  two spikes with the same mean) are indistinguishable even with unlimited data. "Smooth on the day
+  scale is standard practice" and "the hidden truths are smooth" were rejected as rebuttals. Fix:
+  disclose shape restrictions and compute the exact worst case (MILP: unimodality via binary
+  side-of-peak indicators). On #382876 unimodality + slope bound was NOT enough (0.24 / 0.51 d vs
+  tolerances 0.20 / 0.45); adding a curvature bound $ |f''| \le 0.4 $ was (0.17 / 0.37 d). Check
+  every generated set satisfies each bound (Weibull with shape < 3 has unbounded $ f'' $ at 0:
+  restrict the range). Template: `dev/task-382876/evidence/identifiability.py`.
 - The README carries an **Identifiability** paragraph: the identification result, the disclosed
   restrictions, the bound they imply (with numbers), shipped evidence that every set satisfies
   them, and the calibration showing attainability. `tools/make_upload.py` refuses a README without

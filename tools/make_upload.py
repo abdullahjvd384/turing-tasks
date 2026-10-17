@@ -1,6 +1,11 @@
 """Build uploads/task-<id>.zip from tasks/task-<id>/ and refuse if it breaks a known rule.
 
 usage: python tools/make_upload.py <id>          e.g.  python tools/make_upload.py 381730
+       python tools/make_upload.py --check all  audit every task (no zip written); run it at the
+                                                start of every session and after every new rule,
+                                                so a rule learned on one task reaches all of them
+                                                (#382876 L2 review #459298 repeated defects already
+                                                fixed on #381730 and #381775)
 
 Checks (each one comes from a validator or reviewer finding on this project):
   * only the allowed top-level entries (no authoring/, jobs/, .gitignore, stray files)
@@ -8,12 +13,22 @@ Checks (each one comes from a validator or reviewer finding on this project):
   * no harbor-canary markers
   * task.toml carries no personal information (authors empty, author_* and
     relevant_experience empty)
+  * task.toml uses the schema 1.4 NEW structure only (script validation run #90721, 2026-10-17,
+    rejected the old one for #382876): turing/<kebab-name>; [metadata] exactly domain, category,
+    subcategory, reward_type = "binary", source, public_overlap; network_mode in [environment],
+    [agent], [verifier], [verifier.environment]; verifier cpus/memory_mb equal [environment]
+  * [metadata] domain is one of the 5 fixed domains and category (or old field) one of that
+    domain's 4 fixed categories (PM announcement 2026-10-17; AR blocks other values)
   * tests/test.sh protects the reward path (removes planted reward.json)
   * the instruction ends with the exact closing line for [agent].timeout_sec
   * the instruction states the grading CPUs and memory of [verifier.environment] (blocking
     Execution contract check, #381775 auto review 2026-10-15)
   * a verifier that executes submitted code has no pipes to it, ignores the output of a run with a
     non-zero exit, and the instruction says so (Reference-Object Anti-Cheat isolation, same review)
+  * a verifier that executes submitted code kills the program's whole process group (os.killpg),
+    deletes every runner-owned file and IPC object in a finally block (every exit path), runs it
+    as a no-home runner with a fixed uid >= 10000, and the instruction states that reset exactly
+    (L2 review #459733 of #381730, 2026-10-17)
   * the README has an Identifiability paragraph (Task Clarity check 4, post-eval review 2026-10-15)
   * script validation (qualityChecks, 2026-10-16): solution/ holds solve.sh plus code/data files only;
     every Dockerfile `pip install` is its own RUN line of exact name==x.y.z pins (no -r, no &&, no
@@ -35,14 +50,26 @@ SKIP_DIRS = {"__pycache__", ".numba", ".pytest_cache", ".ipynb_checkpoints"}
 SOLUTION_EXT = set(".py .sh .r .jl .c .h .cpp .hpp .f .f90 .m .csv .tsv .json .jsonl .ndjson .npy .npz "
                    ".parquet .parq .h5 .hdf5 .fits .pkl .txt .dat .nc .mat .xyz .pdb .cif .fasta .fa "
                    ".fastq .vcf .sdf .mol2 .gz".split())
+# the only allowed [metadata] domain values and their categories (PM announcement 2026-10-17)
+CATEGORIES = {
+    "life-sciences": ["biology", "ecology", "medicine", "neuroscience"],
+    "physical-sciences": ["astronomy", "chemistry", "materials-science", "physics"],
+    "earth-sciences": ["atmospheric-sciences", "environmental-sciences", "geosciences", "ocean-sciences"],
+    "mathematical-sciences": ["applied-mathematics", "formal-mathematics", "operations-research", "statistics"],
+    "engineering-sciences": ["chemical-engineering", "civil-engineering", "electrical-engineering",
+                             "mechanical-engineering"],
+}
+
+
+class Refused(Exception):
+    pass
 
 
 def fail(msg):
-    print(f"REFUSED: {msg}")
-    sys.exit(1)
+    raise Refused(msg)
 
 
-def main(task_id):
+def main(task_id, write=True):
     src = ROOT / "tasks" / f"task-{task_id}"
     if not src.is_dir():
         fail(f"{src} does not exist")
@@ -78,6 +105,58 @@ def main(task_id):
         if meta.get(key):
             fail(f"task.toml [metadata].{key} must be empty (no personal information)")
 
+    # schema 1.4 NEW structure only. The 2026-10-17 PM note said in-progress tasks could keep the old
+    # structure, but the script-validation gate rejected #382876's old-structure task.toml the same
+    # day (qualityChecks run #90721: "this gate accepts only the new structure"). Mirror its fix text.
+    name = toml.get("task", {}).get("name", "")
+    if not re.fullmatch(r"turing/[a-z0-9]+(-[a-z0-9]+)*", name):
+        fail(f"task.toml [task].name '{name}' must be turing/<kebab-case-name> (the old "
+             "terminal-bench-science/ structure is rejected; template docs/TASK_TOML_TEMPLATE.toml)")
+    if toml.get("schema_version") != "1.4":
+        fail('task.toml must start with schema_version = "1.4"')
+    if "artifacts" not in toml:
+        fail("task.toml: artifacts must be set at the top level")
+    allowed_meta = {"domain", "category", "subcategory", "reward_type", "source", "public_overlap"}
+    if set(meta) - allowed_meta:
+        fail(f"task.toml [metadata] has old-structure keys {sorted(set(meta) - allowed_meta)}; the new "
+             f"structure has exactly {sorted(allowed_meta)} (field -> category, subfield -> subcategory)")
+    if set(toml.get("task", {})) - {"name", "description", "version", "keywords"}:
+        fail(f"task.toml [task] has keys outside name/description/version/keywords: "
+             f"{sorted(set(toml['task']) - {'name', 'description', 'version', 'keywords'})}")
+    required = [("task", "description"), ("task", "version"), ("task", "keywords"),
+                ("metadata", "domain"), ("metadata", "category"), ("metadata", "subcategory"),
+                ("metadata", "source"), ("metadata", "public_overlap"),
+                ("environment", "cpus"), ("environment", "memory_mb"), ("environment", "storage_mb"),
+                ("agent", "timeout_sec"), ("verifier", "timeout_sec")]
+    for section, key in required:
+        if toml.get(section, {}).get(key) in (None, "", []):
+            fail(f"task.toml [{section}].{key} is missing (docs/TASK_TOML_TEMPLATE.toml)")
+    venv_t = toml.get("verifier", {}).get("environment", {})
+    for want, have, label in (
+            ("binary", meta.get("reward_type"), '[metadata] reward_type = "binary"'),
+            ("public", toml.get("environment", {}).get("network_mode"), '[environment] network_mode = "public"'),
+            ("public", toml.get("agent", {}).get("network_mode"), '[agent] network_mode = "public"'),
+            ("no-network", toml.get("verifier", {}).get("network_mode"), '[verifier] network_mode = "no-network"'),
+            ("separate", toml.get("verifier", {}).get("environment_mode"), '[verifier] environment_mode = "separate"'),
+            ("no-network", venv_t.get("network_mode"), '[verifier.environment] network_mode = "no-network"')):
+        if have != want:
+            fail(f"task.toml must set {label} (got {have!r})")
+    if not isinstance(toml["agent"]["timeout_sec"], int) or toml["agent"]["timeout_sec"] > 18000:
+        fail("task.toml [agent] timeout_sec must be a plain integer, at most 18000")
+    for key in ("cpus", "memory_mb"):
+        if venv_t.get(key) != toml["environment"].get(key):
+            fail(f"task.toml [verifier.environment].{key} must be set explicitly and equal [environment].{key}")
+
+    # fixed domain -> category mapping (PM announcement 2026-10-17; AR blocks other values);
+    # the old structure's field plays the role of category
+    domain = meta.get("domain", "")
+    category = meta.get("category") or meta.get("field", "")
+    if domain not in CATEGORIES:
+        fail(f"task.toml [metadata].domain '{domain}' must be one of {sorted(CATEGORIES)}")
+    if category not in CATEGORIES[domain]:
+        fail(f"task.toml [metadata] category/field '{category}' must be one of {CATEGORIES[domain]} "
+             f"for domain {domain}")
+
     test_sh = (src / "tests" / "test.sh").read_text(encoding="utf-8")
     if "reward.json" not in test_sh:
         fail("tests/test.sh does not remove a planted reward.json (Harbor reads it before reward.txt)")
@@ -101,6 +180,28 @@ def main(task_id):
     if not re.search(cpu_pat, flat) or not any(re.search(m, flat) for m in mem_pats):
         fail(f"instruction.md must state the grading limits of [verifier.environment]: {cpus} CPUs and "
              f"{mem} MB of memory, as per-run limits next to the time limit (Execution contract)")
+    # EVERY resource cap of the grading container must be agent-visible, not only CPUs and memory:
+    # #382876 failed Execution contract checks 4 and 7 (auto review 2026-10-17) for omitting
+    # [verifier.environment] storage_mb = 10240 although CPUs and memory were stated.
+    storage = venv.get("storage_mb")
+    if storage is not None:
+        st_pats = [rf"\b{int(storage)} MB of (disk|storage)", rf"\b{int(storage)} MB (disk|storage)"] + (
+            [rf"\b{storage // 1024} GB of (disk|storage)"] if storage % 1024 == 0 else [])
+        if not any(re.search(m, flat, re.I) for m in st_pats):
+            fail(f"instruction.md must state the storage cap of [verifier.environment] ({storage} MB of disk "
+                 "storage) as a per-run limit next to the CPUs and memory (Execution contract checks 4 and 7)")
+    if venv.get("gpus"):
+        if not re.search(rf"\b{venv['gpus']} GPUs?\b", flat):
+            fail(f"instruction.md must state the {venv['gpus']} GPU(s) of [verifier.environment]")
+    unknown = set(venv) - {"network_mode", "cpus", "memory_mb", "storage_mb", "gpus", "build_timeout_sec"}
+    if unknown:
+        fail(f"task.toml [verifier.environment] has keys {sorted(unknown)}; every resource limit there must "
+             "be stated in instruction.md (extend this check before adding new keys)")
+    test_code = (src / "tests" / "test_state.py").read_text(encoding="utf-8") \
+        if (src / "tests" / "test_state.py").is_file() else ""
+    call_t = re.search(r"^CALL_TIMEOUT_SEC\s*=\s*(\d+)", test_code, re.M)
+    if call_t and not re.search(rf"\b{call_t.group(1)}[- ]seconds?\b", flat):
+        fail(f"instruction.md must state the per-run time limit CALL_TIMEOUT_SEC = {call_t.group(1)} s")
 
     test_py = src / "tests" / "test_state.py"
     if test_py.is_file() and "subprocess" in test_py.read_text(encoding="utf-8"):
@@ -112,7 +213,63 @@ def main(task_id):
             fail("tests/test_state.py never requires exit status 0; a crashed run must yield no output")
         if not re.search(r"exits? with (a )?status 0|exit status (of )?0", flat):
             fail('instruction.md must state that a run counts only if the program exits with status 0')
+        # L2 review #459733 of #381730 (2026-10-17): process-group kill, cleanup on every exit path,
+        # nothing written outside the workdir (e.g. directly under /tmp) survives into the next run
+        if not re.search(r"os\.killpg\(", code):
+            fail("tests/test_state.py never kills the submitted program's process group (os.killpg); "
+                 "see _stop in tasks/task-381730/tests/test_state.py")
+        if not re.search(r"finally:\n(?:[ \t]+[^\n]*\n|\n)*?[ \t]+_purge_runner_state\(\)", code):
+            fail("tests/test_state.py must delete every runner-owned file and IPC object in a finally "
+                 "block on every exit path (_purge_runner_state, see tasks/task-381730/tests/test_state.py)")
+        if re.search(r"nothing is kept between runs", flat, re.I) or not re.search(
+                r"/tmp`?[^.]*\b(deleted|removed)\b|\b(deleted|removed)\b[^.]*/tmp", flat):
+            fail("instruction.md must state exactly what is reset between runs, as implemented: processes "
+                 "stopped and every file the run created (working directory, /tmp, anywhere) deleted "
+                 "(Execution contract checks 5 and 7)")
+        tdf_text = (src / "tests" / "Dockerfile").read_text(encoding="utf-8")
+        for m in re.finditer(r"useradd[^\n]*", tdf_text):
+            uid_m = re.search(r"--uid\s+(\d+)", m.group(0))
+            if "--no-create-home" not in m.group(0) or not uid_m or int(uid_m.group(1)) < 10000:
+                fail("tests/Dockerfile: create the runner with --no-create-home and a fixed uid >= 10000 "
+                     "(host-mounted files carry uid 1000; the purge deletes everything the runner owns)")
+        # Requirement -> verifier coverage (#381730 auto review 2026-10-17, Correctness/Coverage FAIL:
+        # "instruction requires the program to run without network access, but tests/test_state.py
+        # launches it without disabling network or testing that it works offline"). The reviewer reads
+        # tests/, not task.toml: every grading condition the instruction states needs code there.
+        # Harbor 0.24 gave the separate verifier container internet access despite network_mode =
+        # "no-network" (probe reached 1.1.1.1:443, 2026-10-17), so the network must be disabled for
+        # the program itself (seccomp filter in preexec_fn), and checked by a probe under the same
+        # filter. Never abort grading when the container has network: that zeroes the oracle.
+        if re.search(r"without (any )?network|no network|offline", flat, re.I):
+            if not (re.search(r"preexec_fn\s*=\s*_disable_network", code) and re.search(r"PR_SET_SECCOMP|prctl\(22", code)
+                    and re.search(r"def test_\w*offline\w*\(", code)):
+                fail("instruction.md requires running without network, but tests/test_state.py does not "
+                     "enforce it: launch every program with preexec_fn=_disable_network (seccomp filter "
+                     "refusing IPv4/IPv6 sockets) and add a test_*offline* probe test "
+                     "(see tasks/task-381730/tests/test_state.py)")
+            # every restriction the filter imposes is part of the execution contract (#381730 auto
+            # review 2026-10-17, Execution contract check 4: "the runner's seccomp filter also makes
+            # Linux io_uring unavailable ... not disclosed in the instruction")
+            for marker, words in (("io_uring", r"io_uring"), ("AF_UNIX", r"AF_UNIX"), ("AF_NETLINK", r"AF_NETLINK"),
+                                  ("0x40000003", r"32-bit system call")):
+                if marker in code and not re.search(words, flat):
+                    fail(f"tests/test_state.py's no-network filter restricts {marker}, but instruction.md does "
+                         "not state it; every restriction on the program is part of the execution contract")
+            if re.search(r"pytest\.exit\([^)]*network", code, re.S):
+                fail("tests/test_state.py aborts grading when the container has network; Harbor's verifier "
+                     "can have network, so this would zero the oracle. Disable it for the program instead")
+        if re.search(r"unprivileged", flat, re.I) and not re.search(r"user\s*=\s*RUNNER", code):
+            fail("instruction.md says the program runs as an unprivileged user, but tests/test_state.py "
+                 "does not launch it with user=RUNNER")
+        if re.search(r"read-only", flat, re.I) and not re.search(r"chmod\([^)]*0o5[0-5]5|0o444", code):
+            fail("instruction.md says directories are read-only for the program, but tests/test_state.py "
+                 "never makes them read-only")
 
+    # Writing quality check 6 (two readings), #381730 auto review 2026-10-17: "independent of event
+    # arrivals" cannot hold for a level that drives the arrival rate; say "not influenced by the events"
+    if re.search(r"independent of (the )?(event|arrival)", flat, re.I):
+        fail('instruction.md says something is "independent of" the events/arrivals it drives; that has two '
+             'readings (Writing quality check 6). Say it is "not influenced by the events" (exogenous)')
     readme = src / "README.md"
     if readme.is_file() and "Identifiability" not in readme.read_text(encoding="utf-8"):
         fail("README.md has no Identifiability paragraph: state the restrictions that identify the scored "
@@ -153,6 +310,8 @@ def main(task_id):
         if literal not in test_sh:
             fail(f"tests/test.sh must contain the literal '{literal}'")
 
+    if not write:
+        return
     out = ROOT / "uploads" / f"task-{task_id}.zip"
     out.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -164,7 +323,21 @@ def main(task_id):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not re.fullmatch(r"\d+", sys.argv[1]):
+    args = sys.argv[1:]
+    check = args[:1] == ["--check"]
+    ids = args[1:] if check else args
+    if check and ids == ["all"]:
+        ids = sorted(p.name[len("task-"):] for p in (ROOT / "tasks").glob("task-*") if p.is_dir())
+    if not ids or (not check and len(ids) != 1) or not all(re.fullmatch(r"\d+", i) for i in ids):
         print(__doc__)
         sys.exit(2)
-    main(sys.argv[1])
+    refused = 0
+    for i in ids:
+        try:
+            main(i, write=not check)
+            if check:
+                print(f"{i}: OK (passes every check)")
+        except Refused as exc:
+            refused += 1
+            print(f"{i}: REFUSED: {exc}" if check else f"REFUSED: {exc}")
+    sys.exit(1 if refused else 0)

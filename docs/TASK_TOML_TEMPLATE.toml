@@ -1,0 +1,69 @@
+# task.toml template, new structure (PM announcement, Somnath Maity, 2026-10-17).
+#
+# Rules from the announcement:
+#   * NEW tasks must use this structure: name = "turing/<kebab-case-name>".
+#   * UPDATE (script validation run #90721, 2026-10-17): the old structure is REJECTED for
+#     in-progress tasks too ("this gate accepts only the new structure"). Every task must use this
+#     template; [metadata] holds exactly the six keys below. A MIX of the two is also rejected, e.g.
+#       task.toml does not match the schema 1.4 structure: [metadata] category is missing,
+#       [metadata] subcategory is missing.
+#     To migrate an old task: change the name prefix and rename two keys, keeping their values:
+#       field -> category,  subfield -> subcategory.
+#   * tools/make_upload.py refuses a mixed task.toml.
+#
+# Repo rules that still apply on top of the PM's template (see CLAUDE.md):
+#   * [verifier.environment] does not inherit from [environment] in Harbor: set cpus, memory_mb,
+#     storage_mb and build_timeout_sec there explicitly, equal to [environment].
+#   * No personal information (the template has no authors / author_* keys; keep it that way, or
+#     leave them empty).
+#   * [agent] timeout_sec = 18000 (plain integer) and the matching closing line in instruction.md.
+#   * The values below are the PM's examples; replace them for each task.
+#
+# Fixed domain -> category mapping (2nd PM announcement, Muzzammil Hussain, 2026-10-17). The AR
+# blocks any other value; if it does, change to these. subcategory stays free text.
+#   life-sciences:         biology, ecology, medicine, neuroscience
+#   physical-sciences:     astronomy, chemistry, materials-science, physics
+#   earth-sciences:        atmospheric-sciences, environmental-sciences, geosciences, ocean-sciences
+#   mathematical-sciences: applied-mathematics, formal-mathematics, operations-research, statistics
+#   engineering-sciences:  chemical-engineering, civil-engineering, electrical-engineering,
+#                          mechanical-engineering
+# (In the old structure the same list applies to [metadata] field.)
+
+schema_version = "1.4"
+
+# Absolute path(s) of what the agent must produce; the verifier reads only these.
+artifacts = ["/root/results/estimate.py"]
+
+[task]
+name = "turing/example-task-name"            # turing/<kebab-case-name>
+description = "One sentence on what the agent must produce and how it is judged."
+version = "1.0.0"
+keywords = ["keyword-one", "keyword-two", "keyword-three"]
+
+[metadata]
+domain = "mathematical-sciences"             # one of the 5 domains
+category = "applied-mathematics"             # one of that domain's categories (was: field)
+subcategory = "numerical-pdes"               # free text (was: subfield)
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+timeout_sec = 1800
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 4096
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
