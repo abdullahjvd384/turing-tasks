@@ -44,8 +44,11 @@ colleague; do not explain the statistics and do not name a method. Every fact on
       largest value**. The risk was
       small; no lot was contaminated outside the store. *(Generator: smallest ratio 0.09.)*
 - [ ] The contamination intensity starts at day 0; its growth rate (derivative of its log) stays
-      between about −0.1 and +0.3 per day and changes by at most about 0.15 per day within any
-      7 days. *(Generator: −0.04 … +0.29; at most 0.11 over 7 days.)*
+      between −0.1 and +0.3 per day, and any two of its values at most 7 days apart differ by at
+      most 0.15 per day. **Exact bounds: never "about"/"approximately"** (Writing quality
+      check 6 failed on 2026-10-17 for the hedged wording). *(Generator: −0.04 … +0.29; at most
+      0.142 over 7 days.)* A lot's probability of contamination is proportional to its total risk
+      over its stay (replaces the vague "the risk was small").
 - [ ] Latent periods (contamination → spoilage) are independent between lots and of the
       contamination time and the stay; continuous distribution, **family not given**, never more
       than 21 days. **Its density $ f $ is unimodal, $ |f'(x)| \le 0.3 $ on $ (0, 21) $ and

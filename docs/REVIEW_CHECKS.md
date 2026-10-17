@@ -79,6 +79,7 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
      same review accepted such grading-time conditions as contract-bound. Never add a separate
      sentence about the agent's environment.
    **Check 6 (one reading only) failed on #381730 (auto review 2026-10-17)**: "It is independent of event arrivals" for a level that drives the arrival rate has two readings (statistically independent of the realised arrivals, impossible, vs exogenous). Write "exogenous: its path is not influenced by the events". Also check every pronoun after an inserted sentence ("It" now pointed at the inserted sentence) and every "Thus/therefore" after an insertion (it must still follow from what precedes it).
+   **Check 6 failed again on #382838 (auto review 2026-10-17, score 4.6)**: "stays approximately between -0.1 and +0.3 per day and changes by no more than about 0.15" admits two readings (hard bounds, or values slightly beyond allowed). Never hedge a stated bound: state exact bounds the generator satisfies ("between -0.1 and +0.3", "at most 0.15"), and replace vague magnitudes ("small", "low") by the precise fact they stand for ("probability proportional to the total risk"). `make_upload.py` refuses approximately / roughly / nearly / small / low / about N / around N.
 2. **No method prescription.** No estimator, algorithm, library or order of steps required.
 3. **No test internals.** No pytest names, framework, test functions, assertion counts or
    `/tests/` paths. Held-out input structure, scored quantities and execution conditions are

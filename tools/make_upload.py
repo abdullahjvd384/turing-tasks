@@ -265,6 +265,13 @@ def main(task_id, write=True):
             fail("instruction.md says directories are read-only for the program, but tests/test_state.py "
                  "never makes them read-only")
 
+    # Writing quality check 6 (two readings), #382838 auto review 2026-10-17: "approximately between -0.1
+    # and +0.3 ... no more than about 0.15" was read as either hard bounds or soft ones. State exact bounds
+    # (that the generator satisfies) and quantify vague magnitudes ("small", "low") instead.
+    hedge = re.search(r"\b(approximately|roughly|nearly|small|low)\b|\b(about|around)\s+(\$|[-+]?\d)", flat, re.I)
+    if hedge:
+        fail(f'instruction.md uses the hedge "{hedge.group(0)}" (Writing quality check 6: two readings). '
+             "State an exact bound the generator satisfies, or quantify the claim")
     # Writing quality check 6 (two readings), #381730 auto review 2026-10-17: "independent of event
     # arrivals" cannot hold for a level that drives the arrival rate; say "not influenced by the events"
     if re.search(r"independent of (the )?(event|arrival)", flat, re.I):

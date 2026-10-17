@@ -139,3 +139,15 @@ effects); the probe record ships as `solution/evidence/interior_probes.txt`.
 **pass5 risk now high**: the location of the structure is disclosed; remaining difficulty is the
 truncation, the intensity vs report curve, the size/direction of the travel-day effects (constant
 risk is off by up to 0.94 d) and the latency family (best parametric family off by up to 0.9 d q95).
+
+## 9. Auto review 4.6 — Writing quality check 6 FAIL (2026-10-17)
+
+"Its log-growth rate stays approximately between −0.1 and +0.3 per day and changes by no more than
+about 0.15 per day over any seven-day period" has two readings (hard vs soft bounds). The generator
+satisfies exact bounds (growth −0.04 … +0.29; largest 7-day change 0.142, hidden_5). **Instruction
+(minimal factual edits by Claude at the author's request, disclose):** "approximately"/"about" removed
+→ "stays between −0.1 and +0.3 per day, and any two of its values at most seven days apart differ by
+at most 0.15 per day"; the vague "The risk was small" → "A lot's probability of being contaminated
+is proportional to its total risk over its stay" (exactly what the generator does). Prevention:
+`make_upload.py` refuses hedge words (approximately, roughly, nearly, small, low, about N, around N);
+the audit shows 381730, 390027, 392708, 392739 use "about N" and 382876 "approximately"/"low".
