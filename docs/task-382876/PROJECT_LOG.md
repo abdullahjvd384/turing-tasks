@@ -291,3 +291,76 @@ that function, and `test_median` / `test_q95` call it before comparing. Unit-tes
 image: a correct output passes all three tests; an extra key, a numeric string, a boolean, q95 below
 the median, a negative median, NaN and no output each fail all three. README Verification updated;
 lesson added to `docs/REVIEW_CHECKS.md` C2.4. Controls and Harbor re-run on the fixed verifier.
+
+## 12. Post-eval Task Clarity FAIL (4.5) and L2 review #459298 REJECTED (2026-10-17)
+
+### 12.1 Post-eval auto review (after pass5: both GPT-6 max and Opus 5.5 low scored 0): Task Clarity FAIL
+
+Every sub-check passed except **Identifiability**: with constant force and constant visit risk,
+infection is uniform within a day, so day-level data see the incubation density only through its
+daily-onset probabilities; a density concentrated near 5.5 d and one split 51 % / 49 % near 5.05 /
+5.97 d give identical line lists, medians 0.45 d apart. The author's trainer comment (published
+analyses assume day-scale smoothness; hidden truths are smooth; three estimators agree) did not
+change the verdict: **the reviewer judges the agent-visible class, not the hidden data.**
+
+Own attack of the stated class (REVIEW_CHECKS D1) found two more exact counterexamples:
+- relative risk 0 on the arrival day vs 0 on the departure day, incubation one day longer, force
+  shifted a day: identical data, quantiles 1.0 d apart;
+- arrival/departure factors (1/3, 2/3) vs (2/3, 1/3) with the incubation shifted ~1/3 d: identical
+  for every visit of 2+ days (max probability difference 1e-5), medians 0.34 d apart; only one-day
+  visits separate them (18–233 per hidden list).
+
+Fix (author's decision): three facts added to `instruction.md` (**minimal factual edits by Claude,
+disclose in the AI-assistance statement**):
+1. "It is never less than one twentieth of its largest value." (relative risk; hidden min 1/15)
+2. "Its density $ f(x) $, in units of per day for an incubation period of $ x $ days, is unimodal,
+   satisfies $ |f'(x)| \le 0.3 $ for $ 0 < x < 21 $, and satisfies $ |f''(x)| \le 0.4 $ for
+   $ 1 \le x \le 20 $." (hidden: all unimodal, max slope 0.189, max curvature 0.218 on days 1–20;
+   Weibull shape < 3 has unbounded curvature at 0, hence the range)
+
+Identification argument (README Identifiability): the floor makes one-day visitors infectable, and
+their onset offsets have the daily-onset law g whatever force and risk → g identified in the
+population (this separates both risk counterexamples); densities with equal g differ by period-1-day
+oscillations, bounded by the restrictions. Exact MILP worst case (`dev/task-382876/evidence/
+identifiability.py`, unimodality via binary side-of-peak indicators, 0.1-d grid): no restriction
+2 d (search cap); unimodal + slope only 0.238 / 0.512 d (FAILS); **all three: median 0.168 d (tol
+0.20), q95 0.367 d (tol 0.45); medians below 2 d: 0.145 d** (`edge_check.py`). Residual risk
+(author accepted): the (1/3, 2/3) swap is separated only by one-day visits, i.e. weakly at the
+hidden sample sizes; it is identified in the population, which is the reviewer's stated standard.
+
+### 12.2 L2 review #459298 (Saurabh, score 2): REJECTED
+
+Same defect list as #381730 (L2 #459733) the same day: the zip predated the rules learned on
+#381775/#381730 and was never re-checked.
+
+| # | Finding | Fix |
+|---|---|---|
+| QD 1 | Isolation: pipes (`capture_output=True`); exit code never checked | `_run`/`_stop`/`_purge_runner_state` ported from #381730: `Popen(start_new_session)`, stdin/stdout `/dev/null`, stderr to a root-only file, `os.killpg` + kill all runner processes, output used only on exit 0 |
+| QD 2 | Execution contract 5/7: "nothing is retained between runs" false (fixed `/tmp` paths survive; workdir left on timeout/no-output paths) | One outer `finally` deletes every runner-owned file anywhere and its SysV IPC objects (as the runner), before and after each run; runner uid 59999, no home. **Instruction (minimal factual edit by Claude, disclose):** "The Numba cache starts empty, and nothing is retained between runs." → "...2 CPUs and 4096 MB of memory, ... The Numba cache starts empty. After each run, all of its processes are stopped and every file it created, in the working directory, in `/tmp` or anywhere else, is deleted before the next run. A run counts only if the program exits with status 0." (CPUs/memory were also missing) |
+| SV 1 | `.md` in `solution/evidence/` | shipped as `.txt` |
+| SV 2–4 | `pip install -r ... &&`; pytest pins only in requirements | one `RUN pip install` of exact pins per line, `requirements.txt` removed; `RUN pip install pytest==8.4.1 pytest-json-ctrf==0.3.5` |
+| SV 5–6 | `$LOGS` in test.sh literals | literal `/logs/verifier/...` (same file as #381730) |
+
+Evidence: `isolation_check.py` in the verifier image, all five exit paths (ok, crash, no output,
+invalid JSON, timeout) leave 0 live runner processes, 0 runner files, 0 IPC objects; only exit 0
+yields output (`logs/isolation_check.log`). Controls 25/25 as expected incl. new `state_carry` (1)
+and `crash_after_output` (0) (`logs/controls_review459298.log`). Harbor oracle ×5 / nop and the
+generator reproduction check re-run (`logs/harbor_review459298.log`).
+
+Prevention: `tools/make_upload.py --check all` audits every task without writing a zip; CLAUDE.md,
+REVIEW_CHECKS (step zero + D1 shift attack), memory. **Still exposed on 2026-10-17: #381775 and
+#390027 (no process-group kill / purge)** — port before any re-upload.
+
+### 12.3 Script validation run #90721 and auto review 4.6 (2026-10-17)
+
+- **Script validation** rejected the old-structure `task.toml` ("this gate accepts only the new
+  structure"), although the PM note said in-progress tasks could keep it. Migrated to the schema
+  1.4 template (`turing/incubation-period-truncated-linelist`; `[metadata]` exactly domain,
+  category = statistics, subcategory, reward_type, source, public_overlap; `version`; the four
+  `network_mode`s; old personal/metadata keys dropped). Harbor oracle ×1 = 1 and nop = 0 with the
+  new file. `make_upload.py` now refuses the old structure for every task.
+- **Auto review 4.6**: all dimensions passed except **Execution contract checks 4 and 7**: the
+  instruction stated 2 CPUs and 4096 MB but not `[verifier.environment] storage_mb = 10240`.
+  **Instruction (minimal factual edit by Claude, disclose):** "2 CPUs and 4096 MB of memory" →
+  "2 CPUs, 4096 MB of memory and 10240 MB of disk storage". `make_upload.py` now checks every key of
+  `[verifier.environment]` (verified: it refuses the uploaded wording and passes the fix).

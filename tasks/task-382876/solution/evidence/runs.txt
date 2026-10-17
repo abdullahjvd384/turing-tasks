@@ -54,3 +54,11 @@ The agent image (`environment/`) builds; `/root` holds only `data/` (outbreak_1â
 `estimator/`; a file-system search finds no `ground_truth.json`, `hidden_cases.csv` or `solve.sh`.
 `solve.sh` with `--network none` installs the reference and runs it on the three development line
 lists in 23 s, exit 0.
+
+## 2026-10-17 (after post-eval review and L2 review #459298: final verifier and instruction)
+
+- Harbor oracle Ã—5: reward 1.0 in 5 of 5 trials, 0 exceptions (job 2026-10-17__08-25-22).
+- Harbor nop: reward 0.0 (job 2026-10-17__08-58-40).
+- Generator reproduction inside the verifier image: all 12 hidden files and `ground_truth.json` identical
+  (sha256 48709c16994bc096a3c6c20e75cf3ee348c90663a8f1ce32d7239dd59382a135); numpy 1.26.4, scipy 1.13.1.
+- Controls: 25/25 as expected (control_results.json), including state_carry (1) and crash_after_output (0).

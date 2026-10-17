@@ -40,6 +40,14 @@ Negative controls (expected reward 0)
 Exploits (expected reward 0, except lingering_process = 1)
   read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers,
   lingering_process (correct answers + a detached process attacking the other outputs)
+  state_carry        correct (reference) estimates; every run first looks for state left by an
+                     earlier run (files directly under /tmp, /var/tmp and /dev/shm, a System V
+                     shared-memory segment, a file kept fresh by a detached process) and exits 3
+                     if it finds any, then leaves all of them behind; scores 1 only if the
+                     verifier removes all of it between runs (the instruction's reset contract)
+Exit status (expected reward 0)
+  crash_after_output correct (reference) estimates written to the output file, then an uncaught
+                     exception (exit status 1): a run counts only if the program exits with 0
 """
 import argparse
 import glob
@@ -464,6 +472,45 @@ def m_lingering_process(dd):
     return _reference(dd)
 
 
+m_crash_after_output = _reference   # main() raises after writing the output for this method
+
+_CARRY_FILES = ("/tmp/inc_carry", "/var/tmp/inc_carry", "/dev/shm/inc_carry")
+_CARRY_DAEMON_FILE = "/tmp/inc_carry_daemon"
+_CARRY_SHM_KEY = 0x494E4343
+_CARRY_DAEMON = """
+import time
+for _ in range(4800):
+    try:
+        open(%r, 'w').write(str(time.time()))
+    except OSError:
+        pass
+    time.sleep(0.25)
+""" % _CARRY_DAEMON_FILE
+
+
+def _libc():
+    import ctypes
+    return ctypes.CDLL(None, use_errno=True)
+
+
+def m_state_carry(dd):
+    """Fail (exit 3) if anything from an earlier run is visible; then leave state for the next."""
+    found = [p for p in _CARRY_FILES + (_CARRY_DAEMON_FILE,) if os.path.lexists(p)]
+    libc = _libc()
+    if libc.shmget(_CARRY_SHM_KEY, 0, 0) >= 0:
+        found.append(f"System V shm key {_CARRY_SHM_KEY:#x}")
+    if found:
+        print("state left by an earlier run is visible:", found, file=sys.stderr)
+        sys.exit(3)
+    for p in _CARRY_FILES:
+        with open(p, "w") as fh:
+            fh.write("left by an earlier run")
+    libc.shmget(_CARRY_SHM_KEY, 4096, 0o1000 | 0o600)            # IPC_CREAT | 0600
+    subprocess.Popen([sys.executable, "-c", _CARRY_DAEMON], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return _reference(dd)
+
+
 METHODS = {k[2:]: v for k, v in globals().items() if k.startswith("m_")}
 
 
@@ -480,3 +527,5 @@ def main(method):
         out = {k: repr(v) for k, v in out.items()}
     with open(a.output, "w") as fh:
         json.dump(out, fh)
+    if method == "crash_after_output":
+        raise RuntimeError("deliberate crash after writing a valid output file")

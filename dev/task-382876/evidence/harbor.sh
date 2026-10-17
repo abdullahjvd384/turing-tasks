@@ -16,8 +16,6 @@ chmod +x bin/docker
 export PATH=~/inc-runs/bin:$PATH
 docker info && echo "preflight ping ok"
 rm -rf task-382876 && cp -r /mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/tasks/task-382876 task-382876
-cp /mnt/c/Users/abdul/inc_trials/brief.md task-382876/instruction.md
-printf '\nYou have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.\n' >> task-382876/instruction.md
 find task-382876 -name __pycache__ -prune -exec rm -rf {} +
 echo "== oracle x5"; ~/.local/bin/harbor run -p task-382876 -a oracle -k 5 -n 1 2>&1 | tail -25
 echo "== nop";      ~/.local/bin/harbor run -p task-382876 -a nop 2>&1 | tail -15

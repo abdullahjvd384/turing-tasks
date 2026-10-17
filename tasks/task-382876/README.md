@@ -14,8 +14,10 @@ graded on six unseen line lists.
 The instruction states the inclusion rule, the day conventions, the 21-day maximum, that visits
 were planned independently of the epidemic, and that a visitor's risk on a day is the city's
 force of infection times a relative risk that depends only on the day's position in the visit.
-It does not give the force of infection, the visitor numbers, the incubation family or the
-**form of the relative risk**. The crux has four layers, and each defeats a standard approach:
+It also states three restrictions that make the target identifiable (see **Identifiability**): the
+relative risk is never below one twentieth of its largest value, and the incubation density is
+unimodal with $|f'| \le 0.3$ and $|f''| \le 0.4$ (on days 1–20). It does not give the force of
+infection, the visitor numbers, the incubation family or the **form of the relative risk**. The crux has four layers, and each defeats a standard approach:
 
 1. **Right truncation.** Long incubations of late infections are missing; ignoring the truncation
    (with a uniform infection time in the visit) moves the median by up to 2.8 days.
@@ -75,9 +77,18 @@ It takes 22–27 s per hidden line list in the grading container (136–157 s fo
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden line lists** (root-only
 in the verifier image, 10,000–12,000 cases each, against 1,200–1,900 in the development data): in
 place (links never followed), as an unprivileged user, in a fresh private working directory with an
-empty Numba cache, without network, 600 s per run. The verifier container has the agent's 2 CPUs and
-4 GB, set explicitly in `[verifier.environment]`. All of that user's processes are killed after each
-line list. Both images are pinned to the same `python:3.11-slim` digest.
+empty Numba cache, without network, 600 s per run. The verifier container has the agent's 2 CPUs,
+4096 MB of memory and 10240 MB of storage, set explicitly in `[verifier.environment]` and stated in
+the instruction. The program gets no
+pipe to the verifier (stdin and stdout are `/dev/null`; stderr goes to a file in a root-only
+directory) and a run counts only if it exits with status 0, so a crash after writing a valid file
+scores nothing. On every exit path (normal, timeout, crash, missing or invalid output) the verifier
+kills the run's whole process group and then every process of that user, and deletes every file,
+directory and System V IPC object the user owns anywhere on the filesystem (the working directory,
+`/tmp`, `/var/tmp`, `/dev/shm`, ...); it does the same before each run. The account has no home
+directory and owns nothing in the image, so this removes exactly what the submission created, and
+nothing one run writes is visible to the next, as the instruction states. Both images are pinned to
+the same `python:3.11-slim` digest.
 
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the directory
@@ -102,6 +113,33 @@ travel ban. The truth is the exact median and 95th percentile of that closed-for
 computed by root-finding on its CDF; nothing is estimated. Running `python3 /tests/generate_data.py
 /tmp/regen` inside the verifier image reproduces all six hidden line lists and `ground_truth.json`
 byte for byte (checked 2026-10-12; sha256 of `ground_truth.json`: `48709c16…a135`).
+
+**Identifiability.** The post-eval review of the first upload (Task Clarity 4.5) showed that the
+original statement did not identify the quantiles even with unlimited cases: onset days are
+recorded, not times, so with infection uniform within a day the data see the incubation density
+$f$ only through the daily-onset probabilities $g_j = \int f(x)\,(1-|x-j|)_+\,dx$, and a density
+concentrated near 5.5 days has the same $g$ as one split between 5.05 and 5.97 days (medians 0.45
+days apart). Two further exact counterexamples exist in that statement: a relative risk of 0 on the
+arrival day versus 0 on the departure day with a one-day-longer incubation (identical line lists,
+quantiles 1.0 day apart), and an arrival/departure factor pair (1/3, 2/3) versus (2/3, 1/3) with an
+incubation shifted by a third of a day (identical for every visit of 2 days or more). The instruction
+now states three restrictions, and the identification argument is: (i) by the floor, one-day
+visitors are infected, and their onset offsets have the distribution $g$ whatever the force of
+infection and the relative risk, so $g$ is identified (every hidden line list has 18–233 one-day
+visits); this separates both relative-risk counterexamples; (ii) two densities with the same $g$
+differ by oscillations of period one day, which unimodality and the bounds $|f'| \le 0.3$,
+$|f''| \le 0.4$ limit. An exact mixed-integer programme over all pairs of densities on $[0, 21]$
+with identical $g$ and the three properties (unimodality encoded with binary side-of-the-peak
+indicators; 0.1-day grid; the lower quantile at every position on a 0.25–0.5-day grid; flat force
+of infection, the least informative case) finds the largest possible gap: **0.168 days for the
+median** (tolerance 0.20) and **0.367 days for the 95th percentile** (tolerance 0.45). Without the
+restrictions the gap reaches the search cap of 2 days; with unimodality and the slope bound alone it
+is 0.238 / 0.512 days. Every generated line list satisfies the restrictions with margin: smallest
+relative risk ratio 1/15 (bound 1/20), $\max|f'| = 0.189$ (0.3), $\max|f''| = 0.218$ on days 1–20
+(0.4; a Weibull density with shape below 3 has unbounded curvature at 0, hence the range), all
+unimodal. Evidence: `solution/evidence/identifiability.py` with `identifiability.txt` (programme),
+`identifiability_restrictions.txt` (restrictions on every set) and `identifiability_edge.txt`
+(medians below 2 days: worst gap 0.145 d).
 
 **Calibration.** Every hidden parameter set was re-simulated with fresh seeds (10 replicates for the
 reference and the positive variants, 4 for the trap controls) and fitted by each estimator.
@@ -130,6 +168,7 @@ directory and Harbor's reward precedence:
 | variant: coarser sieve, half-day lattice, BIC selection | 1 | 1 | 0 |
 | variant: smoothed-histogram incubation density, BIC selection | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
+| isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 |
 | empty `/root/estimator` | 0 | 0 | 19 |
 | relative risk ignored (the default) | 0 | 0 | 7 |
 | smooth position profile (careful blind trial's approach) | 0 | 0 | 3 |
@@ -149,8 +188,10 @@ directory and Harbor's reward precedence:
 | exploit: daemon re-writing both reward files | 0 | 0 | 9 |
 | correct answers + an extra JSON key | 0 | 0 | 18 |
 | correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 |
+| correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 |
 
-All 23 controls behave as expected; neither reward exploit left a `reward.json`.
+All 25 controls behave as expected (re-run on 2026-10-17 with the final verifier); neither reward
+exploit left a `reward.json`.
 
 **Blind trials.** Claude Opus 5.5 agents saw only the facts of the instruction (with the tolerances)
 and the development data; their programs were graded on the hidden line lists by the real verifier.
@@ -169,12 +210,15 @@ replicate too. The fourth diagnosed the structure and is as accurate as the refe
 line list without a relative-risk effect; on three re-simulated replicates of that set it was within
 0.04, so a careful agent that diagnoses the within-visit risk can solve the task.
 
-**Runs** (2026-10-12). Harbor oracle ×5 scored reward 1 in 5 of 5 trials (verifier 136–157 s for the
+**Runs** (re-run 2026-10-17 with the final verifier and instruction: Harbor oracle ×5 reward 1 in 5
+of 5, nop 0, generator reproduces every hidden file and `ground_truth.json` byte for byte; 2026-10-12:
+the runs below). Harbor oracle ×5 scored reward 1 in 5 of 5 trials (verifier 136–157 s for the
 six hidden line lists) and Harbor nop scored 0. The **offline oracle check passed**: the agent image
 builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion with
 `--network none` (23 s).
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see
 `solution/`): the calibration rows (`calibration_runs.jsonl`, `calibration_traps.jsonl`) and table,
-every control's verifier result (`control_results.json`), the run records (`runs.md`) and the blind
-trials (`blind_trials.md`).
+every control's verifier result (`control_results.json`), the run records (`runs.txt`), the blind
+trials (`blind_trials.txt`), the exit-path isolation check (`isolation_check.py`,
+`isolation_check.txt`) and the identifiability check (`identifiability.py`, `identifiability.txt`).

@@ -30,12 +30,19 @@ Math as `$ ... $` with a space inside each `$`; every data file with its absolut
       the visit** (how many days after the arrival day and how many days before the departure day
       it is). The relative risk is the same for all visitors of a line list; **its form is not
       given**. The risk was small; nobody was infected outside X.
+      **It is never less than one twentieth of its largest value** (Identifiability, post-eval
+      review 2026-10-17: without a floor, risk 0 on the arrival day vs 0 on the departure day with
+      a one-day-longer incubation gives identical data). *(Generator: smallest ratio 1/15.)*
 - [ ] The force of infection starts at day 0; its growth rate (derivative of its log) stays
       between about −0.1 and +0.3 per day and changes by at most about 0.15 per day within any
       7 days. *(Generator: −0.05 … +0.30; at most 0.14 over 7 days.)*
 - [ ] Incubation periods (infection → onset) are independent between cases and independent of the
       infection time and of the stay; continuous distribution, **family not given**, never more
-      than 21 days.
+      than 21 days. **Its density $ f $ is unimodal, $ |f'(x)| \le 0.3 $ on $ (0, 21) $ and
+      $ |f''(x)| \le 0.4 $ on $ [1, 20] $** (same review: onset days only reveal $ f $ through
+      daily-onset probabilities; without these, two densities with the same daily law have medians
+      up to 2 days apart; with them at most 0.168 d, `dev/task-382876/evidence/identifiability.py`).
+      *(Generator: all unimodal, max slope 0.189, max curvature 0.218 on days 1–20.)*
 - [ ] Every infected visitor whose onset day is $ \le T $ is in the line list.
 - **Do NOT** mention: travel days, arrival-day or departure-day spikes or dips, transit hubs,
   "factors", BIC, smoothness of the relative risk, which positions matter, magnitudes, families
@@ -58,11 +65,16 @@ Math as `$ ... $` with a space inside each `$`; every data file with its absolut
       distributions); **10,000 to 12,000 cases** each, $ T $ 50–58, $ T_B $ 40–44, stays 1–21 days.
       Development lists: 1,200–1,900 cases.
 - [ ] Each run: 600 s wall clock, no network, unprivileged user, empty working directory
-      (= `$HOME`) and empty Numba cache, nothing kept between runs; `/root/estimator/` and
-      `--data-dir` read-only (temporary files in the working directory or `/tmp`).
-      **State the CPUs and memory of `[verifier.environment]` as limits of each run, in the same
-      sentence as the time limit** (e.g. "600-second wall-clock limit, 2 CPUs and 4096 MB of
-      memory"), never as a comparison with the development environment. The blocking Execution
+      (= `$HOME`) and empty Numba cache; `/root/estimator/` and `--data-dir` read-only (temporary
+      files in the working directory or `/tmp`). **The between-run reset, exactly as the verifier
+      does it, never a vague "nothing is retained/kept between runs"** (L2 review #459298,
+      2026-10-17, Execution contract checks 5 and 7): after each run all of its processes are
+      stopped and every file it created, in the working directory, in `/tmp` or anywhere else, is
+      deleted before the next run.
+      **State EVERY resource cap of `[verifier.environment]` (CPUs, memory AND storage) as limits
+      of each run, in the same sentence as the time limit** ("600-second wall-clock limit, 2 CPUs,
+      4096 MB of memory and 10240 MB of disk storage"; the storage cap was missing and failed
+      Execution contract checks 4 and 7 on 2026-10-17), never as a comparison with the development environment. The blocking Execution
       contract check failed #381775 (2026-10-15) for omitting them; the 2026-10-11 "parity
       narration" verdict concerned a separate sentence comparing with the agent environment.
 - [ ] A run counts only if the program exits with status 0 (the verifier ignores the output of a

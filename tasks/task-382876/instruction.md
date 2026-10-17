@@ -8,11 +8,11 @@ Days are integer indices beginning at day 0 of the outbreak, with day $ d $ repr
 
 Visitors chose their arrival dates and stay durations independently of the epidemic and their own infection status. Daily visitor arrivals varied over time, and their counts are not provided. Departures ceased after day $ T_B $ because of a travel ban, and visitors who remained in the city at that point are absent from the line lists.
 
-While a visitor is in city X, their instantaneous infection risk is the city's force of infection at that time, which is unknown, multiplied by a relative risk determined solely by the day's position within their visit, measured from arrival and departure. This relative-risk function is shared by all visitors in a given line list, but its form is unknown. Infection risk was low, and infections acquired outside city X did not occur.
+While a visitor is in city X, their instantaneous infection risk is the city's force of infection at that time, which is unknown, multiplied by a relative risk determined solely by the day's position within their visit, measured from arrival and departure. This relative-risk function is shared by all visitors in a given line list, but its form is unknown. It is never less than one twentieth of its largest value. Infection risk was low, and infections acquired outside city X did not occur.
 
 The force of infection begins at day 0. Its log-growth rate stays approximately between $ -0.1 $ and $ +0.3 $ per day and changes by no more than approximately $ 0.15 $ per day over any seven-day period.
 
-Incubation periods, measured from infection to symptom onset, are independent across cases and independent of infection time and length of stay. They follow a continuous distribution whose family is unspecified, with no incubation period exceeding 21 days. Every infected visitor whose symptom-onset day is at or before $ T $ appears in the line list.
+Incubation periods, measured from infection to symptom onset, are independent across cases and independent of infection time and length of stay. They follow a continuous distribution whose family is unspecified, with no incubation period exceeding 21 days. Its density $ f(x) $, in units of per day for an incubation period of $ x $ days, is unimodal, satisfies $ |f'(x)| \le 0.3 $ for $ 0 < x < 21 $, and satisfies $ |f''(x)| \le 0.4 $ for $ 1 \le x \le 20 $. Every infected visitor whose symptom-onset day is at or before $ T $ appears in the line list.
 
 Place the program at `/root/estimator/estimate.py`. Helper files may also be placed in `/root/estimator/`, and the entire directory will be collected. Run the program as:
 
@@ -22,7 +22,7 @@ The supplied `<DIR>` contains `cases.csv` and `study.json` in the format describ
 
 The grader uses six hidden line lists from the same general data family, with different epidemic forces, relative-risk functions, visitor counts, stay durations, and incubation distributions. Each hidden list contains 10,000–12,000 cases, with $ T $ between 50 and 58, $ T_B $ between 40 and 44, and stays of 1–21 days. The development lists contain 1,200–1,900 cases.
 
-Each run has a 600-second wall-clock limit, no network access, and runs as an unprivileged user in a fresh working directory, which is also `$HOME`. The Numba cache starts empty, and nothing is retained between runs. The directories `/root/estimator/` and the supplied `--data-dir` are read-only, so temporary and cache files must be written to the working directory or `/tmp`.
+Each run has a 600-second wall-clock limit, 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, no network access, and runs as an unprivileged user in a fresh working directory, which is also `$HOME`. The Numba cache starts empty. After each run, all of its processes are stopped and every file it created, in the working directory, in `/tmp` or anywhere else, is deleted before the next run. A run counts only if the program exits with status 0. The directories `/root/estimator/` and the supplied `--data-dir` are read-only, so temporary and cache files must be written to the working directory or `/tmp`.
 
 At grading time, only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0` are available. Packages installed during development will not be available, and the program must not depend on files outside `/root/estimator/` and the supplied `--data-dir`.
 

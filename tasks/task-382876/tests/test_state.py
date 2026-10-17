@@ -8,6 +8,8 @@ with the true quantiles of the incubation-period distribution each line list was
   * median: absolute error at most TOL_MEDIAN days
   * 95th percentile: absolute error at most TOL_Q95 days
 The task passes only if every hidden line list passes both checks.
+A run counts only if the program exits with status 0 (see _run); nothing it leaves behind (files
+anywhere, IPC objects, processes) survives into the next run (see _purge_runner_state).
 Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.05 days that
 is at least 1.2 x the reference's worst absolute error over 60 Monte Carlo replicates of the hidden
 parameter sets (worst 0.162 -> 0.20 for the median, 0.355 -> 0.45 for the 95th percentile).
@@ -77,52 +79,186 @@ def _kill_runner_processes():
         for pid in filter(str.isdigit, os.listdir("/proc")):
             try:
                 with open(f"/proc/{pid}/status") as fh:
-                    uids = next(line for line in fh if line.startswith("Uid:")).split()[1:]
-                if any(int(u) == uid for u in uids):
+                    fields = dict(line.split(":", 1) for line in fh if ":" in line)
+                if fields["State"].split()[0] == "Z":          # already dead, awaiting its reaper
+                    continue
+                if any(int(u) == uid for u in fields["Uid"].split()):
                     found = True
                     os.kill(int(pid), signal.SIGKILL)
-            except (OSError, StopIteration, ValueError):
+            except (OSError, KeyError, IndexError, ValueError):
                 pass
         if not found:
             return
         time.sleep(0.2)
 
 
+# Never searched for runner files: kernel pseudo-filesystems, the deliverable (collected by
+# Harbor, possibly with any owner; read-only for the runner), the verifier's own files and the
+# reward directory (locked against the runner by _lock_reward_dir and test.sh).
+PURGE_SKIP = {"/proc", "/sys", "/dev", str(ESTIMATOR_DIR), "/tests", "/logs"}
+PURGE_EXTRA = ("/dev/shm", "/dev/mqueue")     # the writable places inside /dev
+# Paths the runner account owned before any submitted code ran (none in this image: the account
+# has a fixed unusual uid, no home directory and owns no file). Never deleted, so a host-mounted
+# file that happens to carry the same uid is left alone.
+PREEXISTING = set()
+
+
+def _remove(path):
+    """Delete a file, link or directory tree without following any link."""
+    try:
+        if stat.S_ISDIR(os.lstat(path).st_mode):
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            os.unlink(path)
+    except OSError:
+        pass
+
+
+def _runner_owned_paths(uid):
+    """Every path owned by `uid`, outside PURGE_SKIP, without following links (a directory owned
+    by `uid` is listed once, not its contents)."""
+    found = []
+    tops = [os.path.join("/", n) for n in os.listdir("/")] + [p for p in PURGE_EXTRA if os.path.isdir(p)]
+    for top in tops:
+        if top in PURGE_SKIP:
+            continue
+        try:
+            st = os.lstat(top)
+        except OSError:
+            continue
+        if st.st_uid == uid:
+            found.append(top)
+            continue
+        if not stat.S_ISDIR(st.st_mode):
+            continue
+        for root, dirs, files in os.walk(top):                 # os.walk does not follow links
+            for name in list(dirs) + files:
+                p = os.path.join(root, name)
+                try:
+                    owned = p not in PURGE_SKIP and os.lstat(p).st_uid == uid
+                except OSError:
+                    continue
+                if p in PURGE_SKIP or owned:
+                    if name in dirs:
+                        dirs.remove(name)
+                if owned:
+                    found.append(p)
+    return found
+
+
+def _record_preexisting():
+    """Remember what the runner owns before any submitted code runs (see PREEXISTING)."""
+    if AS_ROOT:
+        PREEXISTING.update(_runner_owned_paths(pwd.getpwnam(RUNNER).pw_uid))
+
+
+def _purge_runner_state():
+    """Delete everything the runner account owns, so that nothing one run writes can be seen by a
+    later run: every file, directory, link, socket or FIFO owned by the runner anywhere on the
+    filesystem (its working directory, directly under /tmp, /var/tmp, /dev/shm or anywhere else
+    it could write), and every System V shared-memory segment, message queue and semaphore set it
+    owns. Runs before and after every run, on every exit path, after every runner process has
+    been killed."""
+    if not AS_ROOT:
+        return
+    uid = pwd.getpwnam(RUNNER).pw_uid
+    for p in _runner_owned_paths(uid):
+        if p not in PREEXISTING:
+            _remove(p)
+    # System V IPC objects outlive the processes that created them, and in a container root may
+    # lack the capability to remove another user's objects: remove them as the runner itself
+    # (`ipcrm --all` run by a normal user removes exactly the objects that user owns or created).
+    owned_ipc = False
+    for kind in ("shm", "msg", "sem"):
+        try:
+            with open(f"/proc/sysvipc/{kind}") as fh:
+                header = fh.readline().split()
+                rows = [dict(zip(header, line.split())) for line in fh]
+        except OSError:
+            continue
+        owned_ipc |= any(str(uid) in (r.get("uid"), r.get("cuid")) for r in rows)
+    if owned_ipc:
+        subprocess.run(["ipcrm", "--all"], cwd="/", user=RUNNER, group=RUNNER, extra_groups=[],
+                       env={"PATH": "/usr/bin:/bin"}, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=60)
+
+
+def _stderr_tail(path, limit=4000):
+    """The last `limit` bytes of the run's stderr log (read by the verifier, never by the runner)."""
+    with open(path, "rb") as fh:
+        fh.seek(max(0, os.fstat(fh.fileno()).st_size - limit))
+        return fh.read().decode("utf-8", errors="replace")
+
+
+def _stop(proc):
+    """Kill the run's whole process group (the program is a session and group leader), then every
+    other process of the runner account (children that left the group), then reap the program."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    _kill_runner_processes()
+    proc.wait()
+
+
 def _run(dataset):
     """Run /root/estimator/estimate.py on one hidden line list as the unprivileged runner, in a
-    fresh private working directory. Returns (parsed JSON or None, log)."""
+    fresh private working directory, with no state left by an earlier run.
+
+    The run counts only if the program exits with status 0 within the time limit and leaves a
+    regular output file; a crash, a signal, a timeout or a non-zero exit yields no usable output
+    even if a valid file was written. The program gets no pipe to the verifier: stdin and stdout
+    are /dev/null and stderr goes to a file in a root-only directory, opened by the verifier and
+    inherited as a descriptor. On every exit path (normal, timeout, crash, missing or invalid
+    output) the whole process group and every runner process are killed and every file and IPC
+    object the runner owns is deleted (_purge_runner_state). Returns (parsed JSON or None, log)."""
+    _kill_runner_processes()
+    _purge_runner_state()                                  # nothing from an earlier run survives
+    logdir = Path(tempfile.mkdtemp(prefix="runlog_"))      # 0700, root-owned: not reachable by path
     work = Path(tempfile.mkdtemp(prefix="incubation_"))    # 0700
-    data = work / "data"
-    data.mkdir()
-    # hidden files are stored as hidden_<name> and handed over under the documented names
-    for name in ("cases.csv", "study.json"):
-        shutil.copyfile(DATA_ROOT / dataset / f"hidden_{name}", data / name)
-        os.chmod(data / name, 0o444)
-    os.chmod(data, 0o555)
-    out = work / "out.json"
-    kwargs = {"start_new_session": True}
-    if AS_ROOT:
-        pw = pwd.getpwnam(RUNNER)
-        os.chown(work, pw.pw_uid, pw.pw_gid)               # writable by the runner only
-        kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
-    cmd = ["python3", str(ESTIMATOR_DIR / ENTRY), "--data-dir", str(data), "--output", str(out)]
     try:
-        proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=CALL_TIMEOUT_SEC,
-                              env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work),
-                                   "NUMBA_CACHE_DIR": str(work / ".numba")}, **kwargs)
-        log = f"exit={proc.returncode}\n{proc.stdout[-2000:]}\n{proc.stderr[-4000:]}"
-    except subprocess.TimeoutExpired:
-        return None, f"timed out after {CALL_TIMEOUT_SEC} s"
+        errlog = logdir / "stderr.log"
+        data = work / "data"
+        data.mkdir()
+        # hidden files are stored as hidden_<name> and handed over under the documented names
+        for name in ("cases.csv", "study.json"):
+            shutil.copyfile(DATA_ROOT / dataset / f"hidden_{name}", data / name)
+            os.chmod(data / name, 0o444)
+        os.chmod(data, 0o555)
+        out = work / "out.json"
+        kwargs = {"start_new_session": True}
+        if AS_ROOT:
+            pw = pwd.getpwnam(RUNNER)
+            os.chown(work, pw.pw_uid, pw.pw_gid)           # writable by the runner only
+            kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
+        cmd = ["python3", str(ESTIMATOR_DIR / ENTRY), "--data-dir", str(data), "--output", str(out)]
+        with open(errlog, "wb") as err:
+            proc = subprocess.Popen(cmd, cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                    stderr=err, env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work),
+                                                     "NUMBA_CACHE_DIR": str(work / ".numba")}, **kwargs)
+            try:
+                proc.wait(timeout=CALL_TIMEOUT_SEC)
+                timed_out = False
+            except subprocess.TimeoutExpired:
+                timed_out = True
+            finally:
+                _stop(proc)
+        if timed_out:
+            return None, f"timed out after {CALL_TIMEOUT_SEC} s; process group killed"
+        log = f"exit={proc.returncode}\nstderr (last 4000 bytes):\n{_stderr_tail(errlog)}"
+        if proc.returncode != 0:
+            return None, f"program exited with status {proc.returncode}; output ignored\n" + log
+        if not out.is_file() or out.is_symlink():
+            return None, "no output file written\n" + log
+        try:
+            return json.loads(out.read_text()), log
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            return None, f"output is not valid JSON: {exc}\n" + log
     finally:
         _kill_runner_processes()
-    if not out.is_file() or out.is_symlink():
-        return None, "no output file written\n" + log
-    try:
-        return json.loads(out.read_text()), log
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        return None, f"output is not valid JSON: {exc}\n" + log
-    finally:
         shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(logdir, ignore_errors=True)
+        _purge_runner_state()
 
 
 def _lock_reward_dir():
@@ -149,6 +285,7 @@ def _lock_reward_dir():
 @pytest.fixture(scope="module")
 def results():
     _lock_reward_dir()
+    _record_preexisting()                               # before any submitted code runs
     if ESTIMATOR_DIR.is_symlink() or not ESTIMATOR_DIR.is_dir():
         return {ds: (None, f"{ESTIMATOR_DIR} must be a real directory") for ds in DATASETS}
     _expose_estimator()
@@ -156,6 +293,7 @@ def results():
         return {ds: _run(ds) for ds in DATASETS}
     finally:
         _kill_runner_processes()
+        _purge_runner_state()
 
 
 def _is_number(x):
