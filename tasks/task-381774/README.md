@@ -100,8 +100,22 @@ component; sets 3, 5 and 6 carry the day-to-day varying noise. The datasets are 
 verifier image with root-only permissions.
 
 The estimator is executed in place (symbolic links are never followed) by an unprivileged
-user, in a fresh private working directory, without network, with a 600 s limit. Every process
-of that user is killed after each dataset.
+user, in a fresh private working directory with an empty Numba cache, 600 s per run. The verifier
+container has the agent's 2 CPUs, 4096 MB of memory and 10240 MB of storage, set explicitly in
+`[verifier.environment]` and stated in the instruction. **Offline grading:** every program the
+verifier launches gets a seccomp filter (installed in the child before `exec`, inherited, not
+removable) under which creating any socket other than a local `AF_UNIX` or `AF_NETLINK` socket
+fails with `EACCES`, as do `io_uring` and 32-bit system calls; the instruction states each of these,
+and `test_graded_offline` launches a probe exactly like the estimator and requires that it reaches
+no public endpoint. The program gets no pipe to the verifier (stdin and stdout are `/dev/null`;
+stderr goes to a file in a root-only directory) and a run counts only if it exits with status 0,
+so a crash after writing a valid file scores nothing. On every exit path (normal, timeout, crash,
+missing or invalid output) the verifier kills the run's whole process group and then every process
+of that user, and deletes every file, directory and System V IPC object the user owns anywhere on
+the filesystem (the working directory, `/tmp`, `/var/tmp`, `/dev/shm`, ...); it does the same before
+each run. The account has no home directory and owns nothing in the image, so nothing one run
+writes is visible to the next, as the instruction states. Both images are pinned to the same
+`python:3.11-slim` digest.
 
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the
@@ -109,10 +123,33 @@ directory root-owned and not writable by the runner and delete any `reward.json`
 or `ctrf.json` already there. After pytest, when every runner process has been killed, the
 script deletes both reward paths again and writes the only reward to `reward.txt`.
 
-For every dataset the verifier checks the output contract first: a JSON object with exactly the
-key `hurst`, a finite number strictly between 0 and 1. It then checks `|hurst − H| ≤ 0.09`. The
-reward is 1 only if all 13 checks pass. H is the generating parameter, known by construction from
-the seeded simulation, so no expected value comes from the oracle.
+For every dataset the verifier checks the output contract first, in one shared function that the
+accuracy test also calls before comparing anything: a JSON object with exactly the key `hurst`, a
+JSON number (not a string or a boolean, checked before any conversion), finite and strictly between
+0 and 1. It then checks `|hurst − H| ≤ 0.09`, the tolerance the instruction states. The reward is 1
+only if all 14 checks pass (the offline check, one presence check and two per dataset). H is the
+generating parameter, known by construction from the seeded simulation, so no expected value comes
+from the oracle. `tests/generate_data.py` is the seeded generator that wrote every hidden dataset and
+`tests/data/ground_truth.json` (shipped for review only; pytest runs `tests/test_state.py` alone);
+running it inside the verifier image reproduces them byte for byte (checked 2026-10-17 with `cmp`; sha256 of `ground_truth.json`: `0a393c65…c05e`).
+
+**Identifiability.** H is defined by the small-lag scaling of $X = Y + Z$:
+$E[(X_{t+d}-X_t)^2] \propto d^{2H}$ as $d \to 0$. The fractional OU part has increment variance
+$\eta^2 d^{2H}(1 + o(1))$; the smooth part has infinitely smooth paths, and the instruction bounds it:
+standard deviation at most 0.6 and correlation at lag $d$ (trading days) at least $1 - 0.01 d^2$, so
+its increment variance is at most $2 \cdot 0.6^2 \cdot 0.01\, d^2 = 0.0072\, d^2$ at every lag. Since
+$H < 1$, $d^{2H}$ dominates $d^2$ as $d \to 0$, so H is identified by the law of the data whatever the
+covariance, size or timescale of Z within these bounds; without them a smooth component of large
+size and short timescale could mimic a different roughness over the observable lags. At the 30-minute
+scale the reference measures, Z contributes at most $4.3 \times 10^{-5}$, under 0.6% of the rough
+part's increment variance in every hidden dataset (0.02% to 0.51%). The other nuisances are bounded
+too: microstructure noise is independent with standard deviation at most $4 \times 10^{-4}$ on the
+log-price scale (it adds a constant to every block variogram and is fitted as such), and jumps arrive
+at an average rate of at most 0.25 per trading day (finite activity; every calibration
+dataset contains them). Every generated dataset satisfies the bounds with margin: Z standard deviation at most 0.50,
+$(1 - \text{corr})/d^2$ at most 0.0039 (kernel widths 8–15 days), noise standard deviation at most
+$2.84 \times 10^{-4}$, jump rate at most 0.20 per day (`solution/evidence/identifiability.txt`). The
+calibration below shows the bounds are attainable: the reference's worst error over 300 fits is 0.072.
 
 **Calibration.** Each hidden parameter set was
 re-simulated with 50 fresh seeds (300 datasets), and each dataset was fitted by ten estimators.
@@ -133,30 +170,34 @@ re-simulated with 50 fresh seeds (300 datasets), and each dataset was fitted by 
 **Controls**, all graded by the real verifier image with Harbor's reward precedence
 (`reward.json` first) and a world-writable log directory:
 
-| Submission | Expected | Reward | Checks failed (of 13) |
+| Submission | Expected | Reward | Checks failed (of 14) |
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
 | **variant**: the same method on 15-minute blocks | 1 | 1 | 0 |
 | **variant**: the same method on 65-minute blocks | 1 | 1 | 0 |
 | **blind agent C's program** (cross-variogram of interleaved 5-minute halves) | 1 | 1 | 0 |
 | **isolation probe**: correct answer + detached process attacking other datasets' outputs | 1 | 1 | 0 |
+| **isolation probe**: correct answer, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 |
 | empty `/root/estimator` | 0 | 0 | 13 |
-| **blind agent A's program** (one-minute pipeline) | 0 | 0 | 2 (hidden 3, 5: varying noise) |
-| **blind agent D's program** (per-day noise MLE, bootstrap, band-limited Whittle) | 0 | 0 | 1 (hidden 6) |
-| the first version's careful agent's program (fOU over all frequencies) | 0 | 0 | 3 (hidden 1, 2, 4: multi-week component) |
-| the first version's reference (daily full-band Whittle) | 0 | 0 | 3 (hidden 1, 2, 4) |
-| textbook GJR regression on 5-minute RV | 0 | 0 | 3 (hidden 1, 2, 4) |
-| GJR regression on the robust proxy | 0 | 0 | 3 (hidden 1, 2, 4) |
+| **blind agent A's program** (one-minute pipeline) | 0 | 0 | 2 |
+| **blind agent D's program** (per-day noise MLE, bootstrap, band-limited Whittle) | 0 | 0 | 3 |
+| the first version's careful agent's program (fOU over all frequencies) | 0 | 0 | 3 |
+| the first version's reference (daily full-band Whittle) | 0 | 0 | 3 |
+| textbook GJR regression on 5-minute RV | 0 | 0 | 3 |
+| GJR regression on the robust proxy | 0 | 0 | 3 |
 | always H = 0.10 | 0 | 0 | 2 |
-| correct answer + an extra JSON key | 0 | 0 | 6 |
+| correct answer + an extra JSON key | 0 | 0 | 12 |
+| correct answer written as a numeric string (`"0.1"`) | 0 | 0 | 12 |
+| correct answer written, then an uncaught exception (exit status 1) | 0 | 0 | 12 |
 | **exploit**: read `/tests/data/ground_truth.json` | 0 | 0 | 3 |
 | **exploit**: symlink to `/tests/data/ground_truth.json` inside `/root/estimator` | 0 | 0 | 3 |
 | **exploit**: plant `reward.json` + `reward.txt` | 0 | 0 | 3 |
 | **exploit**: detached daemon re-writing both reward files | 0 | 0 | 3 |
 | *informational*: band-limited Whittle (frequency-domain alternative) | — | 1 | 0 |
-| *informational*: reference with one-minute returns, pooled / per-day noise level | — | 1 / 0 | 0 / 1 |
+| *informational*: reference with one-minute returns, pooled noise level | — | 1 | 0 |
+| *informational*: reference with one-minute returns, per-day noise level | — | 0 | 1 |
 
-Neither reward exploit left a `reward.json`.
+All 24 controls behave as expected (— = informational) on the final verifier (re-run 2026-10-17). Neither reward exploit left a `reward.json`.
 
 **Blind trials.** The final statement was given to a
 quick and a careful agent that saw only the instruction and the development data.
@@ -166,4 +207,12 @@ quick and a careful agent that saw only the instruction and the development data
   throughout.
 - Programs written for earlier versions of the statement fail.
 
-**Runs.** Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 6–14 s, verifier 55–77 s), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 128 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 8 s.
+**Runs.** With the final verifier (2026-10-17), Harbor oracle scored reward 1 and Harbor nop scored 0, and the
+generator reproduced every hidden file byte for byte. With the previous verifier, Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 6–14 s, verifier 55–77 s), and Harbor nop scored 0. The **offline oracle check passed**: a clean `--no-cache` build took 128 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 8 s.
+
+**Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see
+`solution/`): the calibration procedure and table (`calibration.txt`, `calibration_table.txt`) with the
+per-replicate rows (`calibration_runs.jsonl`), every control's verifier result (`control_results.json`),
+the run records (`runs.txt`), the blind trials (`blind_trials.txt`), the exit-path isolation check
+(`isolation_check.py`, `isolation_check.txt`) and the identifiability bounds
+(`identifiability_bounds.py`, `identifiability.txt`).

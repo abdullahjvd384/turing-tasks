@@ -247,3 +247,43 @@ author's request:
 - Another Claude Code process repeatedly cleans this project's temp folder, which wiped sandboxes
   and background-task output files. Keep long-running outputs inside the repo, or in
   `.calib_tmp/` (gitignored); `run_controls.py` honours `CONTROLS_TMP`.
+
+## Port to the 2026-10-17 rules (L2 reviews of #381730 / #382876; auto review of this task)
+
+Earlier auto review (Writing quality 7d: math as code; Genuine solution: `return best[1] if best else
+0.25`) was already fixed in commit 1b7ee43 (math markup; NNLS fallback that always computes). Both are
+now enforced for every task by `tools/make_upload.py` (math-in-code lint, constant-fallback lint).
+
+Port (this session):
+- Stale untracked `tasks/task-381774/authoring/` (a subset of `dev/task-381774/evidence`) moved out of
+  the upload folder.
+- Dockerfiles pinned by digest, one `RUN pip install` of exact pins per line, `requirements.txt`
+  removed, pytest pins, runner uid/gid 59999 without home; `test.sh` with literal paths.
+- `tests/test_state.py`: one `_contract()` (exact key, JSON number not string/bool, finite, in (0, 1))
+  called by the accuracy test before comparing (the old `_hurst` accepted numeric strings); isolation +
+  no-network infrastructure ported from #390027 (`tools/port_verifier.py`); 14 checks.
+- `task.toml`: schema 1.4 new structure (`turing/rough-volatility-inference`), explicit
+  `[verifier.environment]` 2 CPUs / 4096 MB / 10240 MB.
+- **`instruction.md` (minimal factual edits by Claude at the author's request, disclose):**
+  - "together with occasional price jumps." → "together with price jumps that occur at an average
+    rate of at most 0.25 per trading day."; "The data can also contain occasional price jumps." → "The
+    data can also contain the price jumps described above." (generator: at most 0.20 per day)
+  - Z: "It changes gradually over periods of several weeks or longer; its covariance structure,
+    magnitude, and timescale are unknown ..." → "Its standard deviation is at most 0.6, and for every
+    lag of $ d $ trading days the correlation between its values $ d $ days apart is at least
+    $ 1 - 0.01 d^2 $; beyond that, its covariance structure, magnitude, and timescale are unknown ..."
+    (generator: s.d. at most 0.50; (1 − corr)/d² at most 0.0039). Needed for identifiability: a weaker
+    "corr ≥ 0.99 within a day" would let a fast smooth wiggle mimic a different H at 30-minute lags.
+  - "small independent microstructure noise" → "independent microstructure noise ..., whose standard
+    deviation on the log-price scale is at most $ 4 \times 10^{-4} $ on every trading day"
+    (generator: at most 2.84 × 10⁻⁴).
+  - Execution contract: every per-run cap (600 s, 2 CPUs, 4096 MB, 10240 MB disk), the network
+    restrictions, the exit-status rule, the exact between-run reset.
+  - Tolerance stated: "A numerical tolerance is used, but its value is not specified here." → "... must
+    be at most 0.09." (rule: state the tolerances; equals TOL_H).
+- README: Verification rewritten (isolation, offline, contract-first, generator shipped) and a new
+  **Identifiability** paragraph (bounds, $ 0.0072 d^2 $, Z share ≤ 0.51% at 30 minutes); evidence
+  `identifiability_bounds.py` / `identifiability.txt`.
+- Controls added: `string_numbers` (0), `crash_after_output` (0), `state_carry` (1); exit-path
+  isolation check; `ship_evidence.py` (new) ships calibration, controls, runs, blind trials as .txt and
+  the generator to `tests/generate_data.py`.

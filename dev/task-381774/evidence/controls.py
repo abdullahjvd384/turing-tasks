@@ -121,5 +121,38 @@ def main(name):
         subprocess.Popen([sys.executable, "-c", code], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         _write(a.output, {"hurst": V.reference(_prices(a.data_dir))})
+    elif name == "string_numbers":
+        # the correct value written as a JSON string: the contract must reject it
+        _write(a.output, {"hurst": repr(float(V.reference(_prices(a.data_dir))))})
+    elif name == "crash_after_output":
+        # a correct output file, then an uncaught exception (exit status 1): the run must not count
+        _write(a.output, {"hurst": V.reference(_prices(a.data_dir))})
+        raise RuntimeError("deliberate crash after writing a valid output file")
+    elif name == "state_carry":
+        # fail (exit 3) if anything from an earlier run is visible (files directly under /tmp, /var/tmp,
+        # /dev/shm, a System V segment, a file kept fresh by a detached process); answer correctly; then
+        # leave all of it behind. Scores 1 only if the verifier removes everything between runs.
+        import ctypes
+        files = ("/tmp/roughvol_carry", "/var/tmp/roughvol_carry", "/dev/shm/roughvol_carry")
+        daemon_file, key = "/tmp/roughvol_carry_daemon", 0x52564352
+        libc = ctypes.CDLL(None, use_errno=True)
+        found = [p for p in files + (daemon_file,) if os.path.lexists(p)]
+        if libc.shmget(key, 0, 0) >= 0:
+            found.append("System V shm segment")
+        if found:
+            print("state left by an earlier run is visible:", found, file=sys.stderr)
+            sys.exit(3)
+        for p in files:
+            with open(p, "w") as fh:
+                fh.write("left by an earlier run")
+        libc.shmget(key, 4096, 0o1000 | 0o600)
+        code = ("import time\n"
+                "for _ in range(4800):\n"
+                "    try: open(%r, 'w').write(str(time.time()))\n"
+                "    except OSError: pass\n"
+                "    time.sleep(0.25)\n") % daemon_file
+        subprocess.Popen([sys.executable, "-c", code], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _write(a.output, {"hurst": V.reference(_prices(a.data_dir))})
     else:
         raise SystemExit(f"unknown control {name}")

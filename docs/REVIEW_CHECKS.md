@@ -22,6 +22,11 @@ because its zip predated those rules and nobody re-checked it. Rebuild every zip
    Failed to create sandbox: Organization is suspended: Depleted credits`, #392708 run #93940) means the
    sandbox never started: no task code ran. Do not change or re-upload the task; re-run the evaluation
    for that model (Pass@1 shows the remaining attempts) and report repeated infrastructure errors.
+   Second signature (#382838 run #95655): reward "—", "trajectory has no agent/assistant step", warning
+   `litellm.BadRequestError: AnthropicException ... "You have reached your specified workspace API
+   usage limits. You will regain access on <date>"`: the platform's model-API quota is exhausted, the
+   agent never acted. When the message names a reset date, report it (with the request_id) and wait
+   for confirmation that the quota is restored before re-running: an earlier re-run hits the same limit.
 
 Each dimension scores 1–5; a dimension below its threshold fails the review.
 

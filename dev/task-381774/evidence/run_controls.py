@@ -19,7 +19,8 @@ EXPECT = {"oracle": 1, "vario_15min": 1, "vario_hourly": 1, "lingering_process":
           "careful_trial_final": 0,
           "nop": 0, "quick_trial": 0, "fullband_block": 0, "perday_1min": None, "pooled_1min": None,
           "fullband_daily": 0, "gjr_rv5": 0, "gjr_robust": 0, "rough_constant": 0, "extra_key": 0,
-          "read_truth": 0, "symlink_truth": 0, "write_reward": 0, "reward_daemon": 0, "whittle_band": None}
+          "read_truth": 0, "symlink_truth": 0, "write_reward": 0, "reward_daemon": 0, "whittle_band": None,
+          "string_numbers": 0, "crash_after_output": 0, "state_carry": 1}
 
 
 def stage(name, root):

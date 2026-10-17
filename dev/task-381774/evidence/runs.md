@@ -73,3 +73,12 @@ files (it passes 96% of calibration replicates); the per-day variant fails set 6
 The reference estimator is deterministic: a grid search with closed-form least squares, and no
 random number generator. The verifier uses no randomness. Every oracle run in this file and in
 `control_results.json` returned reward 1.
+
+## 2026-10-17 (final verifier: isolation purge, no-network filter, contract-first; final instruction)
+
+- Harbor oracle x1: reward 1.0, 0 exceptions (job 2026-10-17__22-54-41); Harbor nop: reward 0.0
+  (job 2026-10-17__23-03-14). The earlier oracle x5 runs (5/5) used the previous verifier.
+- Generator reproduction inside the verifier image: all six hidden files and ground_truth.json
+  identical (sha256 0a393c65ef50296d8544ce3784393579f0f7fad6b2d5af34f48abd4493abc05e); numpy 1.26.4, scipy 1.13.1.
+- Controls: all 24 as expected on the final verifier (control_results.json), none left a reward.json.
+- Exit-path isolation check: all five paths clean (isolation_check.txt).

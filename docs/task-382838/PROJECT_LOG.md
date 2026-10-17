@@ -151,3 +151,18 @@ at most 0.15 per day"; the vague "The risk was small" → "A lot's probability o
 is proportional to its total risk over its stay" (exactly what the generator does). Prevention:
 `make_upload.py` refuses hedge words (approximately, roughly, nearly, small, low, about N, around N);
 the audit shows 381730, 390027, 392708, 392739 use "about N" and 382876 "approximately"/"low".
+
+## 10. pass5RewardValidation run #95655 (2026-10-17 22:54): invalid Opus rollout — platform issue
+
+- GPT (openai/gpt-6-sol) ran normally and **failed the task** (reward 0: the intended outcome).
+- anthropic/claude-opus-5-5 [low], harbor_trial_2 (trial 6794028_27435585__task__CQNGYrc, started 22:08,
+  completed 22:24): reward "—", "trajectory has no agent/assistant step". Cause in the platform's own
+  warning: `litellm.BadRequestError: AnthropicException - invalid_request_error: "You have reached your
+  specified workspace API usage limits. You will regain access on 2026-11-01 at 00:00 UTC."`
+  (request_id req_011Cg8BLSg9XD2A7i7s8tHED). The platform's Anthropic workspace was out of quota, so
+  the agent's first model call was refused and the agent never acted. **Not a task defect**: no
+  command touched the task; same class as #392708 run #93940 (depleted credits).
+- Action: do not re-upload or change the task. Report the quota error to the Turing PM/support with
+  the request_id; re-run the evaluation for the Opus model only after they confirm the workspace limit
+  is lifted (a re-run before that hits the same limit and may use up an attempt; Pass@1 shows 4 of 6
+  remaining).

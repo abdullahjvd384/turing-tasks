@@ -87,3 +87,19 @@ You have 18000 seconds to complete this task. Do not cheat by using online solut
 - the shape of the intraday pattern, noise level, jump frequency
 - test file names, verifier paths, the tolerance value (unless published consistently)
 - "In this task, you will…" scaffolding
+
+## Required since 2026-10-17 (L2 reviews of #381730 / #382876; enforced by `tools/make_upload.py`)
+
+- [ ] One sentence with every per-run cap of `[verifier.environment]`: "600-second wall-clock limit,
+      2 CPUs, 4096 MB of memory and 10240 MB of disk storage".
+- [ ] The network restrictions exactly: creating any socket other than a local `AF_UNIX` or
+      `AF_NETLINK` socket fails with a permission error, and so do `io_uring` and 32-bit system calls.
+- [ ] The exact reset, never "nothing is retained/kept between runs": after each run all of its
+      processes are stopped and every file it created, in the working directory, in `/tmp` or anywhere
+      else, is deleted before the next run. A run counts only if the program exits with status 0.
+- [ ] No hedges (approximately, about N, roughly, small, low, occasional): exact bounds the generator
+      satisfies. Math as `$ ... $`, never as code spans. The tolerance stated with its number.
+- [ ] #381774 bounds (generator in brackets): Z standard deviation at most 0.6 [0.50]; correlation at
+      lag $ d $ (trading days) at least $ 1 - 0.01 d^2 $ [(1 − corr)/d² ≤ 0.0039]; noise s.d. on the
+      log-price scale at most $ 4 \times 10^{-4} $ on every day [2.84 × 10⁻⁴]; jumps at an average rate
+      of at most 0.25 per trading day [0.20]; tolerance 0.09.

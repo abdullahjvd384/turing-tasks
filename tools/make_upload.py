@@ -268,7 +268,7 @@ def main(task_id, write=True):
     # Writing quality check 6 (two readings), #382838 auto review 2026-10-17: "approximately between -0.1
     # and +0.3 ... no more than about 0.15" was read as either hard bounds or soft ones. State exact bounds
     # (that the generator satisfies) and quantify vague magnitudes ("small", "low") instead.
-    hedge = re.search(r"\b(approximately|roughly|nearly|small|low)\b|\b(about|around)\s+(\$|[-+]?\d)", flat, re.I)
+    hedge = re.search(r"\b(approximately|roughly|nearly|small|low)\b(?!-)|\b(about|around)\s+(\$|[-+]?\d)", flat, re.I)
     if hedge:
         fail(f'instruction.md uses the hedge "{hedge.group(0)}" (Writing quality check 6: two readings). '
              "State an exact bound the generator satisfies, or quantify the claim")
@@ -285,6 +285,23 @@ def main(task_id, write=True):
             if left:
                 fail(f"{doc} still contains unfinished placeholders: {sorted(set(left))}")
 
+    # Writing quality check 7(d), #381774 auto review: equations written as code spans
+    # (`sigma_t = c * s(time of day) * exp(X_t)`) must be $ ... $ / $$ math; code spans are for paths,
+    # names, commands and literal code only.
+    spans = instruction.split("`")[1::2]
+    mathy = re.compile(r"\\[a-zA-Z]+|\^|_\{|\b(sigma|kappa|eta|theta|lambda|exp)\b|[A-Za-z]_t\b|\s[=<>]\s"
+                       r"|\b[A-Za-z]\s*[<>]=?\s*\d")
+    bad = [sp for sp in spans if mathy.search(sp) and not sp.startswith(("python3 ", "/"))]
+    if bad:
+        fail(f"instruction.md writes math as code spans ({bad[0][:50]!r}); use $ ... $ (Writing quality 7d)")
+    # Genuine solution, #381774 auto review: "return best[1] if best else 0.25" is a hard-coded output
+    # fallback; any constant answer path in the oracle fails the check. Compute it, or fail loudly.
+    fallback = re.compile(r"\bif\s+(not\s+)?[A-Za-z_]\w*(\s+is\s+(not\s+)?None)?\s+else\s+[-+]?\d*\.\d+")
+    for py in sorted((src / "solution").glob("*.py")):
+        for i, line in enumerate(py.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if fallback.search(line):
+                fail(f"{py.relative_to(src)}:{i} has a constant output fallback ({line.strip()[:60]}); the oracle "
+                     "must compute every answer from the input (Genuine solution)")
     readme = src / "README.md"
     if readme.is_file() and "Identifiability" not in readme.read_text(encoding="utf-8"):
         fail("README.md has no Identifiability paragraph: state the restrictions that identify the scored "
