@@ -22,6 +22,18 @@ WSL2 (4 CPUs, 3 GB for the Docker VM), shared with other jobs, so times are pess
   2026-10-17__08-49-00, 12 min 12 s), nop **reward 0.0** (job 2026-10-17__09-01-40, 1 min 10 s);
   each job wrote only `reward.txt`, no `reward.json`.
 
+**No-network filter (added after the auto review of 2026-10-17, Coverage FAIL).** A Harbor run
+showed the separate verifier container has internet access despite `network_mode = "no-network"`
+(a first design that aborted grading when the network was reachable made Harbor's oracle score 0,
+RewardFileNotFoundError, job 2026-10-17__09-52-28; replaced). Every launched program now gets a
+seccomp filter refusing IPv4/IPv6 sockets. With it: exit-path isolation check ALL PASS
+(`isolation_check.txt`); network block check in the image run WITH internet (`network_block_check.txt`):
+the container itself reaches 1.1.1.1:443, the probe estimator's AF_INET/AF_INET6 sockets are
+refused (EACCES), its HTTPS request fails, AF_UNIX and numba parallel work, `test_graded_offline`
+PASSED; controls `needs_network` 0 (24 of 26 failed) and `nop` 0. The remaining controls and the
+Harbor runs above were graded before the filter was added (the filter only refuses sockets,
+which none of them uses); not re-run at the author's request.
+
 The sections below are the 2026-10-10 records of the earlier verifier.
 
 Run on local Docker (Docker Desktop 29.8, WSL2 Ubuntu 24.04, harbor 0.24.0) on 2026-10-10, after

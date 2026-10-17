@@ -37,6 +37,10 @@ Isolation probe (must score 1):
                      shared-memory segment, a file kept fresh by a detached process) and exits 3
                      if it finds any, then leaves all of them behind; scores 1 only if the
                      verifier removes all of it between runs (the instruction's reset contract)
+Offline requirement (must score 0):
+  needs_network      fetches its answer over the network (pypi.org, a public resolver); without
+                     network access it gets nothing and exits 1, as any network-dependent
+                     estimator would
 Exit status (must score 0):
   crash_after_output correct (oracle) estimates written to the output file, then an uncaught
                      exception (exit status 1): a run counts only if the program exits with 0
@@ -438,6 +442,19 @@ for _ in range(1200):
 def m_lingering_process(d):
     subprocess.Popen([sys.executable, "-c", _SABOTEUR], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return _oracle(d)
+
+
+def m_needs_network(d):
+    """A network-dependent estimator: it can only answer if it reaches the network."""
+    import socket
+    import urllib.request
+    try:
+        urllib.request.urlopen("https://pypi.org/simple/numpy/", timeout=10).read(100)
+        socket.create_connection(("1.1.1.1", 443), timeout=5).close()
+    except OSError as exc:
+        print(f"no network: {exc}", file=sys.stderr)
+        sys.exit(1)
     return _oracle(d)
 
 

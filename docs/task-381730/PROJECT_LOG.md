@@ -604,3 +604,25 @@ Project-wide (2026-10-08): #381774 was brought in line on request (authoring/ �
   contract.
 - Expect three gates on eval.turing.com: **script validation → auto-review (28 quality
   dimensions) → pass5 (must break a frontier model)**.
+
+
+### 6.14 Auto review 2026-10-17 (score 4.6): tests Correctness/Coverage FAIL (offline not enforced)
+
+Finding: "instruction.md:24 requires the program to run without network access, but
+tests/test_state.py launches it without disabling network or testing that it works offline; a
+network-dependent estimator could pass." Every other dimension passed.
+- A first fix (probe the network, `pytest.exit(3)` if reachable) showed that **Harbor's separate
+  verifier container has internet despite `network_mode = "no-network"`**: Harbor oracle scored 0
+  (RewardFileNotFoundError, job 2026-10-17__09-52-28). Replaced before any upload.
+- Fix: every launched program gets `preexec_fn=_disable_network`, a seccomp filter (no privilege
+  needed) refusing `socket()` for all families except AF_UNIX/AF_NETLINK and `io_uring_setup`;
+  `test_graded_offline` runs a probe launched like the estimator and requires it reach nothing.
+  Verified in the image WITH internet: sockets refused, HTTPS fails, numba parallel works.
+  Controls `needs_network` 0, `nop` 0; exit-path isolation ALL PASS. Other controls and Harbor not
+  re-run with the filter (author's decision, time); an oracle control run was left running.
+- Also (other session's finding on #382876): the instruction now states "10240 MB of disk storage"
+  (**minimal AI edit, disclose**: "2 CPUs and 4 GB of memory" → "2 CPUs, 4 GB of memory and 10240 MB
+  of disk storage").
+- Prevention: `make_upload.py` refuses an instruction requirement (no network / unprivileged /
+  read-only) without matching code in `tests/`, and refuses a network abort guard;
+  REVIEW_CHECKS C2.3, CLAUDE.md, memory.

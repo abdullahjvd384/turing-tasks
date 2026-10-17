@@ -10,10 +10,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DEST = HERE.parents[2] / "tasks" / "task-381730" / "solution" / "evidence"
 FILES = ["calibration.md", "calibration_table.md", "calibration_runs.jsonl", "control_results.json",
-         "runs.md", "blind_trials.md", "isolation_check.py", "identifiability.py", "identifiability.json",
+         "runs.md", "blind_trials.md", "isolation_check.py", "network_probe_estimator.py", "identifiability.py", "identifiability.json",
          "identifiability_restricted_tau420_var2.json", "identifiability_restricted_tau420_var2_kernelbounds.json"]
 # run logs shipped under a record name: {source under this directory: shipped name}
-LOGS = {"logs/isolation_check.log": "isolation_check.txt"}
+LOGS = {"logs/isolation_check.log": "isolation_check.txt", "logs/network_block_check.log": "network_block_check.txt"}
 # Turing's script validation accepts only code or data extensions in solution/ (.md is refused;
 # L2 review #459733, 2026-10-17), so the Markdown records are shipped as .txt with the same content.
 MD_STEMS = [n[:-3] for n in FILES if n.endswith(".md")]
@@ -43,6 +43,7 @@ solution for reviewers; agents never see `solution/`.
 | `runs.txt` | Harbor oracle and nop runs and the offline (no-network) oracle run |
 | `blind_trials.txt` | Blind agent trials: approach, reward, failed checks |
 | `identifiability.py`, `identifiability.json`, `identifiability_restricted_tau420_var2.json`, `identifiability_restricted_tau420_var2_kernelbounds.json` | Second-order (Whittle) identifiability analysis of the stated model: for every hidden set and scored quantity, the closest alternative shifted by its tolerance, with the level unrestricted, with the correlation bound, and with the bound plus the kernel ranges (the statement) |
+| `network_probe_estimator.py`, `network_block_check.txt` | The no-network filter checked in the verifier image run WITH internet access: the probe estimator's IPv4/IPv6 sockets are refused and its HTTPS request fails, AF_UNIX and numba parallel still work |
 | `isolation_check.py`, `isolation_check.txt` | The verifier's run isolation on every exit path (ok, crash, no output, invalid JSON, timeout): the probe leaves files in /tmp, /var/tmp and /dev/shm, a System V segment, a same-group child ignoring SIGTERM and a detached process; processes, files anywhere and IPC objects of the runner are audited after each run |
 """
 

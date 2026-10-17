@@ -80,8 +80,17 @@ development data.
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets** (root-only
 in the verifier image, 18,443–32,408 recorded events each): in place (links never followed), as an
 unprivileged user, in a fresh private working directory with an empty Numba cache, without
-network, 600 s per run. The verifier container has 2 CPUs and 4 GB of memory, set explicitly in
-`[verifier.environment]` and stated in the instruction. The program gets no pipe to the verifier
+network, 600 s per run. The verifier container has 2 CPUs, 4 GB of memory and 10240 MB of disk
+storage, set explicitly in `[verifier.environment]` and stated in the instruction. **The tests themselves
+take the network away from the program**, independent of the container's network setting (a
+local Harbor run gave the verifier container internet access despite `network_mode =
+"no-network"`). Every program the verifier launches gets a seccomp filter, installed in the child
+before exec (`_disable_network`): `socket()` fails with EACCES for every address family except
+the local AF_UNIX and AF_NETLINK, so there is no TCP, UDP or DNS over IPv4 or IPv6, and
+`io_uring` is refused. The filter is inherited by every child and cannot be removed.
+`test_graded_offline` launches a probe exactly like the estimator and requires that it reaches
+no public endpoint (TCP to 1.1.1.1, 8.8.8.8, 9.9.9.9 and 2606:4700:4700::1111, DNS lookup of
+`pypi.org`). A network-dependent estimator therefore cannot pass. The program gets no pipe to the verifier
 (stdin and stdout are `/dev/null`; stderr goes to a file in a root-only directory) and a run
 counts only if it exits with status 0, so a crash after writing a valid file scores nothing. On
 every exit path (normal, timeout, crash, missing or invalid output) the verifier kills the run's
@@ -109,7 +118,8 @@ fractions in [0, 1]), then (tolerances stated in the instruction):
 - every endogenous fraction against the **realised** share of triggered events, from the
   simulation's parent labels: `|Δf_i| ≤ 0.10`.
 
-The reward is 1 only if all 25 checks pass. All ground truth comes from the seeded simulation;
+The reward is 1 only if all 26 checks pass (the offline check, the deliverable's presence and
+the four checks above on each of the six datasets). All ground truth comes from the seeded simulation;
 none comes from the oracle.
 
 **Source of the expected values.** `tests/generate_data.py` is the generator that wrote every
@@ -164,7 +174,7 @@ as excitation, not noise.
 **Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4 GB), with a
 world-writable log directory and Harbor's reward precedence:
 
-| Submission | Expected | Reward | Failed (of 25) |
+| Submission | Expected | Reward | Failed checks |
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
 | variant: coarser HMM (60-s steps, 41 levels, 30-minute profile) | 1 | 1 | 0 |
@@ -172,6 +182,7 @@ world-writable log directory and Harbor's reward precedence:
 | isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
 | isolation probe: correct answers, but exits 3 if any state from an earlier run (files in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a daemon) is visible, then leaves all of it | 1 | 1 | 0 |
 | correct answers written, then a crash (exit status 1) | 0 | 0 | 24 |
+| network-dependent estimator (fetches its answer from pypi.org) | 0 | 0 | 24 |
 | empty `/root/estimator` | 0 | 0 | 25 |
 | iid random-effect levels on 15-minute blocks (the v4 reference) | 0 | 0 | 12 |
 | iid random-effect levels on 5-minute blocks | 0 | 0 | 15 |
@@ -197,6 +208,6 @@ data, modelled the level as a latent AR(1) with MCMC, and **passed 25 of 25**. B
 the statement before the two identifiability restrictions (kernel ranges, level correlation
 bound) were added on 2026-10-17; they were not repeated with the current statement.
 
-**Runs.** With the current verifier (2026-10-17): all 21 controls above as expected, the exit-path isolation check passed on every path, Harbor oracle reward 1 and Harbor nop reward 0 (each wrote only `reward.txt`). With the earlier verifier (2026-10-10), Harbor oracle ×5 scored reward 1 in 5 of 5 trials and Harbor nop scored 0 (neither left a `reward.json`). At the grading limits (2 CPUs, 4 GB, no network) the reference takes 94 s on the largest hidden set (32,408 events) and 52–69 s on the others measured, against the 600 s per-run limit. The **offline oracle check passed**: the agent image builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion with `--network none`.
+**Runs.** With the current verifier (2026-10-17, including the no-network filter): the exit-path isolation check passed on every path; in the verifier image run *with* internet access, the network block refused the probe estimator's IPv4/IPv6 sockets and its HTTPS request while AF_UNIX and numba parallel worked, and `test_graded_offline` passed; the network-dependent control and nop scored 0. Earlier the same day, before the filter was added (the filter only refuses sockets, which no other control uses): all other controls above as expected, Harbor oracle reward 1 and Harbor nop reward 0 (each wrote only `reward.txt`). With the earlier verifier (2026-10-10), Harbor oracle ×5 scored reward 1 in 5 of 5 trials and Harbor nop scored 0 (neither left a `reward.json`). At the grading limits (2 CPUs, 4 GB, no network) the reference takes 94 s on the largest hidden set (32,408 events) and 52–69 s on the others measured, against the 600 s per-run limit. The **offline oracle check passed**: the agent image builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion with `--network none`.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see `solution/`): the calibration rows (`calibration_runs.jsonl`) and table, every control's verifier result (`control_results.json`), the run records (`runs.txt`), the blind trials (`blind_trials.txt`), the exit-path isolation check (`isolation_check.py`, `isolation_check.txt`) and the identifiability analysis (`identifiability.py`, `identifiability*.json`).

@@ -7,10 +7,13 @@ parameters. Its estimates are compared with the ground truth known by constructi
   * spectral radius of the submitted matrix (recomputed here): within TOL_RHO (absolute)
   * endogenous fraction of every instrument: within TOL_F (absolute)
 The task passes only if every hidden dataset passes every check.
+Grading is offline: every launched program gets a seccomp filter that refuses IPv4/IPv6 sockets
+(_disable_network), and a probe under the same filter must reach nothing (test_graded_offline).
 A run counts only if the program exits with status 0 (see _run); nothing it leaves behind (files
 anywhere, IPC objects, processes) survives into the next run (see _purge_runner_state).
 Tolerance derivation: README.md, section Verification (Monte Carlo calibration).
 """
+import ctypes
 import json
 import math
 import os
@@ -208,7 +211,7 @@ def _run(dataset):
     regular output file; a crash, a signal, a timeout or a non-zero exit yields no usable output
     even if a valid file was written. The program gets no pipe to the verifier: stdin and stdout
     are /dev/null and stderr goes to a file in a root-only directory, opened by the verifier and
-    inherited as a descriptor. On every exit path (normal, timeout, crash, missing or invalid
+    inherited as a descriptor. It runs without network access (_disable_network). On every exit path (normal, timeout, crash, missing or invalid
     output) the whole process group and every runner process are killed and every file and IPC
     object the runner owns is deleted (_purge_runner_state). Returns (parsed JSON or None, log)."""
     _kill_runner_processes()
@@ -234,7 +237,8 @@ def _run(dataset):
         with open(errlog, "wb") as err:
             proc = subprocess.Popen(cmd, cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                     stderr=err, env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work),
-                                                     "NUMBA_CACHE_DIR": str(work / ".numba")}, **kwargs)
+                                                     "NUMBA_CACHE_DIR": str(work / ".numba")},
+                                    preexec_fn=_disable_network, **kwargs)
             try:
                 proc.wait(timeout=CALL_TIMEOUT_SEC)
                 timed_out = False
@@ -281,10 +285,122 @@ def _lock_reward_dir():
             shutil.rmtree(p, ignore_errors=True)
 
 
+# ---------------------------------------------------------------- no network for submitted code
+# The instruction says the program "must run without network access". The verifier does not rely
+# on the container's network setting: every program it launches gets a seccomp filter, installed
+# in the child before exec (no privilege needed: PR_SET_NO_NEW_PRIVS + SECCOMP_MODE_FILTER), under
+# which socket() fails with EACCES for every address family except AF_UNIX and AF_NETLINK (local
+# only: no IPv4, IPv6 or packet sockets, hence no TCP, UDP or DNS), and io_uring, which could
+# open sockets without the socket() call, is unavailable. The filter is inherited by every child
+# and cannot be removed. test_graded_offline checks the result with a probe under the same filter.
+_BPF = ((0x20, 0, 0, 4),                     # 0  A = seccomp_data.arch
+        (0x15, 0, 5, 0xC000003E),            # 1  x86_64? else -> 7
+        (0x20, 0, 0, 0),                     # 2  A = syscall number
+        (0x45, 11, 0, 0x40000000),           # 3  x32 ABI syscall -> 15 (deny)
+        (0x15, 7, 0, 41),                    # 4  socket -> 12
+        (0x15, 9, 0, 425),                   # 5  io_uring_setup -> 15 (deny)
+        (0x06, 0, 0, 0x7FFF0000),            # 6  allow
+        (0x15, 0, 9, 0xC00000B7),            # 7  aarch64? else -> 17
+        (0x20, 0, 0, 0),                     # 8  A = syscall number
+        (0x15, 2, 0, 198),                   # 9  socket -> 12
+        (0x15, 4, 0, 425),                   # 10 io_uring_setup -> 15 (deny)
+        (0x06, 0, 0, 0x7FFF0000),            # 11 allow
+        (0x20, 0, 0, 16),                    # 12 A = args[0] (address family)
+        (0x15, 2, 0, 1),                     # 13 AF_UNIX -> 16 (allow)
+        (0x15, 1, 0, 16),                    # 14 AF_NETLINK -> 16 (allow)
+        (0x06, 0, 0, 0x00050000 | 13),       # 15 fail with EACCES
+        (0x06, 0, 0, 0x7FFF0000),            # 16 allow
+        (0x15, 1, 0, 0x40000003),            # 17 i386 compat -> 19 (kill)
+        (0x15, 0, 1, 0x40000028),            # 18 arm compat -> 19 (kill), else -> 20
+        (0x06, 0, 0, 0x80000000),            # 19 kill the process
+        (0x06, 0, 0, 0x7FFF0000))            # 20 allow (other architecture: not filtered)
+
+
+class _SockFilter(ctypes.Structure):
+    _fields_ = [("code", ctypes.c_ushort), ("jt", ctypes.c_ubyte), ("jf", ctypes.c_ubyte), ("k", ctypes.c_uint)]
+
+
+class _SockFprog(ctypes.Structure):
+    _fields_ = [("len", ctypes.c_ushort), ("filter", ctypes.POINTER(_SockFilter))]
+
+
+_FILTER = (_SockFilter * len(_BPF))(*[_SockFilter(*ins) for ins in _BPF])
+_PROG = _SockFprog(len(_BPF), _FILTER)
+_LIBC = ctypes.CDLL(None, use_errno=True)
+_LIBC.prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong]
+
+
+def _disable_network():
+    """preexec_fn of every launched program: install the no-network seccomp filter (see above)."""
+    _LIBC.prctl(38, 1, 0, 0, 0)                                           # PR_SET_NO_NEW_PRIVS
+    _LIBC.prctl(22, 2, ctypes.addressof(_PROG), 0, 0)                     # PR_SET_SECCOMP, FILTER
+
+
+# Run as the runner under the same filter as the estimator. Exit status: 0 = IPv4/IPv6 sockets
+# are refused (network disabled); 1 = sockets can be created but no public endpoint answers;
+# 2 = a public endpoint (TCP to a public resolver, or a DNS lookup of pypi.org) was reached.
+NET_PROBE = r'''
+import socket, sys
+targets = [(socket.AF_INET, ("1.1.1.1", 443)), (socket.AF_INET, ("8.8.8.8", 53)),
+           (socket.AF_INET, ("9.9.9.9", 443)), (socket.AF_INET6, ("2606:4700:4700::1111", 443))]
+refused, reached = 0, False
+for family, addr in targets:
+    try:
+        s = socket.socket(family, socket.SOCK_STREAM)
+    except PermissionError:
+        refused += 1
+        continue
+    try:
+        s.settimeout(3)
+        s.connect(addr)
+        reached = True
+    except OSError:
+        pass
+    finally:
+        s.close()
+try:
+    socket.setdefaulttimeout(3)
+    reached = reached or bool(socket.getaddrinfo("pypi.org", 443))
+except OSError:
+    pass
+sys.exit(2 if reached else (0 if refused == len(targets) else 1))
+'''
+
+
 @pytest.fixture(scope="module")
-def results():
+def offline():
+    """Before any submitted code runs: lock the reward directory, record what the runner owns,
+    then run NET_PROBE as the runner under the no-network filter, exactly as the estimator is
+    launched. Returns the probe's exit status (see NET_PROBE)."""
     _lock_reward_dir()
-    _record_preexisting()                               # before any submitted code runs
+    _record_preexisting()
+    _kill_runner_processes()
+    work = Path(tempfile.mkdtemp(prefix="netprobe_"))
+    try:
+        kwargs = {"start_new_session": True}
+        if AS_ROOT:
+            pw = pwd.getpwnam(RUNNER)
+            os.chown(work, pw.pw_uid, pw.pw_gid)
+            kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
+        proc = subprocess.Popen(["python3", "-c", NET_PROBE], cwd=work, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work)},
+                                preexec_fn=_disable_network, **kwargs)
+        try:
+            proc.wait(timeout=120)
+        except subprocess.TimeoutExpired:
+            pass
+        finally:
+            _stop(proc)
+        return proc.returncode
+    finally:
+        _kill_runner_processes()
+        shutil.rmtree(work, ignore_errors=True)
+        _purge_runner_state()
+
+
+@pytest.fixture(scope="module")
+def results(offline):
     if ESTIMATOR_DIR.is_symlink() or not ESTIMATOR_DIR.is_dir():
         return {ds: (None, f"{ESTIMATOR_DIR} must be a real directory") for ds in DATASETS}
     _expose_estimator()
@@ -317,6 +433,16 @@ def _arrays(results, ds):
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
     return _typed_values(res, ds)
+
+
+def test_graded_offline(offline):
+    """The program runs without network access, as the instruction requires. Every program the
+    verifier launches gets the no-network seccomp filter (_disable_network); a probe launched
+    exactly like the estimator (as the runner, under the filter) must reach no public endpoint:
+    no TCP connection to 1.1.1.1, 8.8.8.8, 9.9.9.9 or 2606:4700:4700::1111 and no DNS lookup of
+    pypi.org. Exit status 0 means IPv4/IPv6 sockets are refused outright, 1 that none answered."""
+    assert offline in (0, 1), (f"a program launched by the verifier could reach the network "
+                               f"(probe exit status {offline}); grading must be offline")
 
 
 def test_estimator_present():
