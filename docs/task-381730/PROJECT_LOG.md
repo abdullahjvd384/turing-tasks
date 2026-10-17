@@ -549,6 +549,15 @@ author's two new sentences.
 
 `tools/make_upload.py --check 381730`: OK; `uploads/task-381730.zip` built (51 files, 1.02 MB).
 
+**task.toml migrated to the new schema structure (2026-10-17).** The PM note allowed in-progress
+tasks to keep the old structure, but script validation run #90721 (on #382876, same day) rejected
+it: "this gate accepts only the new structure". Name `turing/hawkes-branching-inference`;
+`[metadata]` exactly domain / category (was field) = statistics / subcategory (was subfield) =
+point processes / reward_type binary / source / public_overlap; `[task]` version 1.0.0, no
+authors; `network_mode` set in `[verifier]` and `[agent]`; integer timeouts; `gpus` dropped (default
+0). Same values otherwise, so verifier and data are unchanged. Harbor nop with the new file:
+reward 0, no exceptions (job 2026-10-17__09-26-28). `make_upload.py --check 381730` OK; zip rebuilt.
+
 ## 7. Status / next steps (task #381730, updated 2026-10-08 11:30)
 
 **State: reviewer rework of v4 (§6.9) complete; ready to upload.** Task folder
