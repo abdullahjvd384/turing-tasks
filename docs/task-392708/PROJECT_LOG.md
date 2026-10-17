@@ -80,3 +80,16 @@ See `dev/task-392708/evidence/runs.md` and the README Verification section.
   median 14.1, none exact.
 - `tools/make_upload.py --check 392708`: OK; zip built. Open risk: pass5 (no blind trials, author's
   decision); the method is the one that broke both models on #381730.
+
+## 7. pass5RewardValidation run #93940 (2026-10-17 18:37): invalid Opus rollout — PLATFORM issue
+
+- GPT: valid rollout, reward 0 (broken, as intended).
+- claude-opus-5-5 [low]: "invalid rollout, so that model is not proven broken … rerun the evaluation
+  for that model". Pass@1 harbor_trial_2 (Opus, 17:09–18:15): reward "—". Warning: "trial
+  6790957_27422460__task__LdazK6Y has an unclassified invalidity reason: DaytonaAuthorizationError:
+  Failed to create sandbox: Organization is suspended: Depleted credits."
+- Root cause: the platform's sandbox provider (Daytona) refused to create the container because the
+  platform organization's credits were depleted. No task code ran; GPT ran the same task fine; oracle,
+  cheat and auto review passed. **Not a task defect: do not modify or re-upload.**
+- Action: re-run the evaluation for claude-opus-5-5 once credits are restored (Pass@1 shows 5 of 6
+  attempts remaining); if it repeats, report the Daytona error to the PM/support.

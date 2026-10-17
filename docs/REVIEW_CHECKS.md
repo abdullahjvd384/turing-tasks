@@ -17,6 +17,11 @@ because its zip predated those rules and nobody re-checked it. Rebuild every zip
 4. **`pass5RewardValidation`**: since 2026-10-08 **both** `openai/gpt-6-sol` (max) **and**
    `anthropic/claude-opus-5-5` (low) must fail.
 5. **Post-eval auto review** (section D), which runs only when both models failed.
+   **Invalid rollouts are not task failures.** pass5 needs a *valid* rollout with reward 0 from every
+   model. A rollout marked invalid with an infrastructure reason (e.g. `DaytonaAuthorizationError:
+   Failed to create sandbox: Organization is suspended: Depleted credits`, #392708 run #93940) means the
+   sandbox never started: no task code ran. Do not change or re-upload the task; re-run the evaluation
+   for that model (Pass@1 shows the remaining attempts) and report repeated infrastructure errors.
 
 Each dimension scores 1–5; a dimension below its threshold fails the review.
 
@@ -256,6 +261,18 @@ two more reasons. Both are now required in every verifier that runs submitted co
 
 ### C2. Correctness, coverage and determinism
 Hard gates: instruction and verifier present.
+0. **Input-domain coverage (Check 2; failed #382838 auto review 2026-10-17, score 4.6).** For
+   every object the instruction leaves "of unknown form", the hidden suite must exercise more than
+   the special case the data actually use, and the oracle must be able to represent the stated
+   class. #382838: the relative risk was "any function of the day's position in the stay", but all
+   six hidden sets varied only the intake/dispatch days and the oracle fitted only the first two and
+   last two days, so "a solver hard-coding ordinary risk at interior positions can score 1 without
+   handling ... doubled risk on the third day of a long stay". Before upload, for each hidden-form
+   object: (a) list the regions of its stated domain; (b) make sure at least one hidden set puts
+   structure in a region the obvious special-case solver ignores; (c) make sure the oracle's model
+   covers it, and calibrate. If (b)/(c) are infeasible (not estimable), narrow the stated class to
+   what the suite and oracle cover, and accept the difficulty cost knowingly. #382876 has the same
+   latent gap (its review did not flag it).
 1. **Independent source** of the reference values (not the oracle). **Decisive; failed on
    #381730 v5 (review #437439)**: "prose alone does not establish their source". Since
    `authoring/` is not uploaded, **ship the generator in `tests/`** (e.g. `tests/generate_data.py`;
