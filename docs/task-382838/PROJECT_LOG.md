@@ -1,0 +1,111 @@
+# Project log — slot #382838: spoilage latency from truncated cold-store reports
+
+Slug: `turing/spoilage-latency-truncated-reports`. Upload folder `tasks/task-382838/`; generator,
+calibration, controls and evidence in `dev/task-382838/`. Facts checklist for the author:
+`docs/task-382838/instruction-facts-checklist.md`.
+
+## 1. Brief and design decision (2026-10-17)
+
+Author's brief: a new task highly similar to #382876 (which passed pass5: both GPT-6 max and Opus
+5.5 low failed; Pass@1 and every auto-review dimension passed), same method, moved to a different
+mathematical domain where exactly the same pattern occurs; **no blind trials** (AI credit and time
+limits; author's decision), every other project rule applies.
+
+Domain: food-safety recall analytics (`mathematical-sciences` / `operations-research`). A cold
+store becomes contaminated; product lots stay in it from intake to dispatch (1–21 days); a lot is
+contaminated at the store's contamination intensity × a relative risk depending only on the day's
+position in the stay (form hidden; in the data, intake-day and/or dispatch-day factors up to 7×,
+one flat set); the latent period (contamination → spoilage) has a hidden family; a lot is reported
+only if it spoiled by the data cutoff $ T $; dispatch stopped after $ T_B $ (recall order), lots
+still inside are destroyed. Intake volumes are not provided. Every layer of #382876 maps one to
+one: right truncation; the store's intensity vs the report curve; the hidden within-stay relative
+risk; the extrapolated upper tail.
+
+Built in from the start (rules learned on #381730/#381775/#382876/#390027): schema 1.4 new
+`task.toml`; verifier = #390027 infrastructure (no pipes, exit-0 rule, `os.killpg`, purge of every
+runner-owned file/IPC object on every path, runner uid 59999 without home, seccomp no-network
+filter + `test_graded_offline`) + #382876 contract and tests; script-validation literals; evidence
+as `.txt`; the three identifiability restrictions (relative-risk floor 1/20; latency density
+unimodal, $ |f'| \le 0.3 $, $ |f''| \le 0.4 $ on days 1–20) and every per-run cap (600 s, 2 CPUs,
+4096 MB, 10240 MB storage) in the checklist.
+
+## 2. Data
+
+New seeds (3828383xx dev, 3828384xx hidden) and new parameter sets of the same difficulty as
+#382876 (five sets with intake/dispatch-day factors, intake/dispatch sums far from 1 to avoid the
+factor-swap confounding; one flat set with a sharp intensity bend). Truth medians 4.48–5.46 d,
+q95 8.25–13.35 d. Hidden files 10,000–12,000 reports, dev 1,300–1,800. Every set satisfies the
+restrictions (`dev/task-382838/evidence/logs/identifiability_restrictions.log`): smallest
+relative-risk ratio 0.09, max slope 0.206, max curvature 0.246, all unimodal. One-day stays per
+hidden file 8–184. Generator renames (vocabulary only) verified byte-identical on all files.
+
+## 3. Verification so far (2026-10-17)
+
+- Verifier image: oracle 20/20 checks (incl. offline), nop 1/20 (offline only).
+- Exit-path isolation check: ok / crash / no output / invalid JSON / timeout all clean.
+- Identifiability Part 2 (MILP worst case) is data-independent; result lines reused from the
+  2026-10-17 run (median 0.168 d, q95 0.367 d; medians < 2 d: 0.145 d), with a note in the log.
+- Calibration (10 reps reference + 2 variants, 4 reps 8 traps) and the 23 other controls running.
+
+## 4. instruction.md (2026-10-17)
+
+Written by the author from the facts checklist. Edits by Claude at the author's request (**disclose in
+the AI-assistance statement**): (1) "double-quoted" names and paths turned into code spans (Writing
+quality check 7); (2) the title made a `#` heading; (3) "Its density $ f $" → "Its density $ f(x) $
+(per day, for a latent period of $ x $ days)", so the derivative bounds have units. Pending: the two
+tolerances (TOL_MEDIAN, TOL_Q95) after calibration, and the curvature bound 0.4 if the q95 tolerance
+falls below the identifiability worst case 0.367 d. `make_upload.py --check 382838`: OK.
+
+## 5. Calibration round 1 and the hidden_1 redesign (2026-10-17)
+
+Round 1 (60 reference fits): worst reference error 0.182 d (median, hidden_1 rep 0) and 0.278 d
+(q95, hidden_6) → by the rule median 0.25, q95 0.35. Two problems:
+- **Median 0.25 is looser than #382876's 0.20** and lets `three_positions` pass all six sets in one
+  of three replicates; `smooth_profile` (the careful-agent approach) failed every replicate only by
+  0.25–0.31. Cause: hidden_1 alone (gamma mixture, q95 13.35 d) has a median SD of ~0.09 for all
+  three good estimators (data noise, not method). Without hidden_1 the worst is 0.148 → 0.20.
+  **Fix:** hidden_1's latency → lognormal mixture (0.84, 4.6, 0.30) + (0.16, 9.2, 0.26) (median 4.94,
+  q95 10.56; unimodal, slope 0.169, curvature 0.182). Only hidden_1 and ground_truth.json changed
+  (checked byte by byte); its old calibration rows archived in `logs/superseded_hidden_1_*.jsonl`.
+- **q95 0.35 < the identifiability worst case 0.367 d.** A tighter curvature bound was probed
+  (`curv_probe.py`): 0.3 still allows ≥ 0.33; 0.25 would work but hidden_3 has 0.246 (no margin).
+  **Tolerance rule extended** to: each tolerance = max(smallest multiple of 0.05 ≥ 1.2 × the
+  reference's worst error over its 60 fits, smallest multiple of 0.05 above the identifiability
+  worst case [0.168 → 0.20; 0.367 → 0.40]). A tolerance below the class's intrinsic ambiguity would
+  fail correct answers.
+
+Note: three Python workers seen during this step belonged to another session's task (#392708) and
+were left alone; they share the CPU.
+
+## 6. Final calibration, controls and the hardening probe (2026-10-17)
+
+- Calibration (hidden sets only; hidden_1 redesigned): worst reference error 0.148 (median) and
+  0.278 (q95) → rule (a) 0.20 / 0.35; identifiability floor (b) 0.20 / 0.40 → **0.20 / 0.40**.
+  Reference all six 10/10, variants 9/10 and 10/10. Traps all-six 0/4 except the free three-day
+  table (2/4; it contains the true structure → informational).
+- Controls on the final verifier (`logs/controls_final.log`): all as expected except two
+  correct-structure methods that pass the real hidden files: `three_positions` (informational) and
+  `exp_sieve` (stay-conditional, position factors and a flexible density, one exponential growth
+  rate; its worst error on the real files is 0.12) → reclassified as informational: neither omits
+  the crux (stay conditioning + diagnosed position structure); they simplify a nuisance.
+- **Margin of the main crux on the real files is thin:** `smooth_profile` fails hidden_4 (+0.204)
+  and hidden_5 (+0.214) only (hidden_2 −0.199 passes). Probe of stronger dispatch-side factors on
+  the real seeds (`probe_specs.py`, logs/probe_hidden_*.log): hidden_4 8× → +0.232, hidden_5 (0.5, 6)
+  → +0.173, hidden_2 (0.4, 6) → +0.200: factor size does not drive the smooth profile's error, so no
+  redesign was made. #382876's own smooth_profile control also failed only 3 checks; its flat set
+  (hidden_6) caught three_positions / exp_sieve / smooth_profile on the real file, partly by the
+  realisation (its calibration errors there are −0.24 … +0.01). Seeds were NOT re-drawn to make
+  traps fail (that would cherry-pick the test data). **pass5 risk: somewhat higher than #382876**
+  (author informed; no trials by the author's decision).
+
+## 7. Final verification and upload zip (2026-10-17)
+
+- Generator reproduction in the verifier image: all 12 hidden files and ground_truth.json identical
+  (sha256 a5e9762d…1991). Harbor oracle ×5 = 1 (5/5, job 2026-10-17__17-33-01), nop = 0.
+- Controls 25/25 as expected (two informational), none left a reward.json; isolation check clean.
+- README complete (Identifiability, calibration table, controls table, runs); evidence shipped
+  (14 files, .txt/.py/.json/.jsonl); `make_upload.py 382838` OK → `uploads/task-382838.zip`.
+- **Author to disclose (AI-assistance statement):** the three instruction edits of §4 and the two
+  tolerance numbers (0.20 / 0.40) inserted by Claude.
+- Open risk (no trials, author's decision): the smooth-profile method misses by only ~0.004–0.014 d
+  on two hidden files (§6); pass5 risk somewhat higher than #382876.
