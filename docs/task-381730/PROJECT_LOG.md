@@ -626,3 +626,16 @@ network-dependent estimator could pass." Every other dimension passed.
 - Prevention: `make_upload.py` refuses an instruction requirement (no network / unprivileged /
   read-only) without matching code in `tests/`, and refuses a network abort guard;
   REVIEW_CHECKS C2.3, CLAUDE.md, memory.
+
+### 6.15 Auto review 2026-10-17 (4.6), second run: Execution contract check 4 FAIL (io_uring)
+
+Coverage now PASS. New finding: "the runner's seccomp filter also makes Linux io_uring unavailable
+(test_state.py:290-336), an I/O restriction not disclosed in the instruction". Every restriction the
+verifier places on the program is part of the execution contract.
+- Filter: 32-bit system calls now fail with EACCES (were: kill), so every restriction behaves alike.
+- **Instruction (minimal AI edit, disclose):** added after "The program must run without network access
+  and as an unprivileged user.": "During grading, creating any socket other than a local `AF_UNIX` or
+  `AF_NETLINK` socket fails with a permission error, and so do `io_uring` and 32-bit system calls."
+- Verified: network block with internet on PASSED; oracle control with the filter = 1 (26/26, 410 s).
+- Prevention: `make_upload.py` refuses a filter restriction (io_uring, AF_UNIX, AF_NETLINK, 32-bit) that
+  the instruction does not state; REVIEW_CHECKS A6.4.

@@ -290,9 +290,11 @@ def _lock_reward_dir():
 # on the container's network setting: every program it launches gets a seccomp filter, installed
 # in the child before exec (no privilege needed: PR_SET_NO_NEW_PRIVS + SECCOMP_MODE_FILTER), under
 # which socket() fails with EACCES for every address family except AF_UNIX and AF_NETLINK (local
-# only: no IPv4, IPv6 or packet sockets, hence no TCP, UDP or DNS), and io_uring, which could
-# open sockets without the socket() call, is unavailable. The filter is inherited by every child
-# and cannot be removed. test_graded_offline checks the result with a probe under the same filter.
+# only: no IPv4, IPv6 or packet sockets, hence no TCP, UDP or DNS); io_uring, which could open
+# sockets without the socket() call, and 32-bit (x32, i386, arm) system calls, which bypass the
+# 64-bit numbering, fail the same way. Nothing else is restricted. All of this is stated in the
+# instruction. The filter is inherited by every child and cannot be removed.
+# test_graded_offline checks the result with a probe under the same filter.
 _BPF = ((0x20, 0, 0, 4),                     # 0  A = seccomp_data.arch
         (0x15, 0, 5, 0xC000003E),            # 1  x86_64? else -> 7
         (0x20, 0, 0, 0),                     # 2  A = syscall number
@@ -310,9 +312,9 @@ _BPF = ((0x20, 0, 0, 4),                     # 0  A = seccomp_data.arch
         (0x15, 1, 0, 16),                    # 14 AF_NETLINK -> 16 (allow)
         (0x06, 0, 0, 0x00050000 | 13),       # 15 fail with EACCES
         (0x06, 0, 0, 0x7FFF0000),            # 16 allow
-        (0x15, 1, 0, 0x40000003),            # 17 i386 compat -> 19 (kill)
-        (0x15, 0, 1, 0x40000028),            # 18 arm compat -> 19 (kill), else -> 20
-        (0x06, 0, 0, 0x80000000),            # 19 kill the process
+        (0x15, 1, 0, 0x40000003),            # 17 i386 (32-bit) system call -> 19 (deny)
+        (0x15, 0, 1, 0x40000028),            # 18 arm (32-bit) system call -> 19 (deny), else -> 20
+        (0x06, 0, 0, 0x00050000 | 13),       # 19 fail with EACCES
         (0x06, 0, 0, 0x7FFF0000))            # 20 allow (other architecture: not filtered)
 
 

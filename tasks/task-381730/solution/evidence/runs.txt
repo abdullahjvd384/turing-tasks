@@ -30,7 +30,7 @@ seccomp filter refusing IPv4/IPv6 sockets. With it: exit-path isolation check AL
 (`isolation_check.txt`); network block check in the image run WITH internet (`network_block_check.txt`):
 the container itself reaches 1.1.1.1:443, the probe estimator's AF_INET/AF_INET6 sockets are
 refused (EACCES), its HTTPS request fails, AF_UNIX and numba parallel work, `test_graded_offline`
-PASSED; controls `needs_network` 0 (24 of 26 failed) and `nop` 0. The remaining controls and the
+PASSED; controls `needs_network` 0 (24 of 26 failed), `nop` 0, **`oracle` 1 (0 of 26 failed, 410 s for six datasets)**. After the auto review of the same day (Execution contract check 4: io_uring restriction not stated), 32-bit system calls fail with EACCES instead of killing the process, the instruction states every restriction of the filter, and the network block check was repeated (PASSED). The remaining controls and the
 Harbor runs above were graded before the filter was added (the filter only refuses sockets,
 which none of them uses); not re-run at the author's request.
 
