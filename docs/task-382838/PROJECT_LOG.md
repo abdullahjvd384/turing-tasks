@@ -109,3 +109,33 @@ were left alone; they share the CPU.
   tolerance numbers (0.20 / 0.40) inserted by Claude.
 - Open risk (no trials, author's decision): the smooth-profile method misses by only ~0.004–0.014 d
   on two hidden files (§6); pass5 risk somewhat higher than #382876.
+
+## 8. Auto review 4.6 — Correctness/Coverage check 2 (input domain) FAIL (2026-10-17)
+
+Finding: the instruction leaves the stay-position relative risk of unknown form, but all six hidden
+sets vary only the intake/dispatch days and the oracle fits only the first two / last two days, so "a
+solver hard-coding ordinary risk at interior positions can score 1 without handling ... doubled risk
+on the third day of a long stay". (#382876 has the same latent gap; its review did not flag it.)
+
+Attempted fix: widen the suite + oracle (nested free factors for the first/last k days, k = 0,1,2,3,5).
+Probes on the real hidden seeds (`probe_interior*.py`, `probe_ref.py`, `probe_forced.py`, logs/probe_*):
+- third day after intake ×3: oracle +0.035 (selects k=3), but a travel-day-only solver also passes (+0.07);
+- ×6 / ×4 on days 3–4 / ×5 alone: oracle +0.73 … +0.94 (mis-selects), shortcut solver −0.02 … +0.28;
+- day before dispatch ×3: oracle −0.51 (selects k=1); block 2nd–3rd day before dispatch ×2.5: −0.197.
+**Interior position effects are not estimable at 10,000–12,000 reports** (a bump on day k trades
+against day k−1 plus a one-day-longer latency); only intake/dispatch-day effects are. Widening is
+therefore not viable; all files restored to commit 60a34b9. Decision needed (author): narrow the
+stated class, or a deeper redesign (e.g. sets with many short stays that identify interior effects).
+
+### 8.1 Decision (author): narrow the stated class (2026-10-17)
+
+`instruction.md` line 15, **minimal factual edit by Claude at the author's request (disclose)**: "its
+form is unknown" → "It takes one common value on every day of a stay except possibly the intake day
+and the dispatch day, whose own values are unknown; on a one-day stay, where the intake day is also
+the dispatch day, the two effects multiply." The tests, reference, data, calibration and controls are
+unchanged (they already cover exactly this class: no effect, intake only, dispatch only, both raised,
+raised + lowered). README Difficulty rewritten (layer 3 = the sizes and directions of the travel-day
+effects); the probe record ships as `solution/evidence/interior_probes.txt`.
+**pass5 risk now high**: the location of the structure is disclosed; remaining difficulty is the
+truncation, the intensity vs report curve, the size/direction of the travel-day effects (constant
+risk is off by up to 0.94 d) and the latency family (best parametric family off by up to 0.9 d q95).

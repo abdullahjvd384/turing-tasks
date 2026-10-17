@@ -18,6 +18,7 @@ FILES = ["calibration_table.md", "calibration_runs.jsonl", "calibration_traps.js
 LOGS = {"logs/isolation_check.log": "isolation_check.txt", "logs/identifiability.log": "identifiability.txt",
         "logs/identifiability_edge.log": "identifiability_edge.txt",
         "logs/identifiability_restrictions.log": "identifiability_restrictions.txt",
+        "logs/interior_probes.log": "interior_probes.txt",
         "logs/identifiability_unimodal_slope_only.log": "identifiability_unimodal_slope_only.txt"}
 # Turing's script validation accepts only code or data extensions in solution/ (.md is refused;
 # L2 review #459298, 2026-10-17), so the Markdown records are shipped as .txt with the same content.
@@ -40,6 +41,7 @@ solution for reviewers; agents never see `solution/`.
 | `calibration_traps.jsonl` | The same for the trap controls (the mistakes the task is built to catch) |
 | `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |
 | `runs.txt` | Harbor oracle x5, nop, the offline (no-network) oracle run and the generator reproduction check |
+| `interior_probes.txt` | Why the stated relative-risk class is limited to the intake and dispatch days: interior position effects simulated on the hidden seeds are either mis-estimated or immaterial |
 | `isolation_check.py`, `isolation_check.txt` | The verifier's run isolation on every exit path (ok, crash, no output, invalid JSON, timeout): the probe leaves files in /tmp, /var/tmp and /dev/shm, a System V segment, a same-group child ignoring SIGTERM and a detached process; processes, files anywhere and IPC objects of the runner are audited after each run |
 | `identifiability.py`, `identifiability.txt`, `identifiability_restrictions.txt`, `edge_check.py`, `identifiability_edge.txt`, `identifiability_unimodal_slope_only.txt` | The disclosed restrictions hold on every generated report file; exact mixed-integer worst case of the quantile gap between two latency densities with identical daily-spoilage probabilities (none, unimodal + slope only, all three restrictions; medians below 2 days in the edge check) |
 """

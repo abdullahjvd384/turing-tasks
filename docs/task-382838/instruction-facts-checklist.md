@@ -36,8 +36,12 @@ colleague; do not explain the statistics and do not name a method. Every fact on
 - [ ] While in the store, a lot's risk of contamination at a moment = the store's contamination
       intensity at that moment (not given) × a **relative risk that depends only on the position
       of that day in the stay** (how many days after the intake day and how many days before the
-      dispatch day it is). The relative risk is the same for all lots of a report file; **its form
-      is not given**; **it is never less than one twentieth of its largest value**. The risk was
+      dispatch day it is). The relative risk is the same for all lots of a report file; **it takes
+      one common value on every day except possibly the intake day and the dispatch day (sizes and
+      directions not given); on a one-day stay the two effects multiply** (auto review 2026-10-17,
+      Correctness/Coverage check 2: an unrestricted profile is not covered by the suite, and interior
+      effects are not estimable, `interior_probes.txt`); **it is never less than one twentieth of its
+      largest value**. The risk was
       small; no lot was contaminated outside the store. *(Generator: smallest ratio 0.09.)*
 - [ ] The contamination intensity starts at day 0; its growth rate (derivative of its log) stays
       between about −0.1 and +0.3 per day and changes by at most about 0.15 per day within any

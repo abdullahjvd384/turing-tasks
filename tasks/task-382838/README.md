@@ -13,12 +13,14 @@ of the median and the 95th percentile of the latent period, graded on six unseen
 
 The instruction states the inclusion rule, the day conventions, the 21-day maximum, that intake
 days and dwell times were planned without regard to the contamination, and that a lot's risk on a
-day is the store's contamination intensity times a relative risk that depends only on the day's
-position in the stay. It also states three restrictions that make the target identifiable (see
+day is the store's contamination intensity times a relative risk that takes one common value on
+every day of the stay except possibly the intake and dispatch days (their sizes and directions are
+not given). It also states three restrictions that make the target identifiable (see
 **Identifiability**): the relative risk is never below one twentieth of its largest value, and the
 latency density is unimodal with $|f'| \le 0.3$ and $|f''| \le 0.4$ (on days 1–20). It does not
-give the contamination intensity, the intake volumes, the latency family or the **form of the
-relative risk**. The crux has four layers, and each defeats a standard approach:
+give the contamination intensity, the intake volumes, the latency family or the **sizes and
+directions of the intake-day and dispatch-day effects**. The crux has four layers, and each defeats a
+standard approach:
 
 1. **Right truncation.** Long latent periods of late contaminations are missing; ignoring the
    truncation (with a uniform contamination time in the stay) moves the median by up to 2.5 days.
@@ -28,25 +30,24 @@ relative risk**. The crux has four layers, and each defeats a standard approach:
    exposure-window method of Reich et al. 2009) by up to 2.9 days, and one fitted report
    curve used for both the within-stay weights and the truncation by up to 2.9 days.
    Conditioning on the stay removes the intake volumes exactly.
-3. **The relative risk within the stay is hidden.** In the data the risk is raised (or lowered) on
-   the intake and dispatch days themselves (handling outside the cold chain at the docks), by up to
-   7×. Ignoring it, the default, biases the median by up to 0.94 days. A smooth position
-   profile, the natural flexible choice, flattens the spikes and is still off by up to 0.42
-   days; a free table of factors for the first and last three days contains the true structure but
-   is noisier, because the timing of contamination within the stay trades off against the latent
-   period: it fails at least one report file in half of the calibration replicates. The reliable
-   answer needs a diagnostic: find from the data which positions carry extra risk and fit exactly
-   those.
+3. **The intake-day and dispatch-day effects must be estimated, not assumed away.** In the data
+   the risk is raised (or lowered) on those days (handling outside the cold chain at the docks), by
+   up to 7×, on one side, the other or both, and not at all in one file. Treating the risk as
+   constant, the default, biases the median by up to 0.94 days. A smooth position profile flattens
+   the one-day effects and is off by up to 0.42 days; a free table of factors for the first and last
+   three days contains the true structure but is noisier, because the timing of contamination
+   within the stay trades off against the latent period: it fails at least one report file in half
+   of the calibration replicates.
 4. **The upper tail is mostly extrapolation.** The latency family is not given and the 95th
    percentile is seen only through contaminations long before $T$, so a parametric family decides
    it: with everything else right, a lognormal is off by up to 1.4 days (q95) and the best of
    four textbook families by up to 0.9 days.
 
-An agent's own checks cannot see the error in layer 3: it simulates the relative-risk shapes it
-imagines (smooth decays, humps), and its estimator passes on those. The structure is discoverable
-from the development data (spoilage sits at a fixed lag after the dispatch or the intake day
-whatever the length of the stay, and a likelihood comparison of position structures picks the
-handling days). The data are synthetic, so the truth is known exactly. This is work for
+The stated class is exactly what the data can identify: effects on other days of the stay would
+trade off against a one-day shift of the latent period and cannot be estimated from 10,000–12,000
+reports (`solution/evidence/interior_probes.txt`), so the instruction rules them out rather than leaving them
+untested. The hidden suite covers every region of the stated class: no effect (one file), an
+intake-day effect only, a dispatch-day effect only, and both (raised and lowered). The data are synthetic, so the truth is known exactly. This is work for
 food-safety and reliability analysts who estimate latency distributions from incident reports for
 recall planning.
 
