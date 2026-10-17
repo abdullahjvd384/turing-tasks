@@ -13,7 +13,7 @@ an estimator, graded on six unseen datasets from the same family.
 The excitation model is stated exactly (the truncated power-law kernel family, with the
 parameter ranges $ 1 \le c_j \le 10 $ s and $ 0.4 \le \gamma_j \le 0.9 $), and so are the
 metrics and the tolerances. The background is stated as a shared time-of-day shape times a
-random **activity level** that varies within every session and does not depend on the events.
+random, exogenous **activity level** that varies within every session and is not influenced by the events.
 The instruction bounds how fast the level can change (its correlation at lag $ u $ is at least
 $ 1 - u/420 $, the restriction that makes the scored quantities identifiable; see
 Verification), but the **form of that level process is not given**. In the data it is a persistent regime

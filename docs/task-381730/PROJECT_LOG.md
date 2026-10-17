@@ -639,3 +639,20 @@ verifier places on the program is part of the execution contract.
 - Verified: network block with internet on PASSED; oracle control with the filter = 1 (26/26, 410 s).
 - Prevention: `make_upload.py` refuses a filter restriction (io_uring, AF_UNIX, AF_NETLINK, 32-bit) that
   the instruction does not state; REVIEW_CHECKS A6.4.
+
+### 6.16 Auto review 2026-10-17 (4.6), third run: Writing quality check 6 FAIL (two readings)
+
+Finding: "It is independent of event arrivals, other instruments, and other sessions" permits two
+readings (statistically independent of the realised arrivals, which conflicts with an arrival rate
+driven by the level, vs exogenous). **Minimal AI edits to the instruction (disclose):**
+1. "It is independent of event arrivals, other instruments, and other sessions, while its statistical
+   behaviour is the same for all instruments and sessions within a dataset." -> "The activity level is
+   exogenous: its path is not influenced by the events, and the levels of different instruments and of
+   different sessions are mutually independent. Its statistical behaviour is the same for all instruments
+   and sessions within a dataset." (also removes the "It" that now followed the correlation sentence)
+2. "where $ u $ is measured" -> "where $ u \ge 0 $ is measured".
+3. "$ c_j > 0 $ ... $ \gamma_j > 0 $" -> "$ c_j $ ... $ \gamma_j $" (implied by the stated ranges: Check 1).
+4. The kernel-range sentence moved after the "Thus, A[i][j] is the expected number ..." sentence so
+   "Thus" again follows from g_j being a density.
+README wording aligned. Prevention: make_upload refuses "independent of the events/arrivals";
+REVIEW_CHECKS A1 check 6 note (pronouns and "Thus" after insertions). Instruction-only change: no re-runs.
