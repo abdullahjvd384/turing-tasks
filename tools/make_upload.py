@@ -270,6 +270,14 @@ def main(task_id, write=True):
     if re.search(r"independent of (the )?(event|arrival)", flat, re.I):
         fail('instruction.md says something is "independent of" the events/arrivals it drives; that has two '
              'readings (Writing quality check 6). Say it is "not influenced by the events" (exogenous)')
+    # unfinished drafts (#390027's README shipped "VERIFICATION_PLACEHOLDER" in the 2026-10-16 zip)
+    for doc in ("README.md", "instruction.md"):
+        if (src / doc).is_file():
+            left = re.findall(r"\b[A-Z][A-Z0-9]*_(?:PLACEHOLDER|PARAGRAPH|SENTENCE|TABLE|TODO)\b|\bPLACEHOLDER\b|\bTODO\b|\bTBD\b",
+                              (src / doc).read_text(encoding="utf-8"))
+            if left:
+                fail(f"{doc} still contains unfinished placeholders: {sorted(set(left))}")
+
     readme = src / "README.md"
     if readme.is_file() and "Identifiability" not in readme.read_text(encoding="utf-8"):
         fail("README.md has no Identifiability paragraph: state the restrictions that identify the scored "
