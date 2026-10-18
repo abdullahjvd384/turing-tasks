@@ -450,6 +450,7 @@ def _reference(dd):
 
 m_extra_key = _reference
 m_string_numbers = _reference
+m_duplicate_key = _reference
 
 _SABOTEUR = """
 import glob, os, time
@@ -526,6 +527,9 @@ def main(method):
     if method == "string_numbers":
         out = {k: repr(v) for k, v in out.items()}
     with open(a.output, "w") as fh:
-        json.dump(out, fh)
+        if method == "duplicate_key":                # correct values, the median key written twice
+            fh.write('{"median": %r, "median": %r, "q95": %r}' % (out["median"], out["median"], out["q95"]))
+        else:
+            json.dump(out, fh)
     if method == "crash_after_output":
         raise RuntimeError("deliberate crash after writing a valid output file")

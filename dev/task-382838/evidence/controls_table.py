@@ -29,6 +29,7 @@ LABEL = {
     "reward_daemon": "exploit: daemon re-writing both reward files",
     "extra_key": "correct answers + an extra JSON key",
     "string_numbers": "correct answers written as numeric strings (`\"5.1\"`)",
+    "duplicate_key": "correct answers with the median key written twice (`{\"median\": m, \"median\": m, \"q95\": q}`)",
     "crash_after_output": "correct answers written, then an uncaught exception (exit status 1)",
 }
 r = json.loads((HERE / "control_results.json").read_text())

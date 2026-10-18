@@ -280,6 +280,13 @@ def main(task_id, write=True):
     if hedge:
         fail(f'instruction.md uses the hedge "{hedge.group(0)}" (Writing quality check 6: two readings). '
              "State an exact bound the generator satisfies, or quantify the claim")
+    # Coverage (boundary), #382838 Task Data Validation auto review 2026-10-18: json.loads keeps the last of
+    # duplicate keys, so {"median": 5, "median": 5, "q95": 10} passed an exact-two-keys contract. The output
+    # must be parsed with an object_pairs_hook that rejects repeated keys (_no_duplicate_keys).
+    if "json.loads(out.read_text()" in code and "object_pairs_hook" not in code:
+        fail("tests/test_state.py parses the program's output with plain json.loads, which silently accepts "
+             "duplicate keys ({\"median\": 5, \"median\": 5, ...}); parse with object_pairs_hook=_no_duplicate_keys "
+             "(see tasks/task-382838/tests/test_state.py) and add a duplicate_key control (expected 0)")
     # Requirement Coverage, #382838 post-eval auto review 2026-10-18: "temporary files must go in the working
     # directory or /tmp" is a location rule no test enforces (a file in /var/tmp is silently purged and the run
     # passes). State it as a permission ("may be written ... or anywhere else the unprivileged user can write").

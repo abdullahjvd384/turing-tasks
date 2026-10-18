@@ -201,6 +201,17 @@ def _stop(proc):
     proc.wait()
 
 
+def _no_duplicate_keys(pairs):
+    """object_pairs_hook for reading the program's output: a JSON object in which any key appears more
+    than once is rejected. json.loads would otherwise keep only the last value, so
+    {"median": 5, "median": 5, "q95": 10} would look like an object with exactly the required keys."""
+    keys = [k for k, _ in pairs]
+    dup = sorted({k for k in keys if keys.count(k) > 1})
+    if dup:
+        raise ValueError(f"duplicate JSON key(s) {dup}: every key must appear exactly once")
+    return dict(pairs)
+
+
 def _run(dataset):
     """Run /root/estimator/estimate.py on one hidden line list as the unprivileged runner, in a
     fresh private working directory, with no state left by an earlier run.
@@ -251,8 +262,8 @@ def _run(dataset):
         if not out.is_file() or out.is_symlink():
             return None, "no output file written\n" + log
         try:
-            return json.loads(out.read_text()), log
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            return json.loads(out.read_text(), object_pairs_hook=_no_duplicate_keys), log
+        except (ValueError, UnicodeDecodeError) as exc:          # JSONDecodeError is a ValueError
             return None, f"output is not valid JSON: {exc}\n" + log
     finally:
         _kill_runner_processes()

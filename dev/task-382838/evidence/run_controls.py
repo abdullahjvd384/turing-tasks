@@ -18,7 +18,7 @@ EXPECT = {"oracle": 1, "sieve_coarse": 1, "hist_density": 1, "three_positions": 
           "nop": 0, "flat_risk": 0, "joint_curve": 0, "naive": 0, "uniform_stay": 0, "uniform_sieve": 0, "exp_sieve": None,
           "cond_lognormal": 0, "cond_aic": 0, "short_stays": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
-          "string_numbers": 0, "lingering_process": 1,
+          "string_numbers": 0, "duplicate_key": 0, "lingering_process": 1,
           "state_carry": 1, "crash_after_output": 0}
 
 
