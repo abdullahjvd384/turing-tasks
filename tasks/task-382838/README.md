@@ -145,9 +145,12 @@ search cap of 2 days; with unimodality and the slope bound alone it is 0.238 / 0
 programme does not read the data, only the stated class. Every generated report file satisfies the
 restrictions with margin: smallest relative-risk ratio 0.09 (bound 1/20), $\max|f'| = 0.206$
 (0.3), $\max|f''| = 0.246$ on days 1–20 (0.4; a Weibull density with shape below 3 has unbounded
-curvature at 0, hence the range), all unimodal. Evidence: `solution/evidence/identifiability.py`
+curvature at 0, hence the range), all unimodal; the intensity's log-growth rate $r(t)$ lies in
+$[-0.035, +0.290]$ per day (bounds $-0.1$, $+0.3$) and $|r(t) - r(s)| \le 0.142$ whenever
+$|t - s| \le 7$ days (bound 0.15). Evidence: `solution/evidence/identifiability.py`
 with `identifiability.txt` (programme), `identifiability_restrictions.txt` (restrictions on every
-set) and `identifiability_edge.txt` (medians below 2 days).
+set) and `identifiability_edge.txt` (medians below 2 days); `growth_bounds.py` with
+`growth_bounds.txt` (intensity restrictions on every set).
 
 **Calibration.** Every hidden parameter set was re-simulated with fresh seeds (10 replicates for the
 reference and the positive variants, 4 for the trap controls) and fitted by each estimator.
@@ -157,7 +160,7 @@ Tolerances 0.20 (median) / 0.40 (q95) days. Rule: each tolerance is the larger o
 |---|---|---|---|---|---|
 | reference (BIC-selected stay-position factors, lognormal-mixture sieve) | 60 | +0.15 | +0.28 | 100% | **100%** (10/10) |
 | variant: coarser sieve, half-day lattice, 7-day knots, BIC selection | 60 | +0.19 | +0.41 | 98% | **90%** (9/10) |
-| variant: smoothed-histogram latency density, BIC selection | 60 | -0.12 | -0.25 | 100% | **100%** (10/10) |
+| structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 60 | -0.12 | -0.25 | 100% | **100%** (10/10) |
 | free factors for the first and last three days, no selection | 24 | +0.80 | +0.64 | 79% | **50%** (2/4) |
 | smooth position profile over the first and last seven days | 24 | -0.42 | +0.35 | 67% | **0%** (0/4) |
 | relative risk ignored (risk follows the contamination intensity only) | 24 | +0.94 | +0.75 | 17% | **0%** (0/4) |
@@ -174,7 +177,7 @@ directory and Harbor's reward precedence:
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
 | variant: coarser sieve, half-day lattice, BIC selection | 1 | 1 | 0 |
-| variant: smoothed-histogram latency density, BIC selection | 1 | 1 | 0 |
+| structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
 | isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 |
 | informational: free factors for the first and last three days (contains the true structure), no selection | — | 1 | 0 |

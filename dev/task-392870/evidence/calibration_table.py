@@ -12,7 +12,7 @@ IDENT_GAP = (0.168, 0.367)   # identifiability worst case (logs/identifiability.
 LABEL = {
     "oracle": "reference (BIC-selected stay-position factors, lognormal-mixture sieve)",
     "sieve_coarse": "informational: coarser sieve, half-day lattice, 7-day knots, BIC selection",
-    "hist_density": "variant: smoothed-histogram dormancy density, BIC selection",
+    "hist_density": "structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram dormancy density instead of the lognormal-mixture sieve, BIC selection",
     "activation_trunc": "export rule ignored: truncation on the activation day (the single-truncation default)",
     "flat_risk": "relative risk ignored (risk follows the attack intensity only)",
     "smooth_profile": "smooth position profile over the first and last seven days",

@@ -12,7 +12,7 @@ IDENT_GAP = (0.168, 0.367)   # identifiability worst case (logs/identifiability.
 LABEL = {
     "oracle": "reference (BIC-selected stay-position factors, lognormal-mixture sieve)",
     "sieve_coarse": "variant: coarser sieve, half-day lattice, 7-day knots, BIC selection",
-    "hist_density": "variant: smoothed-histogram latency density, BIC selection",
+    "hist_density": "structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection",
     "flat_risk": "relative risk ignored (risk follows the contamination intensity only)",
     "smooth_profile": "smooth position profile over the first and last seven days",
     "three_positions": "free factors for the first and last three days, no selection",

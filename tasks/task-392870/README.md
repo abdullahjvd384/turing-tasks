@@ -146,7 +146,7 @@ Tolerances 0.20 (median) / 0.40 (q95) days. Rule: each tolerance is the larger o
 |---|---|---|---|---|---|
 | reference (BIC-selected stay-position factors, lognormal-mixture sieve) | 60 | +0.16 | -0.33 | 100% | **100%** (10/10) |
 | informational: coarser sieve, half-day lattice, 7-day knots, BIC selection | 60 | +0.22 | -0.45 | 95% | **80%** (8/10) |
-| variant: smoothed-histogram dormancy density, BIC selection | 60 | +0.15 | -0.28 | 100% | **100%** (10/10) |
+| structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram dormancy density instead of the lognormal-mixture sieve, BIC selection | 60 | +0.15 | -0.28 | 100% | **100%** (10/10) |
 | export rule ignored: truncation on the activation day (the single-truncation default) | 24 | -0.36 | -1.12 | 33% | **0%** (0/4) |
 | free factors for the first and last three days, no selection | 24 | -0.66 | -0.82 | 88% | **50%** (2/4) |
 | smooth position profile over the first and last seven days | 24 | -0.42 | -0.39 | 71% | **0%** (0/4) |
@@ -164,7 +164,7 @@ directory and Harbor's reward precedence:
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
 | informational: coarser sieve on a half-day lattice (less precise; all six pass in 8 of 10 calibration replicates) | — | 0 | 1 |
-| variant: smoothed-histogram dormancy density, BIC selection | 1 | 1 | 0 |
+| structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram dormancy density instead of the lognormal-mixture sieve, BIC selection | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
 | isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 |
 | informational: free factors for the first and last three days (contains the true structure), no selection | — | 0 | 1 |

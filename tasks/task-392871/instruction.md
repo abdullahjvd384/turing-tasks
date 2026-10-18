@@ -48,7 +48,7 @@ Creating any socket other than a local `AF_UNIX` or `AF_NETLINK` socket fails wi
 
 After each run, all processes started by it are stopped and every file it created, whether in the working directory, `/tmp`, or elsewhere, is deleted before the next run. A run counts only if the program exits with status 0.
 
-During grading, `/root/estimator/` and the directory passed through `--data-dir` are read-only. Temporary files may be written in the working directory or `/tmp`. Use only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0`. Packages installed during development will not be available during grading, and the program must not depend on files outside `/root/estimator/` and the directory passed through `--data-dir`.
+During grading, `/root/estimator/` and the directory passed through `--data-dir` are read-only. Temporary files may be written in the working directory, in `/tmp` or anywhere else the unprivileged user can write. Use only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0`. Packages installed during development will not be available during grading, and the program must not depend on files outside `/root/estimator/` and the directory passed through `--data-dir`.
 
 ## Scoring
 

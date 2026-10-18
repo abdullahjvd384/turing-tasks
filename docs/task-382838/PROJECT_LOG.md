@@ -166,3 +166,21 @@ the audit shows 381730, 390027, 392708, 392739 use "about N" and 382876 "approxi
   the request_id; re-run the evaluation for the Opus model only after they confirm the workspace limit
   is lifted (a re-run before that hits the same limit and may use up an attempt; Pass@1 shows 4 of 6
   remaining).
+
+## Post-eval auto review 2026-10-18 (Task Clarity FAIL x2, Requirement Coverage FAIL x1) and fixes
+
+- Task Clarity: "Its log-growth rate stays between -0.1 and +0.3 per day, and any two of its values at most
+  seven days apart differ by at most 0.15 per day": "its" could be the rate or the intensity. GPT-6 (max)
+  capped the growth rate at +0.15 and failed only hidden_6 (median 0.642, q95 0.620); the other five files
+  passed. A dispute was drafted (the reference with GPT's cap enforced still passes hidden_6: -0.151 / -0.047,
+  `probe_slope_cap.py`), but because hidden_6 was GPT's only failure the wording was fixed instead:
+  "Its log-growth rate $ r(t) $, the derivative of the logarithm of the intensity at day $ t $, stays between
+  $ -0.1 $ and $ +0.3 $ per day, and $ |r(t) - r(s)| \le 0.15 $ per day whenever $ |t - s| \le 7 $ days."
+  Generator re-checked under this reading (`growth_bounds.py`: -0.035..+0.290, largest 7-day change 0.142),
+  shipped as evidence.
+- Requirement Coverage: "temporary files must go in the working directory or /tmp" was a location rule no
+  test enforced (the purge silently deletes a /var/tmp file). Now a permission: "temporary files may be
+  written in the working directory, in `/tmp` or anywhere else the unprivileged user can write" (same edit in
+  every task's instruction except 392739/392762, whose sentence was already a permission).
+- `make_upload.py` lints both defects. C2.3a: hist_density labelled "structurally independent".
+- **pass5 risk:** with the clear sentence, GPT-6 may now pass hidden_6 too and therefore the whole task.

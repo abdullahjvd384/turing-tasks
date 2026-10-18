@@ -38,7 +38,7 @@ The grader will evaluate the program on six hidden datasets from the same data f
 
 Each run has a 600-second wall-clock limit, 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, no network access, and runs as an unprivileged user. During grading, creating any socket other than a local `AF_UNIX` or `AF_NETLINK` socket fails with a permission error, and so do `io_uring` and 32-bit system calls. A run counts only if the program exits with status 0. The working directory, which is also `$HOME`, and the Numba cache start empty. After each run, all of its processes are stopped and every file it created, in the working directory, in `/tmp` or anywhere else, is deleted before the next run. Only the Python standard library plus `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0` are available; anything installed during development will not be available during grading.
 
-The program must not depend on files outside `/root/estimator/` and the supplied `--data-dir`. The `/root/estimator/` directory and the supplied `--data-dir` folder are read-only during grading, so any temporary or cache files must be written to the working directory (`$HOME`) or `/tmp`.
+The program must not depend on files outside `/root/estimator/` and the supplied `--data-dir`. The `/root/estimator/` directory and the supplied `--data-dir` folder are read-only during grading. Temporary or cache files may be written in the working directory (`$HOME`), in `/tmp` or anywhere else the unprivileged user can write.
 
 For each hidden dataset, the absolute difference between the submitted `hurst` value and the true $ H $ must be at most 0.09. The result is pass/fail: every hidden dataset must satisfy this tolerance for the task to pass.
 

@@ -7,7 +7,7 @@ HERE = Path(__file__).resolve().parent
 LABEL = {
     "oracle": "reference solution",
     "sieve_coarse": "informational: coarser sieve on a half-day lattice (less precise; all six pass in 8 of 10 calibration replicates)",
-    "hist_density": "variant: smoothed-histogram dormancy density, BIC selection",
+    "hist_density": "structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram dormancy density instead of the lognormal-mixture sieve, BIC selection",
     "lingering_process": "isolation probe: correct answers + a process attacking other outputs",
     "state_carry": "isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them",
     "three_positions": "informational: free factors for the first and last three days (contains the true structure), no selection",

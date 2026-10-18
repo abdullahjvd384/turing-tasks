@@ -280,6 +280,21 @@ def main(task_id, write=True):
     if hedge:
         fail(f'instruction.md uses the hedge "{hedge.group(0)}" (Writing quality check 6: two readings). '
              "State an exact bound the generator satisfies, or quantify the claim")
+    # Requirement Coverage, #382838 post-eval auto review 2026-10-18: "temporary files must go in the working
+    # directory or /tmp" is a location rule no test enforces (a file in /var/tmp is silently purged and the run
+    # passes). State it as a permission ("may be written ... or anywhere else the unprivileged user can write").
+    temp = re.search(r"[^.]*\btemporary\b[^.]*\bmust\b[^.]*\.|[^.]*\bmust\b[^.]*\b(written|go|stored)\b[^.]*/tmp[^.]*\.",
+                     flat, re.I)
+    if temp:
+        fail(f'instruction.md restricts where temporary files may go ("{temp.group(0).strip()[:90]}"), but no test '
+             "enforces it (Requirement Coverage). Make it a permission, e.g. \"temporary files may be written in the "
+             "working directory, in `/tmp` or anywhere else the unprivileged user can write\"")
+    # Task Clarity (Conventions), #382838 post-eval auto review 2026-10-18: "its log-growth rate stays in
+    # [-0.1, 0.3] and any two of its values ... differ by at most 0.15" -- "its" could be the rate or the
+    # intensity; GPT-6 capped the rate at 0.15 and failed the one file that needed more. Name the quantity.
+    if re.search(r"\bany two of its values\b|\bits values\b[^.]*\bdiffer\b", flat, re.I):
+        fail('instruction.md says "its values ... differ"; the pronoun has two referents (Task Clarity). Name the '
+             "quantity or write the bound as math, e.g. $ |r(t) - r(s)| \\le 0.15 $ whenever $ |t - s| \\le 7 $")
     # Writing quality check 6 (two readings), #381730 auto review 2026-10-17: "independent of event
     # arrivals" cannot hold for a level that drives the arrival rate; say "not influenced by the events"
     if re.search(r"independent of (the )?(event|arrival)", flat, re.I):
