@@ -48,14 +48,18 @@ absolute path at least once. **No hedges** ("approximately", "about N", "small",
       $ |f'(x)| \le 0.3 $ on $ (0, 21) $ and $ |f''(x)| \le 0.4 $ on $ [1, 20] $.**
       *(Generator: all unimodal; max slope 0.206, max curvature 0.246 on days 1–20.)*
 - [ ] **New:** the ticket is filed a whole number of days after the activation day: the ticket delay
-      `ticket` − `activation` is between 0 and 14 days, independent between devices and of everything
-      else (infection, dormancy, stay); **its distribution is not given** and differs between ticket
-      files.
+      `ticket` − `activation` is between 0 and 14 days.
+- [ ] **v2 (2026-10-18): two reporting routes.** If the malware activated on or before the device's
+      disconnection day, the ticket was raised by the venue's network monitoring; otherwise by the
+      device's owner. **Each route has its own delay distribution, not given**; the two may differ
+      from each other and between ticket files. Given the route, delays are independent between
+      devices and of infection, dormancy and stay.
 - [ ] **New: a device appears in the ticket file if and only if its ticket day is at or before
       $ T $** (an infected device whose ticket would be filed after $ T $ is missing, even if its
       activation day is at or before $ T $).
 - **Do NOT** mention: how to handle the export rule, "double truncation", conditioning, estimating the
-  ticket delays first, which day effects occur in the data, their sizes, families (Weibull, gamma,
+  ticket delays first, that the route of an unobserved (hypothetical) activation day matters, which
+  route is slower, which day effects occur in the data, their sizes, families (Weibull, gamma,
   mixtures …), "uniform", the intensity vs the ticket curve, or that connection volumes cancel.
 
 ## C. The deliverable (execution contract)
@@ -85,7 +89,7 @@ absolute path at least once. **No hedges** ("approximately", "about N", "small",
 
 ## D. Scoring (stated once)
 
-- [ ] For every hidden ticket file: |`median` − true median| ≤ **TOL_MEDIAN** and |`q95` − true 95th
+- [ ] For every hidden ticket file: |`median` − true median| ≤ **0.25** (v2; was 0.20) and |`q95` − true 95th
       percentile| ≤ **TOL_Q95** days, against the dormancy distribution the file was simulated from
       *(final numbers after calibration)*. Reward 1 only if both checks pass on all six files; no
       partial credit.

@@ -6,13 +6,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LABEL = {
     "oracle": "reference solution",
-    "sieve_coarse": "informational: coarser sieve on a half-day lattice (less precise; all six pass in 8 of 10 calibration replicates)",
+    "sieve_coarse": "informational: coarser sieve on a half-day lattice (less precise; not recalibrated in v2)",
     "hist_density": "structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram dormancy density instead of the lognormal-mixture sieve, BIC selection",
     "lingering_process": "isolation probe: correct answers + a process attacking other outputs",
     "state_carry": "isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them",
     "three_positions": "informational: free factors for the first and last three days (contains the true structure), no selection",
     "exp_sieve": "informational: correct structure, one exponential growth rate for the attack intensity",
     "nop": "empty `/root/estimator`",
+    "pooled_delay": "reporting routes ignored: one ticket-delay distribution for all devices (the v1 reference)",
+    "own_route": "per-route delay distributions, but each device's own observed route used for every possible activation day",
     "activation_trunc": "export rule ignored: truncation on the activation day (the single-truncation default)",
     "smooth_profile": "smooth position profile over the first and last seven days",
     "flat_risk": "relative risk ignored (the default)",

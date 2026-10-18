@@ -23,6 +23,9 @@ Informational (correct but less efficient; expected reward not fixed)
   smooth_profile   roughness-penalised profile over the first and last seven days (the careful v3
                    blind trial's approach)
 Negative controls (expected reward 0)
+  pooled_delay     everything right except the reporting routes: one ticket-delay pmf for all devices
+  own_route        per-route delay pmfs, but each device's own observed route used for every possible
+                   activation day in its export probability
   flat_risk        the v2 reference: stay-conditional, flexible curve and density, no factors
                    (risk follows the force of infection only; what the v2 blind trial wrote)
   joint_curve      the v1 reference: one flexible curve for window weights and the truncation
@@ -99,8 +102,8 @@ def shift_adj(g, p, m):
 
 
 class Data:
-    def __init__(self, L, R, O, T, m=4, depart=None, positions=2, p=None):
-        self.p = np.array([1.0]) if p is None else np.asarray(p, float)
+    def __init__(self, L, R, O, T, m=4, depart=None, positions=2, p=None, p_mon=None, p_own=None, routes="route"):
+        self.p = np.array([1.0]) if p is None else np.asarray(p, float)   # pooled pmf (joint likelihood)
         L, R, O = (np.asarray(a, np.int64) for a in (L, R, O))
         depart = R.copy() if depart is None else np.asarray(depart, np.int64)
         rows, cnt = np.unique(np.stack([L, R, O, depart], axis=1), axis=0, return_counts=True)
@@ -125,18 +128,50 @@ class Data:
         since, until = day - L[:, None], depart[:, None] - day
         self.pos = np.stack([np.where(self.mask, since == i, False) for i in range(positions)]
                             + [np.where(self.mask, until == i, False) for i in range(positions)]).astype(float)
+        # export probability of activation day v: P(K <= T - v) under the route that applies
+        #   routes="route": the route of day v itself (monitoring if v <= departure day, owner after)
+        #   routes="own":   the case's own observed route for every v (trap)
+        v = np.arange(self.T + 1)
+        def cum(pm):
+            c = np.cumsum(np.array([1.0]) if pm is None else np.asarray(pm, float))
+            return c[np.minimum(self.T - v, len(c) - 1)]
+        mon, own = cum(p_mon), cum(p_own)
+        if routes == "route":
+            self.Cx = np.array([np.where(v <= dd, mon, own) for dd in range(int(depart.max()) + 1)])
+            self.key = depart
+        elif routes == "own":
+            self.Cx = np.stack([mon, own])
+            self.key = (O > depart).astype(np.int64)
+        else:
+            raise ValueError(routes)
+        g = np.arange(self.G)
+        vA = m * (v[:, None] + 1) - 1 - g[None, :]
+        self.vA = np.where(vA >= 0, vA, self.G)
+        self.vB = np.where(vA - m >= 0, vA - m, self.G)
+        self.kc = np.where(self.mask, self.key[:, None] * self.G + self.g, 0)
 
 
-def load(data_dir, m=4, window="stay", max_stay=None, positions=2, ticket_rule=True):
+def load(data_dir, m=4, window="stay", max_stay=None, positions=2, ticket_rule=True, delays="route"):
+    """delays: "route" (one pmf per reporting route, route of each possible activation day),
+    "own" (per-route pmfs, but the case's own route for every activation day), "pooled" (one pmf)."""
     study = json.loads((Path(data_dir) / "network.json").read_text())
     raw = np.loadtxt(Path(data_dir) / "tickets.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
     a, b, o = raw[:, 1], raw[:, 2], raw[:, 3]
-    p = delay_pmf(raw[:, 3], raw[:, 4], int(study["export_day"])) if ticket_rule else None
+    T = int(study["export_day"])
+    p = delay_pmf(raw[:, 3], raw[:, 4], T) if ticket_rule else None
+    on = raw[:, 3] <= raw[:, 2]
+    if not ticket_rule:
+        pm = po = None
+    elif delays == "pooled":
+        pm = po = p
+    else:
+        pm, po = delay_pmf(raw[on, 3], raw[on, 4], T), delay_pmf(raw[~on, 3], raw[~on, 4], T)
     if max_stay is not None:
         keep = (b - a + 1) <= max_stay
         a, b, o = a[keep], b[keep], o[keep]
     R = b if window == "stay" else np.minimum(b, o)
-    return Data(a, R, o, int(study["export_day"]), m=m, depart=b, positions=positions, p=p)
+    return Data(a, R, o, T, m=m, depart=b, positions=positions, p=p, p_mon=pm, p_own=po,
+                routes="own" if delays == "own" else "route")
 
 
 def core(d, h, Fv, lik, theta=None):
@@ -163,12 +198,15 @@ def core(d, h, Fv, lik, theta=None):
         dh += d.n * FT / den
         dF += shift_adj(np.bincount(d.jT, weights=d.n * h / den, minlength=G + 1), d.p, d.m)
     elif lik == "cond":
-        FTc = np.where(d.mask, Fd[d.jTc], 0.0)
+        Q = d.Cx @ (Fe[d.vA] - Fe[d.vB])                  # export probability, (route key, cell)
+        FTc = np.where(d.mask, Q.ravel()[d.kc], 0.0)
         den = np.maximum(np.sum(hc * FTc, axis=1), 1e-300)
         nll += np.sum(d.cnt * np.log(den))
         wd = d.cnt[:, None] / den[:, None]
         dhc = dhc + wd * FTc
-        dF += shift_adj(np.bincount(d.jTc.ravel(), weights=(wd * hc).ravel(), minlength=G + 1), d.p, d.m)
+        dQ = np.bincount(d.kc[d.mask], weights=(wd * hc)[d.mask], minlength=Q.size).reshape(Q.shape)
+        dV = (d.Cx.T @ dQ).ravel()
+        dF += np.bincount(d.vA.ravel(), weights=dV, minlength=G + 1) - np.bincount(d.vB.ravel(), weights=dV, minlength=G + 1)
     elif lik != "notrunc":
         raise ValueError(lik)
     dh += np.bincount(d.g.ravel(), weights=(dhc * kap).ravel(), minlength=G)
@@ -343,12 +381,12 @@ def flexible(d, fam="sieve", flex=None, knot_step=5.0, hmode="spline", lik="cond
                pen_smooth=pen_smooth)
 
 
-def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0):
+def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0, delays="route"):
     """Fit 0, 1 or 2 position factors per side of the visit with the flexible density and keep the
     smallest BIC (unpenalised fit plus log(n) per factor)."""
     best = None
     for k in (0, 1, 2):
-        d = load(dd, m=m, positions=max(k, 1))
+        d = load(dd, m=m, positions=max(k, 1), delays=delays)
         r = flexible(d, fam, flex=flex, knot_step=knot_step, kappa=k > 0)
         bic = 2 * r["nll"] + 2 * k * np.log(d.n)
         if best is None or bic < best[0]:
@@ -389,6 +427,20 @@ def m_activation_trunc(dd):
         if best is None or bic < best[0]:
             best = (bic, r)
     return best[1]["median"], best[1]["q95"]
+
+def m_pooled_delay(dd):
+    """Everything right except the reporting routes: one ticket-delay pmf estimated from all devices
+    (the v1 reference; what a solver who treats the delay as one distribution writes)."""
+    r = flexible_bic(dd, "sieve", delays="pooled")
+    return r["median"], r["q95"]
+
+
+def m_own_route(dd):
+    """Everything right except the route of the possible activation days: per-route pmfs, but each
+    device's export probability uses its own observed route for every activation day."""
+    r = flexible_bic(dd, "sieve", delays="own")
+    return r["median"], r["q95"]
+
 
 def m_flat_risk(dd):
     r = flexible(load(dd), "sieve", kappa=False)
@@ -494,8 +546,11 @@ def _reference(dd):
     import oracle_core                    # copy of solution/estimate.py staged next to this file
     raw = np.loadtxt(Path(dd) / "tickets.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
     study = json.loads((Path(dd) / "network.json").read_text())
-    d = oracle_core.TicketList(raw[:, 1], raw[:, 2], raw[:, 3], int(study["export_day"]),
-                               oracle_core.delay_pmf(raw[:, 3], raw[:, 4], int(study["export_day"])))
+    T = int(study["export_day"])
+    on = raw[:, 3] <= raw[:, 2]
+    d = oracle_core.TicketList(raw[:, 1], raw[:, 2], raw[:, 3], T,
+                               oracle_core.delay_pmf(raw[on, 3], raw[on, 4], T),
+                               oracle_core.delay_pmf(raw[~on, 3], raw[~on, 4], T))
     return oracle_core.fit(d, int(study["last_disconnect_day"]))
 
 

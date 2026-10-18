@@ -19,8 +19,10 @@ Each dataset holds the incident tickets traced back to one compromised guest net
   * every infected device has a dormancy period drawn independently from the dataset's dormancy
     distribution (a closed-form family conditioned on at most 21 days, so its quantiles are known
     exactly); activation day = floor(infection time + dormancy);
-  * a ticket is filed K whole days after the activation day, K drawn independently from the
-    dataset's ticket-delay distribution on 0..14 days;
+  * a ticket is filed K whole days after the activation day, K a whole number in 0..14 days drawn
+    independently from the distribution of the device's reporting route: the venue's network
+    monitoring if the malware activated on or before the disconnect day (delay_probs), the device's
+    owner otherwise (owner_delay_probs);
   * a device appears in the export only if its ticket day is <= T (the export day); activation may
     fall before or after the disconnection.
 The file holds connect day, disconnect day, activation day and ticket day. Ground truth = the exact
@@ -168,6 +170,8 @@ def simulate(spec, seed):
     inc = family(spec["dormancy"])
     delay_p = np.asarray(spec["delay_probs"], float)
     delay_p /= delay_p.sum()
+    owner_p = np.asarray(spec["owner_delay_probs"], float)
+    owner_p /= owner_p.sum()
     out, have = [], 0
     while have < n:
         a = rng.choice(TB + 1, size=BATCH, p=arr)
@@ -186,7 +190,9 @@ def simulate(spec, seed):
         rows = np.arange(len(a))
         e = np.interp(dlo[rows, k] + rng.random(len(a)) * dmass[rows, k], cum, t)    # lam within that day
         act = np.floor(e + inc.rvs(rng, len(e))).astype(np.int64)
-        tick = act + rng.choice(MAX_DELAY + 1, size=len(act), p=delay_p)   # ticket filed K days later
+        k_mon = rng.choice(MAX_DELAY + 1, size=len(act), p=delay_p)        # monitoring route
+        k_own = rng.choice(MAX_DELAY + 1, size=len(act), p=owner_p)        # owner route
+        tick = act + np.where(act <= b, k_mon, k_own)       # ticket filed K days after activation
         keep = tick <= T                                   # right truncation at the export day (ticket)
         out.append((a[keep], b[keep], act[keep], tick[keep]))
         have += int(keep.sum())
@@ -227,54 +233,57 @@ WEEKLY = S(5, 6, 4, 2, 1, 1, 1, 4, 6, 5, 2, 1, 1, 1, 1)                   # same
 FLAT10 = S(*([1] * 11 + [0.2] * 4))                                        # anywhere in 0..10, rarely later
 LATE = S(*[(0.2 if k < 3 else 1.0) * 0.85 ** abs(k - 6) for k in range(15)])  # mode at 6 days
 MIXED = S(*[0.6 ** k + 0.15 * 0.9 ** abs(k - 10) for k in range(15)])      # fast batch plus a slow one
+OWNER8 = S(*([0.03] * 3 + [float(np.exp(-0.5 * ((k - 8) / 2.5) ** 2)) for k in range(3, 15)]))   # mode 8 days
+OWNER10 = S(*([0.02] * 4 + [float(np.exp(-0.5 * ((k - 10) / 2.0) ** 2)) for k in range(4, 15)]))  # mode 10 days
+# delay_probs: monitoring route (activation on or before the disconnect day); owner_delay_probs: owner route
 
 SPECS = {
     # ---- development ticket files (shipped to the agent, no truth shipped)
-    "site_1": dict(seed=392870301, n=1500, T=53, TB=41, stay_probs=LONG, delay_probs=SLOW,
+    "site_1": dict(seed=392870301, n=1500, T=53, TB=41, stay_probs=LONG, delay_probs=FAST, owner_delay_probs=OWNER10,
                    force=dict(r0=0.21),
                    connections=dict(r0=0.0, steps=[dict(t=24.0, r=-0.13, w=3.0)]),
                    exposure=dict(connect=[5.0]),
                    dormancy=dict(kind="gamma", params=dict(shape=4.8, scale=1.15))),
-    "site_2": dict(seed=392870302, n=1800, T=55, TB=42, stay_probs=MID, delay_probs=WEEKLY,
+    "site_2": dict(seed=392870302, n=1800, T=55, TB=42, stay_probs=MID, delay_probs=WEEKLY, owner_delay_probs=LATE,
                    force=dict(r0=0.27, steps=[dict(t=28.0, r=0.08, w=3.0)]),
                    connections=dict(r0=0.0, steps=[dict(t=18.0, r=0.10, w=3.0)]),
                    exposure=dict(disconnect=[4.5]),
                    dormancy=dict(kind="lognormal_mixture",
                                 params=dict(components=[(0.86, 4.5, 0.30), (0.14, 9.3, 0.25)]))),
-    "site_3": dict(seed=392870303, n=1300, T=50, TB=39, stay_probs=LONG, delay_probs=FAST,
+    "site_3": dict(seed=392870303, n=1300, T=50, TB=39, stay_probs=LONG, delay_probs=MIXED, owner_delay_probs=MIXED,
                    force=dict(r0=0.17),
                    connections=dict(r0=0.0),
                    exposure=dict(connect=[2.5], disconnect=[3.5]),
                    dormancy=dict(kind="weibull", params=dict(shape=2.5, scale=6.1))),
     # ---- hidden ticket files (verifier only)
-    "hidden_1": dict(seed=392870401, n=12000, T=56, TB=42, stay_probs=LONG, delay_probs=LATE,
+    "hidden_1": dict(seed=392870401, n=12000, T=56, TB=42, stay_probs=LONG, delay_probs=FAST, owner_delay_probs=OWNER10,
                      force=dict(r0=0.24, steps=[dict(t=31.0, r=0.06, w=3.0)]),
                      connections=dict(r0=0.0, steps=[dict(t=25.0, r=-0.14, w=3.0)]),
                      exposure=dict(connect=[7.0]),
                      dormancy=dict(kind="lognormal_mixture",
                                   params=dict(components=[(0.84, 4.6, 0.30), (0.16, 9.2, 0.26)]))),
-    "hidden_2": dict(seed=392870402, n=12000, T=57, TB=44, stay_probs=LONG, delay_probs=SLOW,
+    "hidden_2": dict(seed=392870402, n=12000, T=57, TB=44, stay_probs=LONG, delay_probs=FAST, owner_delay_probs=OWNER8,
                      force=dict(r0=0.19),
                      connections=dict(r0=0.0, steps=[dict(t=19.0, r=0.10, w=3.0), dict(t=35.0, r=-0.18, w=3.0)]),
                      exposure=dict(connect=[5.0], disconnect=[0.45]),
                      dormancy=dict(kind="loglogistic", params=dict(median=5.3, shape=4.5))),
-    "hidden_3": dict(seed=392870403, n=10000, T=52, TB=40, stay_probs=LONG, delay_probs=WEEKLY,
+    "hidden_3": dict(seed=392870403, n=12000, T=54, TB=40, stay_probs=LONG, delay_probs=FAST, owner_delay_probs=OWNER8,
                      force=dict(r0=0.29, steps=[dict(t=27.0, r=0.09, w=3.0)]),
                      connections=dict(r0=0.0),
                      exposure=dict(connect=[2.0], disconnect=[4.0]),
                      dormancy=dict(kind="lognormal_mixture",
                                   params=dict(components=[(0.85, 4.4, 0.28), (0.15, 8.8, 0.28)]))),
-    "hidden_4": dict(seed=392870404, n=12000, T=51, TB=40, stay_probs=LONG, delay_probs=FLAT10,
+    "hidden_4": dict(seed=392870404, n=12000, T=51, TB=40, stay_probs=LONG, delay_probs=WEEKLY, owner_delay_probs=OWNER8,
                      force=dict(r0=0.21),
                      connections=dict(r0=0.0, steps=[dict(t=23.0, r=-0.12, w=3.0)]),
                      exposure=dict(disconnect=[7.0]),
                      dormancy=dict(kind="weibull", params=dict(shape=2.3, scale=6.4))),
-    "hidden_5": dict(seed=392870405, n=10000, T=56, TB=43, stay_probs=LONG, delay_probs=MIXED,
+    "hidden_5": dict(seed=392870405, n=10000, T=56, TB=43, stay_probs=LONG, delay_probs=LATE, owner_delay_probs=FAST,
                      force=dict(r0=0.23, steps=[dict(t=32.0, r=-0.04, w=3.0)]),
                      connections=dict(r0=0.0, steps=[dict(t=16.0, r=0.09, w=3.0)]),
                      exposure=dict(connect=[0.5], disconnect=[5.0]),
                      dormancy=dict(kind="gengamma", params=dict(a=2.0, c=1.7, scale=3.3))),
-    "hidden_6": dict(seed=392870406, n=10000, T=51, TB=40, stay_probs=LONG, delay_probs=FAST,
+    "hidden_6": dict(seed=392870406, n=10000, T=51, TB=40, stay_probs=LONG, delay_probs=FAST, owner_delay_probs=FAST,
                      force=dict(r0=0.13, steps=[dict(t=27.0, r=0.27, w=2.5)]),
                      connections=dict(r0=0.0, steps=[dict(t=27.0, r=-0.20, w=3.0)]),
                      exposure=dict(),

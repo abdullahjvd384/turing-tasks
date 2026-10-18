@@ -7,12 +7,14 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-TM, TQ = 0.20, 0.40
+TM, TQ = 0.25, 0.40
 IDENT_GAP = (0.168, 0.367)   # identifiability worst case (logs/identifiability.log)
 LABEL = {
     "oracle": "reference (BIC-selected stay-position factors, lognormal-mixture sieve)",
     "sieve_coarse": "informational: coarser sieve, half-day lattice, 7-day knots, BIC selection",
     "hist_density": "structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram dormancy density instead of the lognormal-mixture sieve, BIC selection",
+    "pooled_delay": "reporting routes ignored: one ticket-delay distribution for all devices (the v1 reference)",
+    "own_route": "per-route delay distributions, but each device's own observed route used for every possible activation day",
     "activation_trunc": "export rule ignored: truncation on the activation day (the single-truncation default)",
     "flat_risk": "relative risk ignored (risk follows the attack intensity only)",
     "smooth_profile": "smooth position profile over the first and last seven days",
@@ -36,11 +38,12 @@ def table(rows, keys):
     reps = sorted({r["rep"] for r in rows})
     out = []
     for k in keys:
-        dm = np.array([r["est"][k][0] - r["truth"]["median"] for r in rows])
-        dq = np.array([r["est"][k][1] - r["truth"]["q95"] for r in rows])
+        rows_k = [r for r in rows if k in r["est"]]          # hist_density: 4 replicates, reference: 10
+        dm = np.array([r["est"][k][0] - r["truth"]["median"] for r in rows_k])
+        dq = np.array([r["est"][k][1] - r["truth"]["q95"] for r in rows_k])
         ok = (np.abs(dm) <= TM) & (np.abs(dq) <= TQ)
         joint = [all(abs(r["est"][k][0] - r["truth"]["median"]) <= TM and abs(r["est"][k][1] - r["truth"]["q95"]) <= TQ
-                     for r in rows if r["rep"] == rep) for rep in reps]
+                     for r in rows_k if r["rep"] == rep) for rep in reps if any(r["rep"] == rep for r in rows_k)]
         out.append(f"| {LABEL[k]} | {len(dm)} | {dm[np.argmax(np.abs(dm))]:+.2f} | {dq[np.argmax(np.abs(dq))]:+.2f} | "
                    f"{ok.mean():.0%} | **{np.mean(joint):.0%}** ({sum(joint)}/{len(joint)}) |")
     return out
@@ -60,5 +63,5 @@ print(f"Tolerances {TM:.2f} (median) / {TQ:.2f} (q95) days. Rule: each tolerance
       f"{floor(IDENT_GAP[1]):.2f}): median {TM:.2f}, q95 {TQ:.2f}.\n")
 print("| Estimator | Fits | Worst median error | Worst q95 error | Ticket files passed | All six passed, same replicate |")
 print("|---|---|---|---|---|---|")
-print("\n".join(table(pos, ["oracle", "sieve_coarse", "hist_density"])))
+print("\n".join(table(pos, ["oracle", "hist_density"])))
 print("\n".join(table(trap, list(trap[0]["est"]))))

@@ -5,7 +5,7 @@ usage: python3 estimate.py --data-dir <DIR> --output <FILE>
 
 Penalised maximum likelihood of the activation day given the stay, with the structure of the
 connect-day / disconnect-day relative risk chosen from the data, and the export rule (ticket day <= T)
-handled through the estimated ticket-delay distribution.
+handled through the estimated ticket-delay distributions of the two reporting routes.
 
 Model
   * an exported device was infected during its stay [connect, disconnect + 1); the stay was chosen
@@ -21,19 +21,26 @@ Model
   * dormancy periods have density f, a mixture of SIEVE_K lognormal components at fixed
     log-locations, each truncated to the stated 21-day maximum, with free weights (third-difference
     penalty on the log-weights, so the unpenalised shape is lognormal-like);
-  * ticket delay K = ticket - activation (whole days, 0..14, independent of everything else). A device
-    is exported only if activation + K <= T, so K is right-truncated at T - activation: its
-    distribution p is estimated first, in closed form, from the reverse hazards
+  * ticket delay K = ticket - activation (whole days, 0..14). Its distribution depends on the reporting
+    route: the venue's monitoring when activation <= disconnect (pmf pS), the owner otherwise (pmf pO);
+    given the route it is independent of everything else. A device is exported only if
+    activation + K <= T, so K is right-truncated at T - activation: each route's pmf is estimated
+    first, in closed form, from the reverse hazards of that route's devices
     r_k = #{K = k} / #{K <= k <= T - activation}, P(K <= k) = prod_{j > k} (1 - r_j);
   * the export rule makes each device's likelihood conditional on activation + K <= T given its
-    stay: the normaliser is sum_k p_k F(T + 1 - k - e), not F(T + 1 - e).
+    stay. The route belongs to the activation day, so the export probability of an infection at e
+    sums over every possible activation day o with that day's route:
+        sum_o [F(o + 1 - e) - F(o - e)] P_{route(o)}(K <= T - o),  route(o) = S if o <= b else O,
+    not F(T + 1 - e), and not one pmf (or the device's own observed route) for every o.
 
 Likelihood of the exported devices (days are [d, d + 1) intervals; w = lam * kappa):
-  prod_i  int w(e) [F(O_i + 1 - e) - F(O_i - e)] de  /  int w(e) sum_k p_k F(T + 1 - k - e) de
-(the factor p_{K_i} of each device's own ticket delay does not involve f and drops out).
+  prod_i  int w(e) [F(O_i + 1 - e) - F(O_i - e)] de  /  int w(e) sum_o [F(o+1-e) - F(o-e)] C_i(o) de
+with C_i(o) = P_{route_i(o)}(K <= T - o) (the factor p(K_i) of each device's own ticket delay does not
+involve f and drops out).
 The connection volumes, the stay-length distribution and the shutdown selection cancel. Integrals
 use the midpoint rule on a 1/M-day lattice; every CDF argument falls on the grid x_j = (j + 0.5)/M,
-so F is evaluated once per call. Identical (connect, disconnect, activation) devices share one term.
+so F is evaluated once per call, and the export probabilities of all cells form one matrix product
+(disconnect day x activation day) @ (activation day x lattice). Identical (connect, disconnect, activation) devices share one term.
 Analytic gradients, L-BFGS-B, started from a lognormal fit; the candidate structures run in
 parallel on Linux.
 """
@@ -60,8 +67,9 @@ selected = None             # the structure BIC chose in the last fit (diagnosti
 
 
 class TicketList:
-    def __init__(self, connect, disconnect, activation, T, p=None):
-        self.p = np.array([1.0]) if p is None else np.asarray(p, float)
+    def __init__(self, connect, disconnect, activation, T, p_mon=None, p_own=None):
+        cS = np.cumsum(np.array([1.0]) if p_mon is None else np.asarray(p_mon, float))
+        cO = np.cumsum(np.array([1.0]) if p_own is None else np.asarray(p_own, float))
         rows = np.stack([np.asarray(v, np.int64) for v in (connect, disconnect, activation)], axis=1)
         rows, cnt = np.unique(rows, axis=0, return_counts=True)   # identical devices share one term
         a, b0, o = rows[:, 0], rows[:, 1], rows[:, 2]
@@ -76,10 +84,21 @@ class TicketList:
         self.g = np.where(self.mask, a[:, None] * M + k[None, :], 0)
         jA = M * (o[:, None] + 1) - 1 - self.g            # lattice index of O + 1 - e (< 0: F = 0)
         jB = jA - M                                        # lattice index of O - e
-        jT = M * (self.T + 1) - 1 - self.g                # lattice index of T + 1 - e
         self.jA = np.where(self.mask & (jA >= 0), jA, self.G)
         self.jB = np.where(self.mask & (jB >= 0), jB, self.G)
-        self.jT = np.where(self.mask & (jT >= 0), jT, self.G)
+        # export probability: C[b, o] = P_route(K <= T - o) for a device with disconnect day b,
+        # route S (monitoring) if o <= b, O (owner) otherwise; D[o, g] = F(o + 1 - e_g) - F(o - e_g)
+        o_all = np.arange(self.T + 1)
+        left = self.T - o_all
+        bb = np.arange(int(b0.max()) + 1)[:, None]
+        self.C = np.where(o_all[None, :] <= bb, cS[np.minimum(left, len(cS) - 1)][None, :],
+                          cO[np.minimum(left, len(cO) - 1)][None, :])
+        gl = np.arange(self.G)[None, :]
+        iA = M * (o_all[:, None] + 1) - 1 - gl
+        iB = iA - M
+        self.iA = np.where(iA >= 0, iA, self.G)
+        self.iB = np.where(iB >= 0, iB, self.G)
+        self.cell = np.where(self.mask, b0[:, None] * self.G + self.g, 0)   # row of C, lattice cell
         day = self.g // M                                  # calendar day of each lattice cell
         since, until = day - a[:, None], b0[:, None] - day  # position counted from connect / disconnect
         # position indicators: day k after connect (rows 0..SPAN-1) and day k before disconnect
@@ -98,6 +117,8 @@ def delay_pmf(activation, ticket, T):
     P(K <= k) = prod_{j > k} (1 - r_j). Closed form; delays never observed get probability 0."""
     k_obs = np.asarray(ticket, np.int64) - np.asarray(activation, np.int64)
     tau = T - np.asarray(activation, np.int64)
+    if k_obs.size == 0:                                   # route never seen: no information, no delay
+        return np.eye(MAX_DELAY + 1)[0]
     if k_obs.min() < 0 or k_obs.max() > MAX_DELAY:
         raise ValueError("ticket delays must lie in 0..%d days" % MAX_DELAY)
     cdf = np.ones(MAX_DELAY + 1)
@@ -108,33 +129,6 @@ def delay_pmf(activation, ticket, T):
     return np.diff(np.concatenate([[0.0], cdf]))
 
 
-def _shift_sum(Fe, p, m):
-    """y[j] = sum_k p_k Fe[j - k m] on the lattice (Fe's last entry is the F = 0 sentinel; indices
-    below 0 give 0)."""
-    n = len(Fe) - 1
-    y = np.zeros_like(Fe)
-    for k, pk in enumerate(p):
-        if pk == 0.0:
-            continue
-        s = k * m
-        if s < n:
-            y[s:n] += pk * Fe[:n - s]
-    return y
-
-
-def _shift_sum_adjoint(g, p, m):
-    """Adjoint of _shift_sum: x[j] = sum_k p_k g[j + k m]."""
-    n = len(g) - 1
-    x = np.zeros_like(g)
-    for k, pk in enumerate(p):
-        if pk == 0.0:
-            continue
-        s = k * m
-        if s < n:
-            x[:n - s] += pk * g[s:n]
-    return x
-
-
 def neg_loglik(d, h, Fv, theta, pos):
     """Negative log-likelihood and its gradients with respect to lam (grid), F (lattice) and the
     log relative-risk factors theta of the positions in the stay (indicator arrays pos)."""
@@ -143,8 +137,8 @@ def neg_loglik(d, h, Fv, theta, pos):
     kap = np.exp(np.tensordot(theta, pos, axes=1)) if len(theta) else 1.0
     hc = np.where(d.mask, h[d.g], 0.0) * kap
     fO = np.where(d.mask, Fe[d.jA] - Fe[d.jB], 0.0)
-    Fd = _shift_sum(Fe, d.p, M)                           # sum_k p_k F(x - k) on the lattice
-    FT = np.where(d.mask, Fd[d.jT], 0.0)
+    Q = d.C @ (Fe[d.iA] - Fe[d.iB])                       # export probability per (disconnect day, cell)
+    FT = np.where(d.mask, Q.ravel()[d.cell], 0.0)
     num = np.maximum(np.sum(hc * fO, axis=1), 1e-300)
     den = np.maximum(np.sum(hc * FT, axis=1), 1e-300)
     nll = np.sum(d.cnt * (np.log(den) - np.log(num)))
@@ -152,10 +146,13 @@ def neg_loglik(d, h, Fv, theta, pos):
     dhc = wd * FT - wn * fO                               # d nll / d (lam * kappa) per cell
     dh = np.bincount(d.g.ravel(), weights=(dhc * kap).ravel(), minlength=G)
     dth = np.tensordot(pos, dhc * hc, axes=([1, 2], [0, 1])) if len(theta) else np.zeros(0)
-    qn, qd = (wn * hc).ravel(), (wd * hc).ravel()
+    qn, qd = (wn * hc).ravel(), wd * hc
+    dQ = np.bincount(d.cell[d.mask], weights=qd[d.mask], minlength=d.C.shape[0] * G)
+    dD = (d.C.T @ dQ.reshape(d.C.shape[0], G)).ravel()
     dF = (-np.bincount(d.jA.ravel(), weights=qn, minlength=G + 1)
           + np.bincount(d.jB.ravel(), weights=qn, minlength=G + 1)
-          + _shift_sum_adjoint(np.bincount(d.jT.ravel(), weights=qd, minlength=G + 1), d.p, M))[:G]
+          + np.bincount(d.iA.ravel(), weights=dD, minlength=G + 1)
+          - np.bincount(d.iB.ravel(), weights=dD, minlength=G + 1))[:G]
     return nll, dh, dF, dth
 
 
@@ -287,7 +284,9 @@ def main():
     study = json.loads((data / "network.json").read_text())
     T, TB = int(study["export_day"]), int(study["last_disconnect_day"])
     raw = np.loadtxt(data / "tickets.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    d = TicketList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[:, 3], raw[:, 4], T))
+    mon = raw[:, 3] <= raw[:, 2]                          # activated while connected: monitoring route
+    d = TicketList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[mon, 3], raw[mon, 4], T),
+                   delay_pmf(raw[~mon, 3], raw[~mon, 4], T))
     med, q95 = fit(d, TB)
     Path(a.output).write_text(json.dumps({"median": float(med), "q95": float(q95)}) + "\n")
 

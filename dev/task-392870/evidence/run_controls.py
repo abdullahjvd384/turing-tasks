@@ -19,7 +19,8 @@ EXPECT = {"oracle": 1, "sieve_coarse": None, "hist_density": 1, "three_positions
           "cond_lognormal": 0, "cond_aic": 0, "short_stays": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_numbers": 0, "lingering_process": 1,
-          "state_carry": 1, "crash_after_output": 0, "activation_trunc": 0}
+          "state_carry": 1, "crash_after_output": 0, "activation_trunc": 0,
+          "pooled_delay": 0, "own_route": 0}
 
 
 def stage(name, root):

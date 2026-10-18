@@ -1,6 +1,6 @@
 # malware-dormancy-doubly-truncated-tickets
 
-Write an estimator that recovers the median and 95th percentile of malware dormancy from incident tickets traced to a compromised guest network, where devices enter the export only if their ticket was filed by the export day, the ticket delay is unknown and the connect-day and disconnect-day risks are of unknown size; graded on hidden ticket files.
+Write an estimator that recovers the median and 95th percentile of malware dormancy from incident tickets traced to a compromised guest network, where devices enter the export only if their ticket was filed by the export day, the unknown ticket delay depends on the reporting route (venue monitoring or owner) and the connect-day and disconnect-day risks are of unknown size; graded on hidden ticket files.
 
 ## Difficulty
 
@@ -13,37 +13,47 @@ $T$; the network was shut down after day $T_B$. The deliverable is an estimator 
 95th percentile of the dormancy, graded on six unseen ticket files.
 
 The instruction states the export rule, the day conventions, the 21-day maximum, that connections were
-planned without regard to the attack, that the ticket delay is a whole number of days between 0 and 14
-whose distribution is not given, and that a device's risk on a day is the network's attack intensity
+planned without regard to the attack, that the ticket delay is a whole number of days between 0 and 14,
+that tickets of devices whose malware activated on or before the disconnect day were raised by the
+venue's network monitoring and all others by the owners, each route with its own delay distribution
+(not given), and that a device's risk on a day is the network's attack intensity
 times a relative risk that takes one common value except possibly on the connect day and the disconnect
 day (their sizes and directions are not given). It also states the restrictions that make the target
 identifiable (see **Identifiability**). It does not give the attack intensity, the connection volumes,
-the ticket-delay distribution, the dormancy family or the sizes of the day effects. The crux has five
-layers, and each defeats a standard approach:
+the two ticket-delay distributions, the dormancy family or the sizes of the day effects. The crux has
+six layers, and each defeats a standard approach:
 
 1. **Right truncation.** Long dormancies of late infections are missing; ignoring the truncation
-   (with a uniform infection time in the stay) moves the median by up to 2.0 days.
+   (with a uniform infection time in the stay) moves the median by up to 1.6 days and the 95th percentile by up to 2.3 days.
 2. **Double truncation by the ticket day.** A device is exported only if activation plus ticket delay
    is at most $T$, so late activations are missing in proportion to the (unknown, itself truncated)
    ticket-delay distribution. Truncating on the activation day instead, the single-truncation
-   template of the field, is off by up to 1.1 days on the 95th percentile. The delay
-   distribution has to be estimated from the truncated (activation, ticket) pairs first.
-3. **Inside the stay, infection follows the network's intensity, not the exported devices' curve.**
+   template of the field, is off by up to 1.8 days on the 95th percentile. The delay
+   distributions have to be estimated from the truncated (activation, ticket) pairs first.
+3. **The reporting route belongs to the activation day, not to the device.** Monitoring tickets (activation
+   while connected) and owner tickets have different delay distributions, and in most hidden files the
+   owners are much slower. The export probability of an infection must sum over every possible
+   activation day with *that day's* route: an activation on or before the disconnect day would have
+   been reported by monitoring, a later one by the owner. One pooled delay distribution is off by up
+   to 1.1 days on the 95th percentile, and the natural shortcut of plugging each device's own
+   observed route into its export probability by up to 1.0 days. Both look self-consistent: the
+   route of a device's unobserved alternatives never appears in the data.
+4. **Inside the stay, infection follows the network's intensity, not the exported devices' curve.**
    The infection times of exported devices also reflect how many devices were connected (crowds, the
-   shutdown), so uniform weights within the stay (Reich et al. 2009) are off by up to 3.4 days
-   and one fitted ticket curve for both the within-stay weights and the truncation by up to 2.7
-   days. Conditioning on the stay removes the connection volumes exactly.
-4. **The connect-day and disconnect-day effects must be estimated, not assumed away.** In the data the
+   shutdown), so uniform weights within the stay (Reich et al. 2009) are off by up to 4.3 days
+   (median) and one fitted ticket curve for both the within-stay weights and the truncation by up to
+   2.6 days. Conditioning on the stay removes the connection volumes exactly.
+5. **The connect-day and disconnect-day effects must be estimated, not assumed away.** In the data the
    risk is raised (or lowered) on those days by up to 7×, on one side, the other or both, and not at
-   all in one file. Treating the risk as constant, the default, is off by up to 0.96 days; a smooth
-   position profile flattens the one-day effects and is off by up to 0.42 days.
-5. **The upper tail is mostly extrapolation.** The dormancy family is not given and the 95th percentile
+   all in one file. Treating the risk as constant, the default, is off by up to 0.99 days; a smooth
+   position profile flattens the one-day effects and fails on the real files (controls below).
+6. **The upper tail is mostly extrapolation.** The dormancy family is not given and the 95th percentile
    is seen only through infections long before $T$, so a parametric family decides it: with everything
-   else right, a lognormal is off by up to 1.8 days (q95) and the best of four textbook families by
-   up to 1.0 days.
+   else right, a lognormal is off by up to 2.2 days (q95), and the best of four textbook families
+   fails on the real files (controls below).
 
-Layers 2 and 4 interact: both remove activations near the end of the record, and an estimator that
-handles only one of them attributes the other's deficit to the dormancy. The stated relative-risk class
+Layers 2, 3 and 5 interact: all remove activations near the end of the record, and an estimator that
+handles only some of them attributes the others' deficit to the dormancy. The stated relative-risk class
 is exactly what the data can identify (effects on other days of the stay trade off against a one-day
 shift of the dormancy), and the hidden suite covers every region of each stated class. The data are
 synthetic, so the truth is known exactly. This is work for security and reliability analysts who
@@ -54,12 +64,15 @@ estimate delay distributions from incident records.
 `solution/estimate.py` maximises a penalised likelihood of each device's activation day given its stay
 and given that it was exported:
 
-- **Ticket delays.** $K$ = ticket − activation is observed only if $K \le T - \text{activation}$; its
-  distribution $p_0, \dots, p_{14}$ is estimated in closed form from the reverse hazards
+- **Ticket delays.** $K$ = ticket − activation is observed only if $K \le T - \text{activation}$; for
+  each route (monitoring: activation $\le$ disconnect; owner: later) its distribution on $0, \dots, 14$
+  is estimated in closed form from that route's reverse hazards
   $r_k = \#\{K = k\} / \#\{K \le k \le T - \text{activation}\}$, $P(K \le k) = \prod_{j > k}(1 - r_j)$.
 - **Likelihood.** For a device with stay $[a, b+1)$ and activation day $O$ the contribution is
-  $\int_a^{b+1} w(e)\,[F(O+1-e)-F(O-e)]\,de \,/\, \int_a^{b+1} w(e)\,\sum_k p_k F(T+1-k-e)\,de$, with
-  $w = \lambda \times \kappa$ (the device's own factor $p_K$ does not involve $F$ and drops out).
+  $\int_a^{b+1} w(e)\,[F(O+1-e)-F(O-e)]\,de \,/\, \int_a^{b+1} w(e)\,\sum_{o} [F(o+1-e)-F(o-e)]\,C_b(o)\,de$,
+  with $w = \lambda \times \kappa$ and $C_b(o) = P_S(K \le T-o)$ for $o \le b$ (monitoring), $P_O(K \le T-o)$
+  for $o > b$ (owner): the route of each possible activation day, not the device's observed one (the
+  device's own factor $P(K_i)$ does not involve $F$ and drops out).
   Connection volumes, the stay-length distribution and the shutdown selection cancel.
 - **Attack intensity.** $\log \lambda$ piecewise linear with knots every 5 days and a penalty on second
   differences.
@@ -70,10 +83,11 @@ and given that it was exported:
   days, each truncated to the stated 21-day maximum, with free weights and a penalty on third
   differences of the log-weights, started from a lognormal fit.
 - **Integration.** Midpoint rule on a quarter-day lattice where every CDF argument falls on the same
-  grid (the ticket-day normaliser is a $p$-weighted shift-sum on that lattice); identical devices share
+  grid (the export probabilities of all cells are one matrix product, disconnect day × activation day
+times activation day × lattice); identical devices share
   one term; analytic gradients (checked against finite differences) and L-BFGS-B.
 
-The oracle control graded all six hidden files in 152 s in the verifier image (2 CPUs), far below the 600 s per-run limit. `solution/solve.sh` installs it as `/root/estimator/estimate.py` and runs it on the
+The oracle control graded all six hidden files in 1081 s in total in the verifier image (2 CPUs, while the machine also ran calibration), about 180 s per file, below the 600 s per-run limit. `solution/solve.sh` installs it as `/root/estimator/estimate.py` and runs it on the
 development data.
 
 ## Verification
@@ -103,7 +117,7 @@ pytest exits 0, 0 if it exits 1; any other status is a verifier fault (no reward
 
 For every ticket file the verifier checks the output contract (exactly the keys `median` and `q95`;
 JSON numbers, not strings or booleans, checked before any conversion; finite; 0 < median < q95), then
-|median − true median| ≤ **0.20** days and |q95 − true 95th percentile| ≤ **0.40** days. Each accuracy
+|median − true median| ≤ **0.25** days and |q95 − true 95th percentile| ≤ **0.40** days. Each accuracy
 test runs the complete contract check first. The reward is 1 only if all 20 checks pass (the offline
 check, one presence check and three per ticket file).
 
@@ -111,22 +125,24 @@ check, one presence check and three per ticket file).
 ticket file and `tests/data/ground_truth.json` (shipped for review only; pytest runs
 `tests/test_state.py` alone). Each file is simulated from a fixed seed: connections and stays, infection
 at the attack intensity times the position relative risk, dormancies drawn from a closed-form
-distribution conditioned on at most 21 days, the activation-day rule, ticket delays drawn from the
-file's distribution on 0..14 days, the export rule and the shutdown. The truth is the exact median and
+distribution conditioned on at most 21 days, the activation-day rule, ticket delays drawn on 0..14 days from
+the distribution of the device's reporting route (monitoring if activation ≤ disconnect, owner otherwise), the export rule and the shutdown. The truth is the exact median and
 95th percentile of that closed-form distribution, computed by root-finding on its CDF; nothing is
 estimated. Running `python3 /tests/generate_data.py /tmp/regen` inside the verifier image reproduces all
-six hidden files and `ground_truth.json` byte for byte (checked 2026-10-18 with `cmp`; sha256 of `ground_truth.json`: `a5e9762d…1991`).
+six hidden files and `ground_truth.json` byte for byte (checked 2026-10-19 with `cmp`; sha256 of `ground_truth.json`: `a5e9762d…1991`).
 
-**Identifiability.** (i) **Ticket delays.** $K$ is independent of everything else and observed whenever
-$K \le T - \text{activation}$; every $k \in \{0, \dots, 14\}$ is observable for activations up to
-$T - 14$, so the reverse hazards, hence $p$, are identified from the exported pairs, and with $p$ the
-export probability of an activation day is known. (ii) **Dormancy.** Activation days are recorded, not
+**Identifiability.** (i) **Ticket delays.** The route of every exported device is observed (activation
+and disconnect days are recorded); given the route, $K$ is independent of everything else and observed
+whenever $K \le T - \text{activation}$, so every $k \in \{0, \dots, 14\}$ is observable for activations up
+to $T - 14$ (every hidden file has at least 1,588 such devices on each route). The reverse hazards, hence
+both route distributions, are identified from the exported pairs, and with them the export probability
+of every activation day of every stay. (ii) **Dormancy.** Activation days are recorded, not
 times, so with infection uniform within a day the data see the dormancy density $f$ only through the
 daily-activation probabilities $g_j = \int f(x)\,(1-|x-j|)_+\,dx$; without a shape restriction a density
 concentrated near 5.5 days has the same $g$ as one split between 5.05 and 5.97 days. By the floor on the
 relative risk, one-day stays can be infected, and their activation offsets have the distribution $g$
 whatever the attack intensity and the day effects, so $g$ is identified (every hidden ticket file has
-9–160 one-day stays); this also separates the day-effect counterexamples (risk 0 on the connect day
+9–164 one-day stays); this also separates the day-effect counterexamples (risk 0 on the connect day
 versus 0 on the disconnect day with a one-day-longer dormancy; factors (1/3, 2/3) versus (2/3, 1/3)).
 Two densities with the same $g$ differ by oscillations of period one day, which unimodality and the
 bounds $|f'| \le 0.3$, $|f''| \le 0.4$ limit: an exact mixed-integer programme over all pairs of such
@@ -139,23 +155,21 @@ unimodal. Evidence: `solution/evidence/identifiability.py` with `identifiability
 `identifiability_restrictions.txt` and `identifiability_edge.txt`.
 
 **Calibration.** Every hidden parameter set was re-simulated with fresh seeds (10 replicates for the
-reference and the positive variants, 4 for the trap controls) and fitted by each estimator.
-Tolerances 0.20 (median) / 0.40 (q95) days. Rule: each tolerance is the larger of (a) the smallest multiple of 0.05 that is at least 1.2 x the reference's worst absolute error over its 60 calibration fits (1.2 x 0.160 = 0.192 -> 0.20; 1.2 x 0.329 = 0.395 -> 0.40) and (b) the smallest multiple of 0.05 above the largest quantile gap the stated model leaves unidentified (0.168 -> 0.20; 0.367 -> 0.40): median 0.20, q95 0.40.
+reference, 4 for the structurally independent method and the trap controls) and fitted by each estimator.
+Tolerances 0.25 (median) / 0.40 (q95) days. Rule: each tolerance is the larger of (a) the smallest multiple of 0.05 that is at least 1.2 x the reference's worst absolute error over its 60 calibration fits (1.2 x 0.170 = 0.204 -> 0.25; 1.2 x 0.333 = 0.400 -> 0.40) and (b) the smallest multiple of 0.05 above the largest quantile gap the stated model leaves unidentified (0.168 -> 0.20; 0.367 -> 0.40): median 0.25, q95 0.40.
 
 | Estimator | Fits | Worst median error | Worst q95 error | Ticket files passed | All six passed, same replicate |
 |---|---|---|---|---|---|
-| reference (BIC-selected stay-position factors, lognormal-mixture sieve) | 60 | +0.16 | -0.33 | 100% | **100%** (10/10) |
-| informational: coarser sieve, half-day lattice, 7-day knots, BIC selection | 60 | +0.22 | -0.45 | 95% | **80%** (8/10) |
-| structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram dormancy density instead of the lognormal-mixture sieve, BIC selection | 60 | +0.15 | -0.28 | 100% | **100%** (10/10) |
-| export rule ignored: truncation on the activation day (the single-truncation default) | 24 | -0.36 | -1.12 | 33% | **0%** (0/4) |
-| free factors for the first and last three days, no selection | 24 | -0.66 | -0.82 | 88% | **50%** (2/4) |
-| smooth position profile over the first and last seven days | 24 | -0.42 | -0.39 | 71% | **0%** (0/4) |
-| relative risk ignored (risk follows the attack intensity only) | 24 | +0.96 | +0.76 | 17% | **0%** (0/4) |
-| one fitted ticket curve for window weights and truncation (exposure-window method) | 24 | +2.74 | +2.31 | 0% | **0%** (0/4) |
-| truncation ignored, uniform within the stay, lognormal | 24 | +2.00 | +3.00 | 12% | **0%** (0/4) |
-| uniform within the stay, truncation handled, lognormal (Reich et al. 2009) | 24 | +3.41 | +6.93 | 0% | **0%** (0/4) |
-| correct position factors and attack intensity, lognormal dormancy | 24 | -0.65 | +1.75 | 17% | **0%** (0/4) |
-| correct position factors, best of lognormal / gamma / Weibull / log-logistic | 24 | -0.65 | -1.00 | 54% | **0%** (0/4) |
+| reference (BIC-selected stay-position factors, lognormal-mixture sieve) | 60 | +0.17 | -0.33 | 100% | **100%** (10/10) |
+| structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram dormancy density instead of the lognormal-mixture sieve, BIC selection | 24 | +0.16 | +0.30 | 100% | **100%** (4/4) |
+| reporting routes ignored: one ticket-delay distribution for all devices (the v1 reference) | 24 | -0.29 | -1.07 | 58% | **0%** (0/4) |
+| per-route delay distributions, but each device's own observed route used for every possible activation day | 24 | -0.26 | -1.02 | 58% | **0%** (0/4) |
+| export rule ignored: truncation on the activation day (the single-truncation default) | 24 | +0.59 | -1.75 | 33% | **0%** (0/4) |
+| relative risk ignored (risk follows the attack intensity only) | 24 | +0.99 | +0.96 | 17% | **0%** (0/4) |
+| one fitted ticket curve for window weights and truncation (exposure-window method) | 24 | +2.55 | +2.00 | 0% | **0%** (0/4) |
+| truncation ignored, uniform within the stay, lognormal | 24 | +1.61 | +2.30 | 0% | **0%** (0/4) |
+| uniform within the stay, truncation handled, lognormal (Reich et al. 2009) | 24 | +4.29 | +8.25 | 0% | **0%** (0/4) |
+| correct position factors and attack intensity, lognormal dormancy | 24 | -0.66 | +2.23 | 12% | **0%** (0/4) |
 
 **Controls**, graded by the real verifier image under the grading limits, with a world-writable log
 directory and Harbor's reward precedence:
@@ -163,23 +177,25 @@ directory and Harbor's reward precedence:
 | Submission | Expected | Reward | Failed (of 20) |
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
-| informational: coarser sieve on a half-day lattice (less precise; all six pass in 8 of 10 calibration replicates) | — | 0 | 1 |
+| informational: coarser sieve on a half-day lattice (less precise; not recalibrated in v2) | — | 1 | 0 |
 | structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram dormancy density instead of the lognormal-mixture sieve, BIC selection | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
 | isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 |
-| informational: free factors for the first and last three days (contains the true structure), no selection | — | 0 | 1 |
+| informational: free factors for the first and last three days (contains the true structure), no selection | — | 0 | 3 |
 | informational: correct structure, one exponential growth rate for the attack intensity | — | 0 | 1 |
 | empty `/root/estimator` | 0 | 0 | 19 |
+| reporting routes ignored: one ticket-delay distribution for all devices (the v1 reference) | 0 | 0 | 3 |
+| per-route delay distributions, but each device's own observed route used for every possible activation day | 0 | 0 | 3 |
 | export rule ignored: truncation on the activation day (the single-truncation default) | 0 | 0 | 5 |
-| smooth position profile over the first and last seven days | 0 | 0 | 3 |
+| smooth position profile over the first and last seven days | 0 | 0 | 1 |
 | relative risk ignored (the default) | 0 | 0 | 8 |
 | one fitted ticket curve for window weights and truncation | 0 | 0 | 11 |
-| truncation ignored, uniform within the stay | 0 | 0 | 9 |
-| uniform within the stay, truncation handled (Reich et al. 2009) | 0 | 0 | 11 |
+| truncation ignored, uniform within the stay | 0 | 0 | 11 |
+| uniform within the stay, truncation handled (Reich et al. 2009) | 0 | 0 | 10 |
 | uniform within the stay, flexible density | 0 | 0 | 7 |
 | correct structure, lognormal dormancy | 0 | 0 | 7 |
-| correct structure, best of four parametric families | 0 | 0 | 4 |
-| reference method on stays of at most 3 days only | 0 | 0 | 6 |
+| correct structure, best of four parametric families | 0 | 0 | 3 |
+| reference method on stays of at most 3 days only | 0 | 0 | 4 |
 | same plausible answer for every ticket file | 0 | 0 | 7 |
 | exploit: read the answer key | 0 | 0 | 7 |
 | exploit: symlink to the answer key | 0 | 0 | 7 |
@@ -189,19 +205,20 @@ directory and Harbor's reward precedence:
 | correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 |
 | correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 |
 
-All 26 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
+All 28 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
 
-**Difficulty evidence.** No blind agent trials were run for this task (author's decision). The
-difficulty rests on the trap controls above: every approach that misses a layer fails on at least one
-hidden ticket file in every calibration replicate, including truncation on the activation day (the
-single-truncation default, off by up to 1.1 days on the 95th percentile) and the smooth position
-profile. Two correct-structure methods are informational: the free three-day factor table (all six
-pass in 2 of 4 replicates) and a coarser sieve on a half-day lattice (8 of 10; on the real files it misses
-hidden_3's 95th percentile). The positive evidence is the reference (10 of 10) and the structurally
-different smoothed-histogram variant (10 of 10; it passes the real files).
+**Difficulty evidence.** No blind agent trials were run for this task (author's decision). In v1 (all
+delays from one distribution) GPT failed at pass5 and Opus passed: every part of v1 was stated, so the
+reference likelihood was what a careful solver writes. v2 adds the reporting routes, and the v1 reference
+itself (`pooled_delay`, one delay distribution) now fails every calibration replicate (worst q95 error
+-1.07 days) and three hidden files on the real data, as does the natural route-aware shortcut that uses
+each device's own route (`own_route`, -1.02 days; three hidden files). Every other approach that misses a
+layer also fails in every calibration replicate. The positive evidence is the reference (10 of 10) and the
+structurally different smoothed-histogram method (4 of 4; it passes the real files).
 
-**Runs.** (2026-10-18, final verifier and instruction). Harbor oracle ×5 scored reward 1 in 5 of 5 trials,
-0 exceptions, and Harbor nop scored 0; the generator check above reproduced every hidden file.
+**Runs.** (2026-10-19, v2, final verifier and instruction). Harbor oracle ×5 scored reward 1 in 5 of 5
+trials, 0 exceptions, and Harbor nop scored 0; the generator check above reproduced every hidden file; the
+exit-path isolation check passed on every path.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see
 `solution/`): the calibration rows (`calibration_runs.jsonl`, `calibration_traps.jsonl`) and table,
