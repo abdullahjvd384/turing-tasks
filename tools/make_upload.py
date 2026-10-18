@@ -258,6 +258,14 @@ def main(task_id, write=True):
             if re.search(r"pytest\.exit\([^)]*network", code, re.S):
                 fail("tests/test_state.py aborts grading when the container has network; Harbor's verifier "
                      "can have network, so this would zero the oracle. Disable it for the program instead")
+        # a "must" about where temporary files go is a requirement the verifier would have to reject
+        # (#392739 auto review 2026-10-18, Coverage FAIL: "instruction requires temporary files to stay
+        # in the working directory or /tmp, but the verifier purges runner-owned files anywhere without
+        # rejecting files written elsewhere"). State it as a permission ("can be written to").
+        if re.search(r"temporary[^.]{0,80}must|must[^.]{0,40}temporary", flat, re.I):
+            fail("instruction.md says temporary files MUST go to given places, but tests/ never rejects a run "
+                 "that writes elsewhere (Coverage: requirement without a failing verifier path). Write "
+                 "'temporary files can be written to the working directory ... or /tmp' instead")
         if re.search(r"unprivileged", flat, re.I) and not re.search(r"user\s*=\s*RUNNER", code):
             fail("instruction.md says the program runs as an unprivileged user, but tests/test_state.py "
                  "does not launch it with user=RUNNER")
@@ -302,6 +310,13 @@ def main(task_id, write=True):
             if fallback.search(line):
                 fail(f"{py.relative_to(src)}:{i} has a constant output fallback ({line.strip()[:60]}); the oracle "
                      "must compute every answer from the input (Genuine solution)")
+    # Threshold rationale (#392739 auto review 2026-10-18): the README's real-verifier controls table must
+    # contain a structurally independent correct implementation scored as passing (Expected 1, Reward 1)
+    if (src / "README.md").is_file() and test_py.is_file() and "subprocess" in test_py.read_text(encoding="utf-8"):
+        rows = [l for l in (src / "README.md").read_text(encoding="utf-8").splitlines() if l.startswith("|")]
+        if not any("independent" in l.lower() and re.search(r"\|\s*1\s*\|\s*1\s*\|", l) for l in rows):
+            fail("README.md controls table has no structurally independent correct implementation scored as "
+                 "passing (a row containing 'independent' with Expected 1 | Reward 1); see REVIEW_CHECKS C2.3a")
     readme = src / "README.md"
     if readme.is_file() and "Identifiability" not in readme.read_text(encoding="utf-8"):
         fail("README.md has no Identifiability paragraph: state the restrictions that identify the scored "
