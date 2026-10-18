@@ -49,7 +49,7 @@ spec = importlib.util.spec_from_file_location("gen", GEN)
 G = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(G)
 
-TOL = {"K": 0.40, "R": 0.07}                         # = tests/test_state.py TOL_K, TOL_R
+TOL = {"K": 0.50, "R": 0.10}                         # = tests/test_state.py TOL_K, TOL_R
 L_CUT = 600.0
 W = np.geomspace(2 * np.pi / 3600.0, 30.0, 240)
 DW = np.gradient(W)

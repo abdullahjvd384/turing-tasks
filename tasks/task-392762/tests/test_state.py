@@ -38,11 +38,8 @@ DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
 D = 3
 
-# Rule (README, Verification): 1.25 x the largest error of the three correct estimators over all 72
-# calibration fits, rounded up to the next 0.05 (cascade size) and 0.01 (load reduction):
-# 1.25 x 0.2951 = 0.369 -> 0.40; 1.25 x 0.0488 = 0.061 -> 0.07.
-TOL_K = 0.40
-TOL_R = 0.07
+TOL_K = 0.50   # 1.25 x 0.3692 (worst correct-estimator error, 54 fits) -> next 0.05 (README, Verification)
+TOL_R = 0.10   # 1.25 x 0.0786 -> next 0.01
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0

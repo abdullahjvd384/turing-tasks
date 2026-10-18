@@ -23,7 +23,7 @@ for key, sp in I.G.SPECS.items():
     k0 = I.kl(th0, S, Lam, T)
     cons = [{"type": "ineq", "fun": lambda th: (np.eye(3) - th[:9].reshape(3, 3)) @ Lam},
             {"type": "ineq", "fun": lambda th: 0.995 - I.rho(th[:9].reshape(3, 3))}]
-    bounds = [(0, 1.5)] * 9 + [(np.log(1.0), np.log(10.0))] * 3 + [(np.log(0.4), np.log(0.9))] * 3 + [(-5, 5)] * 6
+    bounds = [(0, 1.5)] * 9 + [(np.log(3.0), np.log(30.0))] * 3 + [(np.log(0.4), np.log(0.9))] * 3 + [(-5, 5)] * 6
     for label, sgn, v, eq in I.targets(A0, Lam):
         if (name, label, sgn) not in weak:
             continue

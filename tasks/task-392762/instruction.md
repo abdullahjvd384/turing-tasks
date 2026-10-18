@@ -16,6 +16,6 @@ Evaluation uses six hidden datasets from the same family but with different para
 
 At grading time, the available packages are the Python standard library, `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0`; anything installed during development is not available.
 
-Scoring compares each entry of `cascade_size` and of `load_reduction` with its true value, computed from the generating $ A $ and $ m $, by absolute error. The tolerances are TOLK_PLACEHOLDER for each cascade size and TOLR_PLACEHOLDER for each load reduction. All checks must pass on every hidden dataset; there is no partial credit.
+Scoring compares each entry of `cascade_size` and of `load_reduction` with its true value, computed from the generating $ A $ and $ m $, by absolute error. The tolerances are 0.50 for each cascade size and 0.10 for each load reduction. All checks must pass on every hidden dataset; there is no partial credit.
 
 You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

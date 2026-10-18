@@ -7,7 +7,7 @@ Generative model (per dataset, D = 3 stations of one production line, 20 shifts)
   * g_j: delay density of the follow-on stops on any station caused by a stop on station j
       (blocking and starving propagate through the buffers), a truncated power law (Lomax)
       g_j(s) proportional to (1 + s / c_j)^(-(1 + gamma_j)) on 0 <= s <= 600 s: most follow-on
-      stops come within seconds (c_j = 1-10 s), with a heavy tail out to 10 minutes.
+      stops come within seconds (c_j = 3-30 s), with a heavy tail out to 10 minutes.
   * shifts: shift d starts at d*86400 + 34200 s and ends 23400 s later (6.5 h); the line is idle
     between shifts and no stop causes another across the idle period
   * mu_i(t) = L(t) * m[i] * s_i(tau), tau = time since the shift start, with the shift profile
@@ -16,11 +16,11 @@ Generative model (per dataset, D = 3 stations of one production line, 20 shifts)
     in every shift) and a LINE-CONDITION LEVEL L(t), one path per shift shared by all three stations
     (material batch, ambient conditions, crew): a hidden Markov jump process. A level is drawn at
     every shift start and again at the times of a Poisson process with mean spacing `dwell` seconds
-    (7-20 min by dataset), each time independently from a lognormal distribution with mean 1 and
-    log-standard-deviation lev_sd (0.55-0.7 by dataset). Condition regimes therefore persist for
+    (4.7-8.5 min by dataset), each time independently from a lognormal distribution with mean 1 and
+    log-standard-deviation lev_sd 1.1. Condition regimes therefore persist for
     minutes, move all stations together, and their boundaries are not observed. The instruction
     states that the level is random, shared by the stations, varies within shifts, is not
-    influenced by the stops, has a standard deviation at most its mean and a one-minute
+    influenced by the stops, has a standard deviation at most 1.6 times its mean and a one-minute
     correlation of at least 0.8; the form of the process (persistent regimes) has to be found in
     the data.
   * outages: intervals inside shifts where the data logger is down: stops still happen (and still
@@ -68,25 +68,25 @@ SESSION = 23400.0
 # m: mean fresh-stop rate (stops per second); outage_frac: share of shift time with the logger down.
 SPECS = {
     # development datasets (shipped to the agent, truth NOT shipped)
-    "dev/dataset_1": dict(seed=811, lev_sd=0.6, dwell=720, A=[[.30, .04, .02], [.18, .26, .04], [.06, .20, .24]], c=[2.5, 4, 6], g=[.5, .65, .8],
-                          m=[.010, .008, .009], depth=[5, 6, 4], skew=[.3, 0, -.3], outage_frac=.06),
-    "dev/dataset_2": dict(seed=812, lev_sd=0.65, dwell=540, A=[[.24, .06, .00], [.22, .38, .04], [.04, .16, .34]], c=[3, 1.5, 5.5], g=[.6, .45, .7],
-                          m=[.009, .006, .008], depth=[4, 7, 5], skew=[0, .6, .2], outage_frac=.09),
-    "dev/dataset_3": dict(seed=813, lev_sd=0.55, dwell=1020, A=[[.36, .00, .04], [.12, .06, .00], [.10, .08, .30]], c=[1, 3, 4.5], g=[.4, .7, .6],
-                          m=[.008, .013, .009], depth=[6, 3, 7], skew=[-.4, .3, 0], outage_frac=.11),
+    "dev/dataset_1": dict(seed=811, lev_sd=1.1, dwell=320, A=[[.30, .04, .02], [.18, .26, .04], [.06, .20, .24]], c=[7.5, 12, 18], g=[.5, .65, .8],
+                          m=[0.005, 0.004, 0.0045], depth=[5, 6, 4], skew=[.3, 0, -.3], outage_frac=.06),
+    "dev/dataset_2": dict(seed=812, lev_sd=1.1, dwell=280, A=[[.24, .06, .00], [.22, .38, .04], [.04, .16, .34]], c=[9, 4.5, 16.5], g=[.6, .45, .7],
+                          m=[0.0045, 0.003, 0.004], depth=[4, 7, 5], skew=[0, .6, .2], outage_frac=.09),
+    "dev/dataset_3": dict(seed=813, lev_sd=1.1, dwell=460, A=[[.36, .00, .04], [.12, .06, .00], [.10, .08, .30]], c=[3, 9, 13.5], g=[.4, .7, .6],
+                          m=[0.004, 0.0065, 0.0045], depth=[6, 3, 7], skew=[-.4, .3, 0], outage_frac=.11),
     # hidden grading datasets (verifier image only)
-    "hidden/dataset_1": dict(seed=801, lev_sd=0.6, dwell=660, A=[[.28, .05, .04], [.16, .30, .05], [.08, .14, .24]], c=[2, 3.5, 7], g=[.5, .6, .85],
-                             m=[.009, .009, .008], depth=[5, 5, 6], skew=[0, .4, -.2], outage_frac=.07),
-    "hidden/dataset_2": dict(seed=802, lev_sd=0.7, dwell=450, A=[[.48, .04, .00], [.14, .42, .04], [.02, .12, .44]], c=[1.5, 2.5, 6], g=[.45, .55, .75],
-                             m=[.005, .006, .006], depth=[4, 6, 5], skew=[.5, 0, -.5], outage_frac=.05),
-    "hidden/dataset_3": dict(seed=803, lev_sd=0.6, dwell=900, A=[[.26, .06, .00], [.20, .30, .00], [.00, .00, .00]], c=[3, 2, 5], g=[.6, .5, .7],
-                             m=[.008, .007, .014], depth=[5, 5, 8], skew=[0, 0, .4], outage_frac=.08),
-    "hidden/dataset_4": dict(seed=804, lev_sd=0.55, dwell=780, A=[[.18, .00, .04], [.08, .16, .00], [.02, .08, .14]], c=[4, 2, 3], g=[.65, .5, .6],
-                             m=[.019, .017, .021], depth=[7, 6, 8], skew=[.5, 0, -.4], outage_frac=.06),
-    "hidden/dataset_5": dict(seed=805, lev_sd=0.65, dwell=1140, A=[[.30, .04, .06], [.14, .26, .06], [.06, .14, .28]], c=[5, 1.5, 2.5], g=[.75, .45, .55],
-                             m=[.010, .009, .008], depth=[3, 4, 3], skew=[.9, .8, .7], outage_frac=.14),
-    "hidden/dataset_6": dict(seed=806, lev_sd=0.7, dwell=420, A=[[.06, .00, .36], [.38, .06, .00], [.00, .40, .06]], c=[1.5, 5, 9], g=[.45, .7, .9],
-                             m=[.010, .010, .010], depth=[6, 6, 6], skew=[0, 0, 0], outage_frac=.07),
+    "hidden/dataset_1": dict(seed=801, lev_sd=1.1, dwell=300, A=[[.28, .05, .04], [.16, .30, .05], [.08, .14, .24]], c=[6, 10.5, 21], g=[.5, .6, .85],
+                             m=[0.0045, 0.0045, 0.004], depth=[5, 5, 6], skew=[0, .4, -.2], outage_frac=.07),
+    "hidden/dataset_2": dict(seed=802, lev_sd=1.1, dwell=280, A=[[.48, .04, .00], [.14, .42, .04], [.02, .12, .44]], c=[4.5, 7.5, 18], g=[.45, .55, .75],
+                             m=[0.0025, 0.003, 0.003], depth=[4, 6, 5], skew=[.5, 0, -.5], outage_frac=.05),
+    "hidden/dataset_3": dict(seed=803, lev_sd=1.1, dwell=400, A=[[.26, .06, .00], [.20, .30, .00], [.00, .00, .00]], c=[9, 6, 15], g=[.6, .5, .7],
+                             m=[0.004, 0.0035, 0.007], depth=[5, 5, 8], skew=[0, 0, .4], outage_frac=.08),
+    "hidden/dataset_4": dict(seed=804, lev_sd=1.1, dwell=350, A=[[.18, .00, .04], [.08, .16, .00], [.02, .08, .14]], c=[12, 6, 9], g=[.65, .5, .6],
+                             m=[0.0095, 0.0085, 0.0105], depth=[7, 6, 8], skew=[.5, 0, -.4], outage_frac=.06),
+    "hidden/dataset_5": dict(seed=805, lev_sd=1.1, dwell=510, A=[[.30, .04, .06], [.14, .26, .06], [.06, .14, .28]], c=[15, 4.5, 7.5], g=[.75, .45, .55],
+                             m=[0.005, 0.0045, 0.004], depth=[3, 4, 3], skew=[.9, .8, .7], outage_frac=.14),
+    "hidden/dataset_6": dict(seed=806, lev_sd=1.1, dwell=280, A=[[.06, .00, .36], [.38, .06, .00], [.00, .40, .06]], c=[4.5, 15, 27], g=[.45, .7, .9],
+                             m=[0.005, 0.005, 0.005], depth=[6, 6, 6], skew=[0, 0, 0], outage_frac=.07),
 }
 
 

@@ -65,3 +65,14 @@ recorded stops, largest hidden / largest dev = 1.71 ("about 15,000–37,000 … 
 - **Open risk (2026-10-18):** GPT-6 solved the sibling task #392739 with a pooled, smoothed nonparametric
   shared level (`dev/task-392739/evidence/gpt_trial/`); the same approach may solve this task. Do not
   upload until GPT's program has been run on these hidden sets (`dev/task-392739/evidence/gpt_experiment/`).
+
+## 6. Hardened design finished (2026-10-18)
+
+- Data: D3 design from #392739 (lev_sd 1.1, dwell 280-510 s, c 3-27 s); 7,958-17,226 hidden stops.
+- Added the #392739 MMPP comparator (structurally independent, learned jump distribution) as calibration
+  estimator and control `mmpp`; shipped as `solution/evidence/mmpp_comparator.py`.
+- Calibration 54 correct-estimator fits -> TOL_K 0.50, TOL_R 0.10 (rule 1.25 x worst, rounded up).
+  Instruction placeholders filled with 0.50 / 0.10 (**minimal AI edit, disclose**), plus "temporary files
+  can be written to" (disclose).
+- Controls (machine shared with another session's jobs; trimmed to the essential set): reference 1,
+  MMPP 1, smoother 1-min 0, exploits 0, isolation probes 1. Identifiability at the final shifts: min 0.2 nats.

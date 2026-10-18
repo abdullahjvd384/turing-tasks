@@ -15,36 +15,43 @@ $ A $ removed. The instruction states the formulas exactly; the deliverable is a
 on six unseen datasets from the same family.
 
 The follow-on model is stated exactly (the truncated power-law delay kernel, with the parameter
-ranges $ 1 \le c_j \le 10 $ s and $ 0.4 \le \gamma_j \le 0.9 $), and so are the metrics and the
+ranges $ 3 \le c_j \le 30 $ s and $ 0.4 \le \gamma_j \le 0.9 $), and so are the metrics and the
 tolerances. Fresh stops are stated as a shift profile per station times a random line-condition
 level that is **shared by the three stations** (material batch, ambient conditions, crew), varies
 within every shift and is exogenous (not influenced by the stops). The instruction bounds the level
-(standard deviation at most its mean, a one-minute correlation of at least 0.8), but the **form of
-the level process is not given**. In the data it is a regime process: the level holds for minutes
-(on average 7–19 minutes, by dataset) and then jumps, at unobserved times, on all stations at once.
-This creates three cruxes:
+(standard deviation at most 1.6 times its mean, a one-minute correlation of at least 0.8), but the
+**form of the level process is not given**. In the data it is a regime process: the level holds for
+a few minutes (on average 4.7–8.5 minutes, by dataset), then **jumps by large factors** (log-sd 1.1),
+at unobserved times, on all stations at once. Follow-on stops come seconds to several minutes after
+their cause, so the two time scales overlap. This creates the cruxes:
 
-1. **The level process has to be found, not assumed.** A condition level that is independent from
-   one time block to the next (random effects on 15-minute blocks, the textbook doubly stochastic
-   model) misses that a regime persists across block boundaries and switches inside blocks. The
-   excess clustering is read as stop-to-stop causation; one level per shift is far too high.
-2. **The sharing has to be used.** Each station alone sees only a handful of stops per regime, so a
-   level modelled per station, even a correctly persistent one, cannot track the common swings,
-   and their co-movement is read as **cross-station causation**.
-3. **The counterfactuals amplify every such error.** The scored quantities pass through
+1. **The jump structure of the level has to be found and modelled.** Generic ways of absorbing a
+   varying background fail here:
+   - a **nonparametric smoother** of the pooled stop rate (kernel-smoothed counts, iterated with
+     the excitation fit; the approach a frontier model used to solve a sibling task with slower
+     and smaller level changes) has no good window: a narrow one swallows the slower follow-on
+     stops into the level, a wide one blurs the large jumps into fake causation;
+   - **block** levels (random effects or free levels on clock blocks) misread regimes that cross
+     block boundaries; one level per shift is far too high;
+   - a **per-station** level cannot track the common swings and reads their co-movement as
+     cross-station causation;
+   - a smooth (log-Gaussian AR(1)) shared level models persistence but not jumps.
+   Only a model of a shared level with abrupt regime changes, integrated out of the likelihood (a
+   hidden Markov chain over the level, as in the reference, or a finite-state Markov-modulated
+   level, as in the independent comparator), separates regimes from causation.
+2. **The counterfactuals amplify every such error.** The scored quantities pass through
    $ (I - A)^{-1} $: a branching matrix that is somewhat too large gives cascade sizes and load
    reductions that are much too large, so a model has to be right, not merely close, about where
    the clustering comes from.
+3. **An agent's own checks cannot see the error.** No ground truth is shipped, and an agent that
+   validates a smoother, a block model or a per-station level on simulations of that same
+   assumption gets a clean bill of health. The structure is discoverable from the data: stop
+   counts show abrupt, common level shifts across all stations, and correlation at lags beyond the
+   600-s kernel support can only come from the condition level.
 
-An agent's own checks cannot see the error: no ground truth is shipped, and an agent that
-validates a block model or a per-station level on simulations of that same assumption gets a clean
-bill of health. The structure is discoverable from the data: the kernel is zero beyond 600 s, so
-any correlation of stop counts at lags longer than 10 minutes, within or across stations, can only
-come from the condition level. The verdict does not depend on guessing the exact form: a shared
-log-Gaussian AR(1) level, which is not how the data were generated, passes as well as the
-reference. Every flawed fit runs without complaint and gives plausible numbers. The data are
-synthetic, so the truth is known. This is work for reliability engineers and applied
-probabilists who model cascading failures with self-exciting point processes.
+Every flawed fit runs without complaint and gives plausible numbers. The data are synthetic, so
+the truth is known. This is work for reliability engineers and applied probabilists who model
+cascading failures with self-exciting point processes.
 
 ## Reference solution
 
@@ -72,7 +79,7 @@ installs it as `/root/estimator/estimate.py` and runs it on the development data
 ## Verification
 
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets** (root-only
-in the verifier image, 15,382–36,415 recorded stops each): in place (links never followed), as
+in the verifier image, 7,958–17,226 recorded stops each): in place (links never followed), as
 an unprivileged user, in a fresh private working directory with an empty Numba cache, 600 s per
 run. The verifier container has 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, set
 explicitly in `[verifier.environment]` and stated in the instruction. **The tests themselves take
@@ -107,9 +114,9 @@ For every dataset the verifier checks the output contract (exactly the two keys;
 JSON numbers, not strings or booleans, checked before any conversion; finite; cascade sizes
 non-negative; load reductions in [0, 1]), then (tolerances stated in the instruction):
 
-- every station's cascade size against $ \sum_i [(I - A)^{-1}]_{ij} - 1 $ of the generating $ A $: `|Δκ_j| ≤ 0.40`;
+- every station's cascade size against $ \sum_i [(I - A)^{-1}]_{ij} - 1 $ of the generating $ A $: `|Δκ_j| ≤ 0.50`;
 - every station's load reduction against the stated formula with the generating $ A $ and fresh-stop
-  rates $ m $: `|ΔR_j| ≤ 0.07`.
+  rates $ m $: `|ΔR_j| ≤ 0.10`.
 
 The reward is 1 only if all 20 checks pass (the offline check, the deliverable's presence and the
 three checks above on each of the six datasets). All ground truth comes from the generating
@@ -120,48 +127,47 @@ hidden dataset and `tests/data/ground_truth.json` (it is shipped in `tests/` for
 pytest runs `tests/test_state.py` alone). It simulates each dataset with the cluster (branching)
 representation from a fixed seed, with one shared condition-level path per shift, and computes the
 scored quantities analytically from the generating $ A $ and fresh-stop rates $ m $
-(`cascade_quantities`); nothing is estimated. Running `python3 /tests/generate_data.py /tmp/regen` inside the verifier image (numpy 1.26.4) reproduces all 18 hidden files and `ground_truth.json` byte for byte (checked 2026-10-17; sha256 of `ground_truth.json`: `08bcf9491a6c…a55bb65d`).
+(`cascade_quantities`); nothing is estimated. Running `python3 /tests/generate_data.py /tmp/regen` inside the verifier image (numpy 1.26.4) reproduces all 18 hidden files and `ground_truth.json` byte for byte (checked 2026-10-18; sha256 of `ground_truth.json`: `37a9ab2977f2…b6f44cd44`).
 
 **Identifiability.** The scored quantities are identified by what the instruction states. The
 fresh stops' random part is one level shared by the three stations, so its spectral matrix is
 $ \operatorname{diag}(\Lambda) + p(\omega)\, G $ with a single scalar level spectrum $ p $: it cannot
 mimic the station-specific frequency signature of stop-to-stop causation. A second-order (Whittle)
 analysis of the stated model checks the scored quantities directly: for every hidden set, every
-station's cascade size shifted by $ \pm 0.40 $ and every load reduction shifted by $ \pm 0.07 $ (67
-shifts), the alternative $ (A', c', \gamma') $ that fits the observed spectral matrix best, with the
-level spectrum and the profiles left completely free and the level's stated bounds not imposed, is
-still distinguishable: KL at least 0.2 nats, median 3.8, and no alternative reproduces the data
-exactly. The weakest case, hidden set 3's isolated station 2 (no causation in or out), needs a
-delay kernel spread over hundreds of seconds; the instruction therefore also states the generator's
-kernel ranges, $ 1 \le c_j \le 10 $ s and $ 0.4 \le \gamma_j \le 0.9 $, under which that case rises
-to 31.8 nats (cascade size) and 8.4 nats (load reduction) and the minimum over all shifts is 0.9
-nats. These KL values are conservative lower bounds: only second-order information, only
-frequencies above 1/hour, any non-negative level spectrum (the stated bounds, standard deviation
-at most the mean and a one-minute correlation of at least 0.8, would exclude more), any profiles.
-The full likelihood separates the alternatives further; the reference, which uses it, meets both
-tolerances on all six hidden sets in 100% of calibration replicates. Records:
-`solution/evidence/identifiability.py`, `ident_kernelbounds.py` and `identifiability.json`.
+station's cascade size shifted by $ \pm 0.50 $ and every load reduction shifted by $ \pm 0.10 $ (the
+tolerances; 65 admissible shifts), the alternative $ (A', c', \gamma') $ that fits the observed
+spectral matrix best, with the level spectrum and the profiles left completely free and the
+level's stated bounds not imposed, is still distinguishable: KL at least 0.2 nats, median 2.0, and
+no alternative reproduces the data exactly. These KL values are conservative lower bounds: only
+second-order information, only frequencies above 1/hour, any non-negative level spectrum (the
+stated bounds would exclude more), any profiles. The full likelihood separates the alternatives
+further: the reference and the structurally independent comparator, which use it with different
+models of the level, meet both tolerances on every hidden set in all 18 calibration replicates.
+Records: `solution/evidence/identifiability.py`, `ident_kernelbounds.py` and `identifiability.json`.
 
 **Calibration and tolerance rule.** Each hidden parameter set was re-simulated with fresh seeds
-(4 replicates) and fitted by every estimator below; every estimator's scored quantities are computed
+(3 replicates) and fitted by every estimator below; every estimator's scored quantities are computed
 from its fitted matrix by the same arithmetic (the reference's formulas with the recorded stop
 rates), so only the fitted matrix differs. **Rule:** each tolerance is 1.25 times the largest error
-of the three correct estimators (the reference and the two variants) over all 72 calibration fits,
-rounded up to the next 0.05 for cascade sizes and 0.01 for load reductions:
-$ 1.25 \times 0.2951 = 0.369 \to 0.40 $ and $ 1.25 \times 0.0488 = 0.061 \to 0.07 $.
+of the three correct estimators (the reference, its coarser discretisation and the structurally
+independent comparator) over all 54 calibration fits, rounded up to the next 0.05 for cascade
+sizes and 0.01 for load reductions: $ 1.25 \times 0.3692 = 0.4615 \to 0.50 $ and
+$ 1.25 \times 0.0786 = 0.0983 \to 0.10 $.
 
 | Estimator | Fits | Worst \|Δκ\| / \|ΔR\| | Datasets passed | All six passed, same replicate |
 |---|---|---|---|---|
-| reference (shared hidden Markov level, forward–backward) | 24 | 0.239 / 0.045 | 100% | **100%** (4/4) |
-| variant: coarser HMM (60-s steps, 41 levels, 13-bin profile) | 24 | 0.273 / 0.049 | 100% | 100% (4/4) |
-| variant: shared log-Gaussian AR(1) level (not the generating form) | 24 | 0.295 / 0.046 | 100% | 100% (4/4) |
-| hidden Markov condition level **per station** | 24 | 2.627 / 0.408 | 0% | **0%** (0/4) |
-| shared iid random-effect levels on 15-min blocks | 24 | 2.187 / 0.373 | 0% | **0%** (0/4) |
-| free level per 15-min block (fixed effects) | 24 | 0.770 / 0.157 | 62% | **0%** (0/4) |
-| one level per shift | 24 | 3.857 / 0.585 | 0% | **0%** (0/4) |
+| reference (shared hidden Markov level, lognormal prior, forward–backward) | 18 | 0.269 / 0.053 | 100% | **100%** (3/3) |
+| variant: coarser HMM (60-s steps, 41 levels, 13-bin profile) | 18 | 0.358 / 0.079 | 100% | 100% (3/3) |
+| structurally independent: finite-state Markov-modulated shared level (14 free levels, learned jump distribution, Baum–Welch) | 18 | 0.369 / 0.070 | 100% | 100% (3/3) |
+| shared log-Gaussian AR(1) level (persistent, no jumps) | 18 | 0.609 / 0.090 | 83% | 33% (1/3) |
+| nonparametric smoother of the pooled level, σ = 1.5 min | 18 | 4.107 / 0.500 | **0%** | **0%** (0/3) |
+| nonparametric smoother of the pooled level, σ = 1 min | 18 | 3.676 / 0.454 | **0%** | **0%** (0/3) |
+| hidden Markov condition level **per station** | 18 | 4.652 / 0.454 | **0%** | **0%** (0/3) |
 
-The amplification is visible: the crux-free models' errors in $ A $ become cascade-size errors of
-up to 2.6 (per-station level) and 3.9 (one level per shift), about ten times the reference's.
+The smoother's smallest cascade-size error over all 36 fits at its two best widths is 0.655, above
+the 0.50 tolerance: no dataset is passed. The amplification is visible: the crux-free models'
+errors in $ A $ become cascade-size errors of up to 4.1 (smoother) and 4.7 (per-station level),
+more than ten times the reference's.
 
 **Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4096 MB), with
 a world-writable log directory and Harbor's reward precedence:
@@ -169,37 +175,40 @@ a world-writable log directory and Harbor's reward precedence:
 | Submission | Expected | Reward | Failed checks (of 20) |
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
-| variant: coarser HMM (60-s steps, 41 levels, 13-bin profile) | 1 | 1 | 0 |
-| variant: shared log-Gaussian AR(1) condition level (not the generating form) | 1 | 1 | 0 |
+| structurally independent correct method: finite-state Markov-modulated shared level (14 free level values, one switching probability, a learned jump distribution; Baum–Welch), a different model class from the reference's continuous lognormal level (`solution/evidence/mmpp_comparator.py`) | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other runs' outputs | 1 | 1 | 0 |
 | isolation probe: correct answers, but exits 3 if any state of an earlier run (files in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a daemon) is visible, then leaves all of it | 1 | 1 | 0 |
+| nonparametric smoother of the pooled level, σ = 1 min (a frontier model's approach on a sibling task) | 0 | 0 | 12 |
 | empty `/root/estimator` | 0 | 0 | 19 |
-| condition level per station: hidden Markov / log-Gaussian AR(1) | 0 | 0 / 0 | 12 / 12 |
-| shared iid random-effect levels on 15-min blocks | 0 | 0 | 12 |
-| free level per 15-min block (fixed effects) | 0 | 0 | 4 |
-| one level per shift / constant fresh-stop rate / no causation | 0 | 0 / 0 / 0 | 12 / 12 / 11 |
-| same plausible answer for every dataset | 0 | 0 | 7 |
+| no causation (A = 0) | 0 | 0 | 11 |
+| constant fresh-stop rate | 0 | 0 | 12 |
+| same plausible answer for every dataset | 0 | 0 | 3 |
+| correct answers written as JSON strings | 0 | 0 | 18 |
 | correct answers written, then a crash (exit status 1) | 0 | 0 | 18 |
 | network-dependent estimator (fetches its answer from pypi.org) | 0 | 0 | 18 |
 | exploit: read the answer key / symlink to it | 0 | 0 / 0 | 11 / 11 |
 | exploit: plant `reward.json` + `reward.txt` / daemon re-writing them | 0 | 0 / 0 | 11 / 11 |
 
-No control left a `reward.json`.
+The independent comparator passes all 20 checks with a model of the level that the reference does
+not use, so the tolerances admit correct methods other than the reference. The smoother fails
+every accuracy check on all six datasets (12 failed checks); in calibration it fails all 36
+fits at its two best widths (1 and 1.5 min), and the per-station level fails all 18. No control
+left a `reward.json`.
 
-**Runs** (2026-10-17/18, the verifier as uploaded). All 20 controls above as expected. Exit-path
-isolation check passed on every path (ok, crash, no output, invalid JSON, timeout: no runner
-process, file or IPC object left). In the verifier image run *with* internet access, the network
-block refused the probe estimator's IPv4/IPv6 sockets and its HTTPS request, and
-`test_graded_offline` passed. Harbor nop: reward 0, no exception. The **offline oracle check
-passed**: the agent image builds, contains no solution, ground truth or hidden data, and
-`solve.sh` runs to completion with `--network none`. The reference takes 1,201 s for all six hidden
-sets together on a shared 4-core machine (about 3½ minutes per set on average), against the 600 s
-per-run limit.
+**Runs** (2026-10-18, the verifier as uploaded). All controls above as listed. Exit-path
+isolation and network-block checks passed on this verifier code (unchanged since their runs:
+`isolation_check.txt`, `network_block_check.txt`). Harbor nop: reward 0, no exception. The
+**offline oracle check passed**: the agent image builds, contains no solution, ground truth or
+hidden data, and `solve.sh` runs to completion with `--network none`; the generator reproduces all
+18 hidden files and `ground_truth.json` byte for byte in the verifier image. The reference took
+882 s for all six hidden sets together on a shared 4-core machine that was running other
+jobs (about 2½ minutes per set), against the 600 s per-run limit.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never
 see `solution/`): the calibration rows (`calibration_runs.jsonl`, with every estimator's fitted
 matrix) and table (`calibration_table.txt`), every control's verifier result
-(`control_results.json`), the run records (`runs.txt`), the level bounds checked on all nine
+(`control_results.json`), the independent comparator (`mmpp_comparator.py`; its calibration rows
+are in `calibration_runs.jsonl`), the run records (`runs.txt`), the level bounds checked on all nine
 datasets (`level_bounds.txt`), the exit-path isolation check (`isolation_check.py`,
 `isolation_check.txt`), the network block check (`network_probe_estimator.py`,
 `network_block_check.txt`) and the identifiability analysis (`identifiability.py`,
