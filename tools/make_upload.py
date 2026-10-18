@@ -302,6 +302,18 @@ def main(task_id, write=True):
     if re.search(r"\bany two of its values\b|\bits values\b[^.]*\bdiffer\b", flat, re.I):
         fail('instruction.md says "its values ... differ"; the pronoun has two referents (Task Clarity). Name the '
              "quantity or write the bound as math, e.g. $ |r(t) - r(s)| \\le 0.15 $ whenever $ |t - s| \\le 7 $")
+    # Writing quality checks 1, 6, 7, #392871 auto review 2026-10-18: "# Task Instructions" is an unnecessary
+    # heading; "their difference in absolute value" reads as |a - b| or |a| - |b|; "`claim` − `failure`" is a
+    # subtraction in prose. Use a descriptive title or none, write bounds and arithmetic as $ ... $ math.
+    if re.match(r"\s*#\s*(task\s+)?instructions?\s*$", instruction.split("\n", 1)[0], re.I):
+        fail('instruction.md starts with the generic heading "# Task Instructions" (Writing quality check 1); '
+             "drop it or use a descriptive title")
+    if re.search(r"\bdifference in absolute value\b|\babsolute value of (the|their) difference\b", flat, re.I):
+        fail('instruction.md says "difference in absolute value" (Writing quality check 6: |a - b| or |a| - |b|); '
+             "write the bound as math, e.g. $ |r(t) - r(s)| \\le 0.15 $ whenever $ |t - s| \\le 7 $")
+    if re.search(r"`[^`]+`\s*[−+*/×-]\s*`[^`]+`", instruction):
+        fail("instruction.md writes arithmetic between code spans in prose (Writing quality check 7); "
+             "use $ \\text{a} - \\text{b} $")
     # Writing quality check 6 (two readings), #381730 auto review 2026-10-17: "independent of event
     # arrivals" cannot hold for a level that drives the arrival rate; say "not influenced by the events"
     if re.search(r"independent of (the )?(event|arrival)", flat, re.I):

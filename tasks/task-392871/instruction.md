@@ -1,5 +1,3 @@
-# Task Instructions
-
 Implement an estimator for the latent period between exposure to a faulty fluid batch and vehicle failure. Write your own solution in `/root/estimator/estimate.py` and follow the execution and output requirements below.
 
 ## Data
@@ -18,11 +16,11 @@ A recall stopped check-outs after day $ T_B $. Vehicles still in the network at 
 
 While a vehicle was in the network, its exposure risk at any moment equalled the network's exposure intensity at that moment, which is unknown, multiplied by a relative risk shared by all vehicles in that claim file. The relative risk has one common value on every day of a stay except possibly the check-in day and check-out day, which have their own unknown values. For a one-day stay, both day effects multiply. The relative risk is never less than one twentieth of its largest value. A vehicle's probability of exposure is proportional to its total risk over its stay. No vehicle was exposed outside the network.
 
-The exposure intensity begins at day 0. Its log-growth rate stays between $ -0.1 $ and $ +0.3 $ per day. For any two values of this growth rate no more than seven days apart, their difference in absolute value is at most $ 0.15 $ per day.
+The exposure intensity begins at day 0. Its log-growth rate stays between $ -0.1 $ and $ +0.3 $ per day. Writing $ r(t) $ for the growth rate at day $ t $, $ |r(t) - r(s)| \le 0.15 $ per day whenever $ |t - s| \le 7 $ days.
 
 The latent period from exposure to failure is independent between vehicles and independent of exposure time and stay length. Its distribution is continuous, its family is unspecified, and it never exceeds 21 days. Its density $ f(x) $, measured per day for a latent period of $ x $ days, is unimodal and satisfies $ |f'(x)| \le 0.3 $ on $ (0,21) $ and $ |f''(x)| \le 0.4 $ on $ [1,20] $.
 
-A warranty claim is filed a whole number of days after the failure day. The claim delay, `claim` − `failure`, ranges from 0 to 14 days. Delays are independent between vehicles and independent of exposure, latent period, and stay length. The delay distribution is unspecified and differs between claim files.
+A warranty claim is filed a whole number of days after the failure day. The claim delay, $ \text{claim} - \text{failure} $, ranges from 0 to 14 days. Delays are independent between vehicles and independent of exposure, latent period, and stay length. The delay distribution is unspecified and differs between claim files.
 
 The claims portal records only claims filed between its launch day $ S $ and export day $ T $, inclusive. A vehicle appears in a claim file if and only if $ S \le \text{claim} \le T $. Exposed vehicles whose claims were filed before $ S $ or would be filed after $ T $ are absent from the file.
 
