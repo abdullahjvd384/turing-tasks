@@ -164,6 +164,12 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   refusal to the affected task before it is (re)uploaded. A zip in `uploads/` is stale the moment
   a rule is added: rebuild it, never upload an old one.
 
+- **Package allowlist must be enforced** (#392871 post-eval Requirement Coverage FAIL, 2026-10-19: the
+  verifier image has pytest, so "use only the standard library and numpy/scipy/pandas/numba" was violable
+  undetected). Every launched program gets `ALLOWLIST_GUARD` (sitecustomize via `PYTHONPATH`), probed by
+  `test_package_allowlist`; controls `unlisted_package`/`direct_dependency` expected 0. Copy from
+  `tasks/task-392871/tests/test_state.py`; `make_upload.py` refuses without it (`docs/REVIEW_CHECKS.md` D3).
+
 ## Lesson from #392739 (2026-10-18, GPT-6 solved it): test strong GENERIC estimators, not only textbook mistakes
 
 - One pass5 failure of a sibling task is not proof of robustness (each model gets one attempt).

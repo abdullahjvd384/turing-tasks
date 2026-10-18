@@ -314,6 +314,16 @@ def main(task_id, write=True):
     if re.search(r"`[^`]+`\s*[−+*/×-]\s*`[^`]+`", instruction):
         fail("instruction.md writes arithmetic between code spans in prose (Writing quality check 7); "
              "use $ \\text{a} - \\text{b} $")
+    # Requirement Coverage, #392871 post-eval auto review 2026-10-19: "use only the standard library and
+    # numpy, scipy, pandas, numba" was not enforced; the verifier image also holds pytest & co, so an
+    # estimator importing pytest passed. Launch every program under the allowlist guard (sitecustomize via
+    # PYTHONPATH) and probe it (see ALLOWLIST_GUARD / test_package_allowlist in tasks/task-392871).
+    if re.search(r"standard library", flat, re.I) and re.search(r"\bonly\b|available packages", flat, re.I) \
+            and not ("ALLOWLIST_GUARD" in code and "def test_package_allowlist" in code):
+        fail("instruction.md restricts the usable packages, but tests/test_state.py does not enforce it (the "
+             "verifier image also has pytest, pip, setuptools, ...): launch every program under ALLOWLIST_GUARD "
+             "and add test_package_allowlist (copy from tasks/task-392871/tests/test_state.py), plus the "
+             "unlisted_package / direct_dependency controls (expected 0)")
     # Writing quality check 6 (two readings), #381730 auto review 2026-10-17: "independent of event
     # arrivals" cannot hold for a level that drives the arrival rate; say "not influenced by the events"
     if re.search(r"independent of (the )?(event|arrival)", flat, re.I):

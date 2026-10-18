@@ -95,6 +95,18 @@ and then every process of that user, and deletes every file, directory and Syste
 owns anywhere on the filesystem; it does the same before each run, so nothing one run writes is visible
 to the next, as the instruction states. Both images are pinned to the same `python:3.11-slim` digest.
 
+**Package allowlist.** The instruction allows only Python 3.11's standard library and numpy, scipy, pandas
+and numba, while the verifier image also holds pytest and its plugins, pip, setuptools, wheel, packaging and
+Pygments. Every program the verifier launches therefore starts with `ALLOWLIST_GUARD` (in
+`tests/test_state.py`) as its `sitecustomize`, from a root-owned directory on `PYTHONPATH`, with user
+site-packages and setuptools' start-up hook off. Any other installed top-level package fails with
+`ModuleNotFoundError` wherever it is imported from. The allowed packages' own dependencies (llvmlite,
+dateutil, pytz, six, tzdata) load only when the allowed packages or the standard library import them;
+importing one directly from submitted code fails the same way. `test_package_allowlist` launches a probe
+exactly like the estimator: the four packages must work (including a cached Numba compilation), and every
+other top-level module in site-packages must fail to import, both by an import statement and by
+`importlib.import_module`.
+
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the directory
 root-owned and not writable by the runner and delete any planted reward files. After pytest, when every
@@ -104,8 +116,8 @@ pytest exits 0, 0 if it exits 1; any other status is a verifier fault (no reward
 For every claim file the verifier checks the output contract (exactly the keys `median` and `q95`; JSON
 numbers, not strings or booleans, checked before any conversion; finite; 0 < median < q95), then
 |median − true median| ≤ **0.20** days and |q95 − true 95th percentile| ≤ **0.40** days. Each accuracy
-test runs the complete contract check first. The reward is 1 only if all 20 checks pass (the offline
-check, one presence check and three per claim file).
+test runs the complete contract check first. The reward is 1 only if all 21 checks pass (the offline
+check, the package-allowlist check, one presence check and three per claim file).
 
 **Source of the expected values.** `tests/generate_data.py` is the generator that wrote every hidden claim
 file and `tests/data/ground_truth.json` (shipped for review only; pytest runs `tests/test_state.py` alone).
@@ -169,13 +181,15 @@ controls below, where every crux-skipping method scores 0.
 **Controls**, graded by the real verifier image under the grading limits, with a world-writable log
 directory and Harbor's reward precedence:
 
-| Submission | Expected | Reward | Failed (of 20) | Graded on |
+| Submission | Expected | Reward | Failed (of 21; earlier runs of 20) | Graded on |
 |---|---|---|---|---|
-| reference solution | 1 | 1 | 0 | final files |
+| reference solution | 1 | 1 | 0 | final files, package-allowlist verifier |
+| correct answers, but the program imports pytest (installed in the verifier image, not allowed) | 0 | 0 | 18 | final files, package-allowlist verifier |
+| correct answers, but the program imports pandas' dependency dateutil directly | 0 | 0 | 18 | final files, package-allowlist verifier |
 | informational: coarser sieve on a half-day lattice (less precise; fails hidden_4 in all 5 calibration replicates of its final specification) | — | 0 | 2 | final files |
-| structurally independent correct method: separately written likelihood and claim-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 1 | 1 | 0 | final files |
-| isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 | final files |
-| isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 | final files |
+| structurally independent correct method: separately written likelihood and claim-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 1 | 1 | 0 | final files, package-allowlist verifier |
+| isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 | final files, package-allowlist verifier |
+| isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 | final files, package-allowlist verifier |
 | informational: free factors for the first and last three days (contains the true structure), no selection | — | 0 | 3 | earlier run; fails unchanged hidden_6 |
 | informational: correct structure, one exponential growth rate for the exposure intensity | — | 0 | 3 | earlier run; fails unchanged hidden_6 |
 | empty `/root/estimator` | 0 | 0 | 19 | earlier run; fails unchanged hidden_2, hidden_3 |
@@ -199,9 +213,11 @@ directory and Harbor's reward precedence:
 | correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 | earlier run; fails unchanged hidden_2, hidden_3 |
 | correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 | earlier run; fails unchanged hidden_2, hidden_3 |
 
-All 27 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
+All 29 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
 
-The final version changed only hidden_1 and hidden_4 (exposure heavier early). Every control was re-graded on
+The package allowlist (this version) only adds a restriction, so it can lower a reward but never raise
+one: every control expected to score 0 keeps reward 0, and the controls expected to score 1 were re-graded
+with it ("package-allowlist verifier"). The final version changed only hidden_1 and hidden_4 (exposure heavier early). Every control was re-graded on
 the final files except those marked "earlier run": each of these fails a hidden file that did not change
 (byte-identical), so its all-or-nothing reward on the final files is the same.
 

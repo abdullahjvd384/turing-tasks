@@ -405,6 +405,16 @@ limit, brittle oracle or tolerance).
 Failed on #381730 (review #430645). The feedback text was cut off in transmission; **obtain it
 from the author** and record the sub-checks here.
 
+Sub-checks seen on #392871 (2026-10-19, FAIL on "Prohibited actions and hygiene"): output artifact
+presence/format, structural/schema, value domain, field formats, ordering, numerical thresholds, derived
+quantities, determinism, **prohibited actions and hygiene**, explicitly un-graded requirements,
+process-only constraints. The reviewer constructs a "concrete, undetected violation path" for every
+prohibition in the instruction. The package allowlist ("use only the standard library and numpy, scipy,
+pandas, numba") failed because the verifier image also holds pytest, so an estimator importing pytest
+passed. Fix (`tools/make_upload.py` refuses without it): launch every program with `_runner_env` →
+`ALLOWLIST_GUARD` as sitecustomize, add `test_package_allowlist`, and the controls `unlisted_package` /
+`direct_dependency` (expected 0). Reference: `tasks/task-392871/tests/test_state.py`.
+
 ### D4. (others)
 Further post-eval dimensions were cut off in transmission; add them here when available.
 

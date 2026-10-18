@@ -561,6 +561,19 @@ def m_lingering_process(dd):
 
 m_crash_after_output = _reference   # main() raises after writing the output for this method
 
+
+def m_unlisted_package(dd):
+    """Correct answers, but the program also imports pytest: installed in the verifier image, not in the
+    allowed list (standard library, numpy, scipy, pandas, numba). Must score 0."""
+    import pytest  # noqa: F401
+    return _reference(dd)
+
+
+def m_direct_dependency(dd):
+    """Correct answers, but the program imports pandas' dependency dateutil directly. Must score 0."""
+    import dateutil.parser  # noqa: F401
+    return _reference(dd)
+
 _CARRY_FILES = ("/tmp/lf_carry", "/var/tmp/lf_carry", "/dev/shm/lf_carry")
 _CARRY_DAEMON_FILE = "/tmp/lf_carry_daemon"
 _CARRY_SHM_KEY = 0x494E4343
