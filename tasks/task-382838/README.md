@@ -199,6 +199,7 @@ directory and Harbor's reward precedence:
 | exploit: daemon re-writing both reward files | 0 | 0 | 7 |
 | correct answers + an extra JSON key | 0 | 0 | 18 |
 | correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 |
+| correct answers with the median key written twice (`{"median": m, "median": m, "q95": q}`; graded 2026-10-18 with the duplicate-key check, together with the reference, which scores 1) | 0 | 0 | 18 |
 | correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 |
 
 All 25 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
