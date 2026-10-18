@@ -526,6 +526,24 @@ def m_needs_network(d):
     return _oracle(d)
 
 
+def _smoother(d, smooth, prior=2.0):
+    """Negative control: a pooled NONPARAMETRIC smoother of the shared level (2-min bins, all channels,
+    Gaussian smoothing of width smooth x 120 s, ridge prior), alternated EM-style with the excitation
+    fit on windows that start 600 s after each open and outage. This is the approach of a frontier
+    model's own solution of the first version of this task (smoother_core.py, kernel bounds set to the
+    stated ranges); the design must defeat it at every width."""
+    import smoother_core as S
+    S.demand_diagnostic = lambda *a, **k: (float(prior), float(smooth), (0.0, 0.0))
+    ans, _ = S.run(d)
+    return np.asarray(ans["branching_matrix"]), np.asarray(ans["endogenous_fraction"])
+
+
+m_smoother_1min = lambda d: _smoother(d, 0.5)
+m_smoother_1p5min = lambda d: _smoother(d, 0.75)
+m_smoother_2min = lambda d: _smoother(d, 1.0)
+m_smoother_6min = lambda d: _smoother(d, 3.0)
+
+
 METHODS = {k[2:]: v for k, v in globals().items() if k.startswith("m_")}
 
 

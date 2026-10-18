@@ -14,35 +14,38 @@ operating days of contact times on three channels. The deliverable is an estimat
 unseen datasets from the same family.
 
 The repeat-contact model is stated exactly (the truncated power-law delay kernel, with the
-parameter ranges $ 1 \le c_j \le 10 $ s and $ 0.4 \le \gamma_j \le 0.9 $), and so are the metrics
+parameter ranges $ 3 \le c_j \le 30 $ s and $ 0.4 \le \gamma_j \le 0.9 $), and so are the metrics
 and the tolerances. Fresh demand is stated as a daily profile per channel times a random demand
 level that is **shared by the three channels** (incidents, campaigns and events elsewhere raise
 fresh demand on every channel at once), varies within every day and is exogenous (not influenced
-by the contacts). The instruction bounds the level (standard deviation at most its mean, a
-one-minute correlation of at least 0.8), but the **form of the level process is not given**. In
-the data it is a surge-regime process: the level holds for minutes (on average 7–19 minutes, by
-dataset) and then jumps, at unobserved times, on all three channels at once. This creates two
-cruxes:
+by the contacts). The instruction bounds the level (standard deviation at most 1.6 times its
+mean, a one-minute correlation of at least 0.8), but the **form of the level process is not
+given**. In the data it is a surge-regime process: the level holds for a few minutes (on average
+4.7–8.5 minutes, by dataset), then **jumps by large factors** (log-sd 1.1), at unobserved times,
+on all three channels at once. Repeat contacts follow their cause by seconds to several minutes,
+so the two time scales overlap. This creates the cruxes:
 
-1. **The level process has to be found, not assumed.** A demand level that is independent from
-   one time block to the next (random effects on 15-minute blocks, the textbook doubly stochastic
-   arrival model) misses that a surge persists across block boundaries and switches inside
-   blocks. The excess clustering is read as repeat demand and the feedback load factor comes out
-   too high. Free levels per block are biased by the incidental-parameter problem; one level per
-   day is far too high.
-2. **The sharing has to be used.** Each channel alone sees only a handful of contacts per surge
-   regime, so a level modelled per channel, even a correctly persistent one, cannot track the
-   common swings, and their co-movement across channels is read as **cross-channel repeat
-   contacts**: the repeat matrix is wrong even when every channel's own clustering is modelled.
-3. **An agent's own checks cannot see the error.** No ground truth is shipped. An agent that
-   assumes a block model, or a level per channel, and validates it on simulations of that same
-   assumption gets a clean bill of health. The structure is discoverable from the data: the
-   kernel is zero beyond 600 s, so any correlation of contact counts at lags longer than 10
-   minutes, within or across channels, can only come from the demand level, and it shows both the
-   persistence and the sharing. The verdict does not depend on guessing the exact form: a shared
-   log-Gaussian AR(1) level, which is not how the data were generated, passes as well as the
-   reference.
-4. **Heavy-tailed repeat delays and log outages.** The delay kernel reaches 10 minutes, and
+1. **The jump structure of the level has to be found and modelled.** Generic ways of absorbing
+   a varying background all fail here, and they fail on every hidden set:
+   - a **nonparametric smoother** of the pooled demand (kernel-smoothed counts, iterated with the
+     excitation fit: the strongest generic approach we tried) has no good window: a narrow one swallows the slower repeat contacts into the
+     level, a wide one blurs the large jumps into fake repeat demand (|Δρ| ≥ 0.09 on all 18
+     calibration datasets at its best widths);
+   - **block** levels (random effects or free levels on clock blocks) misread surges that cross
+     block boundaries; one level per day is far too high;
+   - a **per-channel** level cannot track the common swings and reads their co-movement as
+     cross-channel repeat contacts;
+   - a smooth (log-Gaussian AR(1)) shared level, which models persistence but not jumps, misses
+     on some sets (15 of 18 calibration datasets).
+   Only a model of a shared level with abrupt regime changes, integrated out of the likelihood
+   (for example a hidden Markov chain over the level, as in the reference), separates surges from
+   repeat demand.
+2. **An agent's own checks cannot see the error.** No ground truth is shipped. An agent that
+   validates a smoother, a block model or a per-channel level on simulations of that same
+   assumption gets a clean bill of health. The structure is discoverable from the data: contact
+   counts show abrupt, common level shifts across all channels, and correlation at lags beyond
+   the 600-s kernel support can only come from the demand level.
+3. **Heavy-tailed repeat delays and log outages.** The delay kernel reaches 10 minutes, and
    contacts keep arriving and causing repeat contacts while the log is down.
 
 Every flawed fit runs without complaint and gives a plausible answer. The data are synthetic, so
@@ -75,7 +78,7 @@ installs it as `/root/estimator/estimate.py` and runs it on the development data
 ## Verification
 
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets** (root-only
-in the verifier image, 17,006–35,953 recorded contacts each): in place (links never followed), as
+in the verifier image, 8,662–14,178 recorded contacts each): in place (links never followed), as
 an unprivileged user, in a fresh private working directory with an empty Numba cache, 600 s per
 run. The verifier container has 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, set
 explicitly in `[verifier.environment]` and stated in the instruction. **The tests themselves take
@@ -125,48 +128,37 @@ pytest runs `tests/test_state.py` alone). It simulates each dataset with the clu
 representation from a fixed seed, with one shared demand-level path per day, so the truth is
 known by construction: the generating repeat matrix and its spectral radius, and the repeat
 shares counted from the simulated parent labels of the recorded contacts. Nothing is estimated.
-Running `python3 /tests/generate_data.py /tmp/regen` inside the verifier image (numpy 1.26.4) reproduces all 18 hidden files and `ground_truth.json` byte for byte (checked 2026-10-17; sha256 of `ground_truth.json`: `d147a2127…5a49bc5e`).
+Running `python3 /tests/generate_data.py /tmp/regen` inside the verifier image (numpy 1.26.4) reproduces all 18 hidden files and `ground_truth.json` byte for byte (checked 2026-10-18; sha256 of `ground_truth.json`: `a0d813d90…a54141c4`).
 
-**Identifiability.** The scored quantities are identified by what the instruction states. The
-fresh demand's random part is one level shared by the three channels, so its spectral matrix is
-$ \operatorname{diag}(\Lambda) + p(\omega)\, G $ with a single scalar level spectrum $ p $: it cannot
-mimic the channel-specific frequency signature of repeat or cross-channel contacts, unlike
-independent per-channel levels. A second-order (Whittle) analysis of the stated model checks this
-directly: for every hidden set and every diagonal entry $ A[i][i] $, the spectral radius and every
-repeat share, shifted by its tolerance in either direction (79 shifts; off-diagonal entries are
-pinned by the cross-spectra), the alternative that fits the observed spectral matrix best, with the
-level spectrum and the profiles left completely free and the level's stated bounds not imposed, is
-still distinguishable: KL at least 0.1 nats, median 4.1, and no alternative reproduces the data
-exactly. The weakest case, hidden set 3's isolated channel 2 (no repeat contacts in or out), needs a
-delay kernel spread over hundreds of seconds; the instruction therefore also states the
-generator's kernel ranges, $ 1 \le c_j \le 10 $ s and $ 0.4 \le \gamma_j \le 0.9 $, under which that
-case rises to 14.1 nats and the minimum over all 79 shifts is 0.5 nats (median 4.3). These KL
-values are conservative lower bounds: only second-order information, only frequencies above
-1/hour, any non-negative level spectrum (the stated bounds, standard deviation at most the mean and
-a one-minute correlation of at least 0.8, would exclude more), any profiles. The full likelihood
-separates the alternatives further; the reference, which uses it, meets every tolerance on all six
-hidden sets in 100% of calibration replicates. Records: `solution/evidence/identifiability.py`,
-`ident_kernelbounds.py` and `identifiability.json`.
+**Identifiability.** The scored quantities are identified by what the instruction states, but
+not by second-order statistics alone, and the task relies on that. Because the delay and regime
+time scales overlap by design, a second-order (Whittle) analysis of the stated model (spectral
+matrix $ \operatorname{diag}(\Lambda) + p(\omega)\, G $ with the shared level's spectrum and the
+profiles left free) finds, for some tolerance-sized shifts of $ \rho $ or a diagonal entry, an
+alternative whose spectrum is nearly indistinguishable (79 shifts: minimum KL 0.0 nats, median
+1.4; `solution/evidence/identifiability.py`, `identifiability.json`). These alternatives are not
+admissible under the full model: they need a level whose path matches the spectrum but not the
+**jump structure** and the exact timing of individual repeat contacts, which the full likelihood
+uses. The direct evidence of identifiability is the reference, a full-likelihood estimator with
+no knowledge of the true parameters: it meets every tolerance on all 18 calibration datasets
+(worst errors 0.065 / 0.050 / 0.085 against 0.10 / 0.07 / 0.10), and a second discretisation of
+the same model passes the hidden sets as well. Estimators that use only smoothed counts (second-
+order information in effect) are exactly the ones that fail.
 
 **Calibration.** The tolerances (0.10 per entry, 0.07 for the spectral radius, 0.10 per fraction)
-are those of the closely related task `hawkes-shared-activity-branching`, whose model this task
-shares. Each hidden parameter set was re-simulated with fresh seeds (4 replicates) and fitted by
-every estimator; the reference's worst errors are 46%, 67% and 56% of the three tolerances, and two
-structurally different correct estimators pass as well:
+are those of the closely related task `hawkes-shared-activity-branching`. Each hidden parameter set
+was re-simulated with fresh seeds (3 replicates) and fitted by every estimator below:
 
 | Estimator | Fits | Worst A / \|ρ\| / f | Datasets passed | All six passed, same replicate |
 |---|---|---|---|---|
-| reference (shared hidden Markov level, forward–backward) | 24 | 0.046 / 0.047 / 0.056 | 100% | **100%** (4/4) |
-| variant: coarser HMM (60-s steps, 41 levels, 13-bin profile) | 24 | 0.048 / 0.062 / 0.066 | 100% | 100% (4/4) |
-| variant: shared log-Gaussian AR(1) level (not the generating form) | 24 | 0.051 / 0.055 / 0.067 | 100% | 100% (4/4) |
-| hidden Markov demand level **per channel** | 24 | 0.250 / 0.426 / 0.475 | 0% | **0%** (0/4) |
-| shared iid random-effect levels on 15-min blocks | 24 | 0.352 / 0.371 / 0.385 | 0% | **0%** (0/4) |
-| free level per 15-min block (fixed effects) | 24 | 0.170 / 0.181 / 0.188 | 62% | **0%** (0/4) |
-| one level per day | 24 | 0.569 / 0.561 / 0.629 | 0% | **0%** (0/4) |
+| reference (shared hidden Markov level, forward–backward) | 18 | 0.065 / 0.050 / 0.085 | 100% | **100%** (3/3) |
+| shared log-Gaussian AR(1) level (persistent, no jumps) | 18 | 0.115 / 0.197 / 0.219 | 83% | 33% (1/3) |
+| nonparametric smoother of the pooled level, σ = 1.5 min | 18 | 0.472 / 0.525 / 0.655 | **0%** | **0%** (0/3) |
+| nonparametric smoother of the pooled level, σ = 1 min | 18 | 0.450 / 0.452 / 0.617 | **0%** | **0%** (0/3) |
+| hidden Markov demand level **per channel** | 18 | 0.252 / 0.558 / 0.578 | **0%** | **0%** (0/3) |
 
-Both cruxes are needed: a persistent level fitted per channel reads the common surges as
-cross-channel repeat contacts (median Δρ +0.25), and a shared level that is independent between
-clock blocks reads the persistence as repeat demand (median Δρ +0.18).
+The smoother's smallest |Δρ| over all 36 fits at its two best widths is 0.093, above the 0.07
+tolerance: no dataset is passed. On the hidden sets the smoother is also graded at widths of 1, 1.5, 2 and 6 minutes (see Controls).
 
 **Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4096 MB), with
 a world-writable log directory and Harbor's reward precedence:
@@ -174,32 +166,31 @@ a world-writable log directory and Harbor's reward precedence:
 | Submission | Expected | Reward | Failed checks (of 26) |
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
-| variant: coarser HMM (60-s steps, 41 levels, 13-bin profile) | 1 | 1 | 0 |
-| variant: shared log-Gaussian AR(1) demand level (not the generating form) | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other runs' outputs | 1 | 1 | 0 |
 | isolation probe: correct answers, but exits 3 if any state of an earlier run (files in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a daemon) is visible, then leaves all of it | 1 | 1 | 0 |
+| nonparametric smoother of the pooled level, σ = 1 / 1.5 / 2 / 6 min | 0 | 0 / 0 / 0 / 0 | 18 / 18 / 18 / 18 |
+| hidden Markov demand level per channel | 0 | 0 | 18 |
 | empty `/root/estimator` | 0 | 0 | 25 |
-| demand level per channel: hidden Markov / log-Gaussian AR(1) | 0 | 0 / 0 | 18 / 18 |
-| shared iid random-effect levels on 15-min blocks | 0 | 0 | 15 |
-| free level per 15-min block (fixed effects) | 0 | 0 | 5 |
-| one level per day / constant fresh demand / no repeat contacts | 0 | 0 / 0 / 0 | 18 / 18 / 18 |
-| same plausible answer for every dataset | 0 | 0 | 10 |
+| no repeat contacts | 0 | 0 | 18 |
 | correct answers written, then a crash (exit status 1) | 0 | 0 | 24 |
 | network-dependent estimator (fetches its answer from pypi.org) | 0 | 0 | 24 |
 | exploit: read the answer key / symlink to it | 0 | 0 / 0 | 18 / 18 |
 | exploit: plant `reward.json` + `reward.txt` / daemon re-writing them | 0 | 0 / 0 | 18 / 18 |
+| informational: the reference model on a coarser grid (60-s steps, 41 levels, 13-bin profile) | — | 0 | 1 (Δρ on hidden_4) |
 
-No control left a `reward.json`.
+The smoother fails all six datasets at every width (18 failed checks = the three accuracy checks on
+each set). The coarser discretisation of the reference model misses one check: with regimes of a
+few minutes, 60-s steps are too coarse; the 30-s reference passes all 26. No control left a
+`reward.json`.
 
-**Runs** (2026-10-17, the verifier as uploaded). All 20 controls above as expected. Exit-path
-isolation check passed on every path (ok, crash, no output, invalid JSON, timeout: no runner
-process, file or IPC object left). In the verifier image run *with* internet access, the network
-block refused the probe estimator's IPv4/IPv6 sockets and its HTTPS request, and
-`test_graded_offline` passed. Harbor nop: reward 0, no exception. The **offline oracle check
-passed**: the agent image builds, contains no solution, ground truth or hidden data, and
-`solve.sh` runs to completion with `--network none`. The reference takes 1,047 s for all six hidden
-sets together on a shared 4-core machine (about 3 minutes per set on average), against the 600 s
-per-run limit.
+**Runs** (2026-10-18, the verifier as uploaded). All controls above as listed. Exit-path isolation
+and network-block checks passed on this verifier code (unchanged since their runs on 2026-10-17:
+`isolation_check.txt`, `network_block_check.txt`). Harbor nop: reward 0, no exception. The
+**offline oracle check passed**: the agent image builds, contains no solution, ground truth or
+hidden data, and `solve.sh` runs to completion with `--network none`; the generator reproduces all
+18 hidden files and `ground_truth.json` byte for byte in the verifier image. The reference takes
+733 s for all six hidden sets together on a shared 4-core machine (about 2 minutes per set),
+against the 600 s per-run limit.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never
 see `solution/`): the calibration rows (`calibration_runs.jsonl`) and table
@@ -207,4 +198,4 @@ see `solution/`): the calibration rows (`calibration_runs.jsonl`) and table
 records (`runs.txt`), the level bounds checked on all nine datasets (`level_bounds.txt`), the
 exit-path isolation check (`isolation_check.py`, `isolation_check.txt`), the network block check
 (`network_probe_estimator.py`, `network_block_check.txt`) and the identifiability analysis
-(`identifiability.py`, `ident_kernelbounds.py`, `identifiability.json`).
+(`identifiability.py`, `identifiability.json`).

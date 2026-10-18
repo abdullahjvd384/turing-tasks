@@ -13,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DEST = HERE.parents[2] / "tasks" / "task-392739" / "solution" / "evidence"
 FILES = ["calibration_table.md", "calibration_runs.jsonl", "control_results.json", "runs.md", "level_bounds.md",
-         "isolation_check.py", "network_probe_estimator.py", "identifiability.py", "ident_kernelbounds.py", "identifiability.json"]
+         "isolation_check.py", "network_probe_estimator.py", "identifiability.py", "identifiability.json"]
 # run logs shipped under a record name: {source under this directory: shipped name}
 LOGS = {"logs/isolation_check.log": "isolation_check.txt", "logs/network_block_check.log": "network_block_check.txt"}
 MD_STEMS = [n[:-3] for n in FILES if n.endswith(".md")]
@@ -32,7 +32,7 @@ solution for reviewers; agents never see `solution/`.
 | `level_bounds.txt` | The disclosed activity-level bounds checked on all nine datasets, with the kernel timescale |
 | `isolation_check.py`, `isolation_check.txt` | The verifier's run isolation on every exit path (ok, crash, no output, invalid JSON, timeout): processes, files anywhere and IPC objects of the runner audited after each run |
 | `network_probe_estimator.py`, `network_block_check.txt` | The no-network filter checked in the verifier image run WITH internet access |
-| `identifiability.py`, `ident_kernelbounds.py`, `identifiability.json` | Second-order (Whittle) identifiability analysis of the stated model with the shared level's spectrum and the shapes left free: closest alternative per tolerance-sized shift, with free kernels and with the stated kernel ranges |
+| `identifiability.py`, `identifiability.json` | Second-order (Whittle) identifiability analysis of the stated model with the shared level's spectrum and the shapes left free: closest alternative per tolerance-sized shift, with free kernels and with the stated kernel ranges |
 """
 
 

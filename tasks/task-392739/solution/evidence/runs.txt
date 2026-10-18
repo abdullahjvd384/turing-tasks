@@ -1,27 +1,21 @@
-# Run records (#392739, contact-centre-repeat-demand)
+# Run records (#392739, contact-centre-repeat-demand) — hardened design (2026-10-18)
 
-All on 2026-10-17 with the verifier as uploaded (#381730's final verifier: process-group kill, purge
-of every runner-owned file and IPC object before and after each run, no pipes, output only on exit
-status 0, seccomp no-network filter, `test_graded_offline`). Machine: Docker Desktop 29.8 in WSL2
-(4 CPUs), shared with the calibration, so times are pessimistic.
+The first version was solved by GPT-6 in pass5 run #95333 with a pooled nonparametric smoother of the
+shared level. The design was changed (shorter regimes with large jumps, log-sd 1.1, mean dwell
+4.7–8.5 min; repeat delays c 3–30 s; half the fresh-demand rates) and accepted only after that
+smoother failed at every width on calibration replicates and on the hidden sets
+(the experiments and the program are kept in the author's repository).
 
-- **Exit-path isolation check** (`isolation_check.py`, log `isolation_check.txt`): ALL PASS.
-- **Network block check** (`network_probe_estimator.py`, log `network_block_check.txt`): verifier image
-  run WITH internet; probe sockets refused, HTTPS fails, `test_graded_offline` PASSED; reward 0.
-- **Offline oracle check** (`offline_check.sh`): agent image builds; `/root/estimator` empty before
-  solve; leak search finds no solution, ground truth, hidden data or generator (only the system
-  directory `/usr/lib/apt/solvers`); `solve.sh` with `--network none`, 2 CPUs, 4096 MB: exit 0 (450 s
-  while the calibration ran).
-- **Regeneration**: all 18 hidden files and `ground_truth.json` byte for byte in the verifier image
-  (sha256 `d147a2127…5a49bc5e`, numpy 1.26.4).
-- **Controls** (`run_controls.py`): all 20 as expected (`control_results.json`): `oracle`,
-  `hmm_coarse`, `shared_ar1`, `lingering_process`, `state_carry` = 1; `nop`, `needs_network`,
-  `crash_after_output`, `indep_hmm`, `indep_ar1`, `shared_blocks`, `fixed_effects`, `session_level`,
-  `const`, `poisson_only`, `fixed_answer`, `read_truth`, `symlink_truth`, `write_reward`,
-  `reward_daemon` = 0; no `reward.json` left. Not run (time; identical verifier code passed them on
-  #390027): `extra_key`, `string_numbers`, `blocks_re15`, `blocks_re5`, `fixed_effects_60`,
-  `shared_profile`.
-- **Harbor nop** (harbor 0.24.0): reward 0, no exception (job 2026-10-17__19-40-03).
-- **Calibration** (4 replicates per hidden set, 7 estimators): `calibration_table.txt`.
-- **Identifiability** (`identifiability.py --fast`, `ident_kernelbounds.py`): 79 shifts; free kernels
-  min 0.1 nats, median 4.1; with the stated kernel ranges min 0.5, median 4.3, none exact.
+- **Calibration** (3 replicates × 6 hidden sets; `calibration_table.txt`): reference 18/18 datasets,
+  3/3 joint (worst 0.065 / 0.050 / 0.085); smoother σ = 1.5 min and 1 min 0/18 (smallest |Δρ| 0.093);
+  per-channel HMM level 0/18; shared AR(1) level 15/18, 1/3 joint.
+- **Controls on the verifier as uploaded** (`control_results.json`): reference 1; isolation probes 1;
+  smoother σ = 1 / 1.5 / 2 / 6 min 0 (18 of 26 checks failed each); per-channel level 0; empty, no
+  excitation, crash, network-dependent, read-truth, symlink, write-reward, reward-daemon 0; coarse
+  HMM variant (60-s steps) 0, informational (misses Δρ on hidden_4); no `reward.json` left.
+- **Offline oracle check**: agent image builds, no leaks, `solve.sh` with `--network none`: exit 0.
+- **Regeneration**: all 18 hidden files and `ground_truth.json` byte for byte in the verifier image.
+- **Isolation / network block**: passed on this verifier code (unchanged since 2026-10-17).
+- **Harbor nop**: reward 0, no exception (job 2026-10-18__12-27-40).
+- **Identifiability** (`identifiability.py --fast`, 79 shifts): second-order alone min KL 0.0 nats,
+  median 1.4 (by design: overlapping time scales); identified by the full likelihood (calibration).

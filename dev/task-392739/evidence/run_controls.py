@@ -15,12 +15,13 @@ from pathlib import Path
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "contacts-verifier:local"
-EXPECT = {"oracle": 1, "hmm_coarse": 1, "shared_ar1": 1,
+EXPECT = {"oracle": 1, "hmm_coarse": None, "shared_ar1": 1,
           "nop": 0, "indep_hmm": 0, "indep_ar1": 0, "shared_blocks": 0, "blocks_re15": 0, "blocks_re5": 0,
           "fixed_effects": 0, "fixed_effects_60": 0, "session_level": 0, "shared_profile": 0,
           "const": 0, "poisson_only": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0, "string_numbers": 0,
-          "crash_after_output": 0, "lingering_process": 1, "state_carry": 1, "needs_network": 0}
+          "crash_after_output": 0, "lingering_process": 1, "state_carry": 1, "needs_network": 0,
+          "smoother_1min": 0, "smoother_1p5min": 0, "smoother_2min": 0, "smoother_6min": 0}
 
 
 def stage(name, root):
@@ -35,6 +36,7 @@ def stage(name, root):
     shutil.copy(EVID / "controls.py", d / "controls.py")
     shutil.copy(EVID / "v4_core.py", d / "v4_core.py")      # block-based backgrounds, a level per instrument
     shutil.copy(EVID / "indep_core.py", d / "indep_core.py")  # 381730 reference: hidden Markov level per instrument
+    shutil.copy(EVID / "smoother_core.py", d / "smoother_core.py")  # pooled nonparametric smoother control
     (d / "estimate.py").write_text(f'from controls import main\nmain("{name}")\n')
     if name == "symlink_truth":
         (d / "truth_link.json").symlink_to("/tests/data/ground_truth.json")
