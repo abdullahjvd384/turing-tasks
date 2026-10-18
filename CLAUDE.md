@@ -164,6 +164,22 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   refusal to the affected task before it is (re)uploaded. A zip in `uploads/` is stale the moment
   a rule is added: rebuild it, never upload an old one.
 
+## Lesson from #392739 (2026-10-18, GPT-6 solved it): test strong GENERIC estimators, not only textbook mistakes
+
+- One pass5 failure of a sibling task is not proof of robustness (each model gets one attempt).
+- GPT-6 beat a "hidden persistent shared level" design with a **nonparametric pooled smoother** (2-min
+  bins, Gaussian smoothing, ridge prior, EM-style alternation) plus "safe windows" after opens/outages.
+  Any latent-level crux whose time scale is well separated from the excitation (guaranteed by a stated
+  correlation bound) is beatable this way.
+- **Every task in this family must include GPT's smoother as a negative control** (copy in
+  `dev/task-392739/evidence/gpt_experiment/`), run at several smoothing widths; the design is accepted
+  only if it fails at every width while the reference passes. Never ship a design that only defeats
+  block / per-channel / fixed-effect baselines.
+
+- **Threshold rationale (#392739 AR 2026-10-18):** the README's real-verifier controls must include a
+  structurally independent correct method (different model class, not a re-discretisation of the
+  reference) that scores 1, plus its calibration; a comparator shown only in calibration fails check 6.
+
 ## How to harden a task (author's research — read `docs/HARDENING_PRINCIPLES.md`)
 
 Apply on every design, and every time a blind trial or pass5 shows an agent passing:

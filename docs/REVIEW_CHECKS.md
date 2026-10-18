@@ -286,6 +286,14 @@ Hard gates: instruction and verifier present.
    for byte (LF line endings, fixed seeds), prove that inside the verifier image, and say so in
    the README Verification section.
 2. **Held-out inputs** absent from the agent image.
+3a. **Threshold rationale needs an independent passing comparator in the REAL-VERIFIER controls**
+   (failed on #392739, auto review 2026-10-18, check 6): "its real-verifier table contains no
+   structurally independent correct implementation scored as passing … the coarser reference variant
+   is not structurally independent". A comparator shown only in the calibration table does not count,
+   and a re-discretisation of the reference is not independent. Ship a control that is a different
+   model class (e.g. a finite-state MMPP vs the reference's continuous-level HMM), labelled
+   "structurally independent", with Expected 1 / Reward 1 in the controls table, plus its calibration.
+   `make_upload.py` refuses a README without such a row.
 3. **Bidirectional coverage with docstrings**: every instruction requirement tested, every
    reward-changing assertion traceable to the instruction; every test has a substantive docstring.
    **Failed on #381730 (auto review 2026-10-17, score 4.6)**: "instruction.md:24 requires the
@@ -405,3 +413,8 @@ Further post-eval dimensions were cut off in transmission; add them here when av
 - README claims must be backed by **shipped** evidence (`solution/evidence/`).
 - No personal information in `task.toml`; no `authoring/` folder; no caches in the upload.
 - Upload contents exactly: `environment/ tests/ solution/ task.toml instruction.md README.md`.
+
+- **Temporary-file wording (failed Coverage on #392739, auto review 2026-10-18):** "temporary files must go
+  in the working directory or /tmp" is a requirement with no failing verifier path (the verifier deletes
+  runner files anywhere but never rejects them). Write "temporary files can be written to ...".
+  `make_upload.py` refuses "temporary ... must".
