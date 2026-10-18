@@ -110,3 +110,16 @@ image at many smoothing widths and priors, our reference alongside):
   likelihood (reference 18/18). README states this honestly.
 - Residual risk: a fresh GPT run could implement a jump-aware latent-state likelihood (as the reference does);
   that is the intended crux, and it is the part both models failed on #381730 and #390027.
+
+## 8. AR Threshold rationale fix (2026-10-18)
+
+AR on the D3 zip: "real-verifier table contains no structurally independent correct implementation
+scored as passing" (AR(1) passed only in calibration; hmm_coarse is a re-discretisation and failed).
+Fix: an MMPP comparator (finite-state Markov-modulated shared level, K = 14 free levels, one switching
+probability, learned jump distribution, Baum–Welch inside the same Hawkes EM). A free K×K transition
+matrix (K = 14 and 20) overfit and failed real hidden_1. The parsimonious jump structure
+T = (1-p) I + p 1 wᵀ fixed it. Real verifier: reward 1, 0/26 failed, 255 s. Calibration (18 hidden
+replicates): 17/18, 2/3 joint, worst 0.068 / 0.076 / 0.089 (miss: hidden_4 rep 1, Δρ +0.076); the
+reference reproduced 0.065 / 0.050 / 0.085. Shipped as solution/evidence/mmpp_comparator.py plus
+calibration_mmpp.jsonl; README controls, calibration, identifiability, runs and evidence updated.
+make_upload gate C2.3a passes. Tolerances and instruction unchanged.

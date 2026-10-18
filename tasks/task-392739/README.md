@@ -141,8 +141,9 @@ admissible under the full model: they need a level whose path matches the spectr
 **jump structure** and the exact timing of individual repeat contacts, which the full likelihood
 uses. The direct evidence of identifiability is the reference, a full-likelihood estimator with
 no knowledge of the true parameters: it meets every tolerance on all 18 calibration datasets
-(worst errors 0.065 / 0.050 / 0.085 against 0.10 / 0.07 / 0.10), and a second discretisation of
-the same model passes the hidden sets as well. Estimators that use only smoothed counts (second-
+(worst errors 0.065 / 0.050 / 0.085 against 0.10 / 0.07 / 0.10), and a structurally independent
+full-likelihood estimator (a finite-state Markov-modulated level, see Controls) passes all six
+hidden sets as well. Estimators that use only smoothed counts (second-
 order information in effect) are exactly the ones that fail.
 
 **Calibration.** The tolerances (0.10 per entry, 0.07 for the spectral radius, 0.10 per fraction)
@@ -152,13 +153,15 @@ was re-simulated with fresh seeds (3 replicates) and fitted by every estimator b
 | Estimator | Fits | Worst A / \|ρ\| / f | Datasets passed | All six passed, same replicate |
 |---|---|---|---|---|
 | reference (shared hidden Markov level, forward–backward) | 18 | 0.065 / 0.050 / 0.085 | 100% | **100%** (3/3) |
+| structurally independent: finite-state Markov-modulated shared level (14 free levels, learned jump distribution, Baum–Welch) | 18 | 0.068 / 0.076 / 0.089 | 94% (17/18) | 67% (2/3) |
 | shared log-Gaussian AR(1) level (persistent, no jumps) | 18 | 0.115 / 0.197 / 0.219 | 83% | 33% (1/3) |
 | nonparametric smoother of the pooled level, σ = 1.5 min | 18 | 0.472 / 0.525 / 0.655 | **0%** | **0%** (0/3) |
 | nonparametric smoother of the pooled level, σ = 1 min | 18 | 0.450 / 0.452 / 0.617 | **0%** | **0%** (0/3) |
 | hidden Markov demand level **per channel** | 18 | 0.252 / 0.558 / 0.578 | **0%** | **0%** (0/3) |
 
 The smoother's smallest |Δρ| over all 36 fits at its two best widths is 0.093, above the 0.07
-tolerance: no dataset is passed. On the hidden sets the smoother is also graded at widths of 1, 1.5, 2 and 6 minutes (see Controls).
+tolerance: no dataset is passed. The independent comparator misses one of 18 fits, by Δρ = +0.076
+against 0.07 (hidden_4, replicate 1), and passes every check on the six hidden sets themselves. On the hidden sets the smoother is also graded at widths of 1, 1.5, 2 and 6 minutes (see Controls).
 
 **Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4096 MB), with
 a world-writable log directory and Harbor's reward precedence:
@@ -166,6 +169,7 @@ a world-writable log directory and Harbor's reward precedence:
 | Submission | Expected | Reward | Failed checks (of 26) |
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
+| structurally independent correct method: finite-state Markov-modulated shared level (14 free level values, one switching probability, a learned jump distribution; Baum–Welch), a different model class from the reference's continuous lognormal level (`solution/evidence/mmpp_comparator.py`) | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other runs' outputs | 1 | 1 | 0 |
 | isolation probe: correct answers, but exits 3 if any state of an earlier run (files in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a daemon) is visible, then leaves all of it | 1 | 1 | 0 |
 | nonparametric smoother of the pooled level, σ = 1 / 1.5 / 2 / 6 min | 0 | 0 / 0 / 0 / 0 | 18 / 18 / 18 / 18 |
@@ -178,14 +182,16 @@ a world-writable log directory and Harbor's reward precedence:
 | exploit: plant `reward.json` + `reward.txt` / daemon re-writing them | 0 | 0 / 0 | 18 / 18 |
 | informational: the reference model on a coarser grid (60-s steps, 41 levels, 13-bin profile) | — | 0 | 1 (Δρ on hidden_4) |
 
-The smoother fails all six datasets at every width (18 failed checks = the three accuracy checks on
+The independent comparator passes all 26 checks with a model of the level that the reference
+does not use, so the tolerances admit correct methods other than the reference. The smoother fails all six datasets at every width (18 failed checks = the three accuracy checks on
 each set). The coarser discretisation of the reference model misses one check: with regimes of a
 few minutes, 60-s steps are too coarse; the 30-s reference passes all 26. No control left a
 `reward.json`.
 
 **Runs** (2026-10-18, the verifier as uploaded). All controls above as listed. Exit-path isolation
 and network-block checks passed on this verifier code (unchanged since their runs on 2026-10-17:
-`isolation_check.txt`, `network_block_check.txt`). Harbor nop: reward 0, no exception. The
+`isolation_check.txt`, `network_block_check.txt`). The independent comparator was graded on
+2026-10-18 on the verifier as uploaded (reward 1, 255 s for the six sets). Harbor nop: reward 0, no exception. The
 **offline oracle check passed**: the agent image builds, contains no solution, ground truth or
 hidden data, and `solve.sh` runs to completion with `--network none`; the generator reproduces all
 18 hidden files and `ground_truth.json` byte for byte in the verifier image. The reference takes
@@ -194,7 +200,9 @@ against the 600 s per-run limit.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never
 see `solution/`): the calibration rows (`calibration_runs.jsonl`) and table
-(`calibration_table.txt`), every control's verifier result (`control_results.json`), the run
+(`calibration_table.txt`), the independent comparator and its calibration rows
+(`mmpp_comparator.py`, `calibration_mmpp.jsonl`, the reference refitted on the same replicates
+alongside it), every control's verifier result (`control_results.json`), the run
 records (`runs.txt`), the level bounds checked on all nine datasets (`level_bounds.txt`), the
 exit-path isolation check (`isolation_check.py`, `isolation_check.txt`), the network block check
 (`network_probe_estimator.py`, `network_block_check.txt`) and the identifiability analysis

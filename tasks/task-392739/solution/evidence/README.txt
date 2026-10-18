@@ -12,4 +12,5 @@ solution for reviewers; agents never see `solution/`.
 | `level_bounds.txt` | The disclosed activity-level bounds checked on all nine datasets, with the kernel timescale |
 | `isolation_check.py`, `isolation_check.txt` | The verifier's run isolation on every exit path (ok, crash, no output, invalid JSON, timeout): processes, files anywhere and IPC objects of the runner audited after each run |
 | `network_probe_estimator.py`, `network_block_check.txt` | The no-network filter checked in the verifier image run WITH internet access |
+| `mmpp_comparator.py`, `calibration_mmpp.jsonl` | The structurally independent comparator (finite-state Markov-modulated level, Baum-Welch) graded as the control `mmpp`, and its calibration rows next to the reference's |
 | `identifiability.py`, `identifiability.json` | Second-order (Whittle) identifiability analysis of the stated model with the shared level's spectrum and the shapes left free: closest alternative per tolerance-sized shift, with free kernels and with the stated kernel ranges |

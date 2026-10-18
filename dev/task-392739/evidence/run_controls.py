@@ -21,7 +21,7 @@ EXPECT = {"oracle": 1, "hmm_coarse": None, "shared_ar1": 1,
           "const": 0, "poisson_only": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0, "string_numbers": 0,
           "crash_after_output": 0, "lingering_process": 1, "state_carry": 1, "needs_network": 0,
-          "smoother_1min": 0, "smoother_1p5min": 0, "smoother_2min": 0, "smoother_6min": 0}
+          "smoother_1min": 0, "smoother_1p5min": 0, "smoother_2min": 0, "smoother_6min": 0, "mmpp": 1}
 
 
 def stage(name, root):

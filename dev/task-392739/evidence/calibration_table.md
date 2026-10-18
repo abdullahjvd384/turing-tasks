@@ -27,3 +27,16 @@ hidden datasets, all fits pooled:
 | oracle | 18 | 0.065 | 0.050 | 0.085 | 100.0% | 100% of 3 | -0.048 .. +0.041 |
 | shared_ar1 | 18 | 0.115 | 0.197 | 0.219 | 83.3% | 33% of 3 | -0.003 .. +0.070 |
 | indep_hmm | 18 | 0.252 | 0.558 | 0.578 | 0.0% | 0% of 3 | +0.190 .. +0.543 |
+
+## Structurally independent comparator (finite-state Markov-modulated shared level)
+
+Same 18 hidden-set replicates (`calibration_mmpp.jsonl`; the reference was refitted alongside and
+reproduces its worst errors 0.065 / 0.050 / 0.085 exactly).
+
+| Estimator | Fits | Worst A / abs(rho) / f | Datasets passed | All six passed, same replicate |
+|---|---|---|---|---|
+| finite-state MMPP level (14 free levels, learned jump distribution) | 18 | 0.068 / 0.076 / 0.089 | 17/18 | 2/3 |
+
+Only miss: hidden/dataset_4 replicate 1, rho error +0.076 (tolerance 0.07). On the six hidden sets
+themselves, graded by the real verifier: reward 1, no check failed.
+

@@ -9,6 +9,11 @@ smoother failed at every width on calibration replicates and on the hidden sets
 - **Calibration** (3 replicates × 6 hidden sets; `calibration_table.txt`): reference 18/18 datasets,
   3/3 joint (worst 0.065 / 0.050 / 0.085); smoother σ = 1.5 min and 1 min 0/18 (smallest |Δρ| 0.093);
   per-channel HMM level 0/18; shared AR(1) level 15/18, 1/3 joint.
+- **Structurally independent comparator** (finite-state Markov-modulated shared level, Baum–Welch;
+  `mmpp_comparator.py`): real verifier on the six hidden sets reward 1, 0 of 26 checks failed (255 s);
+  calibration on the same 18 replicates (`calibration_mmpp.jsonl`, reference refitted alongside: identical
+  worst errors 0.065 / 0.050 / 0.085) 17/18, 2/3 joint, worst 0.068 / 0.076 / 0.089 (one miss: Δρ +0.076
+  on hidden_4 replicate 1).
 - **Controls on the verifier as uploaded** (`control_results.json`): reference 1; isolation probes 1;
   smoother σ = 1 / 1.5 / 2 / 6 min 0 (18 of 26 checks failed each); per-channel level 0; empty, no
   excitation, crash, network-dependent, read-truth, symlink, write-reward, reward-daemon 0; coarse
