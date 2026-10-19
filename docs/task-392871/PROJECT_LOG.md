@@ -114,9 +114,9 @@ the author will paste both models' verifier logs). Findings:
 
 **Profile-likelihood scan on the real hidden files** (`dev/task-392871/evidence/profile_day_effects.py`,
 reference model with the two day factors fixed on a factor-2 grid 1/16..16 under the stated floor, plus
-the truth and the reviewer's (0.10, 0.80); logs/profile_<file>.jsonl). Done so far: hidden_2, hidden_3
-complete, hidden_1 29/43, hidden_4 12/43 (partial runs were interrupted by the laptop shutdown; rerun
-hidden_1 hidden_4 hidden_5 hidden_6). Results:
+the truth and the reviewer's (0.10, 0.80); logs/profile_<file>.jsonl). Done at shutdown: hidden_1, hidden_2,
+hidden_3, hidden_5 complete (43 pairs each); hidden_4 24/43; hidden_6 not started. Rerun only
+`profile_day_effects.py hidden_4 hidden_6` (it overwrites those two logs). Results:
 - hidden_2: the 95% region (objective - min <= 3.0) holds only the truth (0.45, 5.5): errors -0.027/+0.112;
   (0.10, 0.80) is 233 units worse. hidden_3: region = truth (4, 2) only, errors -0.005/-0.151;
   (0.10, 0.80) is 218 units worse. hidden_1 (partial): minimum at (1, 8), errors -0.070/-0.143, next
