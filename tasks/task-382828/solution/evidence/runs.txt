@@ -22,3 +22,6 @@
 - Offline test: `test_graded_offline` was tightened (strict NET_PROBE, exit status 0 required: every IPv4/IPv6/packet
   socket and io_uring refused with a permission error, AF_UNIX usable) after most controls had run; the check does
   not depend on the submission, and the reference graded on the final verifier passes it (0 of 21 failed).
+- Final data (hidden_2 with more one-day stays): Harbor oracle x1 1.0, 0 exceptions (job 2026-10-19__16-26-23);
+  Harbor nop 0.0 (job 2026-10-19__16-30-24); oracle, hist_density, isolation controls and informational variants
+  re-graded on the final files (lane G); finite-sample check ALL FILES PASS (smallest 3.86 units).

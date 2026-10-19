@@ -239,7 +239,7 @@ nearly every hidden file by 0.5–1.3 days (see **Difficulty**). Two structurall
 score 1: the reference (lognormal-mixture sieve) and a smoothed-histogram latency density, each with the
 full position profile and the irrigation timing.
 
-**Runs.** (2026-10-19, final verifier, data and instruction of this version). Harbor oracle x1 scored reward 1 with 0 exceptions (job 2026-10-19__13-56-15) and Harbor nop scored 0 (job 2026-10-19__14-00-10); the reference control on the final verifier failed 0 of 21 checks; the generator check above reproduced every hidden and development file byte for byte; the exit-path isolation probes (`lingering_process`, `state_carry`) behave as expected in the real verifier.
+**Runs.** (2026-10-19, final verifier, data and instruction of this version). Harbor oracle x1 scored reward 1 with 0 exceptions (job 2026-10-19__16-26-23, final data with the strengthened hidden_2) and Harbor nop scored 0 (job 2026-10-19__16-30-24); the reference control on the final verifier failed 0 of 21 checks; the generator check above reproduced every hidden and development file byte for byte; the exit-path isolation probe passed on all five paths, and the isolation controls (`lingering_process`, `state_carry`) behave as expected in the real verifier.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see
 `solution/`): the calibration rows (`calibration_runs.jsonl`) and table, every control's verifier result
