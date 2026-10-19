@@ -18,7 +18,7 @@ While a vehicle was in the network, its exposure risk at any moment equalled the
 
 The exposure intensity begins at day 0. Its log-growth rate stays between $ -0.1 $ and $ +0.3 $ per day. Writing $ r(t) $ for the growth rate at day $ t $, $ |r(t) - r(s)| \le 0.15 $ per day whenever $ |t - s| \le 7 $ days.
 
-The latent period from exposure to failure is independent between vehicles and independent of exposure time and stay length. Its distribution is continuous, its family is unspecified, and it never exceeds 21 days. Its density $ f(x) $, measured per day for a latent period of $ x $ days, is unimodal and satisfies $ |f'(x)| \le 0.3 $ on $ (0,21) $ and $ |f''(x)| \le 0.4 $ on $ [1,20] $.
+The latent period from exposure to failure is independent between vehicles and independent of exposure time and stay length. Its distribution is continuous, its family is unspecified, and it never exceeds 21 days. Its density $ f(x) $, measured per day for a latent period of $ x $ days, is unimodal and satisfies $ |f'(x)| \le 0.25 $ on $ (0,21) $ and $ |f''(x)| \le 0.3 $ on $ [1,20] $.
 
 A warranty claim is filed a whole number of days after the failure day. The claim delay, $ \text{claim} - \text{failure} $, ranges from 0 to 14 days. Delays are independent between vehicles and independent of exposure, latent period, and stay length. The delay distribution is unspecified and differs between claim files.
 
@@ -50,6 +50,6 @@ During grading, `/root/estimator/` and the directory passed through `--data-dir`
 
 ## Scoring
 
-For every hidden claim file, the absolute median error must be at most 0.20 days and the absolute 95th-percentile error must be at most 0.40 days, measured against the latent-period distribution used to simulate that file. Reward is 1 only if both checks pass on all six files. There is no partial credit.
+For every hidden claim file, the absolute median error must be at most 0.20 days and the absolute 95th-percentile error must be at most 0.60 days, measured against the latent-period distribution used to simulate that file. Reward is 1 only if both checks pass on all six files. There is no partial credit.
 
 You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

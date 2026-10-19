@@ -185,5 +185,7 @@ would accept uniform_sieve and cond_aic).
 **make_upload.py**: new rule, every `TOL_*` constant in tests/test_state.py must be stated in instruction.md
 (version strings like numba==0.60.0 excluded).
 
-**instruction.md (author rewrites; minimal factual changes to disclose)**: "0.40 days" -> "0.60 days" in
-Scoring; density bounds "0.3" -> "0.25" and "0.4" -> "0.3".
+**instruction.md**: edited by Claude at the author's explicit request (minimal factual changes; **disclose
+in the AI-assistance statement**): Scoring "at most 0.40 days" -> "at most 0.60 days"; latent-period
+paragraph "$ |f'(x)| \le 0.3 $" -> "0.25" and "$ |f''(x)| \le 0.4 $" -> "0.3". Nothing else changed.
+Zip rebuilt with make_upload.py (58 files); --check all: 392871 OK.
