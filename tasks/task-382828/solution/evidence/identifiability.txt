@@ -1,15 +1,17 @@
-Part 1 (restrictions on this task's report files): identifiability_restrictions.txt, ALL CHECKS PASS.
+Part 1: restrictions on every generated report file: identifiability_restrictions.txt (ALL CHECKS PASS).
 
-Part 2 of identifiability.py (the exact worst case) does not read any data set: it depends only on the
-stated class (day-recorded symptom onset, latency density unimodal with |f'| <= 0.3 and |f''| <= 0.4 on [1, 20])
-and on the tolerances, which are identical here. Its result lines, from the run of 2026-10-17:
+Part 2: largest quantile gap between two latency densities with identical daily-onset probabilities
+  g_j = (1/(c2-c1)) * integral over the irrigation window [c1, c2] of [F(j+1-u) - F(j-u)] du
+  (grid 0.1 d; lower quantile on a 0.5-day grid; gap resolved to 0.004 d; search cap 2 d;
+   restrictions: unimodal, |f'| <= 0.2, |f''| <= 0.25 on [1, 20]; IDENT_K=0.2 IDENT_C=0.25 IDENT_RESTRICTED_ONLY=1)
+  irrigation window 20,22 h (IDENT_WIN=20,22):
+  all three restrictions quantile 0.50: worst gap 0.188 d at 2.5 (tolerance 0.25)  within
+  all three restrictions quantile 0.95: worst gap 0.395 d at 5.5 (tolerance 0.5)  within
+  irrigation window 2,4 h (IDENT_WIN=2,4):
+  all three restrictions quantile 0.50: worst gap 0.153 d at 2.5 (tolerance 0.25)  within
+  all three restrictions quantile 0.95: worst gap 0.273 d at 5.0 (tolerance 0.5)  within
+  no restriction: not re-run for the window kernel (IDENT_RESTRICTED_ONLY=1); with the tent kernel of the earlier
+  version the unrestricted gap reached the 2-day search cap for both quantiles
+  solver results other than feasible/infeasible (counted as feasible): 0
 
-Part 2: largest quantile gap between two densities with identical daily-onset probabilities
-  (grid 0.1 d; lower quantile on a 0.5-day grid; gap resolved to 0.004 d; search cap 2 d)
-  no restriction         quantile 0.50: worst gap 2.000 d at 2.0 (tolerance 0.2)
-  no restriction         quantile 0.95: worst gap 2.000 d at 5.0 (tolerance 0.45)
-  all three restrictions quantile 0.50: worst gap 0.168 d at 2.0 (tolerance 0.2)  within
-  all three restrictions quantile 0.95: worst gap 0.367 d at 5.5 (tolerance 0.45)  within
-  solver results other than feasible/infeasible (counted as feasible): 1
-
-PART 2: BOTH WORST-CASE GAPS WITHIN THE TOLERANCES
+ALL CHECKS PASS (largest gaps 0.188 d median, 0.395 d 95th percentile; tolerances 0.25 / 0.50)

@@ -110,3 +110,65 @@ final data (`logs/controls_v2.log`).
   lane (`logs/controls_v3c.log`, `control_results_c.json`).
 - Harbor oracle x1 = 1.0 (job 2026-10-18__21-27-42), nop 0.0 (job 2026-10-18__22-17-02); regen identical
   (`logs/regen.log`); isolation probe all five paths pass (`logs/isolation_check.log`).
+
+## 6. v2 hardening after both pass5 models solved v1 (2026-10-19)
+
+The author reported that both pass5 models solved v1 (no run folders available). No blind trials (author's
+decision, credits exhausted). Stand-ins for the models: their own estimators for #392871 (same family; GPT-6
+max and Opus 5.5 low pass5 runs, `dev/task-382828/evidence/proxy_models/`), run unchanged on renamed files.
+On the v1 hidden files the GPT stand-in is within 0.19 / 0.30 on all six and the Opus stand-in within
+0.10 / 0.09 on the three it finished (`proxies_on_v1_hidden.log`): they reproduce "both models solved v1".
+Both hard-code the stated v1 class (arrival-day and dispatch-day factors only) and exposure spread uniformly
+within the day (tent kernel).
+
+**Design probes** (`dev/task-382828/design_v2/`, `probe_v2.py`, logs `probe_*.log`):
+- (i) infection only during a stated daily irrigation window: an irrigation-aware reference is exact
+  (-0.003, -0.027, +0.044), uniform-within-day estimators shift by about -0.375 (02-04) / +0.375 (20-22):
+  reference-without-irrigation -0.40 / +0.33 / -0.35, GPT stand-in +0.26 / +0.35 / -0.49.
+- (ii) relative-risk profile over the first / last six days, form not given: GPT stand-in +0.5 .. +1.6;
+  greedy BIC forward search failed (stopped at no profile), the full 6+6 free-factor fit works.
+- (iv) a separate report-delay distribution after dispatch: <= 0.15 effect, dropped.
+- Long stays + full profile: reference -0.20 systematic on hidden_1 (not the ridge penalty: PEN_K 0.02 gives
+  the same). Fixed by many short stays (stay distribution SHORT, ~12% one-day): hidden_1 -0.044 / -0.057.
+- Biases of (i) and (ii) cancelled for estimators that miss both when signs differ (hidden_3 / hidden_5 GPT
+  passed with 02-04 irrigation): irrigation aligned so both biases add (hidden_1 dispatch ramp: 02-04; the
+  five arrival-side profiles: 20-22).
+- hidden_6 lagged peak [1, 3, 4.5, 3, 2, 1.4] gave reference +0.31 / -0.15 (variance); peak on day 1
+  [3, 4.5, 3, 2, 1.4] chosen (reference -0.13, -0.04, +0.01 over 3 seeds; GPT +1.27 .. +1.39). 20% one-day
+  stays made the GPT stand-in pass (+0.24) and was rejected.
+
+**Identifiability with the irrigation kernel** (`identifiability.py` IDENT_WIN): at |f'| <= 0.25, |f''| <= 0.3 the
+median gap is 0.207 (window 20-22), so the stated bounds were tightened to |f'| <= 0.2, |f''| <= 0.25
+(generator max 0.158 / 0.170): gaps median 0.188 (20-22) / 0.153 (02-04), q95 0.395 / 0.273, medians below 2
+days 0.089 / 0.070. Tolerances follow the #392871 rule (1.2 x max(reference, independent method, gap)):
+median 0.25, q95 0.50 (pending calibration).
+
+**Final data**: latencies, seeds, windows, exposure curves unchanged; new: `nursery.json` (irrigation hours),
+six-day profiles, SHORT stays; dev files get the same structures. Truths unchanged (ground_truth.json
+byte-identical). Real hidden files: reference within 0.112 / 0.245; GPT stand-in fails all six
+(median -0.85, +0.90, +0.63, +0.80, +0.64, +1.26); Opus stand-in -0.72, +0.22, +0.49 on the first three.
+
+**Verifier**: ported #392871's (ALLOWLIST_GUARD, test_package_allowlist) and stages `nursery.json`.
+**instruction.md**: edits by Claude at the author's explicit request (**disclose**): nursery.json and its example
+path; hour convention; irrigation sentences; the relative-risk sentence (product of arrival and dispatch factors,
+1 from 6 days on, values and form not given); density bounds 0.2 / 0.25; nursery.json in the deliverable;
+"irrigation hours" in the grading section; scoring tolerances.
+**Controls**: new uniform_day, edge_only, model_gpt, model_opus (stand-ins), unlisted_package, direct_dependency;
+informational sieve_coarse / three_positions / smooth_profile / exp_sieve dropped.
+
+## 7. v2 completion (2026-10-19)
+
+- hidden_6 needed a second change: with 10,000 plants its reference calibration erred +0.28 / +0.36 in 2 of 4
+  replicates (multi-start: same optimum, so genuine finite-sample spread). Final hidden_6: 12,000 plants and the
+  SHORTER stay distribution (18% one-day); reference calibration -0.16 .. +0.07, GPT / Opus stand-ins +1.18 / +1.06.
+- Calibration (5 replicates x 6 sets = 30 reference fits, 6 independent-method fits): worst reference errors
+  0.248 (median, hidden_4 rep 4) / 0.228 (q95); independent 0.160 / 0.197. Rule 1.2 x max(reference, independent,
+  gap): median 1.2 x 0.248 = 0.298 -> **0.30**, q95 1.2 x 0.395 = 0.474 -> **0.50** (instruction updated: Claude's edit).
+- At 0.30 two variants pass and were reclassified as informational: `short_stays` (one-day stays identify the
+  latency; still needs irrigation, both window ends, delays) and `uniform_sieve` (uniform intensity within the stay
+  WITH the full profile: the profile absorbs within-stay trends). The README's separate "intensity within the stay"
+  layer was folded into the profile layer. `cond_aic` fails only hidden_1 q95 (-0.509 vs 0.50).
+- Verifier: strict offline probe ported from #392869 (make_upload rule added by another session).
+- Controls: 4 verifier lanes (another session's verifier jobs shared the machine earlier); every expected reward
+  matched; reference and independent method score 1; GPT stand-in 0.
+- Harbor oracle 1.0 (job 2026-10-19__13-56-15, final verifier), nop 0.0; regeneration byte-identical.

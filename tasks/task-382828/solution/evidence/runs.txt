@@ -10,3 +10,15 @@
 - Exit-path isolation check: all five paths clean (`isolation_check.txt`).
 - Controls: see `control_results.json` (real verifier image, two lanes in parallel; every result as
   expected).
+
+## 2026-10-19, version 2 (irrigation timing, six-day position profile; final verifier, data and instruction)
+
+- Generator reproduction (local, numpy 1.26.4 / scipy 1.13.1): all 6 hidden files, 3 development files and
+  `ground_truth.json` identical (sha256 5da2f468...e622, truths unchanged from version 1).
+- Harbor oracle x1: reward 1.0, 0 exceptions (job 2026-10-19__13-31-17, previous offline probe; job 2026-10-19__13-56-15 on the final verifier with the strict offline probe); Harbor nop: 0.0 (jobs 2026-10-19__13-48-57, 2026-10-19__14-00-10).
+- Controls: see `control_results.json` (median tolerance 0.30 from the calibration rule; controls graded before the
+  switch from 0.25 to 0.30 keep their reward: the expected-1 ones passed the tighter check, and each expected-0 one
+  fails a check that 0.30 does not change, see `controls_real_errors.txt`).
+- Offline test: `test_graded_offline` was tightened (strict NET_PROBE, exit status 0 required: every IPv4/IPv6/packet
+  socket and io_uring refused with a permission error, AF_UNIX usable) after most controls had run; the check does
+  not depend on the submission, and the reference graded on the final verifier passes it (0 of 21 failed).

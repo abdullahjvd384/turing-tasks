@@ -3,9 +3,9 @@ nursery that used a contaminated irrigation supply).
 
 usage: python3 estimate.py --data-dir <DIR> --output <FILE>
 
-Penalised maximum likelihood of the symptom day given the stay, with the structure of the arrival-day /
-dispatch-day relative risk chosen from the data, and the surveillance database window (S <= report day <= T) handled
-through the estimated report-delay distribution.
+Penalised maximum likelihood of the symptom day given the stay, with infection placed at the nursery's daily
+irrigation time, a free relative-risk factor for each of the first six and last six days of the stay, and the
+surveillance database window (S <= report day <= T) handled through the estimated report-delay distribution.
 
 Model
   * a reported plant was exposed in the nursery during its stay [arrival, dispatch + 1); the stay was
@@ -13,10 +13,12 @@ Model
     to lam(t) * kappa(position of the day in the stay), where lam is the nursery's exposure intensity and
     kappa the relative risk of the stay day (NOT the exposure curve of the reported plants, which also
     reflects how many plants were in the nursery);
+  * infection is possible only during the daily irrigation window (nursery.json), a two-hour window centred on
+    a lattice point of the day, so each stay day contributes one exposure point at that time of day (not
+    exposure spread uniformly over the day, the textbook interval-censoring default);
   * log lam is piecewise linear with knots every KNOT_STEP days (second-difference penalty);
-  * kappa: free log relative-risk factors for selected stay positions (light ridge penalty). Candidate
-    structures (nested): none; arrival day and dispatch day; the first two and the last two days. Each
-    is fitted in full and the smallest BIC (unpenalised log-likelihood + log(n) per factor) is kept;
+  * kappa = arrival factor(days since arrival) x dispatch factor(days until dispatch), each 1 from the
+    seventh day on: twelve free log factors (light ridge penalty), the whole stated class;
   * latent periods have density f, a mixture of SIEVE_K lognormal components at fixed log-locations,
     each truncated to the stated 21-day maximum, with free weights (third-difference penalty on the
     log-weights, so the unpenalised shape is lognormal-like);
@@ -33,7 +35,7 @@ Likelihood of the reported plants (days are [d, d + 1) intervals; w = lam * kapp
 volumes, the stay-length distribution and the quarantine selection cancel. Integrals use the midpoint rule
 on a 1/M-day lattice; every CDF argument falls on the grid x_j = (j + 0.5)/M, so F is evaluated once per
 call. Identical (arrival, dispatch, symptom) plants share one term. Analytic gradients, L-BFGS-B,
-started from a lognormal fit; the candidate structures run in parallel on Linux.
+started from a lognormal fit without position factors.
 """
 import argparse
 import json
@@ -50,15 +52,12 @@ SIEVE_LO, SIEVE_HI = np.log(0.5), np.log(24.0)
 PEN_F = 3.0                 # penalty on third differences of the component log-weights
 SUPPORT = 21.0              # stated maximum latency period (days)
 PEN_K = 0.5                 # ridge penalty on the log relative-risk factors (shrinks them toward 1)
-SPAN = 2                    # position indicators: the first SPAN and the last SPAN days of a stay
-# Position structures compared by BIC (rows of ReportList.pos_all: arrival day, 2nd day, dispatch day,
-# day before dispatch): none, arrival and dispatch days only, first two and last two days of the stay.
-CANDIDATES = ((), (0, 2), (0, 1, 2, 3))
-selected = None             # the structure BIC chose in the last fit (diagnostic only)
+SPAN = 6                    # free relative-risk factors: the first SPAN and the last SPAN days of a stay
+selected = None             # the factor rows fitted in the last call (diagnostic only)
 
 
 class ReportList:
-    def __init__(self, arrival, dispatch, symptom, T, p=None, S=0):
+    def __init__(self, arrival, dispatch, symptom, T, p=None, S=0, cell=None):
         self.p = np.array([1.0]) if p is None else np.asarray(p, float)
         self.S = int(S)
         rows = np.stack([np.asarray(v, np.int64) for v in (arrival, dispatch, symptom)], axis=1)
@@ -73,6 +72,9 @@ class ReportList:
         k = np.arange(int(width.max()))
         self.mask = k[None, :] < width[:, None]
         self.g = np.where(self.mask, a[:, None] * M + k[None, :], 0)
+        if cell is not None:                               # infection only in the irrigation cell of each day
+            self.mask = self.mask & (self.g % M == cell)
+            self.g = np.where(self.mask, self.g, 0)
         jA = M * (o[:, None] + 1) - 1 - self.g            # lattice index of O + 1 - e (< 0: F = 0)
         jB = jA - M                                        # lattice index of O - e
         jT = M * (self.T + 1) - 1 - self.g                # lattice index of T + 1 - e
@@ -168,9 +170,10 @@ def neg_loglik(d, h, Fv, theta, pos):
     dth = np.tensordot(pos, dhc * hc, axes=([1, 2], [0, 1])) if len(theta) else np.zeros(0)
     qn, qd = (wn * hc).ravel(), (wd * hc).ravel()
     dF = (-np.bincount(d.jA.ravel(), weights=qn, minlength=G + 1)
-          + np.bincount(d.jB.ravel(), weights=qn, minlength=G + 1)
-          + _shift_sum_adjoint(np.bincount(d.jT.ravel(), weights=qd, minlength=G + 1)
-                               - np.bincount(d.jS.ravel(), weights=qd, minlength=G + 1), d.p, M))[:G]
+          + np.bincount(d.jB.ravel(), weights=qn, minlength=G + 1))
+    dF = dF + _shift_sum_adjoint(np.bincount(d.jT.ravel(), weights=qd, minlength=G + 1)
+                                 - np.bincount(d.jS.ravel(), weights=qd, minlength=G + 1), d.p, M)
+    dF = dF[:G]
     return nll, dh, dF, dth
 
 
@@ -280,17 +283,25 @@ def fit_structure(d, last_dispatch, rows, init=None):
 
 
 def fit(d, last_dispatch):
-    """Fit every candidate position structure (each warm-started from the previous, smaller one)
-    and keep the one with the smallest BIC. Returns (median, q95)."""
+    """Lognormal-start fit without position factors, then the full fit with a free factor for each of the first
+    SPAN and the last SPAN days of the stay, warm-started from it. Returns (median, q95)."""
     global selected
-    results, state = [], None
-    for rows in CANDIDATES:
-        r = fit_structure(d, last_dispatch, rows, init=state)
-        results.append(r)
-        state = r[3]
-    k = int(np.argmin([r[0] for r in results]))
-    selected = CANDIDATES[k]
-    return results[k][1], results[k][2]
+    r0 = fit_structure(d, last_dispatch, ())
+    rf = fit_structure(d, last_dispatch, tuple(range(2 * SPAN)), init=r0[3])
+    selected = tuple(range(2 * SPAN))
+    return rf[1], rf[2]
+
+
+def make_reports(raw, S, T, cell):
+    return ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[:, 3], raw[:, 4], S, T), S, cell)
+
+
+def irrigation_cell(data):
+    """Lattice cell (of M per day) that holds the middle of the daily irrigation window: infection is possible
+    only then, so the exposure of every stay day sits at that point of the day."""
+    n = json.loads((data / "nursery.json").read_text())
+    c = 0.5 * (n["irrigation_start_hour"] + n["irrigation_end_hour"]) / 24.0
+    return min(M - 1, int(c * M))
 
 
 def main():
@@ -302,7 +313,7 @@ def main():
     study = json.loads((data / "surveillance.json").read_text())
     S, T, TB = int(study["surveillance_start_day"]), int(study["export_day"]), int(study["last_dispatch_day"])
     raw = np.loadtxt(data / "reports.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    d = ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[:, 3], raw[:, 4], S, T), S)
+    d = make_reports(raw, S, T, irrigation_cell(data))
     med, q95 = fit(d, TB)
     Path(a.output).write_text(json.dumps({"median": float(med), "q95": float(q95)}) + "\n")
 

@@ -110,7 +110,7 @@ def shift_adj(g, p, m):
 
 
 class Data:
-    def __init__(self, L, R, O, T, m=4, depart=None, positions=2, p=None, S=0):
+    def __init__(self, L, R, O, T, m=4, depart=None, positions=2, p=None, S=0, cell=None):
         self.p = np.array([1.0]) if p is None else np.asarray(p, float)
         self.S = int(S)
         L, R, O = (np.asarray(a, np.int64) for a in (L, R, O))
@@ -126,6 +126,9 @@ class Data:
         k = np.arange(int(width.max()))
         self.mask = k[None, :] < width[:, None]
         self.g = np.where(self.mask, L[:, None] * m + k[None, :], 0)
+        if cell is not None:                                   # infection only in the irrigation cell of each day
+            self.mask = self.mask & (self.g % m == cell)
+            self.g = np.where(self.mask, self.g, 0)
         jA = m * (O[:, None] + 1) - 1 - self.g
         jB = jA - m
         jT = m * (self.T + 1) - 1 - self.g
@@ -143,7 +146,16 @@ class Data:
                             + [np.where(self.mask, until == i, False) for i in range(positions)]).astype(float)
 
 
-def load(data_dir, m=4, window="stay", max_stay=None, positions=2, rule="window"):
+def irrigation_cell(data_dir, m):
+    """Lattice cell (of m per day) holding the middle of the daily irrigation window (nursery.json)."""
+    f = Path(data_dir) / "nursery.json"
+    if not f.exists():
+        return None
+    n = json.loads(f.read_text())
+    return min(m - 1, int(0.5 * (n["irrigation_start_hour"] + n["irrigation_end_hour"]) / 24.0 * m))
+
+
+def load(data_dir, m=4, window="stay", max_stay=None, positions=6, rule="window", irrigation=True):
     """rule: "window" (S <= report day <= T, the stated rule) | "right" (report day <= T only: the surveillance database
     start ignored) | "symptom" (symptom day <= T: the report delay ignored)."""
     study = json.loads((Path(data_dir) / "surveillance.json").read_text())
@@ -158,7 +170,8 @@ def load(data_dir, m=4, window="stay", max_stay=None, positions=2, rule="window"
         keep = (b - a + 1) <= max_stay
         a, b, o = a[keep], b[keep], o[keep]
     R = b if window == "stay" else np.minimum(b, o)
-    return Data(a, R, o, T, m=m, depart=b, positions=positions, p=p, S=S_used)
+    cell = irrigation_cell(data_dir, m) if irrigation else None
+    return Data(a, R, o, T, m=m, depart=b, positions=positions, p=p, S=S_used, cell=cell)
 
 
 def core(d, h, Fv, lik, theta=None):
@@ -368,11 +381,11 @@ def flexible(d, fam="sieve", flex=None, knot_step=5.0, hmode="spline", lik="cond
                pen_smooth=pen_smooth)
 
 
-def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0):
-    """Fit 0, 1 or 2 position factors per side of the visit with the flexible density and keep the
-    smallest BIC (unpenalised fit plus log(n) per factor)."""
+def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0, ks=(0, 6)):
+    """Fit no position factors or k factors per side of the stay (the stated class: k = 6) with the flexible
+    density and keep the smallest BIC (unpenalised fit plus log(n) per factor)."""
     best = None
-    for k in (0, 1, 2):
+    for k in ks:
         d = load(dd, m=m, positions=max(k, 1))
         r = flexible(d, fam, flex=flex, knot_step=knot_step, kappa=k > 0)
         bic = 2 * r["nll"] + 2 * k * np.log(d.n)
@@ -403,10 +416,10 @@ def m_three_positions(dd):
 
 
 
-def _bic_rule(dd, rule):
+def _bic_rule(dd, rule, irrigation=True, ks=(0, 6)):
     best = None
-    for k in (0, 1, 2):
-        d = load(dd, positions=max(k, 1), rule=rule)
+    for k in ks:
+        d = load(dd, positions=max(k, 1), rule=rule, irrigation=irrigation)
         r = flexible(d, "sieve", kappa=k > 0)
         bic = 2 * r["nll"] + 2 * k * np.log(d.n)
         if best is None or bic < best[0]:
@@ -424,6 +437,45 @@ def m_right_only(dd):
     """Everything right except the surveillance start: report day <= T handled, S ignored (the one-sided
     double-truncation template)."""
     return _bic_rule(dd, "right")
+
+
+def m_uniform_day(dd):
+    """Everything right except the irrigation timing: exposure spread over the whole day (the textbook
+    interval-censoring kernel), full position profile, two-sided window."""
+    return _bic_rule(dd, "window", irrigation=False)
+
+
+def m_edge_only(dd):
+    """Everything right except the relative-risk class: factors on the arrival day and the dispatch day only
+    (the usual check-in / check-out effect), irrigation timing and window handled."""
+    return _bic_rule(dd, "window", ks=(0, 1))
+
+
+def _stand_in(dd, model):
+    """A roster model's estimator for the predecessor task (#392871, same family, GPT-6 max / Opus 5.5 low),
+    run unchanged on these files renamed to its input format (it ignores nursery.json)."""
+    import subprocess, sys, tempfile
+    import pandas as pd
+    cols = {"plant_id": "claim_id", "arrival": "check_in", "dispatch": "check_out", "symptom": "failure", "report": "claim"}
+    st = json.loads((Path(dd) / "surveillance.json").read_text())
+    with tempfile.TemporaryDirectory(dir=".") as td:
+        pd.read_csv(Path(dd) / "reports.csv").rename(columns=cols).to_csv(Path(td) / "claims.csv", index=False)
+        (Path(td) / "portal.json").write_text(json.dumps({"portal_start_day": st["surveillance_start_day"],
+                                                          "export_day": st["export_day"],
+                                                          "last_checkout_day": st["last_dispatch_day"]}))
+        out = Path(td) / "o.json"
+        subprocess.run([sys.executable, str(Path(__file__).resolve().parent / f"{model}.py"), "--data-dir", td,
+                        "--output", str(out)], check=True, stdin=subprocess.DEVNULL)
+        o = json.loads(out.read_text())
+    return o["median"], o["q95"]
+
+
+def m_model_gpt(dd):
+    return _stand_in(dd, "model_gpt")
+
+
+def m_model_opus(dd):
+    return _stand_in(dd, "model_opus")
 
 
 def m_flat_risk(dd):
@@ -531,8 +583,21 @@ def _reference(dd):
     raw = np.loadtxt(Path(dd) / "reports.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
     study = json.loads((Path(dd) / "surveillance.json").read_text())
     S, T = int(study["surveillance_start_day"]), int(study["export_day"])
-    d = oracle_core.ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T, oracle_core.delay_pmf(raw[:, 3], raw[:, 4], S, T), S)
+    d = oracle_core.make_reports(raw, S, T, oracle_core.irrigation_cell(Path(dd)))
     return oracle_core.fit(d, int(study["last_dispatch_day"]))
+
+
+def m_unlisted_package(dd):
+    """Correct answers, but the program also imports pytest: installed in the verifier image, not in the
+    allowed list (standard library, numpy, scipy, pandas, numba). Must score 0."""
+    import pytest  # noqa: F401
+    return _reference(dd)
+
+
+def m_direct_dependency(dd):
+    """Correct answers, but the program imports pandas' dependency dateutil directly. Must score 0."""
+    import dateutil.parser  # noqa: F401
+    return _reference(dd)
 
 
 m_extra_key = _reference
