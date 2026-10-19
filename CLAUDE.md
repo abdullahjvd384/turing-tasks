@@ -77,7 +77,7 @@ only runs when both models failed.
   values as strings (must score 0).
 - **Quantify vague conventions:** words like "smooth", "small", "occasional" get a number
   measured from the generator (e.g. "can change by up to about 2x within an hour").
-- **State the tolerances** in the instruction (they must equal the test constants).
+- **State the tolerances** in the instruction (they must equal the test constants; `make_upload.py` refuses a `TOL_*` constant the instruction never states).
 - **Pin base images by digest** (`FROM python:3.11-slim@sha256:...`), using the digest the local
   runs actually used.
 - **Writing-quality checks 5 and 7:** every data file named in `instruction.md` must also appear

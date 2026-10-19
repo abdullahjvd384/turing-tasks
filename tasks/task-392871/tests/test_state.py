@@ -8,11 +8,11 @@ not estimated):
   * median: absolute error at most TOL_MEDIAN days
   * 95th percentile: absolute error at most TOL_Q95 days
 The task passes only if every hidden claim file passes both checks.
-Tolerance rule (README.md, Verification): each tolerance is the larger of (a) the smallest multiple of 0.05
-days that is at least 1.2 x the reference's worst absolute error over 51 Monte Carlo replicates of the
-hidden parameter sets (0.135 -> 0.20 for the median, 0.280 -> 0.35 for the 95th percentile) and (b) the
-smallest multiple of 0.05 above the largest quantile gap the stated model leaves unidentified
-(0.168 -> 0.20, 0.367 -> 0.40): median 0.20, 95th percentile 0.40.
+Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.05 days that is at
+least 1.2 x the largest of (a) the reference's worst absolute error over 51 Monte Carlo replicates of the
+hidden parameter sets, (b) the structurally independent method's worst absolute error over the same 51
+replicates and (c) the largest quantile gap the stated model leaves unidentified. Median:
+1.2 x max(0.135, 0.136, 0.155) = 0.186 -> 0.20; 95th percentile: 1.2 x max(0.280, 0.471, 0.329) = 0.565 -> 0.60.
 Grading is offline: every launched program gets a seccomp filter that refuses IPv4/IPv6 sockets
 (_disable_network), and a probe under the same filter must reach nothing (test_graded_offline).
 A run counts only if the program exits with status 0 (see _run); nothing it leaves behind (files
@@ -42,7 +42,7 @@ CALL_TIMEOUT_SEC = 600
 KEYS = ("median", "q95")
 
 TOL_MEDIAN = 0.20
-TOL_Q95 = 0.40
+TOL_Q95 = 0.60
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0

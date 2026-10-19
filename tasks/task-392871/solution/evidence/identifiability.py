@@ -21,7 +21,7 @@ density with a near-empty valley at the quantile lets a negligible change of mas
 across the valley. Unimodality is encoded exactly with binary side-of-the-peak indicators z_k
 (z non-decreasing; slope in [-K z_k, K (1 - z_k)]), a mixed-integer programme; with both disclosed
 restrictions plus the curvature bound (second differences of the density on the grid) the gap must
-stay below the tolerances 0.20 / 0.45. Unimodality and the slope bound alone are not enough (worst
+stay below the tolerances 0.20 / 0.60. Unimodality and the slope bound alone are not enough (slope 0.3: worst
 gaps 0.238 d for the median and 0.512 d for the 95th percentile, logs/identifiability_unimodal_slope_only.log):
 the indistinguishable densities differ by wiggles of period one day, which a curvature bound limits
 4 pi^2 times more strongly than a slope bound.
@@ -42,10 +42,10 @@ sys.path[:0] = [str(HERE.parent / "provenance"), str(HERE.parents[1] / "tests")]
 import generate_data as G  # noqa: E402
 
 FLOOR = 1 / 20
-K = float(os.environ.get("IDENT_K", "0.3"))      # slope bound to check (the instruction's value)
-C = float(os.environ.get("IDENT_C", "0.4"))      # curvature bound |f''| on [C_LO, C_HI] days
+K = float(os.environ.get("IDENT_K", "0.25"))      # slope bound to check (the instruction's value)
+C = float(os.environ.get("IDENT_C", "0.3"))      # curvature bound |f''| on [C_LO, C_HI] days
 C_LO, C_HI = 1.0, 20.0
-TOL = {0.5: 0.20, 0.95: 0.45}
+TOL = {0.5: 0.20, 0.95: 0.60}                 # tests/test_state.py TOL_MEDIAN, TOL_Q95
 H = 0.1                                       # grid step (days)
 X = np.arange(0, 21 + H / 2, H)               # density values at the grid points (piecewise linear)
 N = len(X)
@@ -166,16 +166,23 @@ def feasible(m, gap, q, w, gmat, D, slope, unimodal, curv=None):
     return res.status != 2
 
 
+RES = 2.0 / 2 ** 9                                            # gap resolution (9 halvings of the 2-day cap)
+
+
 def worst_gap(q, slope, unimodal, w, gmat, D, grid, curv=None):
+    """Largest gap over the grid of lower-quantile locations, to RES. A location is bisected only if it
+    beats the current worst by more than RES (one MILP decides that), which leaves the maximum unchanged."""
     best = (0.0, None)
     for m in grid:
         if m + 1e-9 >= 21 or not feasible(m, 0.0, q, w, gmat, D, slope, unimodal, curv):
             continue
-        lo, hi = 0.0, min(2.0, 21 - m - 1e-6)
+        lo, hi = best[0], min(2.0, 21 - m - 1e-6)
+        if lo > 0 and not feasible(m, min(lo + RES, hi), q, w, gmat, D, slope, unimodal, curv):
+            continue                                          # this location cannot beat the current worst
         if feasible(m, hi, q, w, gmat, D, slope, unimodal, curv):
             lo = hi
         else:
-            for _ in range(9):
+            while hi - lo > RES:
                 mid = (lo + hi) / 2
                 if feasible(m, mid, q, w, gmat, D, slope, unimodal, curv):
                     lo = mid
@@ -201,9 +208,13 @@ def main():
     out.append("")
     out.append("Part 2: largest quantile gap between two densities with identical daily-failure probabilities")
     out.append(f"  (grid {H} d; lower quantile on a 0.5-day grid; gap resolved to 0.004 d; search cap 2 d)")
-    for slope, unimodal, curv, label in ((None, False, None, "no restriction"),
-                                         (K, True, C, "all three restrictions")):
+    cases = ((None, False, None, "no restriction"), (K, True, C, "all three restrictions"))
+    if os.environ.get("IDENT_RESTRICTED_ONLY"):                # the unrestricted gap is the 2-day cap
+        cases = cases[1:]
+    for slope, unimodal, curv, label in cases:
         for q, grid in ((0.5, np.arange(2.0, 12.01, 0.5)), (0.95, np.arange(5.0, 20.01, 0.5))):
+            if os.environ.get("IDENT_Q") and float(os.environ["IDENT_Q"]) != q:   # one quantile per process
+                continue
             gap, at = worst_gap(q, slope, unimodal, w, gmat, D, grid, curv)
             within = gap < TOL[q]
             if unimodal:
@@ -217,7 +228,10 @@ def main():
     text = "\n".join(out)
     print(text)
     (HERE / "logs").mkdir(exist_ok=True)
-    (HERE / "logs" / "identifiability.log").write_text(text + "\n", encoding="utf-8")
+    log = "identifiability.log" if (K, C) == (0.25, 0.3) else f"identifiability_K{K:g}_C{C:g}.log"
+    if os.environ.get("IDENT_Q"):
+        log = log[:-4] + f"_q{os.environ['IDENT_Q']}.log"
+    (HERE / "logs" / log).write_text(text + "\n", encoding="utf-8")
     sys.exit(0 if ok else 1)
 
 

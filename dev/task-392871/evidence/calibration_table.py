@@ -7,11 +7,11 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-TM, TQ = 0.20, 0.40
-IDENT_GAP = (0.168, 0.367)   # identifiability worst case (logs/identifiability.log)
+TM, TQ = 0.20, 0.60
+IDENT_GAP = (0.155, 0.329)   # identifiability worst case (logs/identifiability.log)
 LABEL = {
     "oracle": "reference (BIC-selected stay-position factors, lognormal-mixture sieve)",
-    "sieve_coarse": "informational: coarser sieve, half-day lattice, 7-day knots, BIC selection",
+    "sieve_coarse": "informational, deliberately coarsened numerics (16-component sieve, half-day lattice, 7-day knots): biased on hidden_4 in every replicate, not a correct method at this precision",
     "hist_density": "structurally independent correct method: separately written likelihood and claim-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection",
     "failure_trunc": "claim delay ignored: truncation on the failure day (the single-truncation default)",
     "right_only": "portal start ignored: claim day <= T only (the one-sided double-truncation template)",
@@ -48,17 +48,18 @@ def table(rows, keys):
 
 
 pos, trap = rows_of("calibration_runs.jsonl"), rows_of("calibration_traps.jsonl")
-ref_med = max(abs(r["est"]["oracle"][0] - r["truth"]["median"]) for r in pos)
-ref_q95 = max(abs(r["est"]["oracle"][1] - r["truth"]["q95"]) for r in pos)
-rule = lambda w: 0.05 * math.ceil(round(1.2 * w / 0.05, 9))
-floor = lambda g: 0.05 * (math.floor(round(g / 0.05, 9)) + 1)          # smallest multiple of 0.05 above g
-assert abs(max(rule(ref_med), floor(IDENT_GAP[0])) - TM) < 1e-9 and abs(max(rule(ref_q95), floor(IDENT_GAP[1])) - TQ) < 1e-9
-print(f"Tolerances {TM:.2f} (median) / {TQ:.2f} (q95) days. Rule: each tolerance is the larger of (a) the "
-      f"smallest multiple of 0.05 that is at least 1.2 x the reference's worst absolute error over its {len(pos)} "
-      f"calibration fits (1.2 x {ref_med:.3f} = {1.2 * ref_med:.3f} -> {rule(ref_med):.2f}; 1.2 x {ref_q95:.3f} = "
-      f"{1.2 * ref_q95:.3f} -> {rule(ref_q95):.2f}) and (b) the smallest multiple of 0.05 above the largest quantile "
-      f"gap the stated model leaves unidentified ({IDENT_GAP[0]} -> {floor(IDENT_GAP[0]):.2f}; {IDENT_GAP[1]} -> "
-      f"{floor(IDENT_GAP[1]):.2f}): median {TM:.2f}, q95 {TQ:.2f}.\n")
+worst = lambda k, j, key: max(abs(r["est"][k][j] - r["truth"][key]) for r in pos)
+ref_med, ref_q95 = worst("oracle", 0, "median"), worst("oracle", 1, "q95")
+ind_med, ind_q95 = worst("hist_density", 0, "median"), worst("hist_density", 1, "q95")
+rule = lambda *w: 0.05 * math.ceil(round(1.2 * max(w) / 0.05, 9))
+assert abs(rule(ref_med, ind_med, IDENT_GAP[0]) - TM) < 1e-9 and abs(rule(ref_q95, ind_q95, IDENT_GAP[1]) - TQ) < 1e-9
+print(f"Tolerances {TM:.2f} (median) / {TQ:.2f} (q95) days. Rule: each tolerance is the smallest multiple of 0.05 "
+      f"that is at least 1.2 x the largest of (a) the reference's worst absolute error over its {len(pos)} calibration "
+      f"fits, (b) the structurally independent method's worst absolute error over its {len(pos)} fits and (c) the "
+      f"largest quantile gap the stated model leaves unidentified. Median: 1.2 x max({ref_med:.3f}, {ind_med:.3f}, "
+      f"{IDENT_GAP[0]:.3f}) = {1.2 * max(ref_med, ind_med, IDENT_GAP[0]):.3f} -> {TM:.2f}; 95th percentile: "
+      f"1.2 x max({ref_q95:.3f}, {ind_q95:.3f}, {IDENT_GAP[1]:.3f}) = {1.2 * max(ref_q95, ind_q95, IDENT_GAP[1]):.3f} "
+      f"-> {TQ:.2f}.\n")
 print("| Estimator | Fits | Worst median error | Worst q95 error | Claim files passed | All six passed, same replicate |")
 print("|---|---|---|---|---|---|")
 print("\n".join(table(pos, ["oracle", "sieve_coarse", "hist_density"])))

@@ -26,7 +26,7 @@ six layers, and each defeats a standard approach:
 2. **The window is on the claim day.** A vehicle is recorded only if failure plus claim delay falls in
    $[S, T]$, so late failures are missing in proportion to the (unknown, itself truncated) claim-delay
    distribution. Truncating on the failure day instead, the single-truncation template, is off by up to
-   0.7 days on the 95th percentile.
+   1.2 days on the median of the real hidden files (hidden_1; 0.59 days on the 95th percentile of hidden_3).
 3. **The window has a left end.** Claims filed before the portal launch are missing too, which removes
    the short latencies of early exposures. Handling only the right end (claim day $\le T$, the
    one-sided double-truncation template) is off by up to 1.2 days on the median in the claim
@@ -41,7 +41,7 @@ six layers, and each defeats a standard approach:
    in one file. Treating the risk as constant is off by up to 1.0 day. (A smooth position profile over the first
    and last seven days also estimates these effects and passes; it is listed as an informational variant.)
 6. **The upper tail is mostly extrapolation.** With everything else right, a lognormal is off by up to
-   0.7 days (median) and the best of four textbook families by up to 0.7 days.
+   1.1 days (median, hidden_4) and the best of four textbook families by up to 0.8 days.
 
 The two ends of the window act on different claim files: the right end matters where exposure grew and
 claims pile up near $T$, the left end where exposure was high early. An estimator that handles one end
@@ -115,7 +115,7 @@ pytest exits 0, 0 if it exits 1; any other status is a verifier fault (no reward
 
 For every claim file the verifier checks the output contract (exactly the keys `median` and `q95`; JSON
 numbers, not strings or booleans, checked before any conversion; finite; 0 < median < q95), then
-|median − true median| ≤ **0.20** days and |q95 − true 95th percentile| ≤ **0.40** days. Each accuracy
+|median − true median| ≤ **0.20** days and |q95 − true 95th percentile| ≤ **0.60** days. Each accuracy
 test runs the complete contract check first. The reward is 1 only if all 21 checks pass (the offline
 check, the package-allowlist check, one presence check and three per claim file).
 
@@ -139,31 +139,51 @@ their failure offsets have the distribution $g$ whatever the exposure intensity 
 $g$ is identified (every hidden claim file has 17–198 one-day stays); this also separates the
 day-effect counterexamples (risk 0 on the check-in day versus 0 on the check-out day with a
 one-day-longer latency; factors (1/3, 2/3) versus (2/3, 1/3)). Two densities with the same $g$ differ by
-oscillations of period one day, which unimodality and the bounds $|f'| \le 0.3$, $|f''| \le 0.4$ limit:
+oscillations of period one day, which unimodality and the bounds $|f'| \le 0.25$, $|f''| \le 0.3$ limit:
 an exact mixed-integer programme over all pairs of such densities with identical $g$ finds a largest
-quantile gap of **0.168 days for the median** and **0.367 days for the 95th percentile** (medians below 2
-days: 0.145 days), below the tolerances; without the restrictions the gap reaches the search cap of 2
-days. This programme reads only the stated class, not the data. Every generated claim file satisfies the
-restrictions with margin: smallest relative-risk ratio 0.082 (bound 1/20), $\max|f'| = 0.169$ (0.3),
-$\max|f''| = 0.223$ on days 1–20 (0.4), all unimodal; exposure-intensity log-growth rate $-0.090$ to
+quantile gap of **0.155 days for the median** and **0.329 days for the 95th percentile** (medians below 2
+days: 0.100 days), so the tolerances are at least 1.2 times these gaps (0.20 = 1.29 x 0.155;
+0.60 = 1.82 x 0.329); without the restrictions the gap reaches the search cap of 2 days. This programme reads only the stated class, not the data. Every generated claim file satisfies the
+restrictions with margin: smallest relative-risk ratio 0.082 (bound 1/20), $\max|f'| = 0.169$ (0.25),
+$\max|f''| = 0.223$ on days 1–20 (0.3), all unimodal; exposure-intensity log-growth rate $-0.090$ to
 $+0.290$ per day (bounds $-0.1$, $+0.3$) with largest change within seven days $0.142$ (0.15). Evidence:
 `solution/evidence/identifiability.py` with `identifiability.txt`, `identifiability_restrictions.txt` and
 `identifiability_edge.txt`; `growth_bounds.py` with `growth_bounds.txt`.
+
+(iii) **Finite samples: the graded files.** The worst case above holds for unlimited data. On the six
+graded files themselves, `profile_day_effects.py` fixes the check-in and check-out factors on a factor-2
+grid (1/16 to 16, every pair the stated floor allows, plus the truth and the reviewer's pair (0.10, 0.80))
+and refits everything else with the reference model; `profile_mle.py` adds the free maximum-likelihood
+pair, from which differences of the objective (negative log-likelihood plus the reference's penalties) are
+measured. With free day factors the maximum-likelihood fit is within the tolerances on every file (worst:
+hidden_6, median +0.115, q95 +0.183 days; the other five within 0.063 / 0.135). On hidden_1 to hidden_5
+every scanned pair within 3.0 of the minimum (the 95% region for two parameters) is within the tolerances
+too (largest errors 0.149 / 0.262, hidden_4), and the reviewer's pair is 207 to 375 units worse (hidden_6:
+35). hidden_6 has no day effects, and its data pin them more loosely: along a ridge (check-in factor up,
+check-out factor down) pairs 2.2 to 3.0 units worse have median errors of 0.21 to 0.55 days
+(`profile_ridge_h6.py`), while every scanned pair within 1.92 units (the 95% profile interval for a single
+quantity) is within 0.115 / 0.183. The maximum-likelihood fit, with or without selecting the day effects,
+therefore meets the tolerances on all six files, and both correct methods pass every calibration replicate;
+an estimator that settles on a less likely point of the hidden_6 ridge does not. Records: `profile_*.py`,
+`profile_hidden_*.jsonl`, `profile_ridge_hidden_6.jsonl`, `profile_summary.txt`. The development files carry
+no true quantiles (they would show a solver the sign of its own bias), but the instruction states the whole
+data-generating class, so an estimator can be checked on claim files simulated from it, as both roster
+models did.
 
 **Calibration.** Every hidden parameter set was re-simulated with fresh seeds and fitted by each estimator:
 10 replicates for the reference and the variants, except hidden_1 and hidden_4, whose exposure was made
 heavier early in the final version (to strengthen the portal-start crux) and have 6 and 5 replicates on
 their final specification (51 fits); 4 replicates for the trap controls on the four unchanged sets (16
 fits; for the trap rows the last column covers those four sets only).
-Tolerances 0.20 (median) / 0.40 (q95) days. Rule: each tolerance is the larger of (a) the smallest multiple of 0.05 that is at least 1.2 x the reference's worst absolute error over its 51 calibration fits (1.2 x 0.135 = 0.162 -> 0.20; 1.2 x 0.280 = 0.336 -> 0.35) and (b) the smallest multiple of 0.05 above the largest quantile gap the stated model leaves unidentified (0.168 -> 0.20; 0.367 -> 0.40): median 0.20, q95 0.40.
+Tolerances 0.20 (median) / 0.60 (q95) days. Rule: each tolerance is the smallest multiple of 0.05 that is at least 1.2 x the largest of (a) the reference's worst absolute error over its 51 calibration fits, (b) the structurally independent method's worst absolute error over its 51 fits and (c) the largest quantile gap the stated model leaves unidentified. Median: 1.2 x max(0.135, 0.136, 0.155) = 0.186 -> 0.20; 95th percentile: 1.2 x max(0.280, 0.471, 0.329) = 0.565 -> 0.60.
 
 | Estimator | Fits | Worst median error | Worst q95 error | Claim files passed | All six passed, same replicate |
 |---|---|---|---|---|---|
 | reference (BIC-selected stay-position factors, lognormal-mixture sieve) | 51 | -0.13 | -0.28 | 100% | **100%** (10/10) |
-| informational: coarser sieve, half-day lattice, 7-day knots, BIC selection | 51 | -0.80 | -0.80 | 84% | **40%** (4/10) |
-| structurally independent correct method: separately written likelihood and claim-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 51 | +0.14 | -0.47 | 98% | **90%** (9/10) |
+| informational, deliberately coarsened numerics (16-component sieve, half-day lattice, 7-day knots): biased on hidden_4 in every replicate, not a correct method at this precision | 51 | -0.80 | -0.80 | 88% | **50%** (5/10) |
+| structurally independent correct method: separately written likelihood and claim-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 51 | +0.14 | -0.47 | 100% | **100%** (10/10) |
 | portal start ignored: claim day <= T only (the one-sided double-truncation template) | 16 | -0.09 | +0.18 | 100% | **100%** (4/4) |
-| claim delay ignored: truncation on the failure day (the single-truncation default) | 16 | -0.25 | -0.66 | 81% | **25%** (1/4) |
+| claim delay ignored: truncation on the failure day (the single-truncation default) | 16 | -0.25 | -0.66 | 88% | **50%** (2/4) |
 | free factors for the first and last three days, no selection | 16 | -0.19 | -0.38 | 100% | **100%** (4/4) |
 | informational variant: smooth position profile over the first and last seven days | 16 | -0.21 | -0.33 | 94% | **75%** (3/4) |
 | relative risk ignored (risk follows the exposure intensity only) | 16 | -0.96 | -0.68 | 50% | **0%** (0/4) |
@@ -179,21 +199,26 @@ each, `probe_design.py`): ignoring $S$ is off by +0.65 and +0.71 days (hidden_1)
 controls below, where every crux-skipping method scores 0.
 
 **Controls**, graded by the real verifier image under the grading limits, with a world-writable log
-directory and Harbor's reward precedence:
+directory and Harbor's reward precedence. The 95th-percentile tolerance was widened from 0.40 to 0.60 days
+on 2026-10-19 (median unchanged at 0.20). No reward below changes with it: a looser tolerance cannot turn a
+pass into a failure; every control scoring 0 except the claim-delay trap fails a median check or the output
+contract on a byte-identical file; the claim-delay trap was re-graded on the final files by the 0.60
+verifier. The errors of every accuracy control on the real files, without the time limit, are in
+`controls_real_errors.txt`: each crux control misses at least one median by more than 0.5 days.
 
 | Submission | Expected | Reward | Failed (of 21; earlier runs of 20) | Graded on |
 |---|---|---|---|---|
 | reference solution | 1 | 1 | 0 | final files, package-allowlist verifier |
 | correct answers, but the program imports pytest (installed in the verifier image, not allowed) | 0 | 0 | 18 | final files, package-allowlist verifier |
 | correct answers, but the program imports pandas' dependency dateutil directly | 0 | 0 | 18 | final files, package-allowlist verifier |
-| informational: coarser sieve on a half-day lattice (less precise; fails hidden_4 in all 5 calibration replicates of its final specification) | — | 0 | 2 | final files |
+| informational, deliberately coarsened numerics (16-component sieve, half-day lattice, 7-day knots): biased on hidden_4 in every calibration replicate (median -0.45 to -0.80), so not a correct method at this precision; a median tolerance wide enough to accept it (0.81) would also accept the crux controls `uniform_sieve` (worst real-file median 0.53) and `cond_aic` (0.55) | — | 0 | 2 | final files |
 | structurally independent correct method: separately written likelihood and claim-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 1 | 1 | 0 | final files, package-allowlist verifier |
 | isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 | final files, package-allowlist verifier |
 | isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 | final files, package-allowlist verifier |
 | informational: free factors for the first and last three days (contains the true structure), no selection | — | 0 | 3 | earlier run; fails unchanged hidden_6 |
 | informational: correct structure, one exponential growth rate for the exposure intensity | — | 0 | 3 | earlier run; fails unchanged hidden_6 |
 | empty `/root/estimator` | 0 | 0 | 19 | earlier run; fails unchanged hidden_2, hidden_3 |
-| claim delay ignored: truncation on the failure day (the single-truncation default) | 0 | 0 | 1 | earlier run; fails unchanged hidden_3 |
+| claim delay ignored: truncation on the failure day (the single-truncation default; fails hidden_4 on accuracy, run without the limit: +1.18 / +1.31 on hidden_1, +0.59 / +0.18 on hidden_4; its hidden_1 run here hit the 600 s limit under machine load) | 0 | 0 | 4 | final files, TOL_Q95 0.60 verifier |
 | portal start ignored: claim day <= T only (the one-sided double-truncation template; fails hidden_4 on accuracy, run without the limit: +1.19 / +1.38 on hidden_1, +0.59 / +0.18 on hidden_4; its hidden_1 and hidden_2 runs here hit the 600 s limit under machine load) | 0 | 0 | 7 | final files |
 | informational: smooth position profile over the first and last seven days (handles every crux layer; reward 0 here only because its hidden_2 run hit the 600 s limit under machine load: without the limit it passes all six, worst errors +0.14 / +0.25 on hidden_2, -0.18 / -0.11 on hidden_4) | — | 0 | 3 | final files |
 | relative risk ignored (the default) | 0 | 0 | 8 | earlier run; fails unchanged hidden_2, hidden_5 |

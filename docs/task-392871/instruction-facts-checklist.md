@@ -46,8 +46,8 @@ lints all of this.
       *(Generator: −0.08 … +0.29, so it may fall as well as rise; largest 7-day change 0.142.)*
 - [ ] Latent periods (exposure → failure) are independent between vehicles and of the exposure time and
       the stay; continuous distribution, **family not given**, never more than 21 days. **Its density
-      $ f(x) $ (per day, for a latent period of $ x $ days) is unimodal, satisfies $ |f'(x)| \le 0.3 $ on
-      $ (0, 21) $ and $ |f''(x)| \le 0.4 $ on $ [1, 20] $.**
+      $ f(x) $ (per day, for a latent period of $ x $ days) is unimodal, satisfies $ |f'(x)| \le 0.25 $ on
+      $ (0, 21) $ and $ |f''(x)| \le 0.3 $ on $ [1, 20] $.** (tightened 2026-10-19 from 0.3 / 0.4)
       *(Generator: all unimodal; max slope 0.169, max curvature 0.223 on days 1–20.)*
 - [ ] The claim is filed a whole number of days after the failure day: the claim delay `claim` −
       `failure` is between 0 and 14 days, independent between vehicles and of everything else
@@ -88,7 +88,7 @@ lints all of this.
 ## D. Scoring (stated once)
 
 - [ ] For every hidden claim file: |`median` − true median| ≤ **TOL_MEDIAN** and |`q95` − true 95th
-      percentile| ≤ **TOL_Q95** days, against the latency distribution the file was simulated from
+      percentile| ≤ **TOL_Q95** days (TOL_MEDIAN = 0.20, TOL_Q95 = 0.60 since 2026-10-19), against the latency distribution the file was simulated from
       *(final numbers after calibration)*. Reward 1 only if both checks pass on all six files; no
       partial credit.
 

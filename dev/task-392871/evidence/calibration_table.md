@@ -1,12 +1,12 @@
-Tolerances 0.20 (median) / 0.40 (q95) days. Rule: each tolerance is the larger of (a) the smallest multiple of 0.05 that is at least 1.2 x the reference's worst absolute error over its 51 calibration fits (1.2 x 0.135 = 0.162 -> 0.20; 1.2 x 0.280 = 0.336 -> 0.35) and (b) the smallest multiple of 0.05 above the largest quantile gap the stated model leaves unidentified (0.168 -> 0.20; 0.367 -> 0.40): median 0.20, q95 0.40.
+Tolerances 0.20 (median) / 0.60 (q95) days. Rule: each tolerance is the smallest multiple of 0.05 that is at least 1.2 x the largest of (a) the reference's worst absolute error over its 51 calibration fits, (b) the structurally independent method's worst absolute error over its 51 fits and (c) the largest quantile gap the stated model leaves unidentified. Median: 1.2 x max(0.135, 0.136, 0.155) = 0.186 -> 0.20; 95th percentile: 1.2 x max(0.280, 0.471, 0.329) = 0.565 -> 0.60.
 
 | Estimator | Fits | Worst median error | Worst q95 error | Claim files passed | All six passed, same replicate |
 |---|---|---|---|---|---|
 | reference (BIC-selected stay-position factors, lognormal-mixture sieve) | 51 | -0.13 | -0.28 | 100% | **100%** (10/10) |
-| informational: coarser sieve, half-day lattice, 7-day knots, BIC selection | 51 | -0.80 | -0.80 | 84% | **40%** (4/10) |
-| structurally independent correct method: separately written likelihood and claim-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 51 | +0.14 | -0.47 | 98% | **90%** (9/10) |
+| informational, deliberately coarsened numerics (16-component sieve, half-day lattice, 7-day knots): biased on hidden_4 in every replicate, not a correct method at this precision | 51 | -0.80 | -0.80 | 88% | **50%** (5/10) |
+| structurally independent correct method: separately written likelihood and claim-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 51 | +0.14 | -0.47 | 100% | **100%** (10/10) |
 | portal start ignored: claim day <= T only (the one-sided double-truncation template) | 16 | -0.09 | +0.18 | 100% | **100%** (4/4) |
-| claim delay ignored: truncation on the failure day (the single-truncation default) | 16 | -0.25 | -0.66 | 81% | **25%** (1/4) |
+| claim delay ignored: truncation on the failure day (the single-truncation default) | 16 | -0.25 | -0.66 | 88% | **50%** (2/4) |
 | free factors for the first and last three days, no selection | 16 | -0.19 | -0.38 | 100% | **100%** (4/4) |
 | informational variant: smooth position profile over the first and last seven days | 16 | -0.21 | -0.33 | 94% | **75%** (3/4) |
 | relative risk ignored (risk follows the exposure intensity only) | 16 | -0.96 | -0.68 | 50% | **0%** (0/4) |

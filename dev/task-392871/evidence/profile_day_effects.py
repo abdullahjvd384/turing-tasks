@@ -12,7 +12,9 @@ else with the reference model (exposure-intensity curve and lognormal-mixture la
 warm-started from the reference's own fit) and records the profile objective and the two quantiles. The
 profile likelihood region {pairs : objective - minimum <= 3.0} is the 95% region for two parameters
 (chi-square 5.99 / 2); 4.6 is the 99% region. If every pair in the region gives quantiles within the
-tolerances, the graded files separate the day effects from the latency location.
+tolerances, the graded files separate the day effects from the latency location. profile_mle.py adds the
+free maximum-likelihood pair (the regions are measured from it), profile_ridge_h6.py the hidden_6 ridge between
+grid pairs, and profile_summary.py lists every region.
 
 usage: python3 profile_day_effects.py <hidden_k> [...]    (writes logs/profile_<hidden_k>.jsonl)
 """
@@ -24,7 +26,8 @@ import numpy as np
 from scipy import optimize
 
 HERE = Path(__file__).resolve().parent
-TASK = HERE.parents[2] / "tasks" / "task-392871"
+# the task folder: tasks/task-392871 in the author's repository, two levels up in the uploaded solution/evidence/
+TASK = HERE.parents[1] if (HERE.parents[1] / "tests" / "data").exists() else HERE.parents[2] / "tasks" / "task-392871"
 sys.path.insert(0, str(TASK / "solution"))
 import estimate as E  # noqa: E402
 
@@ -102,6 +105,7 @@ def run(name):
     truth = GT[name]
     pairs = [(ci, co) for ci in LEVELS for co in LEVELS if allowed(ci, co)]
     pairs += [TRUE_FACTORS[name]] + EXTRA
+    (HERE / "logs").mkdir(exist_ok=True)
     out = HERE / "logs" / f"profile_{name}.jsonl"
     with open(out, "w") as fh:
         for ci, co in pairs:

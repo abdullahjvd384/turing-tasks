@@ -99,7 +99,7 @@ replicates, 4 trap replicates) and all 27 controls re-run on the new files.
   image). Fixed with `ALLOWLIST_GUARD` + `test_package_allowlist` + controls `unlisted_package` /
   `direct_dependency` (0); oracle, hist_density, lingering_process, state_carry re-graded (1) (commit 3be4a03).
 
-## 7. Post-eval AR of 2026-10-19: Task Clarity + Test Accuracy FAIL (IN PROGRESS)
+## 7. Post-eval AR of 2026-10-19: Task Clarity + Test Accuracy FAIL (fixed in section 8)
 
 Both models failed pass5 (GPT-6 max: hidden_2 median/q95 off 1.285/1.390; Opus low: errors not yet known,
 the author will paste both models' verifier logs). Findings:
@@ -147,3 +147,43 @@ with `probe_controls_real.py` before choosing tolerances. Known: right_only +1.1
    Candidate: median 0.25, q95 0.50 or 0.60. Rewrite the tolerance rule (README, test docstring,
    instruction sentence) so one rule reproduces both constants; drop or justify sieve_coarse.
 4. Re-run the controls that could change at the new tolerances, `make_upload.py --check all`, rebuild the zip.
+
+## 8. Fix of the 2026-10-19 post-eval AR (2026-10-19, fast path at the author's request)
+
+**Models' platform results** (author's zips): GPT-6 max failed 5 checks: median hidden_1 0.217, hidden_2
+1.285, hidden_6 0.687; q95 hidden_2 1.390, hidden_6 0.807. Opus 5.5 low failed one check: **median
+hidden_6 0.271** (all q95 passed at 0.40). Opus's estimator is seeded (deterministic). Consequence: the
+median tolerance must stay below 0.271 → kept at **0.20**; q95 can widen freely (both models fail on medians).
+
+**Real-file control errors** (`probe_controls_real.py`, `logs/controls_real_errors.log`): every crux control
+misses a median by > 0.5 (failure_trunc +1.18 h1, right_only +1.19 h1, cond_lognormal -1.06 h4, cond_aic
+-0.55 h5, uniform_sieve -0.53 h6, short_stays +1.17 h6, flat_risk / naive / uniform_stay / joint_curve > 1).
+failure_trunc's carried-over reward rested on a q95-only failure (hidden_3 -0.587, passes at 0.60), so it was
+re-graded on the final files by the 0.60 verifier (`control_results_v3_failure_trunc.json`). Every other 0
+fails a median or the contract on a byte-identical file → carried over unchanged.
+
+**Identifiability (population)**: stated bounds tightened to |f'| <= 0.25, |f''| <= 0.3 (generator maxima
+0.169 / 0.223). Exact MILP gaps 0.155 (median) / 0.329 (q95), medians below 2 days 0.100. `identifiability.py`
+got pruning (a grid point is bisected only if it can beat the current worst; same maximum to 0.004 d) and
+IDENT_Q / IDENT_RESTRICTED_ONLY switches (two processes, ~12 min). Tried 0.2 / 0.25: median gap 0.147 only, not
+adopted (too close to the generator maxima for little gain).
+
+**Identifiability (finite sample, the graded files)**: profile scans complete on all six files plus the free
+ML pair (`profile_mle.py`) and the hidden_6 ridge (`profile_ridge_h6.py`); summary `logs/profile_summary.log`.
+Free ML fit within tolerance everywhere (worst h6 +0.115 / +0.183). h1-h5: 95% joint region within 0.149 /
+0.262. **hidden_6 (no day effects) has a loose ridge**: pairs 2.2-3.0 units above the minimum have median
+errors 0.21-0.55; within 1.92 (1-df 95% profile interval) only the ML pair and the truth (<= 0.115 / 0.183).
+Reported as is in the README (not hidden). Fixing it would need a new hidden_6, and Opus failed only on
+hidden_6, so it was not changed.
+
+**Tolerances**: median 0.20, q95 0.60. Rule: smallest multiple of 0.05 >= 1.2 x max(reference worst,
+independent-method worst, identifiability gap): 1.2 x max(0.135, 0.136, 0.155) = 0.186 -> 0.20;
+1.2 x max(0.280, 0.471, 0.329) = 0.565 -> 0.60. hist_density now 10/10 replicates. sieve_coarse kept as
+informational with the reason (biased -0.45..-0.80 on hidden_4 in every replicate; a tolerance accepting it
+would accept uniform_sieve and cond_aic).
+
+**make_upload.py**: new rule, every `TOL_*` constant in tests/test_state.py must be stated in instruction.md
+(version strings like numba==0.60.0 excluded).
+
+**instruction.md (author rewrites; minimal factual changes to disclose)**: "0.40 days" -> "0.60 days" in
+Scoring; density bounds "0.3" -> "0.25" and "0.4" -> "0.3".

@@ -202,6 +202,13 @@ def main(task_id, write=True):
     call_t = re.search(r"^CALL_TIMEOUT_SEC\s*=\s*(\d+)", test_code, re.M)
     if call_t and not re.search(rf"\b{call_t.group(1)}[- ]seconds?\b", flat):
         fail(f"instruction.md must state the per-run time limit CALL_TIMEOUT_SEC = {call_t.group(1)} s")
+    # Stated tolerances must equal the test constants (CLAUDE.md "State the tolerances"; #392871 widened
+    # TOL_Q95 0.40 -> 0.60 on 2026-10-19 and the check passed while the instruction still said 0.40).
+    stated = {round(float(x), 9) for x in re.findall(r"(?<![\w.=])(\d+\.\d+)(?!\w|\.\d)", instruction)}   # not versions
+    for name, val in re.findall(r"^(TOL_\w+)\s*=\s*(\d+\.\d+)\s*$", test_code, re.M):
+        if round(float(val), 9) not in stated:
+            fail(f"tests/test_state.py has {name} = {val}, but instruction.md never states {val}: the "
+                 "instruction must give every tolerance exactly as the tests apply it")
 
     test_py = src / "tests" / "test_state.py"
     if test_py.is_file() and "subprocess" in test_py.read_text(encoding="utf-8"):

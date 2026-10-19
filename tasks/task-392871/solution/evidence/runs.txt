@@ -18,3 +18,12 @@
   hidden_2 timed out under machine load; passes all six without the limit). The others are carried over
   (each fails an unchanged hidden file). Local no-limit errors: `logs/probe_right_only_real.log`,
   `logs/probe_smooth_real.log`.
+
+## 2026-10-19, tolerance 0.20 / 0.60 (q95 widened), density bounds 0.25 / 0.3
+
+- Hidden data, generator and ground truth unchanged (byte-identical), so the 2026-10-18 reproduction check stands.
+- Controls: `failure_trunc` re-graded on the final files by the verifier with TOL_Q95 = 0.60; every other
+  reward unchanged (see the README's Controls paragraph). The Harbor oracle run of 2026-10-18 stands: a looser
+  tolerance cannot fail a passing run (it passed at 0.20 / 0.40, which lies inside 0.20 / 0.60).
+- Identifiability re-run with the new bounds (`identifiability.txt`, `identifiability_edge.txt`,
+  `identifiability_restrictions.txt`); finite-sample profile scans (`profile_summary.txt`).
