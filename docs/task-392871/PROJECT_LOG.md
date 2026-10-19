@@ -210,3 +210,9 @@ Latency truths unchanged (ground_truth.json byte-identical). Stated bounds |f'| 
 - Tolerances 0.30 / 0.50 (rule (a)-(d)). instruction.md: Claude's edits at the author's request (disclose): network.json
   and example path, hour convention, fluid-service sentences, relative-risk class, density bounds, tolerances.
 - v1 evidence (profile_day_effects etc., calibration_traps) removed from solution/evidence.
+
+## Writing quality check 1 (Task Data Validation AR of #382828, 2026-10-19)
+
+"Each involves a ... " in the data paragraph was flagged as removable scenario repetition. Deleted that sentence and
+the next one (it repeated the later "No ... outside the ..." sentence) in #382828 and #392871: Claude's edit at the
+author's request (**disclose**); no contract fact removed. make_upload.py now refuses "Each ... involves" sentences.

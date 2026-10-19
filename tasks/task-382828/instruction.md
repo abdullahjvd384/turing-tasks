@@ -2,7 +2,7 @@ Implement an estimator for the latent period between infection by a waterborne p
 
 ## Data
 
-Three development outbreaks are provided in `/root/data/nursery_1`, `/root/data/nursery_2`, and `/root/data/nursery_3`. Each involves a plant nursery whose irrigation supply carried a waterborne pathogen. Every plant that was reported diseased was infected while in the nursery. The true latent periods are not provided.
+Three development outbreaks are provided in `/root/data/nursery_1`, `/root/data/nursery_2`, and `/root/data/nursery_3`. The true latent periods are not provided.
 
 Each outbreak directory contains `reports.csv`, `surveillance.json`, and `nursery.json`. For example, `/root/data/nursery_1/reports.csv` contains columns `plant_id`, `arrival`, `dispatch`, `symptom`, and `report`. `/root/data/nursery_1/surveillance.json` contains `surveillance_start_day` ($ S $), `export_day` ($ T $), and `last_dispatch_day` ($ T_B $). `/root/data/nursery_1/nursery.json` contains `irrigation_start_hour` and `irrigation_end_hour`.
 

@@ -181,3 +181,9 @@ re-calibrated (5 reps, reference and independent), real-file reference -0.107 / 
 (it still fails five files). Profile check now ALL FILES PASS, smallest 3.86 units. Controls that must pass (oracle,
 hist_density, lingering_process, state_carry) and the informational variants re-graded on the final files (lane G);
 expected-0 controls keep their reward only if they fail a file unchanged since their grading (merge_v2.py).
+
+## Writing quality check 1 (Task Data Validation AR of #382828, 2026-10-19)
+
+"Each involves a ... " in the data paragraph was flagged as removable scenario repetition. Deleted that sentence and
+the next one (it repeated the later "No ... outside the ..." sentence) in #382828 and #392871: Claude's edit at the
+author's request (**disclose**); no contract fact removed. make_upload.py now refuses "Each ... involves" sentences.

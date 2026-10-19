@@ -294,6 +294,13 @@ def main(task_id, write=True):
     if hedge:
         fail(f'instruction.md uses the hedge "{hedge.group(0)}" (Writing quality check 6: two readings). '
              "State an exact bound the generator satisfies, or quantify the claim")
+    # Writing quality check 1 (removable scenario repetition), #382828 Task Data Validation 2026-10-19: "Each
+    # involves a plant nursery whose irrigation supply carried a waterborne pathogen" restated the objective.
+    # Every sentence must add a contract fact; the data section lists files, not the story again.
+    story = re.search(r"\bEach (?:\w+ ){0,2}involves\b[^.]*\.", flat)
+    if story:
+        fail(f'instruction.md restates the scenario ("{story.group(0)[:90]}"): Writing quality check 1 fails '
+             "removable scenario repetition. Delete it; state each scenario fact once, where the contract needs it")
     # Coverage (boundary), #382838 Task Data Validation auto review 2026-10-18: json.loads keeps the last of
     # duplicate keys, so {"median": 5, "median": 5, "q95": 10} passed an exact-two-keys contract. The output
     # must be parsed with an object_pairs_hook that rejects repeated keys (_no_duplicate_keys).

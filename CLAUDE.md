@@ -89,6 +89,11 @@ only runs when both models failed.
 
 ## Reviewer rules learned from the auto review of 2026-10-11 (failed 4.2: apply to EVERY task)
 
+- **No scenario repetition (Writing quality check 1, #382828 Task Data Validation 2026-10-19).** A sentence that
+  restates the objective or another sentence ("Each involves a plant nursery whose irrigation supply carried a
+  waterborne pathogen"; "Every plant that was reported diseased was infected while in the nursery" next to "No plant
+  was infected outside the nursery") fails as removable. State each scenario fact once, where the contract needs it.
+  `make_upload.py` refuses "Each ... involves" sentences.
 - **No padding in instruction.md.**
   - Do not list every file path. Give one inline absolute example per basename
     ("`events.csv` (for example `/root/data/dataset_1/events.csv`)").

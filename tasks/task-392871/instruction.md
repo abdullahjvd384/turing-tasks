@@ -2,7 +2,7 @@ Implement an estimator for the latent period between exposure to a faulty fluid 
 
 ## Data
 
-Three development incidents are provided in `/root/data/network_1`, `/root/data/network_2`, and `/root/data/network_3`. Each involves a service network of workshops that used a faulty fluid batch. Every vehicle that filed a warranty claim was exposed while in the network. The true latent periods are not provided.
+Three development incidents are provided in `/root/data/network_1`, `/root/data/network_2`, and `/root/data/network_3`. The true latent periods are not provided.
 
 Each incident directory contains `claims.csv`, `portal.json`, and `network.json`. For example, `/root/data/network_1/claims.csv` contains columns `claim_id`, `check_in`, `check_out`, `failure`, and `claim`. `/root/data/network_1/portal.json` contains `portal_start_day` ($ S $), `export_day` ($ T $), and `last_checkout_day` ($ T_B $). `/root/data/network_1/network.json` contains `service_start_hour` and `service_end_hour`.
 
