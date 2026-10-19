@@ -179,15 +179,16 @@ def simulate(spec, seed):
         a, b = a[ok], b[ok]
         day = a[:, None] + np.arange(len(stay_p))[None, :]
         inside = day <= b[:, None]
-        dlo = np.interp(day.astype(float), t, cum)
-        dmass = np.interp(day + 1.0, t, cum) - dlo          # lam integrated over each day of the stay
+        h0, h1 = spec["washdown"]                          # contamination only during the daily washdown
+        dlo = np.interp(day + h0 / 24.0, t, cum)
+        dmass = np.interp(day + h1 / 24.0, t, cum) - dlo    # lam integrated over each day's washdown window
         w = np.where(inside, dmass * exposure_factor(spec, day - a[:, None], b[:, None] - day), 0.0)
         mass = w.sum(axis=1)
         contaminated = rng.random(len(a)) < mass * scale
         a, b, w, dlo, dmass, mass = a[contaminated], b[contaminated], w[contaminated], dlo[contaminated], dmass[contaminated], mass[contaminated]
         k = (np.cumsum(w, axis=1) < (rng.random(len(a)) * mass)[:, None]).sum(axis=1)   # day of contamination
         rows = np.arange(len(a))
-        e = np.interp(dlo[rows, k] + rng.random(len(a)) * dmass[rows, k], cum, t)    # lam within that day
+        e = np.interp(dlo[rows, k] + rng.random(len(a)) * dmass[rows, k], cum, t)    # lam within that window
         act = np.floor(e + inc.rvs(rng, len(e))).astype(np.int64)
         k_mon = rng.choice(MAX_DELAY + 1, size=len(act), p=delay_p)        # staff route
         k_own = rng.choice(MAX_DELAY + 1, size=len(act), p=owner_p)        # customer route
@@ -208,7 +209,9 @@ def write_dataset(dirpath, spec, seed, prefix=""):
     with open(dirpath / f"{prefix}reports.csv", "w", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
     with open(dirpath / f"{prefix}store.json", "w", newline="\n") as fh:
-        fh.write(json.dumps({"first_report_day": spec["S"], "data_cutoff_day": spec["T"], "last_dispatch_day": spec["TB"]}, indent=1) + "\n")
+        fh.write(json.dumps({"first_report_day": spec["S"], "data_cutoff_day": spec["T"], "last_dispatch_day": spec["TB"],
+                             "washdown_start_hour": spec["washdown"][0], "washdown_end_hour": spec["washdown"][1]},
+                            indent=1) + "\n")
     return len(act)
 
 
@@ -224,6 +227,8 @@ def S(*p):
 
 LONG = S(2, 3, 5, 7, 8, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 2, 2)    # stays 1-21 days
 MID = S(2, 4, 8, 10, 11, 11, 10, 9, 8, 7, 6, 5, 4, 3)                      # stays 1-14 days
+SHORT = S(12, 8, 7, 7, 7, 7, 6, 6, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2, 2, 1)   # stays 1-21 days, many short ones
+SHORTER = S(18, 9, 8, 7, 6, 6, 5, 5, 4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1)  # stays 1-21 days, more one-day stays
 
 # report-delay distributions on 0..14 days (weights, normalised in simulate)
 FAST = S(*[0.55 ** k for k in range(15)])                                   # mostly the same or next day
@@ -239,53 +244,62 @@ OWNER10 = S(*([0.02] * 4 + [float(np.exp(-0.5 * ((k - 10) / 2.0) ** 2)) for k in
 
 SPECS = {
     # ---- development report files (shipped to the agent, no truth shipped)
-    "store_1": dict(seed=382838501, n=1500, S=14, T=54, TB=41, stay_probs=LONG, delay_probs=FAST, customer_delay_probs=OWNER10,
-                    force=dict(r0=0.20),
+    "store_1": dict(seed=382838501, n=1500, S=14, T=54, TB=41, stay_probs=SHORT, delay_probs=FAST, customer_delay_probs=OWNER10,
+                    washdown=(20, 22),
+                     force=dict(r0=0.20),
                     intakes=dict(r0=0.0, steps=[dict(t=24.0, r=-0.13, w=3.0)]),
-                    exposure=dict(intake=[4.5]),
+                    exposure=dict(intake=[3.0, 2.0, 1.4]),
                     latency=dict(kind="gamma", params=dict(shape=5.0, scale=1.05))),
     "store_2": dict(seed=382838502, n=1800, S=12, T=55, TB=42, stay_probs=MID, delay_probs=WEEKLY, customer_delay_probs=LATE,
-                    force=dict(r0=0.26, steps=[dict(t=28.0, r=0.08, w=3.0)]),
+                    washdown=(8, 10),
+                     force=dict(r0=0.26, steps=[dict(t=28.0, r=0.08, w=3.0)]),
                     intakes=dict(r0=0.0, steps=[dict(t=18.0, r=0.10, w=3.0)]),
-                    exposure=dict(dispatch=[4.0]),
+                    exposure=dict(dispatch=[2.5, 1.8, 1.3]),
                     latency=dict(kind="lognormal_mixture",
                                  params=dict(components=[(0.80, 4.7, 0.32), (0.20, 9.0, 0.27)]))),
-    "store_3": dict(seed=382838503, n=1300, S=20, T=52, TB=39, stay_probs=LONG, delay_probs=QUICK, customer_delay_probs=OWNER8,
-                    force=dict(r0=-0.05),
+    "store_3": dict(seed=382838503, n=1300, S=20, T=52, TB=39, stay_probs=SHORT, delay_probs=QUICK, customer_delay_probs=OWNER8,
+                    washdown=(2, 4),
+                     force=dict(r0=-0.05),
                     intakes=dict(r0=0.0),
-                    exposure=dict(intake=[3.0], dispatch=[2.5]),
+                    exposure=dict(intake=[1.0, 2.5, 3.0, 2.0], dispatch=[2.0]),
                     latency=dict(kind="weibull", params=dict(shape=2.9, scale=6.4))),
     # ---- hidden report files (verifier only)
-    "hidden_1": dict(seed=382838601, n=12000, S=23, T=55, TB=42, stay_probs=LONG, delay_probs=QUICK, customer_delay_probs=OWNER10,
+    "hidden_1": dict(seed=382838601, n=12000, S=23, T=55, TB=42, stay_probs=SHORT, delay_probs=QUICK, customer_delay_probs=OWNER10,
+                     washdown=(2, 4),
                      force=dict(r0=-0.08),
                      intakes=dict(r0=-0.05),
-                     exposure=dict(dispatch=[6.0]),
+                     exposure=dict(dispatch=[7.0, 3.5, 2.0, 1.4]),
                      latency=dict(kind="lognormal_mixture",
                                   params=dict(components=[(0.82, 4.8, 0.30), (0.18, 9.6, 0.25)]))),
-    "hidden_2": dict(seed=382838602, n=12000, S=13, T=57, TB=44, stay_probs=LONG, delay_probs=FAST, customer_delay_probs=OWNER8,
+    "hidden_2": dict(seed=382838602, n=12000, S=13, T=57, TB=44, stay_probs=SHORTER, delay_probs=FAST, customer_delay_probs=OWNER8,
+                     washdown=(20, 22),
                      force=dict(r0=0.19),
                      intakes=dict(r0=0.0, steps=[dict(t=19.0, r=0.10, w=3.0), dict(t=35.0, r=-0.18, w=3.0)]),
-                     exposure=dict(intake=[5.0], dispatch=[0.45]),
+                     exposure=dict(intake=[4.0, 3.0, 2.0, 1.5], dispatch=[3.0, 2.2, 1.5]),
                      latency=dict(kind="loglogistic", params=dict(median=5.0, shape=5.0))),
-    "hidden_3": dict(seed=382838603, n=11000, S=16, T=53, TB=40, stay_probs=LONG, delay_probs=FAST, customer_delay_probs=LATE,
+    "hidden_3": dict(seed=382838603, n=12000, S=16, T=53, TB=40, stay_probs=SHORTER, delay_probs=FAST, customer_delay_probs=LATE,
+                     washdown=(20, 22),
                      force=dict(r0=0.28, steps=[dict(t=27.0, r=0.10, w=3.0)]),
                      intakes=dict(r0=0.0),
-                     exposure=dict(intake=[2.0], dispatch=[4.0]),
+                     exposure=dict(intake=[4.0, 3.0, 2.0, 1.5], dispatch=[2.0, 1.5]),
                      latency=dict(kind="gamma", params=dict(shape=5.2, scale=1.0))),
-    "hidden_4": dict(seed=382838604, n=12000, S=22, T=51, TB=40, stay_probs=LONG, delay_probs=QUICK, customer_delay_probs=OWNER8,
+    "hidden_4": dict(seed=382838604, n=12000, S=22, T=51, TB=40, stay_probs=SHORTER, delay_probs=QUICK, customer_delay_probs=OWNER8,
+                     washdown=(20, 22),
                      force=dict(r0=-0.09),
                      intakes=dict(r0=-0.06),
-                     exposure=dict(intake=[7.0]),
+                     exposure=dict(intake=[7.0, 4.0, 2.5, 1.6, 1.2]),
                      latency=dict(kind="weibull", params=dict(shape=2.7, scale=6.6))),
-    "hidden_5": dict(seed=382838605, n=11000, S=14, T=56, TB=43, stay_probs=LONG, delay_probs=MIXED, customer_delay_probs=FAST,
+    "hidden_5": dict(seed=382838605, n=11000, S=14, T=56, TB=43, stay_probs=SHORT, delay_probs=MIXED, customer_delay_probs=FAST,
+                     washdown=(20, 22),
                      force=dict(r0=0.23, steps=[dict(t=32.0, r=-0.04, w=3.0)]),
                      intakes=dict(r0=0.0, steps=[dict(t=16.0, r=0.09, w=3.0)]),
-                     exposure=dict(intake=[0.5], dispatch=[5.0]),
+                     exposure=dict(intake=[5.0, 3.0, 1.6], dispatch=[0.5, 0.7, 0.85]),
                      latency=dict(kind="gengamma", params=dict(a=2.2, c=1.6, scale=2.9))),
-    "hidden_6": dict(seed=382838606, n=10000, S=12, T=51, TB=40, stay_probs=LONG, delay_probs=FAST, customer_delay_probs=OWNER10,
+    "hidden_6": dict(seed=382838606, n=12000, S=12, T=51, TB=40, stay_probs=SHORTER, delay_probs=FAST, customer_delay_probs=OWNER10,
+                     washdown=(20, 22),
                      force=dict(r0=0.13, steps=[dict(t=27.0, r=0.27, w=2.5)]),
                      intakes=dict(r0=0.0, steps=[dict(t=27.0, r=-0.20, w=3.0)]),
-                     exposure=dict(),
+                     exposure=dict(intake=[4.5, 3.0, 2.0, 1.4]),
                      latency=dict(kind="lognormal", params=dict(median=5.7, sigma=0.35))),
 }
 DEV = [k for k in SPECS if k.startswith("store_")]

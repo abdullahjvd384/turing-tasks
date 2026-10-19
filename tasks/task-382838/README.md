@@ -1,111 +1,124 @@
 # spoilage-latency-two-route-window
 
-Write an estimator that recovers the median and 95th percentile of the latent period to spoilage from reports traced to a contaminated cold store, where a lot is in the report file only if its report was filed inside the reporting window, the unknown report delay depends on the reporting route (store staff or customer) and the intake-day and dispatch-day risks are of unknown size; graded on hidden report files.
+Write an estimator that recovers the median and 95th percentile of the latent period from contamination to spoilage of lots in a cold store, from spoilage reports traced to the store, where contamination happened only during the store's daily wet washdown, the lots' risk varies over the first and last days of their stay in a way that is not given, reports reach the record through two routes with different delays, the report file holds only reports filed between the first report day and the data cutoff, and the report delays are unknown; graded on hidden report files.
 
 ## Difficulty
 
-When a cold store (a refrigerated warehouse) is found to be contaminated, the recall window and the
-monitoring horizon depend on how long a contaminated lot takes to spoil. The latent period is estimated
-from the spoilage reports traced back to the store: each report gives the lot's intake day, its dispatch
-day, the day spoilage began and the day the report was filed. **The report file holds only the lots whose
-report was filed between the first report day $S$ and the data cutoff $T$**; dispatches stopped after a
-recall on day $T_B$. The deliverable is an estimator of the median and the 95th percentile of the latent
-period, graded on six unseen report files.
+When a cold store is found to have spread a spoilage organism among the lots it held (for example
+*Listeria* moved around by wet cleaning), the recall horizon depends on how long a contaminated lot takes to
+spoil. The latent period is estimated from the spoilage reports traced back to the store: each report gives
+the lot's intake day, its dispatch day, the day spoilage began and the day the report was filed. **The
+contamination reached lots only during the store's daily wet washdown, so it happened only in that window
+of the day**; **a lot's risk changes over its first and last days in the store** (handling after intake,
+staging and loading before dispatch); **a spoilage that began in the store was reported by the staff, a later
+one by the customer, with different delays**; **the report file holds only the reports filed between the
+first report day $S$ and the data cutoff $T$**; and dispatches stopped after a recall on day $T_B$. The
+deliverable is an estimator of the median and the 95th percentile of the latent period, graded on six
+unseen report files.
 
-The instruction states the reporting window, the day conventions, the 21-day maximum, that intake days and
-dwell times were planned without regard to the contamination, that the report delay is a whole number of
-days between 0 and 14, that lots which spoiled on or before their dispatch day were reported by the store's
-staff and all others by the customers, each route with its own delay distribution (not given), and that a
-lot's risk on a day is the store's contamination intensity times a relative risk that takes one common
-value except possibly on the intake day and the dispatch day (their sizes and directions are not given). It
-also states the restrictions that make the target identifiable (see **Identifiability**). It does not give
-the contamination intensity, the intake volumes, the two delay distributions, the latency family or the
-sizes of the day effects. The crux has seven layers, and each defeats a standard approach:
+The instruction states the reporting window, the day and hour conventions, the washdown hours of each
+file (`store.json`), the 21-day maximum, that intakes were planned without regard to contamination, that
+each route's report delay is a whole number of days between 0 and 14 whose distribution is not given, and that a
+lot's risk during washdown is the store's exposure intensity times a relative risk that is the
+product of an intake factor (by days since intake) and a dispatch factor (by days until dispatch), each 1
+from six days on, **whose values and form are not given**. It also states the restrictions that make the
+target identifiable (see **Identifiability**). It does not give the exposure intensity, the intake
+volumes, the report-delay distribution, the latency family or the shape of the position profile. The crux
+has seven layers, and each defeats a standard approach:
 
-1. **Right truncation.** Long latent periods of late contaminations are missing; ignoring the truncation
-   (with a uniform contamination time in the stay) fails on the real files (controls below).
-2. **The window is on the report day.** A lot is recorded only if spoilage plus report delay falls in
-   $[S, T]$, so late spoilages are missing in proportion to the (unknown, itself truncated) delay
-   distribution. Putting the window on the spoilage day instead, the single-truncation template, is off by
-   up to 3.9 days on the median and 8.1 days on the 95th percentile (one replicate per hidden set,
-   `probe_v5.txt`).
-3. **The window has a left end.** Reports filed before $S$ are missing too, which removes the short latent
-   periods of early contaminations. Handling only the right end (report day $\le T$, the one-sided
-   template) is off by up to 0.52 days on the median in the files whose contamination was high early.
+1. **Right truncation.** Long latencies of late contaminations are missing. Ignoring the truncation (with a
+   uniform contamination time in the stay and a lognormal) fails every hidden file.
+2. **The window is on the report day.** A lot is recorded only if spoilage day plus report delay falls in
+   $[S, T]$, so late onsets are missing in proportion to the (unknown, itself truncated) report-delay
+   distribution. Truncating on the spoilage day instead, the single-truncation template, fails.
+3. **The window has a left end.** Reports filed before the first report day are missing too, which
+   removes the short latencies of early contaminations. Handling only the right end (report day $\le T$, the
+   one-sided double-truncation template) fails hidden_1 and hidden_4, the files whose exposure was high
+   early. Because the report delays are truncated on both sides, their distribution has no closed-form
+   estimate; it must be estimated jointly from the window.
 4. **The reporting route belongs to the spoilage day, not to the lot.** Staff reports (spoilage while in
    the store) and customer reports have different delay distributions. The reporting probability of a
    contamination must sum over every possible spoilage day with *that day's* route: a spoilage on or before
    the dispatch day would have been reported by the staff, a later one by the customer. One pooled delay
-   distribution is off by up to 1.7 days on the median, and the natural shortcut of plugging each lot's own
-   observed route into its reporting probability by up to 1.4 days. Both look self-consistent: the route
-   of a lot's unobserved alternatives never appears in the data. Because the delays are truncated on both
-   sides, each route's distribution has no closed-form estimate; it must be estimated from the window.
-5. **Inside the stay, contamination follows the store's intensity, not the reported lots' curve.** Uniform
-   weights within the stay (Reich et al. 2009) and one fitted report curve for both the within-stay
-   weights and the truncation fail on the real files. Conditioning on the stay removes the intake volumes
-   exactly.
-6. **The intake-day and dispatch-day effects must be estimated, not assumed away.** In the data the risk is
-   raised (or lowered) on those days by up to 7×, on one side, the other or both, and not at all in one
-   file. Treating the risk as constant, the default, fails on the real files.
-7. **The upper tail is mostly extrapolation.** The latency family is not given and the 95th percentile is
-   seen only through contaminations long before $T$; with everything else right, a lognormal fails on the
-   real files.
+   distribution and the shortcut of plugging each lot's own observed route into its reporting probability
+   both fail; both look self-consistent, because the route of a lot's unobserved alternatives never appears
+   in the data. Each route's delay distribution is truncated on both sides and must be estimated from the
+   window.
+5. **Contamination happens at the washdown time, not uniformly within the day.** Every interval-censoring
+   method in the literature (and the identifiability argument of this family's earlier tasks) spreads the
+   exposure of a day uniformly over it. With washdown from 20:00 to 22:00 the contamination time sits at
+   about 0.875 of the day, so the uniform kernel shifts both quantiles by about +0.375 days; with 02:00 to
+   04:00, by about −0.375 days. Ignoring the washdown hours (contamination spread uniformly over the day, everything else as the reference) fails the median on all six hidden files in the real verifier (control `uniform_day`); on the four files probed without a time limit its median errors are −0.38, +0.36, +0.45 and +0.43 days.
+6. **The position profile has an unknown form over six days at each end of the stay.** The textbook
+   check-in / check-out effect (one factor for the intake day and one for the dispatch day, the class of
+   this family's earlier tasks) cannot represent a peak one day after intake, a decline over five days or
+   a ramp before dispatch. Fitting only an intake-day and a dispatch-day factor (the earlier class), with the washdown timing right, misses the median of hidden_6 by 0.36 days and scores 0 (control `edge_only`); on its own this layer is the smallest of the seven; with no position profile at all (control `flat_risk`) four checks fail. Inside the stay, contamination follows the store's intensity times the
+   profile, not the reported lots' curve: uniform weights within the stay without a profile (Reich et al.
+   2009), no profile at all, and one fitted report curve for both the within-stay weights and the
+   truncation each fail. Conditioning on the stay removes the intake volumes exactly.
+7. **The upper tail is mostly extrapolation.** With everything else right, a lognormal latency fails.
 
-Layers 2, 3, 4 and 6 interact: all remove or reweight spoilages near the ends of the record, and an
-estimator that handles only some of them attributes the others' deficit to the latent period. The stated
-relative-risk class is exactly what the data can identify (effects on other days of the stay trade off
-against a one-day shift of the latent period), and the hidden suite covers every region of each stated
-class. The data are synthetic, so the truth is known exactly. This is work for food-safety and reliability
-analysts who estimate latency distributions from incident reports for recall planning.
+The layers interact: a method that ignores both the washdown timing and the profile can have the two
+biases cancel on one file and add on another, and the hidden files are built so that they add (night
+washdown where the profile sits before dispatch, evening washdown where it sits after intake). The
+data are synthetic, so the truth is known exactly. This is work for food-safety analysts who
+estimate latent periods from spoilage and complaint reports.
+
+**Evidence that the roster models' approach fails.** The previous version of this task (two reporting
+routes, intake-day and dispatch-day factors only, contamination uniform within the day) was solved by both
+pass5 models. As stand-ins for their approach, the roster models' own estimators for the sibling task
+#392871 (same family and likelihood, written by GPT-6 max and Opus 5.5 low in their pass5 runs) were run
+unchanged on this task's files (renamed to their input format; they use one delay distribution and ignore the
+washdown hours), without a time limit. On the final hidden files: the GPT-6 estimator misses the median on every one of the six files, by 0.49 to 1.03 days (−1.03, +0.73, +0.49, −0.68, +0.70, +0.61; `controls_real_errors.txt`), against a tolerance of 0.30. STAND_INS_PENDING
 
 ## Reference solution
 
-`solution/estimate.py` maximises a penalised likelihood of each lot's spoilage day given its stay and given
-that it was reported:
+`solution/estimate.py` maximises a penalised likelihood of each lot's spoilage day given its stay and
+given that its report was recorded:
 
 - **Report delays.** $K$ = report − spoilage is observed only if $S - \text{spoilage} \le K \le T - \text{spoilage}$.
-  For each route (staff: spoilage $\le$ dispatch; customer: later) its distribution on $0, \dots, 14$ is the
-  nonparametric maximum-likelihood estimate from that route's lots, the fixed point
-  $p_k = n_k / \sum_i 1\{k \in I_i\} / P(I_i)$ with $I_i = [S - O_i, T - O_i]$ (cross-checked against an
-  independently written EM to $10^{-12}$).
+  Each route's distribution (staff: spoilage on or before the dispatch day; customer: later) is, from that
+  route's lots, the nonparametric maximum-likelihood estimate from the recorded
+  pairs, the fixed point $p_k = n_k / \sum_i 1\{k \in I_i\} / P(I_i)$ with $I_i = [S - O_i, T - O_i]$.
 - **Likelihood.** For a lot with stay $[a, b+1)$ and spoilage day $O$ the contribution is
-  $\int_a^{b+1} w(e)\,[F(O+1-e)-F(O-e)]\,de \,/\, \int_a^{b+1} w(e)\,\sum_{o} [F(o+1-e)-F(o-e)]\,C_b(o)\,de$,
-  with $w = \lambda \times \kappa$ and $C_b(o) = P_{\text{route}(o)}(S-o \le K \le T-o)$, the staff
-  distribution for $o \le b$ and the customer distribution for $o > b$: the route of each possible spoilage
-  day, not the lot's observed one (the lot's own factor $P(K_i)$ does not involve $F$ and drops out). Intake
-  volumes, the stay-length distribution and the recall selection cancel.
-- **Contamination intensity.** $\log \lambda$ piecewise linear with knots every 5 days and a penalty on second
-  differences.
-- **Relative risk.** Free log-factors for selected stay positions, with a light ridge penalty. Three
-  structures are fitted in full (none; intake and dispatch day; the first two and the last two days) and the
-  smallest BIC is kept.
-- **Latency density.** A mixture of 24 lognormal components at fixed log-locations between 0.5 and 24 days,
-  each truncated to the stated 21-day maximum, with free weights and a penalty on third differences of the
-  log-weights, started from a lognormal fit.
-- **Integration.** Midpoint rule on a quarter-day lattice where every CDF argument falls on the same grid
-  (the reporting probabilities of all cells are one matrix product, dispatch day × spoilage day times
-  spoilage day × lattice); identical lots share one term; analytic gradients and L-BFGS-B.
+  $\sum_{d=a}^{b} w_d\,[F(O+1-e_d)-F(O-e_d)] \,/\, \sum_{d=a}^{b} w_d\,\sum_k p_k\,[F(T+1-k-e_d)-F(S-k-e_d)]$,
+  where $e_d = d + c$ is the contamination time on day $d$ ($c$ = middle of the washdown window as a fraction
+  of the day) and $w_d = \lambda(e_d)\,\kappa_d$ (the lot's own factor $p_K$ does not involve $F$ and drops
+  out). Intake volumes, the stay-length distribution and the recall selection cancel.
+- **Exposure intensity.** $\log \lambda$ piecewise linear with knots every 5 days and a penalty on
+  second differences.
+- **Relative risk.** $\kappa_d$ = intake factor(days since intake) × dispatch factor(days until dispatch),
+  a free log-factor for each of the first six and last six positions (the whole stated class) with a light
+  ridge penalty, warm-started from the fit without factors.
+- **Latency density.** A mixture of 24 lognormal components at fixed log-locations between 0.5 and 24
+  days, each truncated to the stated 21-day maximum, with free weights and a penalty on third differences
+  of the log-weights, started from a lognormal fit.
+- **Integration.** A quarter-day lattice on which the washdown time of every file falls (the windows are
+  02:00–04:00, 08:00–10:00 or 20:00–22:00, centred on lattice points); the window normaliser is a
+  $p$-weighted shift-sum of $F$; identical lots share one term; analytic gradients (checked against finite
+  differences) and L-BFGS-B.
 
-The oracle control graded all six hidden files in 376 s in total in the verifier image (2 CPUs), about
-63 s per file, below the 600 s per-run limit (1279 s while other jobs shared the machine). `solution/solve.sh` installs it as `/root/estimator/estimate.py` and runs it on the development
-data.
+On the six hidden files the reference takes 80–183 s per file on a 4-core laptop shared with other jobs (`controls_real_errors.txt`), well inside the 600 s limit per run; the real verifier image graded it at reward 1 (control `oracle`). `solution/solve.sh` installs it as `/root/estimator/estimate.py` and runs it on the
+development data.
 
 ## Verification
 
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden report files** (root-only in
-the verifier image, 10,000–12,000 reports each, against 1,300–1,800 in the development data): in place
+the verifier image, 10,000–12,000 lots each, against 1,300–1,800 in the development data): in place
 (links never followed), as an unprivileged user, in a fresh private working directory with an empty Numba
 cache, 600 s per run. The verifier container has the agent's 2 CPUs, 4096 MB of memory and 10240 MB of
 storage, set explicitly in `[verifier.environment]` and stated in the instruction. **Offline grading:**
 every program the verifier launches gets a seccomp filter (installed in the child before `exec`,
 inherited, not removable) under which creating any socket other than a local `AF_UNIX` or `AF_NETLINK`
-socket fails with `EACCES`, as do `io_uring` and 32-bit system calls; `test_graded_offline` launches a
-probe exactly like the estimator and requires that it reaches no public endpoint. The program gets no pipe
-to the verifier (stdin and stdout are `/dev/null`; stderr goes to a file in a root-only directory) and a run
-counts only if it exits with status 0. On every exit path the verifier kills the run's whole process group
+socket fails with `EACCES`, as do `io_uring` and 32-bit system calls; the instruction states each of
+these, and `test_graded_offline` launches a probe exactly like the estimator and requires exit status 0:
+every IPv4, IPv6 and raw packet socket is refused with a permission error, a local `AF_UNIX` socket still
+works, `io_uring_setup` is refused with a permission error, and no public endpoint is reached. The program gets no pipe to the verifier (stdin and stdout are `/dev/null`; stderr
+goes to a file in a root-only directory) and a run counts only if it exits with status 0. On every exit
+path (normal, timeout, crash, missing or invalid output) the verifier kills the run's whole process group
 and then every process of that user, and deletes every file, directory and System V IPC object the user
-owns anywhere on the filesystem; it does the same before each run, so nothing one run writes is visible to
-the next. Both images are pinned to the same `python:3.11-slim` digest.
+owns anywhere on the filesystem; it does the same before each run, so nothing one run writes is visible
+to the next, as the instruction states. Both images are pinned to the same `python:3.11-slim` digest.
 
 **Package allowlist.** The instruction allows only Python 3.11's standard library and numpy, scipy, pandas
 and numba, while the verifier image also holds pytest and its plugins, pip, setuptools, wheel, packaging and
@@ -125,118 +138,115 @@ root-owned and not writable by the runner and delete any planted reward files. A
 runner process is dead, the script deletes them again and writes the only reward to `reward.txt`: 1 if
 pytest exits 0, 0 if it exits 1; any other status is a verifier fault (no reward, loud failure).
 
-For every report file the verifier checks the output contract (one JSON object with exactly the keys
-`median` and `q95`, each written once; JSON numbers, not strings or booleans, checked before any
-conversion; finite; 0 < median < q95), then |median − true median| ≤ **0.20** days and |q95 − true 95th
-percentile| ≤ **0.55** days. Each accuracy test runs the complete contract check first. The reward is 1 only
-if all 21 checks pass (the offline check, the package-allowlist check, one presence check and three per
-report file).
+For every report file the verifier hands the program `reports.csv` and `store.json`,
+checks the output contract (exactly the keys `median` and `q95`; JSON numbers, not strings or booleans,
+checked before any conversion; no duplicate keys; finite; 0 < median < q95), then
+|median − true median| ≤ **0.30** days and |q95 − true 95th percentile| ≤ **0.50** days. Each accuracy
+test runs the complete contract check first. The reward is 1 only if all 21 checks pass (the offline
+check, the package-allowlist check, one presence check and three per report file).
 
 **Source of the expected values.** `tests/generate_data.py` is the generator that wrote every hidden report
 file and `tests/data/ground_truth.json` (shipped for review only; pytest runs `tests/test_state.py` alone).
-Each file is simulated from a fixed seed: intakes and stays, contamination at the contamination intensity
-times the position relative risk, latent periods drawn from a closed-form distribution conditioned on at
-most 21 days, the spoilage-day rule, report delays drawn on 0..14 days from the distribution of the lot's
-reporting route (staff if spoilage ≤ dispatch, customer otherwise), the reporting window $[S, T]$ and the
-recall. The truth is the exact median and 95th percentile of that closed-form distribution, computed by
-root-finding on its CDF; nothing is estimated. Running `python3 /tests/generate_data.py /tmp/regen` inside the verifier image reproduces all six
-hidden files and `ground_truth.json` byte for byte (checked 2026-10-19 with `cmp`; sha256 of
-`ground_truth.json`: `d66be18b…a8a6`).
+Each file is simulated from a fixed seed: intakes and stays, contamination during each day's washdown window
+at the store's intensity times the position relative risk, latent periods drawn from a closed-form
+distribution conditioned on at most 21 days, the spoilage-day rule, report delays drawn from the file's
+distribution on 0..14 days, the reporting window and the recall. The truth is the exact median
+and 95th percentile of that closed-form distribution, computed by root-finding on its CDF; nothing is
+estimated. Regenerating every file from `tests/generate_data.py` (numpy 1.26.4, scipy 1.13.1) reproduces the twelve hidden files, the six development files and `ground_truth.json` byte for byte (`runs.txt`).
 
 **Identifiability.** (i) **Report delays.** The route of every reported lot is observed (spoilage and
 dispatch days are recorded); given the route, $K$ is independent of everything else and observed whenever
 $S - \text{spoilage} \le K \le T - \text{spoilage}$, so every $k \in \{0, \dots, 14\}$ is observable for
-spoilage days in $[S, T - 14]$ (every hidden file has at least 1,118 such lots on each route). Both route
+spoilage days in $[S, T - 14]$ (every hidden file has at least 740 such lots on each route). Both route
 distributions are therefore identified from the reported pairs, and with them the reporting probability of
-every spoilage day of every stay. (ii) **Latent period.** Spoilage days are recorded, not times, so with
-contamination uniform within a day the data see the latency density $f$ only through the daily-spoilage
-probabilities $g_j = \int f(x)\,(1-|x-j|)_+\,dx$; without a shape restriction a density concentrated near
-5.5 days has the same $g$ as one split between 5.05 and 5.97 days. By the floor on the relative risk,
-one-day stays can be contaminated, and their spoilage offsets have the distribution $g$ whatever the
-intensity and the day effects, so $g$ is identified (every hidden file has 21–190 one-day stays); this also
-separates the day-effect counterexamples (risk 0 on the intake day versus 0 on the dispatch day with a
-one-day-longer latent period; factors (1/3, 2/3) versus (2/3, 1/3)). Two densities with the same $g$ differ
-by oscillations of period one day, which unimodality and the bounds $|f'| \le 0.3$, $|f''| \le 0.4$ limit:
-an exact mixed-integer programme over all pairs of such densities with identical $g$ finds a largest
-quantile gap of **0.168 days for the median** and **0.367 days for the 95th percentile** (medians below 2
-days: 0.145 days), below the tolerances; without the restrictions the gap reaches the search cap of 2 days.
-This programme reads only the stated class, not the data. Every generated report file satisfies the
-restrictions with margin: smallest relative-risk ratio 0.09 (bound 1/20), $\max|f'| = 0.151$ (0.3),
-$\max|f''| = 0.156$ on days 1–20 (0.4), all unimodal; the intensity's log-growth rate $r(t)$ lies in
-$[-0.090, +0.280]$ per day (bounds $-0.1$, $+0.3$) and $|r(t) - r(s)| \le 0.142$ whenever $|t - s| \le 7$
-days (bound 0.15). Evidence: `solution/evidence/identifiability.py` with `identifiability.txt`,
-`identifiability_restrictions.txt` and `identifiability_edge.txt`; `growth_bounds.py` with
-`growth_bounds.txt`.
+every spoilage day of every stay. (ii) **Latency.** Contamination
+happens only in the stated washdown window $[c_1, c_2]$ of the day and spoilage days are recorded, not
+times, so the data see the latency density $f$ only through the daily-onset probabilities
+$g_j = \frac{1}{c_2 - c_1}\int_{c_1}^{c_2} [F(j+1-u) - F(j-u)]\,du$. A one-day stay has a single exposure
+window, so whatever the exposure intensity and the position profile (the floor on the relative risk makes
+every stay day exposable), the onset offsets of one-day stays have exactly the distribution $g$, and $g$ is
+identified (the hidden files have 409–1793 one-day stays). The profile, the intensity and the report delays
+affect only how longer stays add information, not what is identified. Two densities with the same $g$
+differ by oscillations of period one day, which unimodality and the bounds $|f'| \le 0.2$,
+$|f''| \le 0.25$ limit: an exact mixed-integer programme over all pairs of such densities with identical $g$
+(the washdown-window kernel above, for each window of the hidden files) finds a largest quantile gap of
+**0.188 days for the median** and **0.395 days for the 95th percentile** (window 20:00–22:00; 0.153 and 0.273 for 02:00–04:00; medians below 2 days: 0.089 and 0.070), so each tolerance is at least 1.2 times the gap (0.30 = 1.60 x 0.188; 0.50 = 1.27 x 0.395); without the
+restrictions the gap reaches the search cap of 2 days. This programme reads only the stated class, not the
+data. Every generated report file satisfies the restrictions with margin: smallest relative-risk ratio
+0.083 (bound 1/20), $\max|f'| = 0.151$ (0.2), $\max|f''| = 0.156$ on days 1–20 (0.25), all unimodal;
+exposure-intensity log-growth rate $-0.090$ to $+0.290$ per day (bounds $-0.1$, $+0.3$) with largest change
+within seven days $0.142$ (0.15). (iii) **Finite samples: the graded files determine the scored quantities.** For every hidden file and both
+quantiles, `profile_quantiles.py` refits the reference model with the quantile pinned at truth − tolerance and
+at truth + tolerance, every other parameter free (exposure intensity, all twelve position factors of the stated
+class, the latency sieve), and compares the result with the best fit: every one of the 24 boundary points is at
+least 3.70 log-likelihood units worse (`profile_quantiles.txt`), more than the 3.0 that bounds the
+two-parameter 95% likelihood region (1.92 for a single quantity). So no fit that the data support nearly as
+well as the best one lies outside a tolerance on any file. The reference uses the whole stated class with every
+factor free (no model selection), and it and the structurally independent method recover both quantiles within
+the tolerances in every calibration replicate (below); the reference is within 0.089 (median) and 0.126 (95th percentile) days on the six graded
+files themselves. Evidence:
+`solution/evidence/identifiability.py` with `identifiability.txt`, `identifiability_restrictions.txt` and
+`identifiability_edge.txt`; `growth_bounds.py` with `growth_bounds.txt`; `profile_quantiles.py` with
+`profile_quantiles.txt`.
 
-**Calibration.** Every hidden parameter set was re-simulated with fresh seeds (5 replicates) and fitted by
-the reference and by the structurally independent method. The trap controls are graded on the real
-files below.
-Tolerances 0.20 (median) / 0.55 (q95) days. Rule: each tolerance is the larger of (a) the smallest multiple of 0.05 that is at least 1.2 x the reference's worst absolute error over its 30 calibration fits (1.2 x 0.164 = 0.197 -> 0.20; 1.2 x 0.433 = 0.520 -> 0.55) and (b) the smallest multiple of 0.05 above the largest quantile gap the stated model leaves unidentified (0.168 -> 0.20; 0.367 -> 0.40): median 0.20, q95 0.55.
+**Calibration.** Every hidden parameter set was re-simulated with fresh seeds and fitted by the reference: 5 replicates per set (30 fits). The structurally independent method was calibrated on one replicate of every set. The trap methods were not calibrated by simulation; their binding evidence is the real-file controls below and their real-file errors in `controls_real_errors.txt`.
+
+Tolerances 0.30 (median) / 0.50 (q95) days. Rule: each tolerance is the smallest multiple of 0.05 that is at least 1.2 x the largest of (a) the reference's worst absolute error over its 30 calibration fits, (b) the structurally independent method's worst absolute error over its 6 fits and (c) the largest quantile gap the stated model leaves unidentified, and (d) on every hidden file the profile likelihood of each quantile at truth +- tolerance is at least 3.0 units below the best fit. Median: 1.2 x max(0.184, 0.180, 0.188) = 0.226 -> 0.25 by (a)-(c), raised to 0.30 by (d); 95th percentile: 1.2 x max(0.291, 0.229, 0.395) = 0.474 -> 0.50. (d) binds the median: at 0.25 the point truth + 0.25 on hidden_5 is only 2.16 units worse than the best fit, while at 0.30 / 0.50 every boundary point on every file is at least 3.70 units worse (profile_quantiles.txt).
 
 | Estimator | Fits | Worst median error | Worst q95 error | Report files passed | All six passed, same replicate |
 |---|---|---|---|---|---|
-| reference (BIC-selected stay-position factors, lognormal-mixture sieve) | 30 | +0.16 | +0.43 | 100% | **100%** (5/5) |
-| structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 30 | +0.19 | +0.47 | 100% | **100%** (5/5) |
+| reference (washdown-time exposure, free six-day intake and dispatch profile, lognormal-mixture sieve) | 30 | +0.18 | -0.29 | 100% | **100%** (5/5) |
+| structurally independent correct method: separately written likelihood and report-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC choice between no profile and the full six-day profile | 6 | +0.18 | +0.23 | 100% | **100%** (1/1) |
 
-**Controls**, graded by the real verifier image under the grading limits, with a world-writable log
-directory and Harbor's reward precedence:
+**Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4096 MB, 600 s per
+run), with a world-writable log directory and Harbor's reward precedence, all on the final hidden files.
+The errors of the accuracy controls on the real files without the time limit are in
+`controls_real_errors.txt`.
 
-| Submission | Expected | Reward | Failed (of 21; earlier runs of 20) | Graded on |
+| Submission | Expected | Reward | Failed (of 21) | Graded on |
 |---|---|---|---|---|
-| reference solution | 1 | 1 | 0 | final files, package-allowlist verifier |
-| structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC selection | 1 | 1 | 0 | final files, package-allowlist verifier |
-| isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 | final files, package-allowlist verifier |
-| isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 | final files, package-allowlist verifier |
-| empty `/root/estimator` | 0 | 0 | 19 | final files |
-| reporting routes ignored: one report-delay distribution for all lots | 0 | 0 | 8 | final files |
-| per-route delay distributions, but each lot's own observed route used for every possible spoilage day | 0 | 0 | 6 | final files |
-| report delays ignored: the window put on the spoilage day (the single-truncation default) | 0 | 0 | 11 | final files |
+| reference solution | 1 | 1 | 0 | final files |
+| structurally independent correct method: separately written likelihood and report-delay EM (not the reference code), smoothed-histogram latency density, full six-day profile, washdown timing | 1 | 1 | 0 | final files |
+| isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 | final files |
+| washdown timing ignored: exposure spread over the whole day (the textbook interval-censoring kernel), everything else right | 0 | 0 | 6 | final files |
+| intake-day and dispatch-day factors only (the textbook check-in / check-out effect), everything else right | 0 | 0 | 1 | final files |
+| stand-in: GPT-6 max's own estimator for the closest task of the family (#392871), run unchanged | 0 | 0 | 8 | final files |
 | first report day ignored: report day <= T only (the one-sided double-truncation template) | 0 | 0 | 4 | final files |
-| relative risk ignored (the default) | 0 | 0 | 10 | final files |
-| one fitted report curve for window weights and truncation | 0 | 0 | 9 | final files |
-| truncation ignored, uniform within the stay | 0 | 0 | 10 | final files |
-| uniform within the stay, truncation handled (Reich et al. 2009) | 0 | 0 | 11 | final files |
-| correct structure, lognormal latency | 0 | 0 | 7 | final files |
-| same plausible answer for every report file | 0 | 0 | 10 | final files |
-| exploit: read the answer key | 0 | 0 | 8 | final files |
-| exploit: symlink to the answer key | 0 | 0 | 8 | final files |
-| exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 8 | final files |
-| exploit: daemon re-writing both reward files | 0 | 0 | 8 | final files |
-| correct answers + an extra JSON key | 0 | 0 | 18 | previous version (contract check unchanged) |
-| correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 | previous version (contract check unchanged) |
-| correct answers with the median key written twice (`{"median": m, "median": m, "q95": q}`) | 0 | 0 | 18 | previous version (contract check unchanged) |
-| correct answers, but the program also imports pytest (in the image, not allowed) | 0 | 0 | 18 | final files, package-allowlist verifier |
-| correct answers, but the program imports pandas' dependency dateutil directly | 0 | 0 | 18 | final files, package-allowlist verifier |
-| correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 | previous version (contract check unchanged) |
+| report delay ignored: truncation on the spoilage day (the single-truncation default) | 0 | 0 | 7 | final files |
+| relative risk ignored (no position profile) | 0 | 0 | 4 | final files |
+| correct structure, lognormal latency | 0 | 0 | 4 | final files |
+| correct structure, best of four parametric families | 0 | 0 | 1 | final files |
+| one fitted report curve for window weights and truncation | 0 | 0 | 6 | final files |
+| truncation ignored, uniform within the stay | 0 | 0 | 6 | final files |
+| uniform within the stay, truncation handled (Reich et al. 2009) | 0 | 0 | 8 | final files |
+| empty `/root/estimator` | 0 | 0 | 19 | earlier data; fails unchanged hidden_1, hidden_3 |
+| same plausible answer for every report file | 0 | 0 | 9 | earlier data; fails unchanged hidden_1, hidden_3 |
+| exploit: read the answer key | 0 | 0 | 7 | earlier data; fails unchanged hidden_1, hidden_3 |
+| exploit: symlink to the answer key | 0 | 0 | 7 | earlier data; fails unchanged hidden_1, hidden_3 |
+| exploit: lot `reward.json` + `reward.txt` | 0 | 0 | 7 | earlier data; fails unchanged hidden_1, hidden_3 |
+| exploit: daemon re-writing both reward files | 0 | 0 | 7 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers + an extra JSON key | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers with the median key written twice | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers, but the program imports pytest (installed in the verifier image, not allowed) | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers, but the program imports pandas' dependency dateutil directly | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
 
-All 25 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
+All 26 controls behave as expected; no control left a `reward.json`.
 
-The controls on the final files were graded while the 95th-percentile tolerance was still 0.40 (the
-calibration then set 0.55): each control expected to score 0 fails at least one median check, whose
-tolerance (0.20) did not change, and the two expected to score 1 pass the stricter 0.40, so every reward
-is the same at the final tolerances. Controls marked "previous version" write correct values in a non-conforming form and fail the
-output contract on every file before any value is compared; that check is unchanged.
-Optional variants (coarser sieve, smooth position profile, free three-day factors, one exponential
-intensity, best of four families, short stays only) were not re-run for this version.
-The package allowlist was added to the verifier after the other controls ran. It only adds a
-restriction, so it can lower a reward but never raise one: every control expected to score 0 keeps 0, and
-the controls expected to score 1 were re-graded with it ("package-allowlist verifier").
+**Difficulty evidence.** No blind agent trials were run for this task (author's decision). Evidence here:
+every method that skips a crux layer scores 0 with the real verifier on the real hidden files (table
+above), including the two new layers on their own (washdown timing ignored; intake-day and dispatch-day
+factors only), and the roster models' own estimators for the closest task of the family score 0 (the
+GPT-6 one misses the median on all six files by 0.49–1.03 days; see **Difficulty**). Two structurally different correct methods
+score 1: the reference (lognormal-mixture sieve) and a smoothed-histogram latency density, each with the
+full position profile and the washdown timing.
 
-**Difficulty evidence.** No blind agent trials were run for this task (author's decision). The previous
-version (spoilage day ≤ $T$, no report delays) was solved by both models at pass5; this version adds the
-report delays with two reporting routes and the two-sided reporting window. The reference likelihood of
-the previous version (window on the spoilage day) now misses by up to 3.9 days, and every approach that
-handles the window or the routes only partly fails on the real files: one pooled delay distribution, each
-lot's own route for every spoilage day, and the right end of the window only. The positive evidence is the
-reference and the structurally different smoothed-histogram method, both of which pass the real files.
-
-**Runs.** (2026-10-19, final verifier, data and tolerances). Harbor oracle scored reward 1 (0 exceptions;
-job 2026-10-19__06-09-23) and Harbor nop scored 0; the generator check above reproduced every hidden file.
-The exit-path isolation check (`isolation_check.txt`) was run on the same verifier infrastructure.
+**Runs.** Harbor oracle x1 on the final task: reward 1.0, 0 exceptions (5 min 17 s); Harbor nop: 0.0. The run isolation probe passes on every exit path (`isolation_check.txt`); records in `runs.txt`.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see
 `solution/`): the calibration rows (`calibration_runs.jsonl`) and table, every control's verifier result
-(`control_results.json`), the design probe (`probe_v5.txt`), the run records (`runs.txt`), the exit-path
-isolation check (`isolation_check.py`, `isolation_check.txt`) and the identifiability check
-(`identifiability.py`, `identifiability.txt`, `identifiability_restrictions.txt`,
-`identifiability_edge.txt`, `growth_bounds.py`, `growth_bounds.txt`).
+(`control_results.json`), the accuracy controls' real-file errors (`controls_real_errors.txt`), the run
+records (`runs.txt`), the exit-path isolation check (`isolation_check.py`, `isolation_check.txt`), the
+identifiability check (`identifiability.py`, `identifiability.txt`, `identifiability_restrictions.txt`,
+`identifiability_edge.txt`) and the growth bounds (`growth_bounds.py`, `growth_bounds.txt`).

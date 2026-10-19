@@ -15,7 +15,7 @@ WRAP
 chmod +x bin/docker
 export PATH=~/spl-runs/bin:$PATH
 docker info && echo "preflight ping ok"
-rm -rf task-382838 && cp -r /mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/tasks/task-382838 task-382838
+rm -rf task-382838 && cp -r /mnt/c/Users/abdul/OneDrive/Desktop/TB-tasks/tasks/task-382838 task-382838
 find task-382838 -name __pycache__ -prune -exec rm -rf {} +
 echo "== oracle x1"; ~/.local/bin/harbor run -p task-382838 -a oracle -k 1 -n 1 2>&1 | tail -25
 echo "== nop";      ~/.local/bin/harbor run -p task-382838 -a nop 2>&1 | tail -15

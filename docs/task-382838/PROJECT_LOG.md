@@ -208,3 +208,53 @@ the controls agrees to 1e-12). Fresh latency truths (different from #382876/#392
 `instruction-facts-checklist-v5.md`. Reduced evidence at the author's request (time): calibration 5
 replicates (reference + independent method), required controls only; contract/isolation controls carried
 over (verifier code unchanged); optional variants skipped.
+
+## v6 (2026-10-19): washdown-time exposure + six-day intake/dispatch profile (both pass5 models solved v5)
+
+Both roster models solved v5 (author's report). No AI trials (credits exhausted, author's decision); difficulty
+evidence = real-verifier controls on the final hidden files + stand-ins (the roster models' own #392871
+estimators, `proxy_models/`, run with the input format renamed). Two new crux layers, ported from #392871 v2:
+(1) contamination only during a stated daily washdown window (`washdown_start_hour`/`washdown_end_hour` in
+`store.json`; lattice cell (start+end)/2/24*M, M = 4); hidden windows 02:00-04:00 (hidden_1) and 20:00-22:00
+(others), each aligned with the profile side so the timing and the profile biases add; (2) relative risk =
+intake factor(days since intake) x dispatch factor(days until dispatch), both 1 from day 6 (12 free log
+factors, ridge 0.5, no model selection in the reference). Density bounds |f'| <= 0.2, |f''| <= 0.25: exact MILP
+gap 0.188 / 0.395 (edge 0.089 / 0.070). Short stays (SHORT/SHORTER stay mixes) keep the latency identified.
+
+Finite-sample check (`dev/shared/profile_quantiles.py`, rule from #392871): first v6 data failed on hidden_2,
+hidden_4, hidden_6 (boundary points within 3.0 units) -> redesign, not wider tolerances: hidden_2 and hidden_6
+get a declining intake profile, hidden_4 more one-day stays (`cand_profile.py`, logs `cand_h*.log`); final
+data ALL FILES PASS, smallest boundary difference 3.70 (hidden_5, median + 0.30).
+
+Verifier: strict offline NET_PROBE + `test_graded_offline` ported from #392869. Tolerances 0.30 / 0.50.
+
+instruction.md edits made by Claude with the author's consent (to disclose): removed "Each concerns a cold
+store handling contaminated lots."; `store.json` key list now adds `washdown_start_hour` and
+`washdown_end_hour`; added "Hour $ h $ of day $ d $ is the time $ d + h/24 $."; added the two washdown
+sentences ("Contamination reached lots only during the store's daily wet washdown. ..."); "at any moment during
+the washdown"; replaced the intake-day/dispatch-day sentence with the six-day intake and dispatch factor
+sentence ("... Both factors equal 1 from 6 days on; their values for 0 to 5 days are unknown and their form is
+not given."); density bounds 0.3/0.4 -> 0.2/0.25; "washdown hours" added to the list of what differs between
+files; scoring 0.20/0.55 -> 0.30/0.50.
+
+### v6 state at handoff (2026-10-19 evening, office PC -> personal laptop) — NOT YET UPLOADABLE
+
+Done and recorded (dev/task-382838/evidence/): calibration 30 reference fits (all within tol) + 6 independent
+(hist_density) fits; tolerance rule exact (median 0.226 -> 0.25 by (a)-(c), raised to 0.30 by (d): hidden_5 at
+truth+0.25 only 2.16 units, `logs/profile_t025_h5.log`; q95 0.474 -> 0.50); test_state.py docstring updated;
+profile check ALL FILES PASS (min 3.70); regen byte-identical; isolation ALL PASS; restriction/growth checks rerun
+on final files; Harbor oracle 1.0 (job 2026-10-19__18-02-38), nop 0.0 (18-07-54).
+Real-verifier controls (control_results.json, merge_v6.py lanes F/A/A2/A3/A4/P/P2): 28 graded, all as expected (state_carry 1);
+oracle 1, hist_density 1. NOT graded yet: `model_opus` (lane P2 was running when the PC was
+shut down) -> rerun: `CTRL_OUT=control_results_v6_P2.json bash controls.sh model_opus` in WSL, then
+merge_v6.py, controls_table.py > controls_table.md, fill_readme.py (fills STAND_INS from model_opus), ship_evidence.py,
+`python tools/make_upload.py 382838`. Dropped as optional: uniform_sieve, short_stays, lingering_process.
+
+OPEN WEAKNESS (author chose "ship now" at 18:50, to be fixed later): four hidden latency truths are standard
+two-parameter families (hidden_2 log-logistic, hidden_3 gamma, hidden_4 Weibull, hidden_6 lognormal), so
+`cond_aic` (best of lognormal/gamma/Weibull/log-logistic, everything else right) fails only hairline:
+hidden_1 q95 abs error 0.510 > 0.5. Also narrow: edge_only (hidden_6 median 0.356 > 0.3), own_route (hidden_6 q95
+0.538 > 0.5), pooled_delay (hidden_6 q95 0.684 > 0.5). Fix = give all six hidden files non-standard unimodal latency
+shapes (e.g. lognormal mixtures with a right shoulder) within |f'| <= 0.2, |f''| <= 0.25 so every 2-parameter
+family misses by a wide margin; instruction unchanged; then rerun identifiability --restrictions-only, profile
+check (cand_profile.py / profile_quantiles.py), calibration, controls, Harbor, README.

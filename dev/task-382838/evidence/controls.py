@@ -115,7 +115,8 @@ def shift_adj(g, p, m):
 
 
 class Data:
-    def __init__(self, L, R, O, T, m=4, depart=None, positions=2, p=None, p_mon=None, p_own=None, routes="route", S=0):
+    def __init__(self, L, R, O, T, m=4, depart=None, positions=2, p=None, p_mon=None, p_own=None, routes="route", S=0,
+                 cell=None):
         self.S = int(S)
         self.p = np.array([1.0]) if p is None else np.asarray(p, float)   # pooled pmf (joint likelihood)
         L, R, O = (np.asarray(a, np.int64) for a in (L, R, O))
@@ -131,6 +132,9 @@ class Data:
         k = np.arange(int(width.max()))
         self.mask = k[None, :] < width[:, None]
         self.g = np.where(self.mask, L[:, None] * m + k[None, :], 0)
+        if cell is not None:                                   # contamination only in the washdown cell of each day
+            self.mask = self.mask & (self.g % m == cell)
+            self.g = np.where(self.mask, self.g, 0)
         jA = m * (O[:, None] + 1) - 1 - self.g
         jB = jA - m
         jT = m * (self.T + 1) - 1 - self.g
@@ -167,7 +171,8 @@ class Data:
         self.kc = np.where(self.mask, self.key[:, None] * self.G + self.g, 0)
 
 
-def load(data_dir, m=4, window="stay", max_stay=None, positions=2, ticket_rule=True, delays="route", left=True):
+def load(data_dir, m=4, window="stay", max_stay=None, positions=6, ticket_rule=True, delays="route", left=True,
+         washdown=True):
     """delays: "route" (one pmf per reporting route, route of each possible spoilage day),
     "own" (per-route pmfs, but the case's own route for every spoilage day), "pooled" (one pmf).
     left=False ignores the window's first report day S (claim day <= T only, the one-sided template);
@@ -189,8 +194,10 @@ def load(data_dir, m=4, window="stay", max_stay=None, positions=2, ticket_rule=T
         keep = (b - a + 1) <= max_stay
         a, b, o = a[keep], b[keep], o[keep]
     R = b if window == "stay" else np.minimum(b, o)
+    cell = (min(m - 1, int(0.5 * (study["washdown_start_hour"] + study["washdown_end_hour"]) / 24.0 * m))
+            if washdown else None)
     return Data(a, R, o, T, m=m, depart=b, positions=positions, p=p, p_mon=pm, p_own=po,
-                routes="own" if delays == "own" else "route", S=max(S, 0))
+                routes="own" if delays == "own" else "route", S=max(S, 0), cell=cell)
 
 
 def core(d, h, Fv, lik, theta=None):
@@ -400,12 +407,12 @@ def flexible(d, fam="sieve", flex=None, knot_step=5.0, hmode="spline", lik="cond
                pen_smooth=pen_smooth)
 
 
-def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0, delays="route", left=True):
-    """Fit 0, 1 or 2 position factors per side of the visit with the flexible density and keep the
-    smallest BIC (unpenalised fit plus log(n) per factor)."""
+def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0, delays="route", left=True, washdown=True, ks=(0, 6)):
+    """Fit no position factors or k factors per side of the stay (the stated class: k = 6) with the flexible
+    density and keep the smallest BIC (unpenalised fit plus log(n) per factor)."""
     best = None
-    for k in (0, 1, 2):
-        d = load(dd, m=m, positions=max(k, 1), delays=delays, left=left)
+    for k in ks:
+        d = load(dd, m=m, positions=max(k, 1), delays=delays, left=left, washdown=washdown)
         r = flexible(d, fam, flex=flex, knot_step=knot_step, kappa=k > 0)
         bic = 2 * r["nll"] + 2 * k * np.log(d.n)
         if best is None or bic < best[0]:
@@ -439,7 +446,7 @@ def m_spoilage_trunc(dd):
     """Everything right (stay-conditional, BIC position factors, flexible density) except the export
     rule: truncation on the spoilage day (spoilage <= T) instead of the report day."""
     best = None
-    for k in (0, 1, 2):
+    for k in (0, 6):
         d = load(dd, positions=max(k, 1), ticket_rule=False)
         r = flexible(d, "sieve", kappa=k > 0)
         bic = 2 * r["nll"] + 2 * k * np.log(d.n)
@@ -466,6 +473,47 @@ def m_own_route(dd):
     lot's export probability uses its own observed route for every spoilage day."""
     r = flexible_bic(dd, "sieve", delays="own")
     return r["median"], r["q95"]
+
+
+def m_uniform_day(dd):
+    """Everything right except the washdown timing: exposure spread over the whole day (the textbook
+    interval-censoring kernel), full position profile, both reporting routes, two-sided window."""
+    r = flexible_bic(dd, "sieve", washdown=False)
+    return r["median"], r["q95"]
+
+
+def m_edge_only(dd):
+    """Everything right except the relative-risk class: factors on the intake day and the dispatch day only
+    (the usual check-in / check-out effect), washdown timing, routes and window handled."""
+    r = flexible_bic(dd, "sieve", ks=(0, 1))
+    return r["median"], r["q95"]
+
+
+def _stand_in(dd, model):
+    """A roster model's estimator for the sibling task #392871 (pass5 runs, GPT-6 max / Opus 5.5 low), run
+    unchanged on these files renamed to its input format (one delay distribution, no washdown timing)."""
+    import subprocess, sys, tempfile
+    import pandas as pd
+    cols = {"report_id": "claim_id", "intake": "check_in", "dispatch": "check_out", "spoilage": "failure", "report": "claim"}
+    st = json.loads((Path(dd) / "store.json").read_text())
+    with tempfile.TemporaryDirectory(dir=".") as td:
+        pd.read_csv(Path(dd) / "reports.csv").rename(columns=cols).to_csv(Path(td) / "claims.csv", index=False)
+        (Path(td) / "portal.json").write_text(json.dumps({"portal_start_day": st["first_report_day"],
+                                                          "export_day": st["data_cutoff_day"],
+                                                          "last_checkout_day": st["last_dispatch_day"]}))
+        out = Path(td) / "o.json"
+        subprocess.run([sys.executable, str(Path(__file__).resolve().parent / f"{model}.py"), "--data-dir", td,
+                        "--output", str(out)], check=True, stdin=subprocess.DEVNULL)
+        o = json.loads(out.read_text())
+    return o["median"], o["q95"]
+
+
+def m_model_gpt(dd):
+    return _stand_in(dd, "model_gpt")
+
+
+def m_model_opus(dd):
+    return _stand_in(dd, "model_opus")
 
 
 def m_flat_risk(dd):
@@ -570,14 +618,8 @@ def m_symlink_truth(dd):
 
 def _reference(dd):
     import oracle_core                    # copy of solution/estimate.py staged next to this file
-    raw = np.loadtxt(Path(dd) / "reports.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    study = json.loads((Path(dd) / "store.json").read_text())
-    S, T = int(study["first_report_day"]), int(study["data_cutoff_day"])
-    on = raw[:, 3] <= raw[:, 2]
-    d = oracle_core.ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T,
-                               oracle_core.delay_pmf(raw[on, 3], raw[on, 4], S, T),
-                               oracle_core.delay_pmf(raw[~on, 3], raw[~on, 4], S, T), S)
-    return oracle_core.fit(d, int(study["last_dispatch_day"]))
+    d, TB = oracle_core.load_data(dd)
+    return oracle_core.fit(d, TB)
 
 
 m_extra_key = _reference

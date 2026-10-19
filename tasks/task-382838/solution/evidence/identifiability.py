@@ -8,11 +8,11 @@ two disclosed restrictions, with margin:
     0 < x, y < 21, and |f''(x)| <= C for 1 <= x <= 20 (days, density per day). The curvature bound
     starts at day 1 because a Weibull density with shape below 3 has unbounded curvature at 0.
 
-Part 2 (worst case of the daily-spoilage ambiguity, a linear programme). Spoilage days are recorded,
-contamination times are not. When the contamination intensity is flat within a day (allowed: log-growth 0),
-the data depend on the latency density f only through the daily-spoilage probabilities
+Part 2 (worst case of the daily-failure ambiguity, a linear programme). Spoilage days are recorded,
+exposure times are not. When the exposure intensity is flat within a day (allowed: log-growth 0),
+the data depend on the latency density f only through the daily-failure probabilities
 g_j = integral f(x) (1 - |x - j|)_+ dx, j = 0..22, and the floor guarantees one-day stays are
-contaminated, whose spoilage offsets have exactly the distribution g. So two densities with the same g are
+exposed, whose failure offsets have exactly the distribution g. So two densities with the same g are
 indistinguishable however many cases there are. Over all pairs (fA, fB) of densities on [0, 21]
 with the same g, the programme finds the largest possible difference of medians and of 95th
 percentiles (bisection on the gap, for every location of the lower quantile on a 0.5-day grid).
@@ -21,7 +21,7 @@ density with a near-empty valley at the quantile lets a negligible change of mas
 across the valley. Unimodality is encoded exactly with binary side-of-the-peak indicators z_k
 (z non-decreasing; slope in [-K z_k, K (1 - z_k)]), a mixed-integer programme; with both disclosed
 restrictions plus the curvature bound (second differences of the density on the grid) the gap must
-stay below the tolerances 0.20 / 0.45. Unimodality and the slope bound alone are not enough (worst
+stay below the tolerances 0.20 / 0.60. Unimodality and the slope bound alone are not enough (slope 0.3: worst
 gaps 0.238 d for the median and 0.512 d for the 95th percentile, logs/identifiability_unimodal_slope_only.log):
 the indistinguishable densities differ by wiggles of period one day, which a curvature bound limits
 4 pi^2 times more strongly than a slope bound.
@@ -38,14 +38,16 @@ from scipy import optimize, sparse
 
 HERE = Path(__file__).resolve().parent
 # the seeded generator: ../provenance in the author's repository, tests/ in the uploaded task
+# the seeded generator: ../provenance in the author's repository, tests/ in the uploaded task
 sys.path[:0] = [str(HERE.parent / "provenance"), str(HERE.parents[1] / "tests")]
 import generate_data as G  # noqa: E402
 
 FLOOR = 1 / 20
-K = float(os.environ.get("IDENT_K", "0.3"))      # slope bound to check (the instruction's value)
-C = float(os.environ.get("IDENT_C", "0.4"))      # curvature bound |f''| on [C_LO, C_HI] days
+K = float(os.environ.get("IDENT_K", "0.2"))      # slope bound to check (the instruction's value)
+C = float(os.environ.get("IDENT_C", "0.25"))      # curvature bound |f''| on [C_LO, C_HI] days
 C_LO, C_HI = 1.0, 20.0
-TOL = {0.5: 0.20, 0.95: 0.55}
+WIN = tuple(float(v) / 24.0 for v in os.environ["IDENT_WIN"].split(",")) if os.environ.get("IDENT_WIN") else None
+TOL = {0.5: 0.30, 0.95: 0.50}                 # tests/test_state.py TOL_MEDIAN, TOL_Q95
 H = 0.1                                       # grid step (days)
 X = np.arange(0, 21 + H / 2, H)               # density values at the grid points (piecewise linear)
 N = len(X)
@@ -80,13 +82,18 @@ def part1(out):
 
 def _matrices():
     """Linear maps of the piecewise-linear density values v (N points): integral, CDF at a point,
-    daily-spoilage probabilities g_j, slope differences."""
+    daily-failure probabilities g_j, slope differences."""
     w = np.full(N, H); w[0] = w[-1] = H / 2                  # trapezoid weights
     fine = np.linspace(-1, 23, 9601)
     interp = np.clip(1 - np.abs((fine[:, None] - X[None, :]) / H), 0, None)   # hat functions on the grid
     interp[(fine < 0) | (fine > 21)] = 0
     df = fine[1] - fine[0]
-    gmat = np.array([np.clip(1 - np.abs(fine - j), 0, None) @ interp * df for j in range(0, 23)])
+    if WIN is None:                                           # exposure uniform within the day: tent kernel
+        gmat = np.array([np.clip(1 - np.abs(fine - j), 0, None) @ interp * df for j in range(0, 23)])
+    else:                                                     # exposure uniform in the window [c1, c2] of the day
+        c1, c2 = WIN
+        ov = lambda j: np.clip(np.minimum(j + 1 - fine, c2) - np.maximum(j - fine, c1), 0, None) / (c2 - c1)
+        gmat = np.array([ov(j) @ interp * df for j in range(0, 23)])
     D = sparse.diags([-np.ones(N - 1), np.ones(N - 1)], [0, 1], shape=(N - 1, N)) / H
     return w, gmat, D
 
@@ -166,16 +173,23 @@ def feasible(m, gap, q, w, gmat, D, slope, unimodal, curv=None):
     return res.status != 2
 
 
+RES = 2.0 / 2 ** 9                                            # gap resolution (9 halvings of the 2-day cap)
+
+
 def worst_gap(q, slope, unimodal, w, gmat, D, grid, curv=None):
+    """Largest gap over the grid of lower-quantile locations, to RES. A location is bisected only if it
+    beats the current worst by more than RES (one MILP decides that), which leaves the maximum unchanged."""
     best = (0.0, None)
     for m in grid:
         if m + 1e-9 >= 21 or not feasible(m, 0.0, q, w, gmat, D, slope, unimodal, curv):
             continue
-        lo, hi = 0.0, min(2.0, 21 - m - 1e-6)
+        lo, hi = best[0], min(2.0, 21 - m - 1e-6)
+        if lo > 0 and not feasible(m, min(lo + RES, hi), q, w, gmat, D, slope, unimodal, curv):
+            continue                                          # this location cannot beat the current worst
         if feasible(m, hi, q, w, gmat, D, slope, unimodal, curv):
             lo = hi
         else:
-            for _ in range(9):
+            while hi - lo > RES:
                 mid = (lo + hi) / 2
                 if feasible(m, mid, q, w, gmat, D, slope, unimodal, curv):
                     lo = mid
@@ -199,15 +213,15 @@ def main():
     w, gmat, D = _matrices()
     D2 = _curvature_rows()
     out.append("")
-    out.append("Part 2: largest quantile gap between two densities with identical daily-spoilage probabilities")
+    out.append("Part 2: largest quantile gap between two densities with identical daily-failure probabilities")
     out.append(f"  (grid {H} d; lower quantile on a 0.5-day grid; gap resolved to 0.004 d; search cap 2 d)")
-    configs = ((None, False, None, "no restriction"), (K, True, C, "all three restrictions"))
-    if os.environ.get("IDENT_ONLY_RESTRICTED"):              # probing other bounds: skip the unrestricted case
-        configs = configs[1:]
-    for slope, unimodal, curv, label in configs:
-        med_lo = float(os.environ.get("IDENT_MED_LO", "2.0"))     # stated floor of the median (days)
-        q95_lo = float(os.environ.get("IDENT_Q95_LO", "5.0"))
-        for q, grid in ((0.5, np.arange(med_lo, 12.01, 0.5)), (0.95, np.arange(q95_lo, 20.01, 0.5))):
+    cases = ((None, False, None, "no restriction"), (K, True, C, "all three restrictions"))
+    if os.environ.get("IDENT_RESTRICTED_ONLY"):                # the unrestricted gap is the 2-day cap
+        cases = cases[1:]
+    for slope, unimodal, curv, label in cases:
+        for q, grid in ((0.5, np.arange(2.0, 12.01, 0.5)), (0.95, np.arange(5.0, 20.01, 0.5))):
+            if os.environ.get("IDENT_Q") and float(os.environ["IDENT_Q"]) != q:   # one quantile per process
+                continue
             gap, at = worst_gap(q, slope, unimodal, w, gmat, D, grid, curv)
             within = gap < TOL[q]
             if unimodal:
@@ -221,7 +235,10 @@ def main():
     text = "\n".join(out)
     print(text)
     (HERE / "logs").mkdir(exist_ok=True)
-    (HERE / "logs" / os.environ.get("IDENT_LOG", "identifiability.log")).write_text(text + "\n", encoding="utf-8")
+    log = f"identifiability_K{K:g}_C{C:g}" + (f"_win{os.environ['IDENT_WIN'].replace(',', '-')}" if WIN else "") + ".log"
+    if os.environ.get("IDENT_Q"):
+        log = log[:-4] + f"_q{os.environ['IDENT_Q']}.log"
+    (HERE / "logs" / log).write_text(text + "\n", encoding="utf-8")
     sys.exit(0 if ok else 1)
 
 

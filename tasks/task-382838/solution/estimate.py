@@ -3,8 +3,9 @@ cold store).
 
 usage: python3 estimate.py --data-dir <DIR> --output <FILE>
 
-Penalised maximum likelihood of the spoilage day given the stay, with the structure of the intake-day /
-dispatch-day relative risk chosen from the data, and the reporting window (S <= report day <= T) handled
+Penalised maximum likelihood of the spoilage day given the stay, with contamination placed at the store's daily
+washdown time, a free relative-risk factor for each of the first six and last six days of the stay, and the
+reporting window (S <= report day <= T) handled
 through the estimated report-delay distributions of the two reporting routes.
 
 Model
@@ -13,10 +14,12 @@ Model
     proportional to lam(t) * kappa(position of the day in the stay), where lam is the store's
     contamination intensity and kappa the relative risk of the stay day (NOT the contamination curve of
     the reported lots, which also reflects how many lots were in the store);
+  * contamination is possible only during the daily washdown window (store.json), a two-hour window centred on
+    a lattice point of the day, so each stay day contributes one exposure point at that time of day (not
+    exposure spread uniformly over the day, the textbook interval-censoring default);
   * log lam is piecewise linear with knots every KNOT_STEP days (second-difference penalty);
-  * kappa: free log relative-risk factors for selected stay positions (light ridge penalty). Candidate
-    structures (nested): none; intake day and dispatch day; the first two and the last two days. Each
-    is fitted in full and the smallest BIC (unpenalised log-likelihood + log(n) per factor) is kept;
+  * kappa = intake factor(days since intake) x dispatch factor(days until dispatch), each 1 from the
+    seventh day on: twelve free log factors (light ridge penalty), the whole stated class;
   * latent periods have density f, a mixture of SIEVE_K lognormal components at fixed log-locations,
     each truncated to the stated 21-day maximum, with free weights (third-difference penalty on the
     log-weights, so the unpenalised shape is lognormal-like);
@@ -39,8 +42,8 @@ not involve f and drops out). The intake volumes, the stay-length distribution a
 cancel. Integrals use the midpoint rule on a 1/M-day lattice; every CDF argument falls on the grid
 x_j = (j + 0.5)/M, so F is evaluated once per call, and the reporting probabilities of all cells form one
 matrix product (dispatch day x spoilage day) @ (spoilage day x lattice). Identical (intake, dispatch,
-spoilage) lots share one term. Analytic gradients, L-BFGS-B, started from a lognormal fit; the candidate
-structures run in parallel on Linux.
+spoilage) lots share one term. Analytic gradients, L-BFGS-B, started from a lognormal fit without position
+factors.
 """
 import argparse
 import json
@@ -57,15 +60,12 @@ SIEVE_LO, SIEVE_HI = np.log(0.5), np.log(24.0)
 PEN_F = 3.0                 # penalty on third differences of the component log-weights
 SUPPORT = 21.0              # stated maximum latency period (days)
 PEN_K = 0.5                 # ridge penalty on the log relative-risk factors (shrinks them toward 1)
-SPAN = 2                    # position indicators: the first SPAN and the last SPAN days of a stay
-# Position structures compared by BIC (rows of ReportList.pos_all: intake day, 2nd day, dispatch day,
-# day before dispatch): none, intake and dispatch days only, first two and last two days of the stay.
-CANDIDATES = ((), (0, 2), (0, 1, 2, 3))
-selected = None             # the structure BIC chose in the last fit (diagnostic only)
+SPAN = 6                    # free relative-risk factors: the first SPAN and the last SPAN days of a stay
+selected = None             # the factor rows fitted in the last call (diagnostic only)
 
 
 class ReportList:
-    def __init__(self, intake, dispatch, spoilage, T, p_staff=None, p_cust=None, S=0):
+    def __init__(self, intake, dispatch, spoilage, T, p_staff=None, p_cust=None, S=0, cell=None):
         self.S = int(S)
         cS = np.cumsum(np.array([1.0]) if p_staff is None else np.asarray(p_staff, float))
         cO = np.cumsum(np.array([1.0]) if p_cust is None else np.asarray(p_cust, float))
@@ -81,6 +81,9 @@ class ReportList:
         k = np.arange(int(width.max()))
         self.mask = k[None, :] < width[:, None]
         self.g = np.where(self.mask, a[:, None] * M + k[None, :], 0)
+        if cell is not None:                               # contamination only in the washdown cell of each day
+            self.mask = self.mask & (self.g % M == cell)
+            self.g = np.where(self.mask, self.g, 0)
         jA = M * (o[:, None] + 1) - 1 - self.g            # lattice index of O + 1 - e (< 0: F = 0)
         jB = jA - M                                        # lattice index of O - e
         self.jA = np.where(self.mask & (jA >= 0), jA, self.G)
@@ -277,17 +280,26 @@ def fit_structure(d, last_dispatch, rows, init=None):
 
 
 def fit(d, last_dispatch):
-    """Fit every candidate position structure (each warm-started from the previous, smaller one)
-    and keep the one with the smallest BIC. Returns (median, q95)."""
+    """Lognormal-start fit without position factors, then the full fit with a free factor for each of the first
+    SPAN and the last SPAN days of the stay (the whole stated class), warm-started from it. Returns (median, q95)."""
     global selected
-    results, state = [], None
-    for rows in CANDIDATES:
-        r = fit_structure(d, last_dispatch, rows, init=state)
-        results.append(r)
-        state = r[3]
-    k = int(np.argmin([r[0] for r in results]))
-    selected = CANDIDATES[k]
-    return results[k][1], results[k][2]
+    r0 = fit_structure(d, last_dispatch, ())
+    rf = fit_structure(d, last_dispatch, tuple(range(2 * SPAN)), init=r0[3])
+    selected = tuple(range(2 * SPAN))
+    return rf[1], rf[2]
+
+
+def load_data(data, prefix=""):
+    """(ReportList, last dispatch day) of a data directory; prefix = "hidden_" for the verifier's stored copies."""
+    data = Path(data)
+    study = json.loads((data / f"{prefix}store.json").read_text())
+    S, T, TB = int(study["first_report_day"]), int(study["data_cutoff_day"]), int(study["last_dispatch_day"])
+    cell = min(M - 1, int(0.5 * (study["washdown_start_hour"] + study["washdown_end_hour"]) / 24.0 * M))
+    raw = np.loadtxt(data / f"{prefix}reports.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
+    staff = raw[:, 3] <= raw[:, 2]                        # spoiled on or before dispatch: store staff route
+    d = ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[staff, 3], raw[staff, 4], S, T),
+                   delay_pmf(raw[~staff, 3], raw[~staff, 4], S, T), S, cell)
+    return d, TB
 
 
 def main():
@@ -295,13 +307,7 @@ def main():
     ap.add_argument("--data-dir", required=True)
     ap.add_argument("--output", required=True)
     a = ap.parse_args()
-    data = Path(a.data_dir)
-    study = json.loads((data / "store.json").read_text())
-    S, T, TB = int(study["first_report_day"]), int(study["data_cutoff_day"]), int(study["last_dispatch_day"])
-    raw = np.loadtxt(data / "reports.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    staff = raw[:, 3] <= raw[:, 2]                        # spoiled on or before dispatch: store staff route
-    d = ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[staff, 3], raw[staff, 4], S, T),
-                   delay_pmf(raw[~staff, 3], raw[~staff, 4], S, T), S)
+    d, TB = load_data(a.data_dir)
     med, q95 = fit(d, TB)
     Path(a.output).write_text(json.dumps({"median": float(med), "q95": float(q95)}) + "\n")
 
