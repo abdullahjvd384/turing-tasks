@@ -38,14 +38,16 @@ from scipy import optimize, sparse
 
 HERE = Path(__file__).resolve().parent
 # the seeded generator: ../provenance in the author's repository, tests/ in the uploaded task
+# the seeded generator: ../provenance in the author's repository, tests/ in the uploaded task
 sys.path[:0] = [str(HERE.parent / "provenance"), str(HERE.parents[1] / "tests")]
 import generate_data as G  # noqa: E402
 
 FLOOR = 1 / 20
-K = float(os.environ.get("IDENT_K", "0.25"))      # slope bound to check (the instruction's value)
-C = float(os.environ.get("IDENT_C", "0.3"))      # curvature bound |f''| on [C_LO, C_HI] days
+K = float(os.environ.get("IDENT_K", "0.2"))      # slope bound to check (the instruction's value)
+C = float(os.environ.get("IDENT_C", "0.25"))      # curvature bound |f''| on [C_LO, C_HI] days
 C_LO, C_HI = 1.0, 20.0
-TOL = {0.5: 0.20, 0.95: 0.60}                 # tests/test_state.py TOL_MEDIAN, TOL_Q95
+WIN = tuple(float(v) / 24.0 for v in os.environ["IDENT_WIN"].split(",")) if os.environ.get("IDENT_WIN") else None
+TOL = {0.5: 0.30, 0.95: 0.50}                 # tests/test_state.py TOL_MEDIAN, TOL_Q95
 H = 0.1                                       # grid step (days)
 X = np.arange(0, 21 + H / 2, H)               # density values at the grid points (piecewise linear)
 N = len(X)
@@ -86,7 +88,12 @@ def _matrices():
     interp = np.clip(1 - np.abs((fine[:, None] - X[None, :]) / H), 0, None)   # hat functions on the grid
     interp[(fine < 0) | (fine > 21)] = 0
     df = fine[1] - fine[0]
-    gmat = np.array([np.clip(1 - np.abs(fine - j), 0, None) @ interp * df for j in range(0, 23)])
+    if WIN is None:                                           # exposure uniform within the day: tent kernel
+        gmat = np.array([np.clip(1 - np.abs(fine - j), 0, None) @ interp * df for j in range(0, 23)])
+    else:                                                     # exposure uniform in the window [c1, c2] of the day
+        c1, c2 = WIN
+        ov = lambda j: np.clip(np.minimum(j + 1 - fine, c2) - np.maximum(j - fine, c1), 0, None) / (c2 - c1)
+        gmat = np.array([ov(j) @ interp * df for j in range(0, 23)])
     D = sparse.diags([-np.ones(N - 1), np.ones(N - 1)], [0, 1], shape=(N - 1, N)) / H
     return w, gmat, D
 
@@ -228,7 +235,7 @@ def main():
     text = "\n".join(out)
     print(text)
     (HERE / "logs").mkdir(exist_ok=True)
-    log = "identifiability.log" if (K, C) == (0.25, 0.3) else f"identifiability_K{K:g}_C{C:g}.log"
+    log = f"identifiability_K{K:g}_C{C:g}" + (f"_win{os.environ['IDENT_WIN'].replace(',', '-')}" if WIN else "") + ".log"
     if os.environ.get("IDENT_Q"):
         log = log[:-4] + f"_q{os.environ['IDENT_Q']}.log"
     (HERE / "logs" / log).write_text(text + "\n", encoding="utf-8")

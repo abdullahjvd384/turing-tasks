@@ -3,20 +3,22 @@ network that used a faulty fluid batch).
 
 usage: python3 estimate.py --data-dir <DIR> --output <FILE>
 
-Penalised maximum likelihood of the failure day given the stay, with the structure of the check-in-day /
-check-out-day relative risk chosen from the data, and the portal window (S <= claim day <= T) handled
-through the estimated claim-delay distribution.
+Penalised maximum likelihood of the failure day given the stay, with exposure placed at the network's daily
+fluid-service time, a free relative-risk factor for each of the first six and last six days of the stay, and the
+claims portal window (S <= claim day <= T) handled through the estimated claim-delay distribution.
 
 Model
-  * a claimed vehicle was exposed in the network during its stay [check_in, check_out + 1); the stay was
+  * a claimed vehicle was exposed in the network during its stay [check-in, check-out + 1); the stay was
     chosen independently of the exposure, so given the stay the exposure time has density proportional
     to lam(t) * kappa(position of the day in the stay), where lam is the network's exposure intensity and
     kappa the relative risk of the stay day (NOT the exposure curve of the claimed vehicles, which also
     reflects how many vehicles were in the network);
+  * exposure is possible only during the daily fluid-service window (network.json), a two-hour window centred on
+    a lattice point of the day, so each stay day contributes one exposure point at that time of day (not
+    exposure spread uniformly over the day, the textbook interval-censoring default);
   * log lam is piecewise linear with knots every KNOT_STEP days (second-difference penalty);
-  * kappa: free log relative-risk factors for selected stay positions (light ridge penalty). Candidate
-    structures (nested): none; check-in day and check-out day; the first two and the last two days. Each
-    is fitted in full and the smallest BIC (unpenalised log-likelihood + log(n) per factor) is kept;
+  * kappa = check-in factor(days since check-in) x check-out factor(days until check-out), each 1 from the
+    seventh day on: twelve free log factors (light ridge penalty), the whole stated class;
   * latent periods have density f, a mixture of SIEVE_K lognormal components at fixed log-locations,
     each truncated to the stated 21-day maximum, with free weights (third-difference penalty on the
     log-weights, so the unpenalised shape is lognormal-like);
@@ -29,11 +31,11 @@ Model
 
 Likelihood of the claimed vehicles (days are [d, d + 1) intervals; w = lam * kappa):
   prod_i  int w(e) [F(O_i + 1 - e) - F(O_i - e)] de  /  int w(e) sum_k p_k [F(T + 1 - k - e) - F(S - k - e)] de
-(the factor p_{K_i} of each vehicle's own claim delay does not involve f and drops out). Check-in
+(the factor p_{K_i} of each vehicle's own claim delay does not involve f and drops out). Arrival
 volumes, the stay-length distribution and the recall selection cancel. Integrals use the midpoint rule
 on a 1/M-day lattice; every CDF argument falls on the grid x_j = (j + 0.5)/M, so F is evaluated once per
-call. Identical (check-in, check-out, failure) vehicles share one term. Analytic gradients, L-BFGS-B,
-started from a lognormal fit; the candidate structures run in parallel on Linux.
+call. Identical (check_in, check_out, failure) vehicles share one term. Analytic gradients, L-BFGS-B,
+started from a lognormal fit without position factors.
 """
 import argparse
 import json
@@ -50,15 +52,12 @@ SIEVE_LO, SIEVE_HI = np.log(0.5), np.log(24.0)
 PEN_F = 3.0                 # penalty on third differences of the component log-weights
 SUPPORT = 21.0              # stated maximum latency period (days)
 PEN_K = 0.5                 # ridge penalty on the log relative-risk factors (shrinks them toward 1)
-SPAN = 2                    # position indicators: the first SPAN and the last SPAN days of a stay
-# Position structures compared by BIC (rows of ClaimList.pos_all: check_in day, 2nd day, check_out day,
-# day before check_out): none, check-in and check-out days only, first two and last two days of the stay.
-CANDIDATES = ((), (0, 2), (0, 1, 2, 3))
-selected = None             # the structure BIC chose in the last fit (diagnostic only)
+SPAN = 6                    # free relative-risk factors: the first SPAN and the last SPAN days of a stay
+selected = None             # the factor rows fitted in the last call (diagnostic only)
 
 
 class ClaimList:
-    def __init__(self, check_in, check_out, failure, T, p=None, S=0):
+    def __init__(self, check_in, check_out, failure, T, p=None, S=0, cell=None):
         self.p = np.array([1.0]) if p is None else np.asarray(p, float)
         self.S = int(S)
         rows = np.stack([np.asarray(v, np.int64) for v in (check_in, check_out, failure)], axis=1)
@@ -73,6 +72,9 @@ class ClaimList:
         k = np.arange(int(width.max()))
         self.mask = k[None, :] < width[:, None]
         self.g = np.where(self.mask, a[:, None] * M + k[None, :], 0)
+        if cell is not None:                               # infection only in the fluid service cell of each day
+            self.mask = self.mask & (self.g % M == cell)
+            self.g = np.where(self.mask, self.g, 0)
         jA = M * (o[:, None] + 1) - 1 - self.g            # lattice index of O + 1 - e (< 0: F = 0)
         jB = jA - M                                        # lattice index of O - e
         jT = M * (self.T + 1) - 1 - self.g                # lattice index of T + 1 - e
@@ -82,9 +84,9 @@ class ClaimList:
         jS = M * self.S - 1 - self.g                      # lattice index of S - e (< 0: F = 0)
         self.jS = np.where(self.mask & (jS >= 0), jS, self.G)
         day = self.g // M                                  # calendar day of each lattice cell
-        since, until = day - a[:, None], b0[:, None] - day  # position counted from check_in / check_out
-        # position indicators: day k after check_in (rows 0..SPAN-1) and day k before check_out
-        # (rows SPAN..2*SPAN-1); k = 0 is the check_in / check_out day itself
+        since, until = day - a[:, None], b0[:, None] - day  # position counted from check-in / check-out
+        # position indicators: day k after check-in (rows 0..SPAN-1) and day k before check-out
+        # (rows SPAN..2*SPAN-1); k = 0 is the check-in / check-out day itself
         self.pos_all = np.stack([np.where(self.mask, since == k, False) for k in range(SPAN)]
                                 + [np.where(self.mask, until == k, False) for k in range(SPAN)]
                                 ).astype(float)
@@ -94,7 +96,7 @@ MAX_DELAY = 14              # claim delays are whole days in 0..MAX_DELAY
 
 
 def delay_pmf(failure, claim, S, T, iters=5000, tol=1e-12):
-    """Claim-delay distribution p_0..p_MAX_DELAY from two-sided truncated pairs: K = claim - failure is
+    """Report-delay distribution p_0..p_MAX_DELAY from two-sided truncated pairs: K = claim - failure is
     observed only if S - O <= K <= T - O. Nonparametric maximum likelihood (truncation only, no
     censoring): the stationarity condition gives the fixed point p_k = n_k / sum_i 1{k in I_i} / P(I_i),
     iterated from the empirical distribution until it stops moving."""
@@ -168,9 +170,10 @@ def neg_loglik(d, h, Fv, theta, pos):
     dth = np.tensordot(pos, dhc * hc, axes=([1, 2], [0, 1])) if len(theta) else np.zeros(0)
     qn, qd = (wn * hc).ravel(), (wd * hc).ravel()
     dF = (-np.bincount(d.jA.ravel(), weights=qn, minlength=G + 1)
-          + np.bincount(d.jB.ravel(), weights=qn, minlength=G + 1)
-          + _shift_sum_adjoint(np.bincount(d.jT.ravel(), weights=qd, minlength=G + 1)
-                               - np.bincount(d.jS.ravel(), weights=qd, minlength=G + 1), d.p, M))[:G]
+          + np.bincount(d.jB.ravel(), weights=qn, minlength=G + 1))
+    dF = dF + _shift_sum_adjoint(np.bincount(d.jT.ravel(), weights=qd, minlength=G + 1)
+                                 - np.bincount(d.jS.ravel(), weights=qd, minlength=G + 1), d.p, M)
+    dF = dF[:G]
     return nll, dh, dF, dth
 
 
@@ -280,17 +283,36 @@ def fit_structure(d, last_checkout, rows, init=None):
 
 
 def fit(d, last_checkout):
-    """Fit every candidate position structure (each warm-started from the previous, smaller one)
-    and keep the one with the smallest BIC. Returns (median, q95)."""
+    """Lognormal-start fit without position factors, then the full fit with a free factor for each of the first
+    SPAN and the last SPAN days of the stay, warm-started from it. Returns (median, q95)."""
     global selected
-    results, state = [], None
-    for rows in CANDIDATES:
-        r = fit_structure(d, last_checkout, rows, init=state)
-        results.append(r)
-        state = r[3]
-    k = int(np.argmin([r[0] for r in results]))
-    selected = CANDIDATES[k]
-    return results[k][1], results[k][2]
+    r0 = fit_structure(d, last_checkout, ())
+    rf = fit_structure(d, last_checkout, tuple(range(2 * SPAN)), init=r0[3])
+    selected = tuple(range(2 * SPAN))
+    return rf[1], rf[2]
+
+
+def make_claims(raw, S, T, cell):
+    return ClaimList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[:, 3], raw[:, 4], S, T), S, cell)
+
+
+def load_data(data, prefix=""):
+    """(ClaimList, last check-out day) of a data directory; prefix = "hidden_" for the verifier's stored copies."""
+    data = Path(data)
+    study = json.loads((data / f"{prefix}portal.json").read_text())
+    S, T, TB = int(study["portal_start_day"]), int(study["export_day"]), int(study["last_checkout_day"])
+    raw = np.loadtxt(data / f"{prefix}claims.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
+    n = json.loads((data / f"{prefix}network.json").read_text())
+    cell = min(M - 1, int(0.5 * (n["service_start_hour"] + n["service_end_hour"]) / 24.0 * M))
+    return make_claims(raw, S, T, cell), TB
+
+
+def service_cell(data):
+    """Lattice cell (of M per day) that holds the middle of the daily fluid-service window: infection is possible
+    only then, so the exposure of every stay day sits at that point of the day."""
+    n = json.loads((data / "network.json").read_text())
+    c = 0.5 * (n["service_start_hour"] + n["service_end_hour"]) / 24.0
+    return min(M - 1, int(c * M))
 
 
 def main():
@@ -302,7 +324,7 @@ def main():
     study = json.loads((data / "portal.json").read_text())
     S, T, TB = int(study["portal_start_day"]), int(study["export_day"]), int(study["last_checkout_day"])
     raw = np.loadtxt(data / "claims.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    d = ClaimList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[:, 3], raw[:, 4], S, T), S)
+    d = make_claims(raw, S, T, service_cell(data))
     med, q95 = fit(d, TB)
     Path(a.output).write_text(json.dumps({"median": float(med), "q95": float(q95)}) + "\n")
 

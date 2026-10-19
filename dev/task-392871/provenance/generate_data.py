@@ -176,15 +176,16 @@ def simulate(spec, seed):
         a, b = a[ok], b[ok]
         day = a[:, None] + np.arange(len(stay_p))[None, :]
         inside = day <= b[:, None]
-        dlo = np.interp(day.astype(float), t, cum)
-        dmass = np.interp(day + 1.0, t, cum) - dlo          # lam integrated over each day of the stay
+        h0, h1 = spec["service"]                           # exposure only during the daily fluid service
+        dlo = np.interp(day + h0 / 24.0, t, cum)
+        dmass = np.interp(day + h1 / 24.0, t, cum) - dlo    # lam integrated over each day's service window
         w = np.where(inside, dmass * exposure_factor(spec, day - a[:, None], b[:, None] - day), 0.0)
         mass = w.sum(axis=1)
         exposed = rng.random(len(a)) < mass * scale
         a, b, w, dlo, dmass, mass = a[exposed], b[exposed], w[exposed], dlo[exposed], dmass[exposed], mass[exposed]
         k = (np.cumsum(w, axis=1) < (rng.random(len(a)) * mass)[:, None]).sum(axis=1)   # day of exposure
         rows = np.arange(len(a))
-        e = np.interp(dlo[rows, k] + rng.random(len(a)) * dmass[rows, k], cum, t)    # lam within that day
+        e = np.interp(dlo[rows, k] + rng.random(len(a)) * dmass[rows, k], cum, t)    # lam within that window
         act = np.floor(e + inc.rvs(rng, len(e))).astype(np.int64)                # failure day
         tick = act + rng.choice(MAX_DELAY + 1, size=len(act), p=delay_p)   # claim filed K days later
         keep = (tick >= spec["S"]) & (tick <= T)            # claims portal window [S, T] (claim day)
@@ -202,6 +203,9 @@ def write_dataset(dirpath, spec, seed, prefix=""):
     lines += [f"{i + 1},{x},{y},{z},{q}" for i, (x, y, z, q) in enumerate(zip(a, b, act, tick))]
     with open(dirpath / f"{prefix}claims.csv", "w", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
+    with open(dirpath / f"{prefix}network.json", "w", newline="\n") as fh:
+        fh.write(json.dumps({"service_start_hour": spec["service"][0],
+                             "service_end_hour": spec["service"][1]}, indent=1) + "\n")
     with open(dirpath / f"{prefix}portal.json", "w", newline="\n") as fh:
         fh.write(json.dumps({"portal_start_day": spec["S"], "export_day": spec["T"], "last_checkout_day": spec["TB"]}, indent=1) + "\n")
     return len(act)
@@ -219,6 +223,8 @@ def S(*p):
 
 LONG = S(2, 3, 5, 7, 8, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 2, 2)    # stays 1-21 days
 MID = S(2, 4, 8, 10, 11, 11, 10, 9, 8, 7, 6, 5, 4, 3)                      # stays 1-14 days
+SHORT = S(12, 8, 7, 7, 7, 7, 6, 6, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2, 2, 1)   # stays 1-21 days, many short ones
+SHORTER = S(18, 9, 8, 7, 6, 6, 5, 5, 4, 4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1)  # stays 1-21 days, more one-day stays
 
 # claim-delay distributions on 0..14 days (weights, normalised in simulate)
 FAST = S(*[0.55 ** k for k in range(15)])                                   # mostly the same or next day
@@ -230,53 +236,62 @@ MIXED = S(*[0.6 ** k + 0.15 * 0.9 ** abs(k - 10) for k in range(15)])      # fas
 
 SPECS = {
     # ---- development claim files (shipped to the agent, no truth shipped)
-    "network_1": dict(seed=392871301, n=1500, S=14, T=55, TB=41, stay_probs=LONG, delay_probs=WEEKLY,
+    "network_1": dict(seed=392871301, n=1500, S=14, T=55, TB=41, stay_probs=SHORT, delay_probs=WEEKLY,
+                      service=(20, 22),
                       force=dict(r0=0.21),
                       checkins=dict(r0=0.0, steps=[dict(t=24.0, r=-0.13, w=3.0)]),
-                      exposure=dict(checkin=[4.5]),
+                      exposure=dict(checkin=[3.0, 2.0, 1.4]),
                       latency=dict(kind="gamma", params=dict(shape=6.0, scale=0.85))),
     "network_2": dict(seed=392871302, n=1800, S=12, T=56, TB=42, stay_probs=MID, delay_probs=FAST,
+                      service=(8, 10),
                       force=dict(r0=0.26, steps=[dict(t=28.0, r=0.08, w=3.0)]),
                       checkins=dict(r0=0.0, steps=[dict(t=18.0, r=0.10, w=3.0)]),
-                      exposure=dict(checkout=[5.0]),
+                      exposure=dict(checkout=[2.5, 1.8, 1.3]),
                       latency=dict(kind="lognormal_mixture",
                                    params=dict(components=[(0.82, 4.9, 0.27), (0.18, 9.6, 0.24)]))),
-    "network_3": dict(seed=392871303, n=1300, S=20, T=52, TB=39, stay_probs=LONG, delay_probs=SLOW,
+    "network_3": dict(seed=392871303, n=1300, S=20, T=52, TB=39, stay_probs=SHORT, delay_probs=SLOW,
+                      service=(2, 4),
                       force=dict(r0=-0.04),
                       checkins=dict(r0=0.0),
-                      exposure=dict(checkin=[3.0], checkout=[3.0]),
+                      exposure=dict(checkin=[1.0, 2.5, 3.0, 2.0], checkout=[2.0]),
                       latency=dict(kind="weibull", params=dict(shape=2.8, scale=6.6))),
     # ---- hidden claim files (verifier only)
-    "hidden_1": dict(seed=392871401, n=12000, S=24, T=56, TB=42, stay_probs=LONG, delay_probs=LATE,
-                     force=dict(r0=-0.08),
+    "hidden_1": dict(seed=392871401, n=12000, S=24, T=56, TB=42, stay_probs=SHORT, delay_probs=LATE,
+                     service=(2, 4),
+                      force=dict(r0=-0.08),
                      checkins=dict(r0=-0.05),
-                     exposure=dict(checkout=[7.0]),
+                     exposure=dict(checkout=[7.0, 3.5, 2.0, 1.4]),
                      latency=dict(kind="lognormal_mixture",
                                   params=dict(components=[(0.80, 5.0, 0.27), (0.20, 9.8, 0.24)]))),
-    "hidden_2": dict(seed=392871402, n=12000, S=13, T=57, TB=44, stay_probs=LONG, delay_probs=SLOW,
-                     force=dict(r0=0.19),
+    "hidden_2": dict(seed=392871402, n=12000, S=13, T=57, TB=44, stay_probs=SHORT, delay_probs=SLOW,
+                     service=(20, 22),
+                      force=dict(r0=0.19),
                      checkins=dict(r0=0.0, steps=[dict(t=19.0, r=0.10, w=3.0), dict(t=35.0, r=-0.18, w=3.0)]),
-                     exposure=dict(checkin=[0.45], checkout=[5.5]),
+                     exposure=dict(checkin=[0.9, 2.5, 4.0, 3.0, 1.8, 1.3], checkout=[3.0, 2.2, 1.5]),
                      latency=dict(kind="loglogistic", params=dict(median=4.8, shape=5.5))),
-    "hidden_3": dict(seed=392871403, n=10000, S=17, T=52, TB=40, stay_probs=LONG, delay_probs=WEEKLY,
-                     force=dict(r0=0.29, steps=[dict(t=27.0, r=0.09, w=3.0)]),
+    "hidden_3": dict(seed=392871403, n=12000, S=17, T=52, TB=40, stay_probs=SHORTER, delay_probs=WEEKLY,
+                     service=(20, 22),
+                      force=dict(r0=0.29, steps=[dict(t=27.0, r=0.09, w=3.0)]),
                      checkins=dict(r0=0.0),
-                     exposure=dict(checkin=[4.0], checkout=[2.0]),
+                     exposure=dict(checkin=[4.0, 3.0, 2.0, 1.5], checkout=[2.0, 1.5]),
                      latency=dict(kind="gamma", params=dict(shape=5.5, scale=0.95))),
-    "hidden_4": dict(seed=392871404, n=12000, S=22, T=51, TB=40, stay_probs=LONG, delay_probs=QUICK,
-                     force=dict(r0=-0.09),
+    "hidden_4": dict(seed=392871404, n=12000, S=22, T=51, TB=40, stay_probs=SHORT, delay_probs=QUICK,
+                     service=(20, 22),
+                      force=dict(r0=-0.09),
                      checkins=dict(r0=-0.06),
-                     exposure=dict(checkin=[7.0]),
+                     exposure=dict(checkin=[7.0, 4.0, 2.5, 1.6, 1.2]),
                      latency=dict(kind="weibull", params=dict(shape=2.8, scale=6.8))),
-    "hidden_5": dict(seed=392871405, n=12000, S=14, T=56, TB=43, stay_probs=LONG, delay_probs=MIXED,
-                     force=dict(r0=0.23, steps=[dict(t=32.0, r=-0.04, w=3.0)]),
+    "hidden_5": dict(seed=392871405, n=12000, S=14, T=56, TB=43, stay_probs=SHORT, delay_probs=MIXED,
+                     service=(20, 22),
+                      force=dict(r0=0.23, steps=[dict(t=32.0, r=-0.04, w=3.0)]),
                      checkins=dict(r0=0.0, steps=[dict(t=16.0, r=0.09, w=3.0)]),
-                     exposure=dict(checkin=[5.0], checkout=[0.5]),
+                     exposure=dict(checkin=[5.0, 3.0, 1.6], checkout=[0.5, 0.7, 0.85]),
                      latency=dict(kind="gengamma", params=dict(a=2.4, c=1.5, scale=2.6))),
-    "hidden_6": dict(seed=392871406, n=10000, S=12, T=51, TB=40, stay_probs=LONG, delay_probs=FAST,
-                     force=dict(r0=0.13, steps=[dict(t=27.0, r=0.27, w=2.5)]),
+    "hidden_6": dict(seed=392871406, n=12000, S=12, T=51, TB=40, stay_probs=SHORTER, delay_probs=FAST,
+                     service=(20, 22),
+                      force=dict(r0=0.13, steps=[dict(t=27.0, r=0.27, w=2.5)]),
                      checkins=dict(r0=0.0, steps=[dict(t=27.0, r=-0.20, w=3.0)]),
-                     exposure=dict(),
+                     exposure=dict(checkin=[3.0, 4.5, 3.0, 2.0, 1.4]),
                      latency=dict(kind="lognormal", params=dict(median=6.0, sigma=0.33))),
 }
 DEV = [k for k in SPECS if k.startswith("network_")]

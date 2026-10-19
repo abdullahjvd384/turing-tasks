@@ -189,3 +189,24 @@ would accept uniform_sieve and cond_aic).
 in the AI-assistance statement**): Scoring "at most 0.40 days" -> "at most 0.60 days"; latent-period
 paragraph "$ |f'(x)| \le 0.3 $" -> "0.25" and "$ |f''(x)| \le 0.4 $" -> "0.3". Nothing else changed.
 Zip rebuilt with make_upload.py (58 files); --check all: 392871 OK.
+
+## 9. Test Accuracy FAIL x2 (post-eval AR, 2026-10-19) -> v2 redesign
+
+Both reviews: hidden_6 (no day effects) was only loosely identified; our shipped `profile_ridge_hidden_6.jsonl`
+showed pairs inside the 2-df 95% region (3.0) with median errors 0.21-0.55 > 0.20, and the new pass5 Opus run missed
+hidden_6 by 0.2023 (read as false-negative evidence). Root cause: the models failed v1 only by hairlines on that noisy
+file. Rules added (CLAUDE.md "Finite-sample identifiability", REVIEW_CHECKS D3b, make_upload: profile_quantiles.txt
+"ALL FILES PASS" required for this family; tool `dev/shared/profile_quantiles.py`).
+
+v2 = the #382828 v2 design in this domain (author approved "full v2 hardening"; no trials): exposure only during the
+network's daily fluid service (`network.json`: service_start_hour / service_end_hour), relative risk = check-in factor x
+check-out factor over six days each (form not given), SHORT stays, hidden_6 12,000 vehicles + SHORTER stays; hidden_3
+12,000 + SHORTER after the profile check found it weak (median +0.30 only 2.45 units); hidden_2 kept SHORT (passes).
+Latency truths unchanged (ground_truth.json byte-identical). Stated bounds |f'| <= 0.2, |f''| <= 0.25 (gaps 0.188 /
+0.395 as in #382828: same class, bounds and windows).
+- Stand-ins (the v1 pass5 GPT / Opus estimators of THIS task): GPT fails all six v2 files (median -0.74 .. +1.27).
+- Reference on the real files within 0.098 / 0.175; calibration 30 fits worst 0.222 / 0.318; independent 0.146 / 0.188.
+- Profile check at 0.30 / 0.50: ALL FILES PASS, smallest 4.14 units; at 0.25, hidden_4 fails (2.85).
+- Tolerances 0.30 / 0.50 (rule (a)-(d)). instruction.md: Claude's edits at the author's request (disclose): network.json
+  and example path, hour convention, fluid-service sentences, relative-risk class, density bounds, tolerances.
+- v1 evidence (profile_day_effects etc., calibration_traps) removed from solution/evidence.

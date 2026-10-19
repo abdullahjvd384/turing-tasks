@@ -13,7 +13,7 @@ def one(job):
     sys.path.insert(0, str(HERE))
     import controls
     with tempfile.TemporaryDirectory() as td:
-        for f in ("claims.csv", "portal.json"):
+        for f in ("claims.csv", "portal.json", "network.json"):
             shutil.copy(DATA / name / f"hidden_{f}", Path(td) / f)
         med, q = controls.METHODS[method](td)
     t = GT[name]

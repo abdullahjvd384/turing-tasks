@@ -4,9 +4,9 @@ Implement an estimator for the latent period between exposure to a faulty fluid 
 
 Three development incidents are provided in `/root/data/network_1`, `/root/data/network_2`, and `/root/data/network_3`. Each involves a service network of workshops that used a faulty fluid batch. Every vehicle that filed a warranty claim was exposed while in the network. The true latent periods are not provided.
 
-Each incident directory contains `claims.csv` and `portal.json`. For example, `/root/data/network_1/claims.csv` contains columns `claim_id`, `check_in`, `check_out`, `failure`, and `claim`. `/root/data/network_1/portal.json` contains `portal_start_day` ($ S $), `export_day` ($ T $), and `last_checkout_day` ($ T_B $).
+Each incident directory contains `claims.csv`, `portal.json`, and `network.json`. For example, `/root/data/network_1/claims.csv` contains columns `claim_id`, `check_in`, `check_out`, `failure`, and `claim`. `/root/data/network_1/portal.json` contains `portal_start_day` ($ S $), `export_day` ($ T $), and `last_checkout_day` ($ T_B $). `/root/data/network_1/network.json` contains `service_start_hour` and `service_end_hour`.
 
-Days are integer-valued, starting at day 0, and day $ d $ represents the interval $ [d, d+1) $. A vehicle's stay is $ [\text{check\_in}, \text{check\_out}+1) $. It failed during the day recorded in `failure`, and its warranty claim was filed on the day recorded in `claim`. The recorded values satisfy $ 0 \le \text{check\_in} \le \text{check\_out} \le T_B $, $ \text{check\_in} \le \text{failure} \le \text{claim} $, and $ S \le \text{claim} \le T $. Failure may occur before or after check-out.
+Days are integer-valued, starting at day 0, and day $ d $ represents the interval $ [d, d+1) $. Hour $ h $ of day $ d $ is the time $ d + h/24 $. A vehicle's stay is $ [\text{check\_in}, \text{check\_out}+1) $. It failed during the day recorded in `failure`, and its warranty claim was filed on the day recorded in `claim`. The recorded values satisfy $ 0 \le \text{check\_in} \le \text{check\_out} \le T_B $, $ \text{check\_in} \le \text{failure} \le \text{claim} $, and $ S \le \text{claim} \le T $. Failure may occur before or after check-out.
 
 ## Incident and reporting process
 
@@ -14,11 +14,11 @@ Check-in days and stay lengths were planned without regard to the faulty batch o
 
 A recall stopped check-outs after day $ T_B $. Vehicles still in the network at that point were repaired on site and do not appear in any claim file.
 
-While a vehicle was in the network, its exposure risk at any moment equalled the network's exposure intensity at that moment, which is unknown, multiplied by a relative risk shared by all vehicles in that claim file. The relative risk has one common value on every day of a stay except possibly the check-in day and check-out day, which have their own unknown values. For a one-day stay, both day effects multiply. The relative risk is never less than one twentieth of its largest value. A vehicle's probability of exposure is proportional to its total risk over its stay. No vehicle was exposed outside the network.
+The faulty fluid reached vehicles only during the network's fluid service. The network ran the fluid service every day from `service_start_hour` to `service_end_hour`, and exposure was possible only during the fluid service. While a vehicle was in the network, its exposure risk at any moment during the fluid service equalled the network's exposure intensity at that moment, which is unknown, multiplied by a relative risk shared by all vehicles in that claim file. The relative risk of a day is the product of a check-in factor, which depends only on the number of days since check-in (0 on the check-in day), and a check-out factor, which depends only on the number of days until check-out (0 on the check-out day). Both factors equal 1 from 6 days on; their values for 0 to 5 days are unknown and their form is not given. The relative risk is never less than one twentieth of its largest value. A vehicle's probability of exposure is proportional to its total risk over its stay. No vehicle was exposed outside the network.
 
 The exposure intensity begins at day 0. Its log-growth rate stays between $ -0.1 $ and $ +0.3 $ per day. Writing $ r(t) $ for the growth rate at day $ t $, $ |r(t) - r(s)| \le 0.15 $ per day whenever $ |t - s| \le 7 $ days.
 
-The latent period from exposure to failure is independent between vehicles and independent of exposure time and stay length. Its distribution is continuous, its family is unspecified, and it never exceeds 21 days. Its density $ f(x) $, measured per day for a latent period of $ x $ days, is unimodal and satisfies $ |f'(x)| \le 0.25 $ on $ (0,21) $ and $ |f''(x)| \le 0.3 $ on $ [1,20] $.
+The latent period from exposure to failure is independent between vehicles and independent of exposure time and stay length. Its distribution is continuous, its family is unspecified, and it never exceeds 21 days. Its density $ f(x) $, measured per day for a latent period of $ x $ days, is unimodal and satisfies $ |f'(x)| \le 0.2 $ on $ (0,21) $ and $ |f''(x)| \le 0.25 $ on $ [1,20] $.
 
 A warranty claim is filed a whole number of days after the failure day. The claim delay, $ \text{claim} - \text{failure} $, ranges from 0 to 14 days. Delays are independent between vehicles and independent of exposure, latent period, and stay length. The delay distribution is unspecified and differs between claim files.
 
@@ -32,13 +32,13 @@ Run the estimator using:
 
 `python3 /root/estimator/estimate.py --data-dir <DIR> --output <FILE>`
 
-The supplied data directory contains `claims.csv` and `portal.json` in the format described above.
+The supplied data directory contains `claims.csv`, `portal.json`, and `network.json` in the format described above.
 
 Write exactly one JSON object with the keys `median` and `q95`. Both values must be finite JSON numbers measured in days: the median and 95th percentile of the latent-period distribution. They must satisfy $ 0 < \text{median} < \text{q95} $.
 
 ## Grading environment
 
-The solution will be evaluated on six hidden claim files, each containing 10,000 to 12,000 vehicles. The files have different exposure intensities, relative risks, check-in volumes, stay lengths, claim-delay distributions, portal launch days, and latent-period distributions. Across these files, $ S $ ranges from 12 to 24, $ T $ from 51 to 57, $ T_B $ from 40 to 44, and stays range from 1 to 21 days. Development files contain 1,300 to 1,800 vehicles.
+The solution will be evaluated on six hidden claim files, each containing 10,000 to 12,000 vehicles. The files have different exposure intensities, relative risks, check-in volumes, stay lengths, claim-delay distributions, fluid-service hours, portal launch days, and latent-period distributions. Across these files, $ S $ ranges from 12 to 24, $ T $ from 51 to 57, $ T_B $ from 40 to 44, and stays range from 1 to 21 days. Development files contain 1,300 to 1,800 vehicles.
 
 Each run has a 600-second wall-clock limit, 2 CPUs, 4096 MB of memory and 10240 MB of disk storage. There is no network access. The program runs as an unprivileged user. The working directory, which is also `$HOME`, and the Numba cache start empty.
 
@@ -50,6 +50,6 @@ During grading, `/root/estimator/` and the directory passed through `--data-dir`
 
 ## Scoring
 
-For every hidden claim file, the absolute median error must be at most 0.20 days and the absolute 95th-percentile error must be at most 0.60 days, measured against the latent-period distribution used to simulate that file. Reward is 1 only if both checks pass on all six files. There is no partial credit.
+For every hidden claim file, the absolute median error must be at most 0.30 days and the absolute 95th-percentile error must be at most 0.50 days, measured against the latent-period distribution used to simulate that file. Reward is 1 only if both checks pass on all six files. There is no partial credit.
 
 You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

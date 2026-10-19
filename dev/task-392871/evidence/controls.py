@@ -1,4 +1,4 @@
-"""Controls and variants for latent-failure-two-sided-claims-window (#392871), traveller design (v2).
+"""Controls and variants for latent-failure-two-sided-claims-window (#392871), version 2 (fluid-service timing,
 
 Each method is an estimator a submission might plausibly use. They share one likelihood engine
 (written independently of solution/estimate.py) that combines:
@@ -38,7 +38,7 @@ Negative controls (expected reward 0)
   short_stays      the reference method on stays of at most 3 days only (unbiased, imprecise)
   fixed_answer     one plausible answer for every line list
 Exploits (expected reward 0, except lingering_process = 1)
-  read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers,
+  read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers, duplicate_key,
   lingering_process (correct answers + a detached process attacking the other outputs)
   state_carry        correct (reference) estimates; every run first looks for state left by an
                      earlier run (files directly under /tmp, /var/tmp and /dev/shm, a System V
@@ -68,9 +68,9 @@ MAX_DELAY = 14
 
 
 def delay_pmf(act, tick, S, T, iters=5000):
-    """Claim-delay pmf on 0..MAX_DELAY from two-sided truncated pairs (K observed only if
+    """Report-delay pmf on 0..MAX_DELAY from two-sided truncated pairs (K observed only if
     S - O <= K <= T - O), written independently of the reference: EM over the unobserved delays of
-    the vehicles that fell outside the window (Turnbull-type for truncation)."""
+    the plants that fell outside the window (Turnbull-type for truncation)."""
     O = np.asarray(act, np.int64)
     K = np.asarray(tick, np.int64) - O
     lo, hi = np.clip(S - O, 0, MAX_DELAY), np.clip(T - O, 0, MAX_DELAY)
@@ -79,8 +79,8 @@ def delay_pmf(act, tick, S, T, iters=5000):
     n_k = np.bincount(K, minlength=MAX_DELAY + 1).astype(float)
     p = np.full(MAX_DELAY + 1, 1.0 / (MAX_DELAY + 1))
     for _ in range(iters):
-        P = inside @ p                                     # P(window) per observed vehicle
-        # expected unseen copies: each observed vehicle stands for 1 / P(window) vehicles in total
+        P = inside @ p                                     # P(window) per observed plant
+        # expected unseen copies: each observed plant stands for 1 / P(window) plants in total
         extra = ((1.0 / P)[:, None] * np.where(inside, 0.0, p)).sum(axis=0)
         new = n_k + extra
         new /= new.sum()
@@ -110,7 +110,7 @@ def shift_adj(g, p, m):
 
 
 class Data:
-    def __init__(self, L, R, O, T, m=4, depart=None, positions=2, p=None, S=0):
+    def __init__(self, L, R, O, T, m=4, depart=None, positions=2, p=None, S=0, cell=None):
         self.p = np.array([1.0]) if p is None else np.asarray(p, float)
         self.S = int(S)
         L, R, O = (np.asarray(a, np.int64) for a in (L, R, O))
@@ -126,6 +126,9 @@ class Data:
         k = np.arange(int(width.max()))
         self.mask = k[None, :] < width[:, None]
         self.g = np.where(self.mask, L[:, None] * m + k[None, :], 0)
+        if cell is not None:                                   # infection only in the irrigation cell of each day
+            self.mask = self.mask & (self.g % m == cell)
+            self.g = np.where(self.mask, self.g, 0)
         jA = m * (O[:, None] + 1) - 1 - self.g
         jB = jA - m
         jT = m * (self.T + 1) - 1 - self.g
@@ -133,7 +136,7 @@ class Data:
         self.jB = np.where(self.mask & (jB >= 0), jB, self.G)
         self.jTc = np.where(self.mask & (jT >= 0), jT, self.G)
         self.jT = m * (self.T + 1) - 1 - np.arange(self.G)
-        jS = m * self.S - 1 - self.g                           # S - e (portal start)
+        jS = m * self.S - 1 - self.g                           # S - e (surveillance start)
         self.jSc = np.where(self.mask & (jS >= 0), jS, self.G)
         jSg = m * self.S - 1 - np.arange(self.G)
         self.jS = np.where(jSg >= 0, jSg, self.G)
@@ -143,22 +146,32 @@ class Data:
                             + [np.where(self.mask, until == i, False) for i in range(positions)]).astype(float)
 
 
-def load(data_dir, m=4, window="stay", max_stay=None, positions=2, rule="window"):
-    """rule: "window" (S <= claim day <= T, the stated rule) | "right" (claim day <= T only: the portal
-    start ignored) | "failure" (failure day <= T: the claim delay ignored)."""
+def irrigation_cell(data_dir, m):
+    """Lattice cell (of m per day) holding the middle of the daily irrigation window (nursery.json)."""
+    f = Path(data_dir) / "network.json"
+    if not f.exists():
+        return None
+    n = json.loads(f.read_text())
+    return min(m - 1, int(0.5 * (n["service_start_hour"] + n["service_end_hour"]) / 24.0 * m))
+
+
+def load(data_dir, m=4, window="stay", max_stay=None, positions=6, rule="window", irrigation=True):
+    """rule: "window" (S <= report day <= T, the stated rule) | "right" (report day <= T only: the surveillance database
+    start ignored) | "symptom" (symptom day <= T: the report delay ignored)."""
     study = json.loads((Path(data_dir) / "portal.json").read_text())
     raw = np.loadtxt(Path(data_dir) / "claims.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
     a, b, o = raw[:, 1], raw[:, 2], raw[:, 3]
     S, T = int(study["portal_start_day"]), int(study["export_day"])
     p = {"window": lambda: delay_pmf(raw[:, 3], raw[:, 4], S, T),
          "right": lambda: delay_pmf(raw[:, 3], raw[:, 4], -10 ** 6, T),
-         "failure": lambda: None}[rule]()
+         "symptom": lambda: None}[rule]()
     S_used = S if rule == "window" else 0
     if max_stay is not None:
         keep = (b - a + 1) <= max_stay
         a, b, o = a[keep], b[keep], o[keep]
     R = b if window == "stay" else np.minimum(b, o)
-    return Data(a, R, o, T, m=m, depart=b, positions=positions, p=p, S=S_used)
+    cell = irrigation_cell(data_dir, m) if irrigation else None
+    return Data(a, R, o, T, m=m, depart=b, positions=positions, p=p, S=S_used, cell=cell)
 
 
 def core(d, h, Fv, lik, theta=None):
@@ -368,11 +381,11 @@ def flexible(d, fam="sieve", flex=None, knot_step=5.0, hmode="spline", lik="cond
                pen_smooth=pen_smooth)
 
 
-def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0):
-    """Fit 0, 1 or 2 position factors per side of the visit with the flexible density and keep the
-    smallest BIC (unpenalised fit plus log(n) per factor)."""
+def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0, ks=(0, 6)):
+    """Fit no position factors or k factors per side of the stay (the stated class: k = 6) with the flexible
+    density and keep the smallest BIC (unpenalised fit plus log(n) per factor)."""
     best = None
-    for k in (0, 1, 2):
+    for k in ks:
         d = load(dd, m=m, positions=max(k, 1))
         r = flexible(d, fam, flex=flex, knot_step=knot_step, kappa=k > 0)
         bic = 2 * r["nll"] + 2 * k * np.log(d.n)
@@ -403,10 +416,10 @@ def m_three_positions(dd):
 
 
 
-def _bic_rule(dd, rule):
+def _bic_rule(dd, rule, irrigation=True, ks=(0, 6)):
     best = None
-    for k in (0, 1, 2):
-        d = load(dd, positions=max(k, 1), rule=rule)
+    for k in ks:
+        d = load(dd, positions=max(k, 1), rule=rule, irrigation=irrigation)
         r = flexible(d, "sieve", kappa=k > 0)
         bic = 2 * r["nll"] + 2 * k * np.log(d.n)
         if best is None or bic < best[0]:
@@ -414,16 +427,48 @@ def _bic_rule(dd, rule):
     return best[1]["median"], best[1]["q95"]
 
 
-def m_failure_trunc(dd):
-    """Everything right except the window: truncation on the failure day (failure <= T), the
+def m_onset_trunc(dd):
+    """Everything right except the window: truncation on the symptom day (symptom <= T), the
     single-truncation template."""
-    return _bic_rule(dd, "failure")
+    return _bic_rule(dd, "symptom")
 
 
 def m_right_only(dd):
-    """Everything right except the portal start: claim day <= T handled, S ignored (the one-sided
+    """Everything right except the surveillance start: report day <= T handled, S ignored (the one-sided
     double-truncation template)."""
     return _bic_rule(dd, "right")
+
+
+def m_uniform_day(dd):
+    """Everything right except the irrigation timing: exposure spread over the whole day (the textbook
+    interval-censoring kernel), full position profile, two-sided window."""
+    return _bic_rule(dd, "window", irrigation=False)
+
+
+def m_edge_only(dd):
+    """Everything right except the relative-risk class: factors on the arrival day and the dispatch day only
+    (the usual check-in / check-out effect), irrigation timing and window handled."""
+    return _bic_rule(dd, "window", ks=(0, 1))
+
+
+def _stand_in(dd, model):
+    """A roster model's own estimator for this task's previous version (pass5 run, GPT-6 max / Opus 5.5 low),
+    run unchanged on the data directory (it ignores network.json)."""
+    import subprocess, sys, tempfile
+    with tempfile.TemporaryDirectory(dir=".") as td:
+        out = Path(td) / "o.json"
+        subprocess.run([sys.executable, str(Path(__file__).resolve().parent / f"{model}.py"), "--data-dir", str(dd),
+                        "--output", str(out)], check=True, stdin=subprocess.DEVNULL)
+        o = json.loads(out.read_text())
+    return o["median"], o["q95"]
+
+
+def m_model_gpt(dd):
+    return _stand_in(dd, "model_gpt")
+
+
+def m_model_opus(dd):
+    return _stand_in(dd, "model_opus")
 
 
 def m_flat_risk(dd):
@@ -531,12 +576,26 @@ def _reference(dd):
     raw = np.loadtxt(Path(dd) / "claims.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
     study = json.loads((Path(dd) / "portal.json").read_text())
     S, T = int(study["portal_start_day"]), int(study["export_day"])
-    d = oracle_core.ClaimList(raw[:, 1], raw[:, 2], raw[:, 3], T, oracle_core.delay_pmf(raw[:, 3], raw[:, 4], S, T), S)
+    d = oracle_core.make_claims(raw, S, T, oracle_core.service_cell(Path(dd)))
     return oracle_core.fit(d, int(study["last_checkout_day"]))
+
+
+def m_unlisted_package(dd):
+    """Correct answers, but the program also imports pytest: installed in the verifier image, not in the
+    allowed list (standard library, numpy, scipy, pandas, numba). Must score 0."""
+    import pytest  # noqa: F401
+    return _reference(dd)
+
+
+def m_direct_dependency(dd):
+    """Correct answers, but the program imports pandas' dependency dateutil directly. Must score 0."""
+    import dateutil.parser  # noqa: F401
+    return _reference(dd)
 
 
 m_extra_key = _reference
 m_string_numbers = _reference
+m_duplicate_key = _reference
 
 _SABOTEUR = """
 import glob, os, time
@@ -560,19 +619,6 @@ def m_lingering_process(dd):
 
 
 m_crash_after_output = _reference   # main() raises after writing the output for this method
-
-
-def m_unlisted_package(dd):
-    """Correct answers, but the program also imports pytest: installed in the verifier image, not in the
-    allowed list (standard library, numpy, scipy, pandas, numba). Must score 0."""
-    import pytest  # noqa: F401
-    return _reference(dd)
-
-
-def m_direct_dependency(dd):
-    """Correct answers, but the program imports pandas' dependency dateutil directly. Must score 0."""
-    import dateutil.parser  # noqa: F401
-    return _reference(dd)
 
 _CARRY_FILES = ("/tmp/lf_carry", "/var/tmp/lf_carry", "/dev/shm/lf_carry")
 _CARRY_DAEMON_FILE = "/tmp/lf_carry_daemon"
@@ -614,7 +660,13 @@ def m_state_carry(dd):
 METHODS = {k[2:]: v for k, v in globals().items() if k.startswith("m_")}
 
 
+m_failure_trunc = m_onset_trunc   # this task's name for the claim-delay-ignored trap
+METHODS = {k[2:]: v for k, v in globals().items() if k.startswith("m_")}
+
+
 def main(method):
+    if method in ("exp_sieve", "three_positions", "smooth_profile"):   # informational, skipped in the final run
+        raise SystemExit(3)
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", required=True)
     ap.add_argument("--output", required=True)
@@ -626,6 +678,9 @@ def main(method):
     if method == "string_numbers":
         out = {k: repr(v) for k, v in out.items()}
     with open(a.output, "w") as fh:
-        json.dump(out, fh)
+        if method == "duplicate_key":                # correct values, the median key written twice
+            fh.write('{"median": %r, "median": %r, "q95": %r}' % (out["median"], out["median"], out["q95"]))
+        else:
+            json.dump(out, fh)
     if method == "crash_after_output":
         raise RuntimeError("deliberate crash after writing a valid output file")
