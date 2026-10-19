@@ -287,6 +287,12 @@ def main(task_id, write=True):
         fail("tests/test_state.py parses the program's output with plain json.loads, which silently accepts "
              "duplicate keys ({\"median\": 5, \"median\": 5, ...}); parse with object_pairs_hook=_no_duplicate_keys "
              "(see tasks/task-382838/tests/test_state.py) and add a duplicate_key control (expected 0)")
+    # Coverage, #382838 Task Data Validation auto review 2026-10-19: "the program must not depend on files outside
+    # /root/estimator/ and --data-dir" has no verifier path that fails a violation (reading /etc/os-release passes).
+    # Do not state it; "the entire directory is collected" already says what reaches grading.
+    if re.search(r"depend on (any )?files? outside", flat, re.I):
+        fail('instruction.md says the program "must not depend on files outside" the estimator and data directories, '
+             "but no test can enforce it (Coverage). Remove the clause; the collected directory is already stated")
     # Requirement Coverage, #382838 post-eval auto review 2026-10-18: "temporary files must go in the working
     # directory or /tmp" is a location rule no test enforces (a file in /var/tmp is silently purged and the run
     # passes). State it as a permission ("may be written ... or anywhere else the unprivileged user can write").

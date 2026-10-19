@@ -24,7 +24,7 @@ The grader uses six hidden line lists from the same general data family, with di
 
 Each run has a 600-second wall-clock limit, 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, no network access, and runs as an unprivileged user in a fresh working directory, which is also `$HOME`. The Numba cache starts empty. After each run, all of its processes are stopped and every file it created, in the working directory, in `/tmp` or anywhere else, is deleted before the next run. A run counts only if the program exits with status 0. The directories `/root/estimator/` and the supplied `--data-dir` are read-only. Temporary and cache files may be written in the working directory, in `/tmp` or anywhere else the unprivileged user can write.
 
-At grading time, only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0` are available. Packages installed during development will not be available, and the program must not depend on files outside `/root/estimator/` and the supplied `--data-dir`.
+At grading time, only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0` are available. Packages installed during development will not be available.
 
 For each hidden line list, the grader requires the absolute error of `median` to be at most 0.20 days and that of `q95` to be at most 0.45 days, using the true incubation-distribution quantiles. The task passes only if both estimates meet their respective tolerances on all six hidden line lists. There is no partial credit.
 
