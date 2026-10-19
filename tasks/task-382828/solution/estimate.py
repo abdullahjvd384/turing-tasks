@@ -296,6 +296,17 @@ def make_reports(raw, S, T, cell):
     return ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[:, 3], raw[:, 4], S, T), S, cell)
 
 
+def load_data(data, prefix=""):
+    """(ReportList, last dispatch day) of a data directory; prefix = "hidden_" for the verifier's stored copies."""
+    data = Path(data)
+    study = json.loads((data / f"{prefix}surveillance.json").read_text())
+    S, T, TB = int(study["surveillance_start_day"]), int(study["export_day"]), int(study["last_dispatch_day"])
+    raw = np.loadtxt(data / f"{prefix}reports.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
+    n = json.loads((data / f"{prefix}nursery.json").read_text())
+    cell = min(M - 1, int(0.5 * (n["irrigation_start_hour"] + n["irrigation_end_hour"]) / 24.0 * M))
+    return make_reports(raw, S, T, cell), TB
+
+
 def irrigation_cell(data):
     """Lattice cell (of M per day) that holds the middle of the daily irrigation window: infection is possible
     only then, so the exposure of every stay day sits at that point of the day."""

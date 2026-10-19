@@ -6,6 +6,7 @@ after every calibration / control / Harbor update.
 usage: python ship_evidence.py
 """
 import json
+import shutil
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -19,7 +20,8 @@ LOGS = {"logs/isolation_check.log": "isolation_check.txt", "logs/identifiability
         "logs/identifiability_edge.log": "identifiability_edge.txt",
         "logs/identifiability_restrictions.log": "identifiability_restrictions.txt",
         "logs/growth_bounds.log": "growth_bounds.txt",
-        "logs/controls_real_errors.log": "controls_real_errors.txt"}
+        "logs/controls_real_errors.log": "controls_real_errors.txt",
+        "logs/profile_quantiles.log": "profile_quantiles.txt"}
 # Turing's script validation accepts only code or data extensions in solution/ (.md is refused;
 # L2 review #459298, 2026-10-17), so the Markdown records are shipped as .txt with the same content.
 MD_STEMS = [n[:-3] for n in FILES if n.endswith(".md")]
@@ -42,6 +44,7 @@ solution for reviewers; agents never see `solution/`.
 | `runs.txt` | Harbor oracle, nop and the generator reproduction check |
 | `isolation_check.py`, `isolation_check.txt` | The verifier's run isolation on every exit path (ok, crash, no output, invalid JSON, timeout): the probe leaves files in /tmp, /var/tmp and /dev/shm, a System V segment, a same-group child ignoring SIGTERM and a detached process; processes, files anywhere and IPC objects of the runner are audited after each run |
 | `identifiability.py`, `identifiability.txt`, `identifiability_restrictions.txt`, `edge_check.py`, `identifiability_edge.txt` | The disclosed restrictions hold on every generated report file; exact mixed-integer worst case of the quantile gap between two latency densities with identical daily-onset probabilities under the irrigation-window kernel of each hidden file (all three restrictions; medians below 2 days in the edge check) |
+| `profile_quantiles.py`, `profile_quantiles.txt` | Finite-sample identifiability on the graded files: for every hidden file and both scored quantiles, the reference refitted with the quantile pinned at truth - tolerance and truth + tolerance (everything else free) and the log-likelihood difference to the best fit (all at least 3.0) |
 | `controls_real_errors.txt` | The accuracy controls' and the roster models' stand-in estimators' errors on the six real hidden report files, without the time limit |
 | `growth_bounds.py`, `growth_bounds.txt` | The stated exposure-intensity restrictions (log-growth rate in [-0.1, +0.3] per day, change at most 0.15 per day within seven days) hold on every generated report file |
 """
@@ -61,6 +64,7 @@ def main():
         for stem in MD_STEMS:                                 # references between shipped records
             text = text.replace(f"{stem}.md", f"{stem}.txt")
         (DEST / shipped_name(name)).write_text(text, encoding="utf-8", newline="\n")
+    shutil.copy(HERE.parents[1] / "shared" / "profile_quantiles.py", DEST / "profile_quantiles.py")
     for src, dst in LOGS.items():
         (DEST / dst).write_text((HERE / src).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     (DEST / "README.txt").write_text(INDEX, encoding="utf-8", newline="\n")

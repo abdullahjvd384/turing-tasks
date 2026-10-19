@@ -172,3 +172,12 @@ informational sieve_coarse / three_positions / smooth_profile / exp_sieve droppe
 - Controls: 4 verifier lanes (another session's verifier jobs shared the machine earlier); every expected reward
   matched; reference and independent method score 1; GPT stand-in 0.
 - Harbor oracle 1.0 (job 2026-10-19__13-56-15, final verifier), nop 0.0; regeneration byte-identical.
+
+## 8. Finite-sample check (new rule after #392871's Test Accuracy failures, 2026-10-19)
+
+`dev/shared/profile_quantiles.py` on the v2 files: hidden_2's 95th percentile was too weakly determined (pinned at
+truth - 0.50 only 1.83 units below the best fit). hidden_2 got the SHORTER stay distribution (472 one-day stays);
+re-calibrated (5 reps, reference and independent), real-file reference -0.107 / -0.173, GPT stand-in +0.79, Opus +0.18
+(it still fails five files). Profile check now ALL FILES PASS, smallest 3.86 units. Controls that must pass (oracle,
+hist_density, lingering_process, state_carry) and the informational variants re-graded on the final files (lane G);
+expected-0 controls keep their reward only if they fail a file unchanged since their grading (merge_v2.py).

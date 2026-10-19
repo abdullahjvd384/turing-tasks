@@ -385,6 +385,17 @@ def main(task_id, write=True):
     if readme.is_file() and "Identifiability" not in readme.read_text(encoding="utf-8"):
         fail("README.md has no Identifiability paragraph: state the restrictions that identify the scored "
              "quantity, the bound they imply and the evidence (Task Clarity check 4, #381775 post-eval review)")
+    # Finite-sample identifiability of every hidden file (#392871 Test Accuracy FAIL x2, 2026-10-19): tasks of the
+    # latent-period family ship an identifiability programme; they must also ship the profile likelihood of the
+    # scored quantiles on the real hidden files (dev/shared/profile_quantiles.py) with every boundary >= 3.0 units.
+    ev = src / "solution" / "evidence"
+    if (ev / "identifiability.py").is_file():
+        pq = ev / "profile_quantiles.txt"
+        if not pq.is_file() or "ALL FILES PASS" not in pq.read_text(encoding="utf-8"):
+            fail("solution/evidence/profile_quantiles.txt missing or not 'ALL FILES PASS': run "
+                 "dev/shared/profile_quantiles.py on the final hidden files at the stated tolerances; a file whose "
+                 "boundary (truth +- tolerance) is within 3.0 log-likelihood units of the best fit fails Test "
+                 "Accuracy (#392871); change that file's data, not the tolerance (CLAUDE.md)")
 
     # Turing script validation (qualityChecks run #83484, 2026-10-16) matches these literally
     sol = src / "solution"

@@ -415,6 +415,21 @@ passed. Fix (`tools/make_upload.py` refuses without it): launch every program wi
 `ALLOWLIST_GUARD` as sitecustomize, add `test_package_allowlist`, and the controls `unlisted_package` /
 `direct_dependency` (expected 0). Reference: `tasks/task-392871/tests/test_state.py`.
 
+### D3b. Test accuracy (calibration of the gates; #392871 FAIL x2, 2026-10-19)
+
+The reviewer reads the shipped evidence adversarially: any record showing a scientifically defensible fit
+of a fixed hidden file with an error beyond a tolerance fails Test Accuracy ("the gate can reject a
+defensible fit"), even if the reference passes. Seen: a factor-pair profile scan of hidden_6 with pairs
+inside the 2-df 95% region (threshold 3.0) giving median errors 0.21–0.55 against 0.20; an independent
+method or roster model missing a file by 0.002; an independent method's calibration error above a gate.
+- [ ] For every hidden file and every scored quantity, a profile-likelihood scan of the quantity itself
+      (quantile fixed at truth ± tolerance, everything else maximised) shows both boundary points ≥ 3.0
+      units worse than the best fit. Ship it (`profile_quantiles.py` + log). If a file fails, change its
+      data (more informative design), not just the tolerance.
+- [ ] The reference passes with the whole stated class free (no reliance on BIC choosing the true "no effect").
+- [ ] The independent correct method passes every calibration replicate with margin (≤ 1/1.2 of the gate).
+- [ ] No shipped record shows a plausible fit beyond a tolerance; no roster model / stand-in near a gate.
+
 ### D4. (others)
 Further post-eval dimensions were cut off in transmission; add them here when available.
 

@@ -168,11 +168,19 @@ restrictions the gap reaches the search cap of 2 days. This programme reads only
 data. Every generated report file satisfies the restrictions with margin: smallest relative-risk ratio
 0.075 (bound 1/20), $\max|f'| = 0.158$ (0.2), $\max|f''| = 0.170$ on days 1–20 (0.25), all unimodal;
 exposure-intensity log-growth rate $-0.090$ to $+0.290$ per day (bounds $-0.1$, $+0.3$) with largest change
-within seven days $0.142$ (0.15). (iii) **Finite samples.** The reference and the structurally independent
-method recover both quantiles within the tolerances in every calibration replicate (below), and the
-reference is within {REF_REAL} days on the six graded files themselves. Evidence:
+within seven days $0.142$ (0.15). (iii) **Finite samples: the graded files determine the scored quantities.** For every hidden file and both
+quantiles, `profile_quantiles.py` refits the reference model with the quantile pinned at truth − tolerance and
+at truth + tolerance, every other parameter free (exposure intensity, all twelve position factors of the stated
+class, the latency sieve), and compares the result with the best fit: every one of the 24 boundary points is at
+least {PQ_MIN} log-likelihood units worse (`profile_quantiles.txt`), more than the 3.0 that bounds the
+two-parameter 95% likelihood region (1.92 for a single quantity). So no fit that the data support nearly as
+well as the best one lies outside a tolerance on any file. The reference uses the whole stated class with every
+factor free (no model selection), and it and the structurally independent method recover both quantiles within
+the tolerances in every calibration replicate (below); the reference is within {REF_REAL} days on the six graded
+files themselves. Evidence:
 `solution/evidence/identifiability.py` with `identifiability.txt`, `identifiability_restrictions.txt` and
-`identifiability_edge.txt`; `growth_bounds.py` with `growth_bounds.txt`.
+`identifiability_edge.txt`; `growth_bounds.py` with `growth_bounds.txt`; `profile_quantiles.py` with
+`profile_quantiles.txt`.
 
 **Calibration.** {CAL_INTRO}
 

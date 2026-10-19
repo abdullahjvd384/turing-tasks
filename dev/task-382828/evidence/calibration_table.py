@@ -9,6 +9,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 TM, TQ = 0.30, 0.50
+D_MEDIAN = 0.0              # smallest median tolerance meeting (d) (profile_quantiles.txt); 0.0 = (d) does not bind
+D_NOTE = "(d) holds at 0.30 / 0.50 on every file: smallest boundary difference 3.86 units (profile_quantiles.txt)."
 IDENT_GAP = (0.188, 0.395)   # identifiability worst case over the hidden files' irrigation windows (logs/identifiability.log)
 LABEL = {
     "oracle": "reference (irrigation-time exposure, free six-day arrival and dispatch profile, lognormal-mixture sieve)",
@@ -39,15 +41,15 @@ n_ind = sum("hist_density" in r["est"] for r in rows)
 ref_m, ref_q = worst("oracle", 0, "median"), worst("oracle", 1, "q95")
 ind_m, ind_q = worst("hist_density", 0, "median"), worst("hist_density", 1, "q95")
 rule = lambda *w: 0.05 * math.ceil(round(1.2 * max(w) / 0.05, 9))
-assert abs(rule(ref_m, ind_m, IDENT_GAP[0]) - TM) < 1e-9, rule(ref_m, ind_m, IDENT_GAP[0])
+assert abs(max(rule(ref_m, ind_m, IDENT_GAP[0]), D_MEDIAN) - TM) < 1e-9, (rule(ref_m, ind_m, IDENT_GAP[0]), D_MEDIAN)
 assert abs(rule(ref_q, ind_q, IDENT_GAP[1]) - TQ) < 1e-9, rule(ref_q, ind_q, IDENT_GAP[1])
 print(f"Tolerances {TM:.2f} (median) / {TQ:.2f} (q95) days. Rule: each tolerance is the smallest multiple of 0.05 "
       f"that is at least 1.2 x the largest of (a) the reference's worst absolute error over its {n_ref} calibration "
       f"fits, (b) the structurally independent method's worst absolute error over its {n_ind} fits and (c) the "
-      f"largest quantile gap the stated model leaves unidentified. Median: 1.2 x max({ref_m:.3f}, {ind_m:.3f}, "
+      f"largest quantile gap the stated model leaves unidentified, and (d) on every hidden file the profile likelihood of each quantile at truth +- tolerance is at least 3.0 units below the best fit. Median: 1.2 x max({ref_m:.3f}, {ind_m:.3f}, "
       f"{IDENT_GAP[0]:.3f}) = {1.2 * max(ref_m, ind_m, IDENT_GAP[0]):.3f} -> {TM:.2f}; 95th percentile: "
       f"1.2 x max({ref_q:.3f}, {ind_q:.3f}, {IDENT_GAP[1]:.3f}) = {1.2 * max(ref_q, ind_q, IDENT_GAP[1]):.3f} "
-      f"-> {TQ:.2f}.\n")
+      f"-> {TQ:.2f}. " + D_NOTE + "\n")
 print("| Estimator | Fits | Worst median error | Worst q95 error | Report files passed | All six passed, same replicate |")
 print("|---|---|---|---|---|---|")
 print("\n".join(table(["oracle", "hist_density"])))

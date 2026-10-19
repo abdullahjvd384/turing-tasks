@@ -11,8 +11,10 @@ The task passes only if every hidden report file passes both checks.
 Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.05 days that is at
 least 1.2 x the largest of (a) the reference's worst absolute error over its Monte Carlo replicates of the
 hidden parameter sets, (b) the structurally independent method's worst absolute error over its replicates and
-(c) the largest quantile gap the stated model leaves unidentified under the irrigation-window kernel of the
-hidden files. Median: 1.2 x max(0.248, 0.160, 0.188) = 0.298 -> 0.30; 95th percentile: 1.2 x max(0.228, 0.197, 0.395) = 0.474 -> 0.50.
+(c) the largest quantile gap the stated model leaves unidentified under the exposure-window kernel of the hidden
+files, and (d) on every hidden file the profile likelihood of each quantile at truth +- tolerance is at least 3.0
+log-likelihood units below the best fit (smallest: 3.86). Median: 1.2 x max(0.248, 0.160, 0.188) = 0.298 -> 0.30;
+95th percentile: 1.2 x max(0.228, 0.197, 0.395) = 0.474 -> 0.50.
 Grading is offline: every launched program gets a seccomp filter that refuses IPv4/IPv6 sockets
 (_disable_network), and a probe under the same filter must reach nothing (test_graded_offline).
 A run counts only if the program exits with status 0 (see _run); nothing it leaves behind (files

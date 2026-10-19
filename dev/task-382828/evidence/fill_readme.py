@@ -15,8 +15,8 @@ V = {
     "EDGE_ONLY": "With the irrigation timing and everything else right, arrival-day and dispatch-day factors only are off "
                  "by +0.68 (hidden_6), +0.41 (hidden_4) and -0.30 (hidden_1) days on the median and score 0 in the real "
                  "verifier.",
-    "STAND_INS": "the GPT estimator is off on the median by -0.85, +0.90, +0.63, +0.80, +0.64 and +1.18 days "
-                 "(hidden_1 to hidden_6), and the Opus estimator by -0.72, +0.22, +0.49, +0.82, +0.63 and +1.06 days: "
+    "STAND_INS": "the GPT estimator is off on the median by -0.85, +0.79, +0.63, +0.80, +0.64 and +1.18 days "
+                 "(hidden_1 to hidden_6), and the Opus estimator by -0.72, +0.18, +0.49, +0.82, +0.63 and +1.06 days: "
                  "both fail (the median tolerance is 0.30), the GPT one on all six files and the Opus one on five. "
                  + ("Graded by the real verifier they score 0 (controls `model_gpt`, `model_opus` below)."
                     if '"model_opus"' in (HERE / "control_results.json").read_text() else
@@ -29,16 +29,17 @@ V = {
              "files and `ground_truth.json` byte for byte (checked 2026-10-19 with `cmp`, numpy 1.26.4 and scipy 1.13.1; "
              "sha256 of `ground_truth.json`: `5da2f468…e622`, unchanged from the previous version because the latency "
              "distributions did not change).",
-    "ONE_DAY": "263–967",
+    "ONE_DAY": "469–967", "PQ_MIN": "3.86",
     "GAP_M": "0.188", "GAP_Q": "0.395",
     "GAP_DETAIL": "(window 20:00–22:00; 0.153 and 0.273 for 02:00–04:00; medians below 2 days: 0.089 and 0.070), so "
                   "each tolerance is at least 1.2 times the gap (0.30 = 1.60 x 0.188; 0.50 = 1.27 x 0.395)",
-    "REF_REAL": "0.112 (median) and 0.245 (95th percentile)",
+    "REF_REAL": "0.107 (median) and 0.173 (95th percentile)",
     "CAL_INTRO": "Every hidden parameter set was re-simulated with fresh seeds (base 3,828,000) and fitted by the "
                  "reference: 5 replicates per set (30 fits). hidden_6 is calibrated on its final specification: its "
                  "first replicates, on a specification with 10,000 plants and fewer one-day stays, erred up to +0.36 "
-                 "days, so the file got 12,000 plants and more one-day stays (those rows are "
-                 "not used). The structurally independent method was calibrated on one replicate of every set "
+                 "days, so the file got 12,000 plants and more one-day stays; hidden_2 got more one-day stays after the "
+                 "finite-sample check below found its 95th percentile too weakly determined (rows of the earlier "
+                 "specifications are not used). The structurally independent method was calibrated on one replicate of every set "
                  "(6 fits). The trap methods were not calibrated by simulation; their binding evidence is the real-file "
                  "controls below and their real-file errors in `controls_real_errors.txt`.",
     "CAL_TABLE": cal, "CONTROLS_TABLE": ctl, "RUNS": runs,

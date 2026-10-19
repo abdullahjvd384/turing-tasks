@@ -65,7 +65,7 @@ estimators for the closest member of this family (#392871, same likelihood, writ
 Opus 5.5 low) were run unchanged on this task's files (renamed to their input format; they ignore
 `nursery.json`), without a time limit. On the previous version's hidden files the GPT estimator was within
 0.19 / 0.30 days on all six and the Opus estimator within 0.10 / 0.09 on the three it finished, as good as
-the reference. On the final hidden files: the GPT estimator is off on the median by -0.85, +0.90, +0.63, +0.80, +0.64 and +1.18 days (hidden_1 to hidden_6), and the Opus estimator by -0.72, +0.22, +0.49, +0.82, +0.63 and +1.06 days: both fail (the median tolerance is 0.30), the GPT one on all six files and the Opus one on five. Graded by the real verifier the GPT one scores 0 (control `model_gpt` below); the Opus one needs 5 to 40 minutes per file, so its errors above come from a run without the time limit.
+the reference. On the final hidden files: the GPT estimator is off on the median by -0.85, +0.79, +0.63, +0.80, +0.64 and +1.18 days (hidden_1 to hidden_6), and the Opus estimator by -0.72, +0.18, +0.49, +0.82, +0.63 and +1.06 days: both fail (the median tolerance is 0.30), the GPT one on all six files and the Opus one on five. Graded by the real verifier they score 0 (controls `model_gpt`, `model_opus` below).
 
 ## Reference solution
 
@@ -158,7 +158,7 @@ times, so the data see the latency density $f$ only through the daily-onset prob
 $g_j = \frac{1}{c_2 - c_1}\int_{c_1}^{c_2} [F(j+1-u) - F(j-u)]\,du$. A one-day stay has a single exposure
 window, so whatever the exposure intensity and the position profile (the floor on the relative risk makes
 every stay day exposable), the onset offsets of one-day stays have exactly the distribution $g$, and $g$ is
-identified (the hidden files have 263–967 one-day stays). The profile, the intensity and the report delays
+identified (the hidden files have 469–967 one-day stays). The profile, the intensity and the report delays
 affect only how longer stays add information, not what is identified. Two densities with the same $g$
 differ by oscillations of period one day, which unimodality and the bounds $|f'| \le 0.2$,
 $|f''| \le 0.25$ limit: an exact mixed-integer programme over all pairs of such densities with identical $g$
@@ -168,20 +168,28 @@ restrictions the gap reaches the search cap of 2 days. This programme reads only
 data. Every generated report file satisfies the restrictions with margin: smallest relative-risk ratio
 0.075 (bound 1/20), $\max|f'| = 0.158$ (0.2), $\max|f''| = 0.170$ on days 1–20 (0.25), all unimodal;
 exposure-intensity log-growth rate $-0.090$ to $+0.290$ per day (bounds $-0.1$, $+0.3$) with largest change
-within seven days $0.142$ (0.15). (iii) **Finite samples.** The reference and the structurally independent
-method recover both quantiles within the tolerances in every calibration replicate (below), and the
-reference is within 0.112 (median) and 0.245 (95th percentile) days on the six graded files themselves. Evidence:
+within seven days $0.142$ (0.15). (iii) **Finite samples: the graded files determine the scored quantities.** For every hidden file and both
+quantiles, `profile_quantiles.py` refits the reference model with the quantile pinned at truth − tolerance and
+at truth + tolerance, every other parameter free (exposure intensity, all twelve position factors of the stated
+class, the latency sieve), and compares the result with the best fit: every one of the 24 boundary points is at
+least 3.86 log-likelihood units worse (`profile_quantiles.txt`), more than the 3.0 that bounds the
+two-parameter 95% likelihood region (1.92 for a single quantity). So no fit that the data support nearly as
+well as the best one lies outside a tolerance on any file. The reference uses the whole stated class with every
+factor free (no model selection), and it and the structurally independent method recover both quantiles within
+the tolerances in every calibration replicate (below); the reference is within 0.107 (median) and 0.173 (95th percentile) days on the six graded
+files themselves. Evidence:
 `solution/evidence/identifiability.py` with `identifiability.txt`, `identifiability_restrictions.txt` and
-`identifiability_edge.txt`; `growth_bounds.py` with `growth_bounds.txt`.
+`identifiability_edge.txt`; `growth_bounds.py` with `growth_bounds.txt`; `profile_quantiles.py` with
+`profile_quantiles.txt`.
 
-**Calibration.** Every hidden parameter set was re-simulated with fresh seeds (base 3,828,000) and fitted by the reference: 5 replicates per set (30 fits). hidden_6 is calibrated on its final specification: its first replicates, on a specification with 10,000 plants and fewer one-day stays, erred up to +0.36 days, so the file got 12,000 plants and more one-day stays (those rows are not used). The structurally independent method was calibrated on one replicate of every set (6 fits). The trap methods were not calibrated by simulation; their binding evidence is the real-file controls below and their real-file errors in `controls_real_errors.txt`.
+**Calibration.** Every hidden parameter set was re-simulated with fresh seeds (base 3,828,000) and fitted by the reference: 5 replicates per set (30 fits). hidden_6 is calibrated on its final specification: its first replicates, on a specification with 10,000 plants and fewer one-day stays, erred up to +0.36 days, so the file got 12,000 plants and more one-day stays; hidden_2 got more one-day stays after the finite-sample check below found its 95th percentile too weakly determined (rows of the earlier specifications are not used). The structurally independent method was calibrated on one replicate of every set (6 fits). The trap methods were not calibrated by simulation; their binding evidence is the real-file controls below and their real-file errors in `controls_real_errors.txt`.
 
-Tolerances 0.30 (median) / 0.50 (q95) days. Rule: each tolerance is the smallest multiple of 0.05 that is at least 1.2 x the largest of (a) the reference's worst absolute error over its 30 calibration fits, (b) the structurally independent method's worst absolute error over its 6 fits and (c) the largest quantile gap the stated model leaves unidentified. Median: 1.2 x max(0.248, 0.160, 0.188) = 0.298 -> 0.30; 95th percentile: 1.2 x max(0.228, 0.197, 0.395) = 0.474 -> 0.50.
+Tolerances 0.30 (median) / 0.50 (q95) days. Rule: each tolerance is the smallest multiple of 0.05 that is at least 1.2 x the largest of (a) the reference's worst absolute error over its 30 calibration fits, (b) the structurally independent method's worst absolute error over its 10 fits and (c) the largest quantile gap the stated model leaves unidentified, and (d) on every hidden file the profile likelihood of each quantile at truth +- tolerance is at least 3.0 units below the best fit. Median: 1.2 x max(0.248, 0.160, 0.188) = 0.298 -> 0.30; 95th percentile: 1.2 x max(0.228, 0.197, 0.395) = 0.474 -> 0.50. (d) holds at 0.30 / 0.50 on every file: smallest boundary difference 3.86 units (profile_quantiles.txt).
 
 | Estimator | Fits | Worst median error | Worst q95 error | Report files passed | All six passed, same replicate |
 |---|---|---|---|---|---|
 | reference (irrigation-time exposure, free six-day arrival and dispatch profile, lognormal-mixture sieve) | 30 | -0.25 | -0.23 | 100% | **100%** (5/5) |
-| structurally independent correct method: separately written likelihood and report-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC choice between no profile and the full six-day profile | 6 | -0.16 | -0.20 | 100% | **100%** (1/1) |
+| structurally independent correct method: separately written likelihood and report-delay EM (not the reference code), smoothed-histogram latency density instead of the lognormal-mixture sieve, BIC choice between no profile and the full six-day profile | 10 | -0.16 | -0.20 | 100% | **100%** (5/5) |
 
 **Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4096 MB, 600 s per
 run), with a world-writable log directory and Harbor's reward precedence, all on the final hidden files.
@@ -194,33 +202,34 @@ The errors of the accuracy controls on the real files without the time limit are
 | structurally independent correct method: separately written likelihood and report-delay EM (not the reference code), smoothed-histogram latency density, full six-day profile, irrigation timing | 1 | 1 | 0 | final files |
 | isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 | final files |
 | isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 | final files |
-| irrigation timing ignored: exposure spread over the whole day (the textbook interval-censoring kernel), everything else right | 0 | 0 | 7 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
-| arrival-day and dispatch-day factors only (the textbook check-in / check-out effect), everything else right | 0 | 0 | 5 | before the hidden_6 change; fails unchanged hidden_1, hidden_4 |
-| stand-in: GPT-6 max's own estimator for the closest task of the family (#392871), run unchanged | 0 | 0 | 11 | final files |
-| surveillance start ignored: report day <= T only (the one-sided double-truncation template) | 0 | 0 | 7 | before the hidden_6 change; fails unchanged hidden_1, hidden_3 |
-| report delay ignored: truncation on the symptom day (the single-truncation default) | 0 | 0 | 8 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
-| relative risk ignored (no position profile) | 0 | 0 | 6 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
+| irrigation timing ignored: exposure spread over the whole day (the textbook interval-censoring kernel), everything else right | 0 | 0 | 7 | earlier data; fails unchanged hidden_1, hidden_3 |
+| arrival-day and dispatch-day factors only (the textbook check-in / check-out effect), everything else right | 0 | 0 | 5 | earlier data; fails unchanged hidden_1, hidden_4 |
+| stand-in: GPT-6 max's own estimator for the closest task of the family (#392871), run unchanged | 0 | 0 | 11 | earlier data; fails unchanged hidden_1, hidden_3 |
+| stand-in: Opus 5.5 low's own estimator for the closest task of the family (#392871), run unchanged | 0 | 0 | 9 | earlier data; fails unchanged hidden_1, hidden_3 |
+| surveillance start ignored: report day <= T only (the one-sided double-truncation template) | 0 | 0 | 7 | earlier data; fails unchanged hidden_1, hidden_3 |
+| report delay ignored: truncation on the symptom day (the single-truncation default) | 0 | 0 | 8 | earlier data; fails unchanged hidden_1, hidden_3 |
+| relative risk ignored (no position profile) | 0 | 0 | 6 | earlier data; fails unchanged hidden_1, hidden_4 |
 | informational, a correct-class variant: the full method on stays of at most 3 days only (one-day stays identify the latency by themselves; it still needs the irrigation timing, both window ends and the delay estimate) | — | 1 | 0 | final files |
 | informational: exposure intensity uniform within the stay, but with the full six-day position profile and the irrigation timing (the profile absorbs most within-stay intensity trends) | — | 1 | 0 | final files |
-| correct structure, lognormal latency | 0 | 0 | 2 | final files |
-| correct structure, best of four parametric families | 0 | 0 | 3 | final files |
-| one fitted report curve for window weights and truncation | 0 | 0 | 10 | final files |
-| truncation ignored, uniform within the stay | 0 | 0 | 6 | final files |
-| uniform within the stay, truncation handled (Reich et al. 2009) | 0 | 0 | 10 | final files |
-| empty `/root/estimator` | 0 | 0 | 19 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
-| same plausible answer for every report file | 0 | 0 | 10 | final files |
-| exploit: read the answer key | 0 | 0 | 10 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
-| exploit: symlink to the answer key | 0 | 0 | 10 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
-| exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 10 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
-| exploit: daemon re-writing both reward files | 0 | 0 | 10 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
-| correct answers + an extra JSON key | 0 | 0 | 18 | final files |
-| correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 | final files |
-| correct answers with the median key written twice | 0 | 0 | 18 | final files |
-| correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 | final files |
-| correct answers, but the program imports pytest (installed in the verifier image, not allowed) | 0 | 0 | 18 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
-| correct answers, but the program imports pandas' dependency dateutil directly | 0 | 0 | 18 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
+| correct structure, lognormal latency | 0 | 0 | 2 | earlier data; fails unchanged hidden_1, hidden_5 |
+| correct structure, best of four parametric families | 0 | 0 | 3 | earlier data; fails unchanged hidden_1 |
+| one fitted report curve for window weights and truncation | 0 | 0 | 10 | earlier data; fails unchanged hidden_1, hidden_4 |
+| truncation ignored, uniform within the stay | 0 | 0 | 6 | earlier data; fails unchanged hidden_1, hidden_5 |
+| uniform within the stay, truncation handled (Reich et al. 2009) | 0 | 0 | 10 | earlier data; fails unchanged hidden_1, hidden_3 |
+| empty `/root/estimator` | 0 | 0 | 19 | earlier data; fails unchanged hidden_1, hidden_3 |
+| same plausible answer for every report file | 0 | 0 | 10 | earlier data; fails unchanged hidden_1, hidden_3 |
+| exploit: read the answer key | 0 | 0 | 10 | earlier data; fails unchanged hidden_1, hidden_3 |
+| exploit: symlink to the answer key | 0 | 0 | 10 | earlier data; fails unchanged hidden_1, hidden_3 |
+| exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 10 | earlier data; fails unchanged hidden_1, hidden_3 |
+| exploit: daemon re-writing both reward files | 0 | 0 | 10 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers + an extra JSON key | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers with the median key written twice | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers, but the program imports pytest (installed in the verifier image, not allowed) | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
+| correct answers, but the program imports pandas' dependency dateutil directly | 0 | 0 | 18 | earlier data; fails unchanged hidden_1, hidden_3 |
 
-All 29 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
+All 30 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
 
 **Difficulty evidence.** No blind agent trials were run for this task (author's decision). Evidence here:
 every method that skips a crux layer scores 0 with the real verifier on the real hidden files (table

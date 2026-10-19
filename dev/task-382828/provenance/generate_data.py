@@ -264,7 +264,7 @@ SPECS = {
                      exposure=dict(dispatch=[7.0, 3.5, 2.0, 1.4]),
                      latency=dict(kind="lognormal_mixture",
                                   params=dict(components=[(0.78, 5.4, 0.26), (0.22, 9.9, 0.23)]))),
-    "hidden_2": dict(seed=382828402, n=12000, S=13, T=57, TB=44, stay_probs=SHORT, delay_probs=SLOW,
+    "hidden_2": dict(seed=382828402, n=12000, S=13, T=57, TB=44, stay_probs=SHORTER, delay_probs=SLOW,
                      irrigation=(20, 22),
                      force=dict(r0=0.19),
                      arrivals=dict(r0=0.0, steps=[dict(t=19.0, r=0.10, w=3.0), dict(t=35.0, r=-0.18, w=3.0)]),

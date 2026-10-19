@@ -28,9 +28,13 @@ for r in rows("calibration_v2_oracle.jsonl"):
         merged[(r["spec"], r["rep"])] = r
 for r in rows("calibration_v2_h6.jsonl"):
     merged[(r["spec"], r["rep"])] = r
+for k in [k for k in merged if k[0] == "hidden_2"]:      # hidden_2 regenerated (more one-day stays): final rows only
+    del merged[k]
+for r in rows("calibration_v2_h2.jsonl"):
+    merged[(r["spec"], r["rep"])] = r
 for src in ("calibration_v2.jsonl", "calibration_v2_hist.jsonl"):
     for r in rows(src):
-        if r["spec"] == "hidden_6" and src == "calibration_v2.jsonl":
+        if r["spec"] == "hidden_2" or (r["spec"] == "hidden_6" and src == "calibration_v2.jsonl"):
             continue
         if "hist_density" not in r["est"]:
             continue
@@ -52,23 +56,26 @@ EXPECT = ast.literal_eval(node.value)
 if (HERE / "control_results.json").exists() and not (LOGS / "superseded_v1_control_results.json").exists():
     shutil.copy(HERE / "control_results.json", LOGS / "superseded_v1_control_results.json")
 res, lane_of = {}, {}
-for lane in ("fast", "A", "B", "C", "D", "E"):
+for lane in ("fast", "A", "B", "C", "D", "E", "G"):
     f = HERE / f"control_results_v2_{lane}.json"
     if f.exists():
         for k, v in json.loads(f.read_text()).items():
             if v.get("reward") in ("0", "1"):
                 res[k], lane_of[k] = v, lane
-UNCHANGED = {f"hidden_{k}" for k in range(1, 6)}
-FINAL_IMAGE_LANES = {"B", "C", "D", "E"}                # started after hidden_6 was regenerated
+# files byte-identical between a lane's grading and the final data (hidden_6 changed after lanes fast/A started,
+# hidden_2 after lanes B-E); lane G graded the final files
+UNCHANGED = {"fast": {"hidden_1", "hidden_3", "hidden_4", "hidden_5"}, "A": {"hidden_1", "hidden_3", "hidden_4", "hidden_5"},
+             **{l: {"hidden_1", "hidden_3", "hidden_4", "hidden_5", "hidden_6"} for l in ("B", "C", "D", "E")}}
+FINAL_IMAGE_LANES = {"G"}
 for k, v in res.items():
     v["expected_reward"] = EXPECT.get(k)
     v["as_expected"] = EXPECT.get(k) is None or int(v["reward"]) == EXPECT[k]
-    if lane_of[k] in FINAL_IMAGE_LANES or EXPECT.get(k) is None:   # informational ones ran last, on the final image
+    if lane_of[k] in FINAL_IMAGE_LANES:
         v["graded_on"] = "final files"
         continue
-    files = sorted({x.split("[")[1].split("]")[0] for x in v.get("failed", []) if "[" in x} & UNCHANGED)
-    assert v["reward"] == "0" and files, (k, v["reward"], v.get("failed"))
-    v["graded_on"] = f"before the hidden_6 change; fails unchanged {', '.join(files[:2])}"
+    files = sorted({x.split("[")[1].split("]")[0] for x in v.get("failed", []) if "[" in x} & UNCHANGED[lane_of[k]])
+    assert v["reward"] == "0" and files, (k, lane_of[k], v["reward"], v.get("failed"))
+    v["graded_on"] = f"earlier data; fails unchanged {', '.join(files[:2])}"
 missing = sorted(set(EXPECT) - set(res))
 (HERE / "control_results.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8", newline="\n")
 print(f"control_results.json: {len(res)} controls; not yet graded: {missing}")

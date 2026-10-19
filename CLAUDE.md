@@ -186,6 +186,25 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   structurally independent correct method (different model class, not a re-discretisation of the
   reference) that scores 1, plus its calibration; a comparator shown only in calibration fails check 6.
 
+## Finite-sample identifiability of every hidden file (#392871 Test Accuracy FAIL x2, 2026-10-19: apply to EVERY task)
+
+Two post-eval reviews failed Test Accuracy on the same defect: hidden_6 (no day effects) let fits that are
+almost as likely as the best one (inside the joint 95% likelihood region, 2-df threshold 3.0 used by the
+reviewer) have median errors 0.21–0.55 against a 0.20 tolerance. The evidence was our own shipped
+`profile_ridge_hidden_6.jsonl`; a roster model then missed that file by 0.002 d and the reviewer read the
+near-miss as "the gate rejects defensible fits". Rules:
+- **Every hidden file must determine each scored quantity well inside its tolerance.** Before upload, run a
+  profile-likelihood scan *of the scored quantity itself* on every hidden file (fix the quantile at truth ±
+  tolerance, maximise over everything else) and require both boundary points at least 3.0 log-likelihood
+  units worse than the best fit (the reviewers' 2-df 95% threshold, stricter than the 1-df 1.92). If a file
+  fails, change the DATA (more informative design, e.g. more one-day stays), never the tolerance alone.
+- **Never rely on model selection / parsimony to pass a file** (the #392871 reference passed hidden_6 only
+  because BIC chose the true "no effect"); the reference must pass with the full stated class free.
+- **Models must fail by a wide margin through a crux, not by hairline misses on a noisy file.** A model
+  within ~0.05 of a gate on any file is a red flag: reviewers read it as false-negative evidence.
+- **Shipped evidence is read adversarially.** Never ship a record in which a plausible fit lands outside a
+  tolerance; fix the design so no such fit exists, then ship the profile-of-the-quantile evidence.
+
 ## How to harden a task (author's research — read `docs/HARDENING_PRINCIPLES.md`)
 
 Apply on every design, and every time a blind trial or pass5 shows an agent passing:
