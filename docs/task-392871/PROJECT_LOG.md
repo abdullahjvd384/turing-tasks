@@ -90,3 +90,60 @@ replicates, 4 trap replicates) and all 27 controls re-run on the new files.
 - hist_density labelled "structurally independent" (separately written likelihood + claim-delay EM,
   histogram density) for the make_upload C2.3a lint.
 - Harbor oracle x1 = 1.0 (job 2026-10-18__15-49-53), nop 0.0; regen identical. Zip built by make_upload.
+
+## 6. AR fixes after re-upload (2026-10-18 / 2026-10-19)
+
+- **Writing quality (Task Data Validation)**: generic heading dropped, growth bound written as
+  $ |r(t) - r(s)| \le 0.15 $ whenever $ |t - s| \le 7 $, claim delay as math (commit 72790c1).
+- **Requirement Coverage (post-eval)**: package allowlist not enforced (pytest importable in the verifier
+  image). Fixed with `ALLOWLIST_GUARD` + `test_package_allowlist` + controls `unlisted_package` /
+  `direct_dependency` (0); oracle, hist_density, lingering_process, state_carry re-graded (1) (commit 3be4a03).
+
+## 7. Post-eval AR of 2026-10-19: Task Clarity + Test Accuracy FAIL (IN PROGRESS)
+
+Both models failed pass5 (GPT-6 max: hidden_2 median/q95 off 1.285/1.390; Opus low: errors not yet known,
+the author will paste both models' verifier logs). Findings:
+1. **Task Clarity / Identifiability**: in Opus's trajectory (step 63, on Opus's own simulated hidden-size
+   file) fixing the day effects at truth (1.32, 0.24) vs (0.10, 0.80) changed the penalised NLL by only 2
+   with medians 8.84 vs 8.06 (0.78 d). Reviewer: day effects and latent location not separable to 0.20/0.40.
+   "Thresholds and submittability" also FAIL (dev files ship no truth; reviewer says that alone is not the
+   defect; do NOT ship dev truth, it would help models find their bias).
+2. **Test Accuracy**: tolerance not robust to the independent method: hist_density q95 error 0.471 on a
+   hidden_5 replicate (passes 9/10 replicates at 0.20/0.40); sieve_coarse 4/10; identifiability gaps
+   0.168/0.367 leave only 0.032/0.033 below the gates.
+
+**Profile-likelihood scan on the real hidden files** (`dev/task-392871/evidence/profile_day_effects.py`,
+reference model with the two day factors fixed on a factor-2 grid 1/16..16 under the stated floor, plus
+the truth and the reviewer's (0.10, 0.80); logs/profile_<file>.jsonl). Done so far: hidden_2, hidden_3
+complete, hidden_1 29/43, hidden_4 12/43 (partial runs were interrupted by the laptop shutdown; rerun
+hidden_1 hidden_4 hidden_5 hidden_6). Results:
+- hidden_2: the 95% region (objective - min <= 3.0) holds only the truth (0.45, 5.5): errors -0.027/+0.112;
+  (0.10, 0.80) is 233 units worse. hidden_3: region = truth (4, 2) only, errors -0.005/-0.151;
+  (0.10, 0.80) is 218 units worse. hidden_1 (partial): minimum at (1, 8), errors -0.070/-0.143, next
+  pair 5.4 units worse.
+- So on the graded files the day effects ARE separated from the latency location (the ambiguity Opus
+  saw is a property of its own simulation, not of the hidden files). This is the rebuttal evidence.
+
+**Calibration under candidate tolerances** (calibration_runs.jsonl / calibration_traps.jsonl):
+| method | 0.20/0.40 | 0.25/0.50 | 0.30/0.60 |
+|---|---|---|---|
+| oracle (51 fits) | 100%, 10/10 | 100%, 10/10 | 100%, 10/10 |
+| hist_density (independent) | 98%, 9/10 | 100%, 10/10 | 100%, 10/10 |
+| sieve_coarse (informational) | 84%, 4/10 | 90%, 5/10 | 90%, 5/10 |
+| failure_trunc (trap) | 1/4 reps | 2/4 | 3/4 |
+| cond_lognormal / cond_aic (traps) | 0/4 | 0/4, 1/4 | 0/4, 1/4 |
+Real-file control errors are NOT recorded (failure messages truncated in control_results.json); measure them
+with `probe_controls_real.py` before choosing tolerances. Known: right_only +1.19 (hidden_1), +0.594 (hidden_4).
+
+**Plan (not yet done):**
+1. Finish the profile scan (hidden_1, 4, 5, 6); add a finite-sample identifiability paragraph to the README
+   with these numbers; ship the script + sanitised logs as `solution/evidence/*.txt`.
+2. Shrink the population gap: re-run `identifiability.py` with tighter stated bounds (generator maxima:
+   |f'| 0.169, |f''| 0.223; e.g. IDENT_K=0.25 IDENT_C=0.3) and, if smaller, state them in instruction.md
+   (author's sentence; minimal factual edit, disclose).
+3. Tolerances: smallest widening that (a) lets hist_density pass every replicate with margin, (b) leaves a
+   clear margin above the (new) identifiability gap, (c) keeps every crux control failing on the real
+   files, (d) keeps both models failing (needs the models' per-file errors from the author's logs).
+   Candidate: median 0.25, q95 0.50 or 0.60. Rewrite the tolerance rule (README, test docstring,
+   instruction sentence) so one rule reproduces both constants; drop or justify sieve_coarse.
+4. Re-run the controls that could change at the new tolerances, `make_upload.py --check all`, rebuild the zip.
