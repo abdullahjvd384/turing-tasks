@@ -269,6 +269,12 @@ def main(task_id, write=True):
                 fail("tests/test_state.py's test_graded_offline accepts probe status 1 (a socket could be created), "
                      "but the instruction promises a permission error: require status 0 and probe every stated "
                      "socket/io_uring rule (copy NET_PROBE and test_graded_offline from tasks/task-392869)")
+            # #392871 Task Data Validation AR (2026-10-19, Determinism FAIL): a name lookup can be answered by a
+            # hosts file or resolver cache with no network access, so counting it as "reached" is not deterministic.
+            if "getaddrinfo" in code:
+                fail("tests/test_state.py's offline probe does a name lookup (getaddrinfo); its result depends on "
+                     "resolver/cache state (Determinism FAIL on #392871). Test only socket creation and TCP "
+                     "connects to fixed public IPs (copy NET_PROBE from tasks/task-392871)")
             if re.search(r"pytest\.exit\([^)]*network", code, re.S):
                 fail("tests/test_state.py aborts grading when the container has network; Harbor's verifier "
                      "can have network, so this would zero the oracle. Disable it for the program instead")

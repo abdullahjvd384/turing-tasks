@@ -279,6 +279,14 @@ Hard gates: instruction and verifier present.
    covers it, and calibrate. If (b)/(c) are infeasible (not estimable), narrow the stated class to
    what the suite and oracle cover, and accept the difficulty cost knowingly. #382876 has the same
    latent gap (its review did not flag it).
+   **The same holds for every free field of the INPUT files** (failed #392871 Task Data Validation AR
+   2026-10-19, Check 2 input domain): `network.json` gave `service_start_hour`/`service_end_hour` and the
+   instruction left the window width free, but every hidden file used a two-hour window and the oracle
+   snapped the window to one quarter-day lattice point: "an estimator hard-coded to two-hour windows can
+   score 1 without handling a conforming wider window". For each input field, either vary it across the
+   hidden files (and make the oracle exact for every allowed value) or fix it in the instruction (e.g.
+   "a two-hour fluid service"); the oracle must handle every value the instruction allows (no lattice
+   snapping of a stated continuous quantity).
 1. **Independent source** of the reference values (not the oracle). **Decisive; failed on
    #381730 v5 (review #437439)**: "prose alone does not establish their source". Since
    `authoring/` is not uploaded, **ship the generator in `tests/`** (e.g. `tests/generate_data.py`;
@@ -321,6 +329,11 @@ Hard gates: instruction and verifier present.
    complete contract function (exact keys, types, finiteness, ranges, ordering) before comparing.
 5. **Runtime gate** enforced (timeout on submitted code).
 6. **Determinism by inspection** (no verdict-affecting RNG, ordering, network or locale).
+   **Failed #392871 (Task Data Validation AR 2026-10-19, Check 5):** NET_PROBE counted a successful
+   `socket.getaddrinfo("pypi.org", 443)` as a reached public endpoint; "resolution can depend on resolver or
+   local cache state even when the socket filter prevents public connections". The offline probe may test only
+   socket creation (permission error) and TCP connects to fixed public IPs, never a name lookup.
+   `make_upload.py` refuses `getaddrinfo` in `tests/test_state.py`.
 7. **Acceptance-threshold rationale** (tolerances calibrated, documented). **Failed in the auto review of
    2026-10-11:** the README said "worst error ÷ 0.8", which gives 0.18 for the slope, but
    `TOL_SLOPE` was 0.20. The reviewer recomputes the arithmetic, so:

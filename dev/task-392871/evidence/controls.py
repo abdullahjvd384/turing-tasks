@@ -576,7 +576,7 @@ def _reference(dd):
     raw = np.loadtxt(Path(dd) / "claims.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
     study = json.loads((Path(dd) / "portal.json").read_text())
     S, T = int(study["portal_start_day"]), int(study["export_day"])
-    d = oracle_core.make_claims(raw, S, T, oracle_core.service_cell(Path(dd)))
+    d = oracle_core.make_claims(raw, S, T, oracle_core.service_centre(Path(dd)))
     return oracle_core.fit(d, int(study["last_checkout_day"]))
 
 

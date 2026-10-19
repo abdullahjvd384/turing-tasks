@@ -357,7 +357,9 @@ def _disable_network():
 # Run as the runner under the same filter as the estimator; checks exactly what the instruction states.
 # Exit status 0 = every non-local socket (IPv4 TCP and UDP, IPv6 TCP and UDP, raw packet) fails with a
 # permission error, a local AF_UNIX socket can still be created, io_uring_setup fails with a permission
-# error, and no public endpoint (TCP to a public resolver, DNS lookup of pypi.org) is reached.
+# error, and no public endpoint (TCP connection to a public resolver) is reached. A name lookup is not
+# tested: a hosts file or a resolver cache can answer it without any network access, so its outcome
+# would not be deterministic; with every IPv4/IPv6 socket refused no lookup can leave the machine.
 # 1 = some non-local socket could be created (the promised permission error did not happen);
 # 2 = a public endpoint was reached; 3 = AF_UNIX was refused or io_uring_setup did not fail with a
 # permission error.
@@ -386,11 +388,6 @@ for family, kind, addr in kinds:
         pass
     finally:
         s.close()
-try:
-    socket.setdefaulttimeout(3)
-    reached = reached or bool(socket.getaddrinfo("pypi.org", 443))
-except OSError:
-    pass
 try:
     socket.socket(socket.AF_UNIX, socket.SOCK_STREAM).close()
 except OSError as exc:

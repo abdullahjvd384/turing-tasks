@@ -216,3 +216,15 @@ Latency truths unchanged (ground_truth.json byte-identical). Stated bounds |f'| 
 "Each involves a ... " in the data paragraph was flagged as removable scenario repetition. Deleted that sentence and
 the next one (it repeated the later "No ... outside the ..." sentence) in #382828 and #392871: Claude's edit at the
 author's request (**disclose**); no contract fact removed. make_upload.py now refuses "Each ... involves" sentences.
+
+## 10. Task Data Validation AR (2026-10-19, score 4.6): tests Correctness/Coverage/Determinism FAIL
+
+- Check 2 (input domain): the window width was free in the instruction, but every hidden file is 2 h and the oracle
+  snapped the window middle to a quarter-day lattice point. Fix: instruction "ran a two-hour fluid service" (Claude's
+  edit at the author's request: **disclose**); the oracle now puts exposure exactly at the window middle for any
+  start hour (separate exposure grid `t` and CDF grid `x`). Output is bit-identical on network_1..3 (and on the hidden
+  files, whose windows are the same 02-04/20-22), so all controls and evidence still hold. README: Integration bullet and new
+  "Input domain" paragraph.
+- Check 5 (determinism): NET_PROBE counted a successful getaddrinfo("pypi.org") as network access. Removed;
+  make_upload.py now refuses getaddrinfo. Still to fix: 382828, 382838, 392869 (bulk edit was blocked; do per task).
+- README: fixed "vehicleed" -> "planted". Zip rebuilt (56 files); --check all: 392871 OK. Harbor oracle/nop not re-run.

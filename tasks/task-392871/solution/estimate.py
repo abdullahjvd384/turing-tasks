@@ -13,9 +13,10 @@ Model
     to lam(t) * kappa(position of the day in the stay), where lam is the network's exposure intensity and
     kappa the relative risk of the stay day (NOT the exposure curve of the claimed vehicles, which also
     reflects how many vehicles were in the network);
-  * exposure is possible only during the daily fluid-service window (network.json), a two-hour window centred on
-    a lattice point of the day, so each stay day contributes one exposure point at that time of day (not
-    exposure spread uniformly over the day, the textbook interval-censoring default);
+  * exposure is possible only during the daily fluid-service window (network.json), a two-hour window at any
+    hour of the day, so each stay day contributes one exposure point at the middle of the window (not
+    exposure spread uniformly over the day, the textbook interval-censoring default; the midpoint rule over
+    the two-hour window changes each daily failure probability by less than 2e-4);
   * log lam is piecewise linear with knots every KNOT_STEP days (second-difference penalty);
   * kappa = check-in factor(days since check-in) x check-out factor(days until check-out), each 1 from the
     seventh day on: twelve free log factors (light ridge penalty), the whole stated class;
@@ -33,7 +34,9 @@ Likelihood of the claimed vehicles (days are [d, d + 1) intervals; w = lam * kap
   prod_i  int w(e) [F(O_i + 1 - e) - F(O_i - e)] de  /  int w(e) sum_k p_k [F(T + 1 - k - e) - F(S - k - e)] de
 (the factor p_{K_i} of each vehicle's own claim delay does not involve f and drops out). Arrival
 volumes, the stay-length distribution and the recall selection cancel. Integrals use the midpoint rule
-on a 1/M-day lattice; every CDF argument falls on the grid x_j = (j + 0.5)/M, so F is evaluated once per
+on a 1/M-day lattice whose cells hold the exposure times t_j = (j + s)/M (s = 0.5 without a window; with a
+window centred at fraction c of the day, the exposure cell of each day is floor(c M) and s = c M - floor(c M),
+so t is exactly d + c); every CDF argument falls on the grid x_j = (j + 1 - s)/M, so F is evaluated once per
 call. Identical (check_in, check_out, failure) vehicles share one term. Analytic gradients, L-BFGS-B,
 started from a lognormal fit without position factors.
 """
@@ -57,7 +60,7 @@ selected = None             # the factor rows fitted in the last call (diagnosti
 
 
 class ClaimList:
-    def __init__(self, check_in, check_out, failure, T, p=None, S=0, cell=None):
+    def __init__(self, check_in, check_out, failure, T, p=None, S=0, centre=None):
         self.p = np.array([1.0]) if p is None else np.asarray(p, float)
         self.S = int(S)
         rows = np.stack([np.asarray(v, np.int64) for v in (check_in, check_out, failure)], axis=1)
@@ -67,7 +70,10 @@ class ClaimList:
         b = np.minimum(b0, T)                             # exposure after day T cannot be claimed
         self.n, self.T = int(cnt.sum()), int(T)
         self.G = (self.T + 1) * M
-        self.x = (np.arange(self.G) + 0.5) / M            # exposure grid == CDF lattice
+        cell = None if centre is None else min(M - 1, int(centre * M))
+        s = 0.5 if centre is None else centre * M - cell   # offset of the exposure time inside its cell
+        self.t = (np.arange(self.G) + s) / M              # exposure time of each lattice cell
+        self.x = (np.arange(self.G) + 1.0 - s) / M        # CDF lattice: x[M(O + 1) - 1 - g] = O + 1 - t[g]
         width = (b + 1 - a) * M
         k = np.arange(int(width.max()))
         self.mask = k[None, :] < width[:, None]
@@ -194,7 +200,7 @@ def fit_structure(d, last_checkout, rows, init=None):
     npos = len(rows)
     top_t = float(min(last_checkout, d.T) + 1)
     nk = max(3, int(round(top_t / KNOT_STEP)) + 1)
-    B = hat_basis(np.minimum(d.x, top_t), np.linspace(0.0, top_t, nk))[:, 1:]   # log lam(0) = 0
+    B = hat_basis(np.minimum(d.t, top_t), np.linspace(0.0, top_t, nk))[:, 1:]   # log lam(0) = 0
     nb = B.shape[1]
     D2 = np.diff(np.eye(nb), 2, axis=0)
 
@@ -292,8 +298,8 @@ def fit(d, last_checkout):
     return rf[1], rf[2]
 
 
-def make_claims(raw, S, T, cell):
-    return ClaimList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[:, 3], raw[:, 4], S, T), S, cell)
+def make_claims(raw, S, T, centre):
+    return ClaimList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[:, 3], raw[:, 4], S, T), S, centre)
 
 
 def load_data(data, prefix=""):
@@ -302,17 +308,14 @@ def load_data(data, prefix=""):
     study = json.loads((data / f"{prefix}portal.json").read_text())
     S, T, TB = int(study["portal_start_day"]), int(study["export_day"]), int(study["last_checkout_day"])
     raw = np.loadtxt(data / f"{prefix}claims.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    n = json.loads((data / f"{prefix}network.json").read_text())
-    cell = min(M - 1, int(0.5 * (n["service_start_hour"] + n["service_end_hour"]) / 24.0 * M))
-    return make_claims(raw, S, T, cell), TB
+    return make_claims(raw, S, T, service_centre(data, prefix)), TB
 
 
-def service_cell(data):
-    """Lattice cell (of M per day) that holds the middle of the daily fluid-service window: infection is possible
-    only then, so the exposure of every stay day sits at that point of the day."""
-    n = json.loads((data / "network.json").read_text())
-    c = 0.5 * (n["service_start_hour"] + n["service_end_hour"]) / 24.0
-    return min(M - 1, int(c * M))
+def service_centre(data, prefix=""):
+    """Middle of the daily fluid-service window as a fraction of the day: infection is possible only then, so
+    the exposure of every stay day sits at that time of day."""
+    n = json.loads((Path(data) / f"{prefix}network.json").read_text())
+    return 0.5 * (n["service_start_hour"] + n["service_end_hour"]) / 24.0
 
 
 def main():
@@ -324,7 +327,7 @@ def main():
     study = json.loads((data / "portal.json").read_text())
     S, T, TB = int(study["portal_start_day"]), int(study["export_day"]), int(study["last_checkout_day"])
     raw = np.loadtxt(data / "claims.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    d = make_claims(raw, S, T, service_cell(data))
+    d = make_claims(raw, S, T, service_centre(data))
     med, q95 = fit(d, TB)
     Path(a.output).write_text(json.dumps({"median": float(med), "q95": float(q95)}) + "\n")
 

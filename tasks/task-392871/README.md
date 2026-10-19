@@ -85,8 +85,9 @@ given that its claim was recorded:
 - **Latency density.** A mixture of 24 lognormal components at fixed log-locations between 0.5 and 24
   days, each truncated to the stated 21-day maximum, with free weights and a penalty on third differences
   of the log-weights, started from a lognormal fit.
-- **Integration.** A quarter-day lattice on which the fluid service time of every file falls (the windows are
-  02:00–04:00, 08:00–10:00 or 20:00–22:00, centred on lattice points); the window normaliser is a
+- **Integration.** A quarter-day lattice with one exposure point per stay day, placed exactly at the middle of
+  the file's two-hour fluid-service window for any start hour (no snapping to lattice points; the midpoint rule
+  over two hours changes each daily failure probability by less than 2e-4); the window normaliser is a
   $p$-weighted shift-sum of $F$; identical vehicles share one term; analytic gradients (checked against finite
   differences) and L-BFGS-B.
 
@@ -105,7 +106,10 @@ inherited, not removable) under which creating any socket other than a local `AF
 socket fails with `EACCES`, as do `io_uring` and 32-bit system calls; the instruction states each of
 these, and `test_graded_offline` launches a probe exactly like the estimator and requires exit status 0:
 every IPv4, IPv6 and raw packet socket is refused with a permission error, a local `AF_UNIX` socket still
-works, `io_uring_setup` is refused with a permission error, and no public endpoint is reached. The program gets no pipe to the verifier (stdin and stdout are `/dev/null`; stderr
+works, `io_uring_setup` is refused with a permission error, and no TCP connection to a public resolver
+succeeds. The probe does not test name lookups: a hosts file or a resolver cache can answer one without any
+network access, so the outcome would not be deterministic, and with every IPv4/IPv6 socket refused no lookup
+can leave the machine. The program gets no pipe to the verifier (stdin and stdout are `/dev/null`; stderr
 goes to a file in a root-only directory) and a run counts only if it exits with status 0. On every exit
 path (normal, timeout, crash, missing or invalid output) the verifier kills the run's whole process group
 and then every process of that user, and deletes every file, directory and System V IPC object the user
@@ -126,7 +130,7 @@ other top-level module in site-packages must fail to import, both by an import s
 
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the directory
-root-owned and not writable by the runner and delete any vehicleed reward files. After pytest, when every
+root-owned and not writable by the runner and delete any planted reward files. After pytest, when every
 runner process is dead, the script deletes them again and writes the only reward to `reward.txt`: 1 if
 pytest exits 0, 0 if it exits 1; any other status is a verifier fault (no reward, loud failure).
 
@@ -136,6 +140,11 @@ checked before any conversion; no duplicate keys; finite; 0 < median < q95), the
 |median − true median| ≤ **0.30** days and |q95 − true 95th percentile| ≤ **0.50** days. Each accuracy
 test runs the complete contract check first. The reward is 1 only if all 21 checks pass (the offline
 check, the package-allowlist check, one presence check and three per claim file).
+
+**Input domain.** The instruction fixes the fluid service at two hours and leaves only its start hour free;
+the hidden files start it at 02:00 (hidden_1) and 20:00 (the others), the development files at 02:00, 08:00
+and 20:00. The reference reads both hours from `network.json` and places exposure at the window's middle
+for any start hour, so no value the instruction allows is outside what it handles.
 
 **Source of the expected values.** `tests/generate_data.py` is the generator that wrote every hidden claim
 file and `tests/data/ground_truth.json` (shipped for review only; pytest runs `tests/test_state.py` alone).
