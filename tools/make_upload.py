@@ -262,6 +262,13 @@ def main(task_id, write=True):
                 if marker in code and not re.search(words, flat):
                     fail(f"tests/test_state.py's no-network filter restricts {marker}, but instruction.md does "
                          "not state it; every restriction on the program is part of the execution contract")
+            # #392869 Task Data Validation AR (2026-10-19, Coverage FAIL): the instruction promises a permission
+            # error for every non-local socket, but test_graded_offline accepted probe status 1 (socket created,
+            # nothing answered). Accept status 0 only, and probe every stated rule (see tasks/task-392869).
+            if re.search(r"offline in \(0, 1\)", code):
+                fail("tests/test_state.py's test_graded_offline accepts probe status 1 (a socket could be created), "
+                     "but the instruction promises a permission error: require status 0 and probe every stated "
+                     "socket/io_uring rule (copy NET_PROBE and test_graded_offline from tasks/task-392869)")
             if re.search(r"pytest\.exit\([^)]*network", code, re.S):
                 fail("tests/test_state.py aborts grading when the container has network; Harbor's verifier "
                      "can have network, so this would zero the oracle. Disable it for the program instead")

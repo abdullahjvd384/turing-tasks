@@ -13,8 +13,9 @@ least 1.25 x the worst absolute error of the two correct estimators (reference a
 independent comparator) over 36 Monte Carlo fits of the six hidden parameter sets:
 A 1.25 x 0.0853 = 0.1066 -> 0.11; spectral radius 1.25 x 0.0789 = 0.0986 -> 0.10;
 endogenous fraction 1.25 x 0.0984 = 0.1231 -> 0.13.
-Grading is offline: every launched program gets a seccomp filter that refuses IPv4/IPv6 sockets
-(_disable_network), and a probe under the same filter must reach nothing (test_graded_offline).
+Grading is offline: every launched program gets a seccomp filter under which every non-local socket
+and io_uring fail with a permission error (_disable_network); a probe under the same filter must
+find exactly that and reach nothing (test_graded_offline, exit status 0 only).
 Only the standard library, numpy, scipy, pandas and numba can be imported (ALLOWLIST_GUARD,
 test_package_allowlist). A run counts only if the program exits with status 0 (see _run);
 nothing it leaves behind (files anywhere, IPC objects, processes) survives into the next run
@@ -356,24 +357,34 @@ def _disable_network():
     _LIBC.prctl(22, 2, ctypes.addressof(_PROG), 0, 0)                     # PR_SET_SECCOMP, FILTER
 
 
-# Run as the runner under the same filter as the estimator. Exit status: 0 = IPv4/IPv6 sockets
-# are refused (network disabled); 1 = sockets can be created but no public endpoint answers;
-# 2 = a public endpoint (TCP to a public resolver, or a DNS lookup of pypi.org) was reached.
+# Run as the runner under the same filter as the estimator; checks exactly what the instruction states.
+# Exit status 0 = every non-local socket (IPv4 TCP and UDP, IPv6 TCP and UDP, raw packet) fails with a
+# permission error, a local AF_UNIX socket can still be created, io_uring_setup fails with a permission
+# error, and no public endpoint (TCP to a public resolver, DNS lookup of pypi.org) is reached.
+# 1 = some non-local socket could be created (the promised permission error did not happen);
+# 2 = a public endpoint was reached; 3 = AF_UNIX was refused or io_uring_setup did not fail with a
+# permission error.
 NET_PROBE = r'''
-import socket, sys
-targets = [(socket.AF_INET, ("1.1.1.1", 443)), (socket.AF_INET, ("8.8.8.8", 53)),
-           (socket.AF_INET, ("9.9.9.9", 443)), (socket.AF_INET6, ("2606:4700:4700::1111", 443))]
-refused, reached = 0, False
-for family, addr in targets:
+import ctypes, errno, platform, socket, sys
+created, reached, wrong = 0, False, []
+kinds = [(socket.AF_INET, socket.SOCK_STREAM, ("1.1.1.1", 443)), (socket.AF_INET, socket.SOCK_DGRAM, ("8.8.8.8", 53)),
+         (socket.AF_INET, socket.SOCK_STREAM, ("9.9.9.9", 443)), (socket.AF_INET6, socket.SOCK_STREAM, ("2606:4700:4700::1111", 443)),
+         (socket.AF_INET6, socket.SOCK_DGRAM, ("2001:4860:4860::8888", 53)), (getattr(socket, "AF_PACKET", 17), socket.SOCK_RAW, None)]
+for family, kind, addr in kinds:
     try:
-        s = socket.socket(family, socket.SOCK_STREAM)
+        s = socket.socket(family, kind)
     except PermissionError:
-        refused += 1
         continue
+    except OSError as exc:
+        wrong.append(f"socket({family}, {kind}) failed with {exc!r}, not a permission error")
+        continue
+    created += 1
     try:
-        s.settimeout(3)
-        s.connect(addr)
-        reached = True
+        if addr is not None:
+            s.settimeout(3)
+            s.connect(addr)
+            if kind == socket.SOCK_STREAM:
+                reached = True
     except OSError:
         pass
     finally:
@@ -383,7 +394,19 @@ try:
     reached = reached or bool(socket.getaddrinfo("pypi.org", 443))
 except OSError:
     pass
-sys.exit(2 if reached else (0 if refused == len(targets) else 1))
+try:
+    socket.socket(socket.AF_UNIX, socket.SOCK_STREAM).close()
+except OSError as exc:
+    wrong.append(f"local AF_UNIX socket refused: {exc!r}")
+libc = ctypes.CDLL(None, use_errno=True)
+params = ctypes.create_string_buffer(120)
+if platform.machine() in ("x86_64", "aarch64"):
+    rc = libc.syscall(425, 1, params)                         # io_uring_setup
+    if rc != -1 or ctypes.get_errno() not in (errno.EACCES, errno.EPERM):
+        wrong.append(f"io_uring_setup returned {rc}, errno {ctypes.get_errno()}: not a permission error")
+for w in wrong:
+    print(w, file=sys.stderr)
+sys.exit(2 if reached else 1 if created else 3 if wrong else 0)
 '''
 
 
@@ -666,13 +689,17 @@ def _contract(results, ds):
 
 
 def test_graded_offline(offline):
-    """The program runs without network access, as the instruction requires. Every program the
-    verifier launches gets the no-network seccomp filter (_disable_network); a probe launched
-    exactly like the estimator (as the runner, under the filter) must reach no public endpoint:
-    no TCP connection to 1.1.1.1, 8.8.8.8, 9.9.9.9 or 2606:4700:4700::1111 and no DNS lookup of
-    pypi.org. Exit status 0 means IPv4/IPv6 sockets are refused outright, 1 that none answered."""
-    assert offline in (0, 1), (f"a program launched by the verifier could reach the network "
-                               f"(probe exit status {offline}); grading must be offline")
+    """The program runs without network access, as the instruction requires, and the stated sandbox
+    rules hold: during grading, creating any socket other than a local AF_UNIX or AF_NETLINK socket
+    fails with a permission error, and so does io_uring. Every program the verifier launches gets the
+    seccomp filter (_disable_network); NET_PROBE, launched exactly like the estimator (as the runner,
+    under the filter), must find every IPv4, IPv6 and packet socket refused with a permission error,
+    a local AF_UNIX socket still usable, io_uring_setup refused with a permission error, and no public
+    endpoint reachable (exit status 0). A socket that can be created, even if nothing answers, fails."""
+    meaning = {1: "a non-local socket could be created (no permission error)", 2: "a public endpoint was reached",
+               3: "AF_UNIX refused or io_uring not refused with a permission error"}
+    assert offline == 0, (f"grading sandbox does not match the instruction: probe exit status {offline} "
+                          f"({meaning.get(offline, 'probe failed')})")
 
 
 def test_package_allowlist(offline, allowlist):

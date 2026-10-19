@@ -102,7 +102,10 @@ launches gets a seccomp filter, installed in the child before exec (`_disable_ne
 `socket()` fails with EACCES for every address family except the local AF_UNIX and AF_NETLINK, and
 `io_uring` and 32-bit system calls (which could bypass it) fail the same way; nothing else is
 restricted, and the instruction states all of it. `test_graded_offline` launches a probe exactly
-like the estimator and requires that it reaches no public endpoint. The program gets no pipe to the
+like the estimator and passes only if every IPv4, IPv6 and packet socket fails with a permission
+error, a local AF_UNIX socket still works, `io_uring` fails with a permission error and no public
+endpoint is reached (probe exit status 0; a socket that can be created fails the test even if nothing
+answers). Checked in the verifier image both with no network and with working internet access. The program gets no pipe to the
 verifier (stdin and stdout are `/dev/null`; stderr goes to a file in a root-only directory), and a
 run counts only if it exits with status 0, so a crash after writing a valid file scores nothing. On
 every exit path (normal, timeout, crash, missing or invalid output) the verifier kills the run's

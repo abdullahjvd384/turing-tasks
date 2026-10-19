@@ -93,3 +93,13 @@ See `dev/task-392869/evidence/runs.md` and the README Verification section.
 - Exit-path isolation ALL PASS; regeneration byte-identical in the verifier image; offline oracle check
   passed. `make_upload.py --check 392869` OK; `uploads/task-392869.zip` built (46 files, 0.45 MB).
 - Not run (author's decision: credits/time): blind agent trials, Harbor oracle/nop. Open risk: pass5.
+
+## 7. Task Data Validation AR (2026-10-19, score 4.6): tests Coverage FAIL, fixed
+
+Finding: the instruction promises that creating any non-local socket fails with a permission error, but
+`test_graded_offline` accepted probe status 1 (socket created, nothing answered). Fix: NET_PROBE now checks
+every stated rule (IPv4 TCP/UDP, IPv6 TCP/UDP, packet sockets refused with a permission error; AF_UNIX
+still works; io_uring_setup refused with a permission error; nothing reachable) and the test accepts exit
+status 0 only. Verified in the verifier image with no network and WITH internet (pypi.org 200): test
+passes. Data, solution, tolerances unchanged. make_upload refuses `offline in (0, 1)`. Every other task's
+test_state.py has the same line (to port before its re-upload). Zip rebuilt.
