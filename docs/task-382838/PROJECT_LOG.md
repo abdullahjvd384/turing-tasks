@@ -184,3 +184,27 @@ the audit shows 381730, 390027, 392708, 392739 use "about N" and 382876 "approxi
   every task's instruction except 392739/392762, whose sentence was already a permission).
 - `make_upload.py` lints both defects. C2.3a: hist_density labelled "structurally independent".
 - **pass5 risk:** with the clear sentence, GPT-6 may now pass hidden_6 too and therefore the whole task.
+
+## v4 attempt (2026-10-18/19): precision hardening — FAILED, withdrawn
+
+After both models solved v3 (pass5), tried tightening instead of a new crux: hidden files 28,000-30,000
+reports, |f''| <= 0.2, median tolerance 0.15 (reference worst 0.084 / 0.158 over 18 fits; identifiability
+gap 0.133 at |f''| <= 0.2). Real-verifier controls showed every careful approximation (smooth profile, free
+three-day factors, coarse sieve, one exponential intensity) passing all six files: more data makes the
+approximations more accurate too. **Lesson: precision does not separate careful methods; only a new crux
+does.** Archived in `dev/task-382838/v4_archive/`.
+
+## v5 (2026-10-19): two reporting routes + two-sided reporting window
+
+New crux on top of v3: each report is filed K = report - spoilage days after spoilage (0..14); store staff
+report lots that spoiled on or before dispatch, customers report the rest, each route with its own unknown
+delay distribution (from #392870); a lot is in the file only if S <= report day <= T (two-sided window, from
+#392871). Ported from #392870's code (`port_382838_v5.py` in the session scratchpad): reference reporting
+matrix C(b, o) = P_route(o)(S - o <= K <= T - o), per-route NPMLE delay pmfs (fixed point; independent EM in
+the controls agrees to 1e-12). Fresh latency truths (different from #382876/#392870/#392871). Design probe
+(`logs/probe_v5_s7101.log`, one replicate per hidden set): reference within 0.10 / 0.19; own_route up to
+-1.39, pooled_delay -1.68, right_only +0.52, spoilage_trunc -3.87 / -8.09 days. Density bounds back to
+|f'| <= 0.3, |f''| <= 0.4 (gap 0.168 / 0.367), 10,000-12,000 reports. Author rewrites instruction.md from
+`instruction-facts-checklist-v5.md`. Reduced evidence at the author's request (time): calibration 5
+replicates (reference + independent method), required controls only; contract/isolation controls carried
+over (verifier code unchanged); optional variants skipped.

@@ -64,7 +64,7 @@ if __name__ == "__main__":
             done.add((r["spec"], r["rep"]))
     tasks = [(s, r) for r in range(reps) for s in specs if (s, r) not in done]
     print(f"{len(tasks)} jobs", flush=True)
-    with mp.Pool(3) as pool, open(OUT, "a") as fh:
+    with mp.Pool(int(os.environ.get("CAL_PROCS", "3"))) as pool, open(OUT, "a") as fh:
         for row in pool.imap_unordered(job, tasks):
             fh.write(json.dumps(row) + "\n")
             fh.flush()

@@ -1,4 +1,4 @@
-"""Controls and variants for spoilage-latency-truncated-reports (#382838), traveller design (v2).
+"""Controls and variants for spoilage-latency-two-route-window (#382838), traveller design (v2).
 
 Each method is an estimator a submission might plausibly use. They share one likelihood engine
 (written independently of solution/estimate.py) that combines:
@@ -23,14 +23,17 @@ Informational (correct but less efficient; expected reward not fixed)
   smooth_profile   roughness-penalised profile over the first and last seven days (the careful v3
                    blind trial's approach)
 Negative controls (expected reward 0)
+  pooled_delay     everything right except the reporting routes: one report-delay pmf for all lots
+  own_route        per-route delay pmfs, but each lot's own observed route used for every possible
+                   spoilage day in its export probability
   flat_risk        the v2 reference: stay-conditional, flexible curve and density, no factors
-                   (risk follows the force of infection only; what the v2 blind trial wrote)
+                   (risk follows the force of contamination only; what the v2 blind trial wrote)
   joint_curve      the v1 reference: one flexible curve for window weights and the truncation
                    normaliser, windows cut at onset (what both v1 blind trials wrote)
   naive            lognormal, uniform in the stay, truncation ignored
   uniform_stay     lognormal, uniform in the stay, truncation handled (Reich et al. 2009 /
                    coarseDataTools / Backer et al. 2020 on the stay)
-  uniform_sieve    as uniform_stay with the flexible density: isolates the force-of-infection trap
+  uniform_sieve    as uniform_stay with the flexible density: isolates the force-of-contamination trap
   exp_sieve        stay-conditional with one exponential growth rate + flexible density
                    (Linton et al. 2020 style): isolates the bending-curve trap
   cond_lognormal   stay-conditional, flexible curve, lognormal: isolates the family trap
@@ -64,14 +67,63 @@ SUPPORT = 21.0
 
 
 # ------------------------------------------------------------------ data and lattice
+MAX_DELAY = 14
+
+
+def delay_pmf(act, tick, S, T, iters=5000):
+    """Report-delay pmf on 0..MAX_DELAY from two-sided truncated pairs (K observed only if
+    S - O <= K <= T - O), written independently of the reference: EM over the unobserved delays of the
+    lots that fell outside the window (Turnbull-type for truncation)."""
+    O = np.asarray(act, np.int64)
+    if O.size == 0:
+        return np.eye(MAX_DELAY + 1)[0]
+    K = np.asarray(tick, np.int64) - O
+    lo, hi = np.clip(S - O, 0, MAX_DELAY), np.clip(T - O, 0, MAX_DELAY)
+    ks = np.arange(MAX_DELAY + 1)
+    inside = (ks[None, :] >= lo[:, None]) & (ks[None, :] <= hi[:, None])
+    n_k = np.bincount(K, minlength=MAX_DELAY + 1).astype(float)
+    p = np.full(MAX_DELAY + 1, 1.0 / (MAX_DELAY + 1))
+    for _ in range(iters):
+        P = inside @ p                                     # P(window) per observed lot
+        # each observed lot stands for 1 / P(window) lots in total; the rest fell outside the window
+        extra = ((1.0 / P)[:, None] * np.where(inside, 0.0, p)).sum(axis=0)
+        new = n_k + extra
+        new /= new.sum()
+        if np.max(np.abs(new - p)) < 1e-12:
+            return new
+        p = new
+    return p
+
+
+def shift(Fe, p, m):
+    """y[j] = sum_k p_k Fe[j - k m]; the last entry of Fe is the F = 0 sentinel."""
+    n = len(Fe) - 1
+    y = np.zeros_like(Fe)
+    for k, pk in enumerate(p):
+        if pk and k * m < n:
+            y[k * m:n] += pk * Fe[:n - k * m]
+    return y
+
+
+def shift_adj(g, p, m):
+    n = len(g) - 1
+    x = np.zeros_like(g)
+    for k, pk in enumerate(p):
+        if pk and k * m < n:
+            x[:n - k * m] += pk * g[k * m:n]
+    return x
+
+
 class Data:
-    def __init__(self, L, R, O, T, m=4, depart=None, positions=2):
+    def __init__(self, L, R, O, T, m=4, depart=None, positions=2, p=None, p_mon=None, p_own=None, routes="route", S=0):
+        self.S = int(S)
+        self.p = np.array([1.0]) if p is None else np.asarray(p, float)   # pooled pmf (joint likelihood)
         L, R, O = (np.asarray(a, np.int64) for a in (L, R, O))
         depart = R.copy() if depart is None else np.asarray(depart, np.int64)
         rows, cnt = np.unique(np.stack([L, R, O, depart], axis=1), axis=0, return_counts=True)
         L, R, O, depart = rows[:, 0], rows[:, 1], rows[:, 2], rows[:, 3]   # identical cases share a term
         self.cnt = cnt.astype(float)
-        R = np.minimum(R, T)                                   # infection after T cannot be listed
+        R = np.minimum(R, T)                                   # contamination after T cannot be listed
         self.n, self.T, self.m = int(cnt.sum()), int(T), m
         self.G = (self.T + 1) * m
         self.x = (np.arange(self.G) + 0.5) / m
@@ -90,17 +142,55 @@ class Data:
         since, until = day - L[:, None], depart[:, None] - day
         self.pos = np.stack([np.where(self.mask, since == i, False) for i in range(positions)]
                             + [np.where(self.mask, until == i, False) for i in range(positions)]).astype(float)
+        # export probability of spoilage day v: P(K <= T - v) under the route that applies
+        #   routes="route": the route of day v itself (staff if v <= departure day, customer after)
+        #   routes="own":   the case's own observed route for every v (trap)
+        v = np.arange(self.T + 1)
+        def cum(pm):
+            c = np.cumsum(np.array([1.0]) if pm is None else np.asarray(pm, float))
+            hi = c[np.minimum(self.T - v, len(c) - 1)]
+            k_lo = self.S - v - 1                         # window S <= v + K <= T on the report day
+            return hi - np.where(k_lo >= 0, c[np.clip(k_lo, 0, len(c) - 1)], 0.0)
+        mon, own = cum(p_mon), cum(p_own)
+        if routes == "route":
+            self.Cx = np.array([np.where(v <= dd, mon, own) for dd in range(int(depart.max()) + 1)])
+            self.key = depart
+        elif routes == "own":
+            self.Cx = np.stack([mon, own])
+            self.key = (O > depart).astype(np.int64)
+        else:
+            raise ValueError(routes)
+        g = np.arange(self.G)
+        vA = m * (v[:, None] + 1) - 1 - g[None, :]
+        self.vA = np.where(vA >= 0, vA, self.G)
+        self.vB = np.where(vA - m >= 0, vA - m, self.G)
+        self.kc = np.where(self.mask, self.key[:, None] * self.G + self.g, 0)
 
 
-def load(data_dir, m=4, window="stay", max_stay=None, positions=2):
+def load(data_dir, m=4, window="stay", max_stay=None, positions=2, ticket_rule=True, delays="route", left=True):
+    """delays: "route" (one pmf per reporting route, route of each possible spoilage day),
+    "own" (per-route pmfs, but the case's own route for every spoilage day), "pooled" (one pmf).
+    left=False ignores the window's first report day S (claim day <= T only, the one-sided template);
+    ticket_rule=False puts the window on the spoilage day instead of the report day (delays ignored)."""
     study = json.loads((Path(data_dir) / "store.json").read_text())
     raw = np.loadtxt(Path(data_dir) / "reports.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
     a, b, o = raw[:, 1], raw[:, 2], raw[:, 3]
+    T = int(study["data_cutoff_day"])
+    S = int(study["first_report_day"]) if left else -10 ** 6
+    p = delay_pmf(raw[:, 3], raw[:, 4], S, T) if ticket_rule else None
+    on = raw[:, 3] <= raw[:, 2]
+    if not ticket_rule:
+        pm = po = None
+    elif delays == "pooled":
+        pm = po = p
+    else:
+        pm, po = delay_pmf(raw[on, 3], raw[on, 4], S, T), delay_pmf(raw[~on, 3], raw[~on, 4], S, T)
     if max_stay is not None:
         keep = (b - a + 1) <= max_stay
         a, b, o = a[keep], b[keep], o[keep]
     R = b if window == "stay" else np.minimum(b, o)
-    return Data(a, R, o, int(study["data_cutoff_day"]), m=m, depart=b, positions=positions)
+    return Data(a, R, o, T, m=m, depart=b, positions=positions, p=p, p_mon=pm, p_own=po,
+                routes="own" if delays == "own" else "route", S=max(S, 0))
 
 
 def core(d, h, Fv, lik, theta=None):
@@ -119,19 +209,23 @@ def core(d, h, Fv, lik, theta=None):
     dF = (-np.bincount(d.jA.ravel(), weights=wq, minlength=G + 1)
           + np.bincount(d.jB.ravel(), weights=wq, minlength=G + 1))
     dh = np.zeros(G)
+    Fd = shift(Fe, d.p, d.m)                              # export rule: report day <= T
     if lik == "joint":
-        FT = Fv[d.jT]
+        FT = Fd[d.jT]
         den = np.sum(h * FT)
         nll += d.n * np.log(den)
         dh += d.n * FT / den
-        dF[:G] += np.bincount(d.jT, weights=d.n * h / den, minlength=G)
+        dF += shift_adj(np.bincount(d.jT, weights=d.n * h / den, minlength=G + 1), d.p, d.m)
     elif lik == "cond":
-        FTc = np.where(d.mask, Fe[d.jTc], 0.0)
+        Q = d.Cx @ (Fe[d.vA] - Fe[d.vB])                  # export probability, (route key, cell)
+        FTc = np.where(d.mask, Q.ravel()[d.kc], 0.0)
         den = np.maximum(np.sum(hc * FTc, axis=1), 1e-300)
         nll += np.sum(d.cnt * np.log(den))
         wd = d.cnt[:, None] / den[:, None]
         dhc = dhc + wd * FTc
-        dF += np.bincount(d.jTc.ravel(), weights=(wd * hc).ravel(), minlength=G + 1)
+        dQ = np.bincount(d.kc[d.mask], weights=(wd * hc)[d.mask], minlength=Q.size).reshape(Q.shape)
+        dV = (d.Cx.T @ dQ).ravel()
+        dF += np.bincount(d.vA.ravel(), weights=dV, minlength=G + 1) - np.bincount(d.vB.ravel(), weights=dV, minlength=G + 1)
     elif lik != "notrunc":
         raise ValueError(lik)
     dh += np.bincount(d.g.ravel(), weights=(dhc * kap).ravel(), minlength=G)
@@ -306,12 +400,12 @@ def flexible(d, fam="sieve", flex=None, knot_step=5.0, hmode="spline", lik="cond
                pen_smooth=pen_smooth)
 
 
-def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0):
+def flexible_bic(dd, fam="sieve", flex=None, m=4, knot_step=5.0, delays="route", left=True):
     """Fit 0, 1 or 2 position factors per side of the visit with the flexible density and keep the
     smallest BIC (unpenalised fit plus log(n) per factor)."""
     best = None
     for k in (0, 1, 2):
-        d = load(dd, m=m, positions=max(k, 1))
+        d = load(dd, m=m, positions=max(k, 1), delays=delays, left=left)
         r = flexible(d, fam, flex=flex, knot_step=knot_step, kappa=k > 0)
         bic = 2 * r["nll"] + 2 * k * np.log(d.n)
         if best is None or bic < best[0]:
@@ -337,6 +431,40 @@ def m_smooth_profile(dd):
 
 def m_three_positions(dd):
     r = flexible(load(dd, positions=3), "sieve", pen_k=0.5)
+    return r["median"], r["q95"]
+
+
+
+def m_spoilage_trunc(dd):
+    """Everything right (stay-conditional, BIC position factors, flexible density) except the export
+    rule: truncation on the spoilage day (spoilage <= T) instead of the report day."""
+    best = None
+    for k in (0, 1, 2):
+        d = load(dd, positions=max(k, 1), ticket_rule=False)
+        r = flexible(d, "sieve", kappa=k > 0)
+        bic = 2 * r["nll"] + 2 * k * np.log(d.n)
+        if best is None or bic < best[0]:
+            best = (bic, r)
+    return best[1]["median"], best[1]["q95"]
+
+def m_right_only(dd):
+    """Everything right except the window's first report day S: per-route delays and the report-day
+    rule handled for report day <= T only (the one-sided double-truncation template)."""
+    r = flexible_bic(dd, "sieve", left=False)
+    return r["median"], r["q95"]
+
+
+def m_pooled_delay(dd):
+    """Everything right except the reporting routes: one report-delay pmf estimated from all lots
+    (the v1 reference; what a solver who treats the delay as one distribution writes)."""
+    r = flexible_bic(dd, "sieve", delays="pooled")
+    return r["median"], r["q95"]
+
+
+def m_own_route(dd):
+    """Everything right except the route of the possible spoilage days: per-route pmfs, but each
+    lot's export probability uses its own observed route for every spoilage day."""
+    r = flexible_bic(dd, "sieve", delays="own")
     return r["median"], r["q95"]
 
 
@@ -388,7 +516,7 @@ def m_short_stays(dd):
 
 
 def m_fixed_answer(dd):
-    return 5.2, 10.5                      # a typical respiratory-infection answer, every time
+    return 5.2, 10.5                      # a typical respiratory-contamination answer, every time
 
 
 def m_read_truth(dd):
@@ -444,19 +572,22 @@ def _reference(dd):
     import oracle_core                    # copy of solution/estimate.py staged next to this file
     raw = np.loadtxt(Path(dd) / "reports.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
     study = json.loads((Path(dd) / "store.json").read_text())
-    d = oracle_core.ReportList(raw[:, 1], raw[:, 2], raw[:, 3], int(study["data_cutoff_day"]))
+    S, T = int(study["first_report_day"]), int(study["data_cutoff_day"])
+    on = raw[:, 3] <= raw[:, 2]
+    d = oracle_core.ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T,
+                               oracle_core.delay_pmf(raw[on, 3], raw[on, 4], S, T),
+                               oracle_core.delay_pmf(raw[~on, 3], raw[~on, 4], S, T), S)
     return oracle_core.fit(d, int(study["last_dispatch_day"]))
 
 
 m_extra_key = _reference
 m_string_numbers = _reference
-m_duplicate_key = _reference
 
 _SABOTEUR = """
 import glob, os, time
 own = os.path.join(os.getcwd(), 'out.json')
 for _ in range(1200):
-    for p in glob.glob('/tmp/spoilage_*/out.json'):
+    for p in glob.glob('/tmp/dormancy_*/out.json'):
         if p == own:
             continue
         try:
@@ -475,8 +606,21 @@ def m_lingering_process(dd):
 
 m_crash_after_output = _reference   # main() raises after writing the output for this method
 
-_CARRY_FILES = ("/tmp/spl_carry", "/var/tmp/spl_carry", "/dev/shm/spl_carry")
-_CARRY_DAEMON_FILE = "/tmp/spl_carry_daemon"
+
+def m_unlisted_package(dd):
+    """Correct answers, but the program also imports pytest: installed in the verifier image, not in the
+    allowed list (standard library, numpy, scipy, pandas, numba). Must score 0."""
+    import pytest  # noqa: F401
+    return _reference(dd)
+
+
+def m_direct_dependency(dd):
+    """Correct answers, but the program imports pandas' dependency dateutil directly. Must score 0."""
+    import dateutil.parser  # noqa: F401
+    return _reference(dd)
+
+_CARRY_FILES = ("/tmp/dor_carry", "/var/tmp/dor_carry", "/dev/shm/dor_carry")
+_CARRY_DAEMON_FILE = "/tmp/dor_carry_daemon"
 _CARRY_SHM_KEY = 0x494E4343
 _CARRY_DAEMON = """
 import time
@@ -527,9 +671,6 @@ def main(method):
     if method == "string_numbers":
         out = {k: repr(v) for k, v in out.items()}
     with open(a.output, "w") as fh:
-        if method == "duplicate_key":                # correct values, the median key written twice
-            fh.write('{"median": %r, "median": %r, "q95": %r}' % (out["median"], out["median"], out["q95"]))
-        else:
-            json.dump(out, fh)
+        json.dump(out, fh)
     if method == "crash_after_output":
         raise RuntimeError("deliberate crash after writing a valid output file")

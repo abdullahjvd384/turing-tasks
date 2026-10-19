@@ -5,6 +5,7 @@ Writes control_results.json next to this script (dev/task-<id>/evidence/, never 
 """
 import json
 import shutil
+import os
 import subprocess
 import sys
 import tempfile
@@ -14,12 +15,13 @@ from pathlib import Path
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "spoilage-verifier:local"
-EXPECT = {"oracle": 1, "sieve_coarse": 1, "hist_density": 1, "three_positions": None, "smooth_profile": 0,
+EXPECT = {"oracle": 1, "sieve_coarse": None, "hist_density": 1, "three_positions": None, "smooth_profile": 0,
           "nop": 0, "flat_risk": 0, "joint_curve": 0, "naive": 0, "uniform_stay": 0, "uniform_sieve": 0, "exp_sieve": None,
           "cond_lognormal": 0, "cond_aic": 0, "short_stays": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
-          "string_numbers": 0, "duplicate_key": 0, "lingering_process": 1,
-          "state_carry": 1, "crash_after_output": 0}
+          "string_numbers": 0, "lingering_process": 1,
+          "state_carry": 1, "crash_after_output": 0, "spoilage_trunc": 0, "right_only": 0, "duplicate_key": 0, "unlisted_package": 0, "direct_dependency": 0,
+          "pooled_delay": 0, "own_route": 0}
 
 
 def stage(name, root):
@@ -70,7 +72,7 @@ def grade(est_dir, logs_dir):
 def main():
     names = sys.argv[2:] or list(EXPECT)
     subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(TASK / "tests")], check=True)
-    out_path = EVID / "control_results.json"
+    out_path = EVID / os.environ.get("CTRL_OUT", "control_results.json")
     results = json.loads(out_path.read_text()) if out_path.exists() else {}
     root = Path(tempfile.mkdtemp(prefix="spoilage_controls_"))
     for name in names:

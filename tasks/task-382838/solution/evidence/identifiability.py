@@ -45,7 +45,7 @@ FLOOR = 1 / 20
 K = float(os.environ.get("IDENT_K", "0.3"))      # slope bound to check (the instruction's value)
 C = float(os.environ.get("IDENT_C", "0.4"))      # curvature bound |f''| on [C_LO, C_HI] days
 C_LO, C_HI = 1.0, 20.0
-TOL = {0.5: 0.20, 0.95: 0.45}
+TOL = {0.5: 0.20, 0.95: 0.55}
 H = 0.1                                       # grid step (days)
 X = np.arange(0, 21 + H / 2, H)               # density values at the grid points (piecewise linear)
 N = len(X)
@@ -201,9 +201,13 @@ def main():
     out.append("")
     out.append("Part 2: largest quantile gap between two densities with identical daily-spoilage probabilities")
     out.append(f"  (grid {H} d; lower quantile on a 0.5-day grid; gap resolved to 0.004 d; search cap 2 d)")
-    for slope, unimodal, curv, label in ((None, False, None, "no restriction"),
-                                         (K, True, C, "all three restrictions")):
-        for q, grid in ((0.5, np.arange(2.0, 12.01, 0.5)), (0.95, np.arange(5.0, 20.01, 0.5))):
+    configs = ((None, False, None, "no restriction"), (K, True, C, "all three restrictions"))
+    if os.environ.get("IDENT_ONLY_RESTRICTED"):              # probing other bounds: skip the unrestricted case
+        configs = configs[1:]
+    for slope, unimodal, curv, label in configs:
+        med_lo = float(os.environ.get("IDENT_MED_LO", "2.0"))     # stated floor of the median (days)
+        q95_lo = float(os.environ.get("IDENT_Q95_LO", "5.0"))
+        for q, grid in ((0.5, np.arange(med_lo, 12.01, 0.5)), (0.95, np.arange(q95_lo, 20.01, 0.5))):
             gap, at = worst_gap(q, slope, unimodal, w, gmat, D, grid, curv)
             within = gap < TOL[q]
             if unimodal:
@@ -217,7 +221,7 @@ def main():
     text = "\n".join(out)
     print(text)
     (HERE / "logs").mkdir(exist_ok=True)
-    (HERE / "logs" / "identifiability.log").write_text(text + "\n", encoding="utf-8")
+    (HERE / "logs" / os.environ.get("IDENT_LOG", "identifiability.log")).write_text(text + "\n", encoding="utf-8")
     sys.exit(0 if ok else 1)
 
 

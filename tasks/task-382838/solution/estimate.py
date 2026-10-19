@@ -1,35 +1,46 @@
-"""Reference estimator for spoilage-latency-truncated-reports (spoilage reports traced to a
-contaminated cold store).
+"""Reference estimator for spoilage-latency-two-route-window (spoilage reports traced to a contaminated
+cold store).
 
 usage: python3 estimate.py --data-dir <DIR> --output <FILE>
 
-Penalised maximum likelihood of the spoilage day given the stay, with the structure of the
-within-stay relative risk chosen from the data.
+Penalised maximum likelihood of the spoilage day given the stay, with the structure of the intake-day /
+dispatch-day relative risk chosen from the data, and the reporting window (S <= report day <= T) handled
+through the estimated report-delay distributions of the two reporting routes.
 
 Model
-  * a reported lot was contaminated in the store during its stay [intake, dispatch + 1); the stay
-    was chosen independently of the contamination, so given the stay the contamination time has
-    density proportional to lam(t) * kappa(position of the day in the stay), where lam is the
-    store's contamination intensity and kappa the relative risk of the stay day (NOT the
-    contamination curve of the reported lots, which also reflects how many lots were in the store);
+  * a reported lot was contaminated during its stay [intake, dispatch + 1); the stay was chosen
+    independently of the contamination, so given the stay the contamination time has density
+    proportional to lam(t) * kappa(position of the day in the stay), where lam is the store's
+    contamination intensity and kappa the relative risk of the stay day (NOT the contamination curve of
+    the reported lots, which also reflects how many lots were in the store);
   * log lam is piecewise linear with knots every KNOT_STEP days (second-difference penalty);
-  * kappa: free log relative-risk factors for selected stay positions (light ridge penalty).
-    Candidate structures: none; intake day and dispatch day; the first two and the last two days.
-    Each is fitted in full and the smallest BIC (unpenalised log-likelihood + log(n) per factor) is
-    kept, i.e. the structure is diagnosed from the data, not assumed;
-  * latent periods have density f, a mixture of SIEVE_K lognormal components at fixed
-    log-locations, each truncated to the stated 21-day maximum, with free weights (third-difference
-    penalty on the log-weights, so the unpenalised shape is lognormal-like);
-  * a lot is reported only if its spoilage day is <= T, so each report's likelihood is conditioned
-    on that event given its stay.
+  * kappa: free log relative-risk factors for selected stay positions (light ridge penalty). Candidate
+    structures (nested): none; intake day and dispatch day; the first two and the last two days. Each
+    is fitted in full and the smallest BIC (unpenalised log-likelihood + log(n) per factor) is kept;
+  * latent periods have density f, a mixture of SIEVE_K lognormal components at fixed log-locations,
+    each truncated to the stated 21-day maximum, with free weights (third-difference penalty on the
+    log-weights, so the unpenalised shape is lognormal-like);
+  * report delay K = report - spoilage (whole days, 0..14). Its distribution depends on the reporting
+    route: store staff when spoilage <= dispatch (pmf pS), the customer otherwise (pmf pO); given the
+    route it is independent of everything else. A lot is in the file only if S <= spoilage + K <= T, so
+    K is observed only within [S - spoilage, T - spoilage] (two-sided truncation). Each route's pmf is
+    the nonparametric maximum-likelihood estimate from that route's lots: the fixed point
+    p_k = n_k / sum_i 1{k in I_i} / P(I_i), I_i = [S - O_i, T - O_i];
+  * the window makes each lot's likelihood conditional on S <= spoilage + K <= T given its stay. The
+    route belongs to the spoilage day, so the reporting probability of a contamination at e sums over
+    every possible spoilage day o with that day's route:
+        sum_o [F(o + 1 - e) - F(o - e)] P_{route(o)}(S - o <= K <= T - o),  route(o) = S if o <= b else O,
+    not one pmf (or the lot's own observed route) for every o, and not the right end alone.
 
-Likelihood of the reports (days are [d, d + 1) intervals; w = lam * kappa):
-  prod_i  int_{a_i}^{b_i+1} w(e) [F(O_i + 1 - e) - F(O_i - e)] de  /  int_{a_i}^{b_i+1} w(e) F(T + 1 - e) de
-The daily intake volumes, the dwell-time distribution and the recall selection cancel. Integrals
-use the midpoint rule on a 1/M-day lattice; every CDF argument falls on the grid x_j = (j + 0.5)/M,
-so F is evaluated once per call. Identical (intake, dispatch, spoilage) reports share one term.
-Analytic gradients, L-BFGS-B, started from a lognormal fit; the candidate structures run in
-parallel on Linux.
+Likelihood of the reported lots (days are [d, d + 1) intervals; w = lam * kappa):
+  prod_i  int w(e) [F(O_i + 1 - e) - F(O_i - e)] de  /  int w(e) sum_o [F(o+1-e) - F(o-e)] C_i(o) de
+with C_i(o) = P_{route_i(o)}(S - o <= K <= T - o) (the factor p(K_i) of each lot's own report delay does
+not involve f and drops out). The intake volumes, the stay-length distribution and the recall selection
+cancel. Integrals use the midpoint rule on a 1/M-day lattice; every CDF argument falls on the grid
+x_j = (j + 0.5)/M, so F is evaluated once per call, and the reporting probabilities of all cells form one
+matrix product (dispatch day x spoilage day) @ (spoilage day x lattice). Identical (intake, dispatch,
+spoilage) lots share one term. Analytic gradients, L-BFGS-B, started from a lognormal fit; the candidate
+structures run in parallel on Linux.
 """
 import argparse
 import json
@@ -54,12 +65,15 @@ selected = None             # the structure BIC chose in the last fit (diagnosti
 
 
 class ReportList:
-    def __init__(self, intake, dispatch, spoilage, T):
+    def __init__(self, intake, dispatch, spoilage, T, p_staff=None, p_cust=None, S=0):
+        self.S = int(S)
+        cS = np.cumsum(np.array([1.0]) if p_staff is None else np.asarray(p_staff, float))
+        cO = np.cumsum(np.array([1.0]) if p_cust is None else np.asarray(p_cust, float))
         rows = np.stack([np.asarray(v, np.int64) for v in (intake, dispatch, spoilage)], axis=1)
-        rows, cnt = np.unique(rows, axis=0, return_counts=True)   # identical reports share one term
+        rows, cnt = np.unique(rows, axis=0, return_counts=True)   # identical lots share one term
         a, b0, o = rows[:, 0], rows[:, 1], rows[:, 2]
         self.cnt = cnt.astype(float)
-        b = np.minimum(b0, T)                             # contamination after day T cannot be reported
+        b = np.minimum(b0, T)                             # contamination after day T cannot be exported
         self.n, self.T = int(cnt.sum()), int(T)
         self.G = (self.T + 1) * M
         self.x = (np.arange(self.G) + 0.5) / M            # contamination grid == CDF lattice
@@ -69,10 +83,24 @@ class ReportList:
         self.g = np.where(self.mask, a[:, None] * M + k[None, :], 0)
         jA = M * (o[:, None] + 1) - 1 - self.g            # lattice index of O + 1 - e (< 0: F = 0)
         jB = jA - M                                        # lattice index of O - e
-        jT = M * (self.T + 1) - 1 - self.g                # lattice index of T + 1 - e
         self.jA = np.where(self.mask & (jA >= 0), jA, self.G)
         self.jB = np.where(self.mask & (jB >= 0), jB, self.G)
-        self.jT = np.where(self.mask & (jT >= 0), jT, self.G)
+        # export probability: C[b, o] = P_route(K <= T - o) for a lot with dispatch day b,
+        # route S (staff) if o <= b, O (customer) otherwise; D[o, g] = F(o + 1 - e_g) - F(o - e_g)
+        o_all = np.arange(self.T + 1)
+        left = self.T - o_all
+        bb = np.arange(int(b0.max()) + 1)[:, None]
+        def window(c):                                    # P(S - o <= K <= T - o) from the delay CDF c
+            hi = c[np.clip(left, 0, len(c) - 1)] * (left >= 0)
+            k_lo = self.S - o_all - 1
+            return hi - np.where(k_lo >= 0, c[np.clip(k_lo, 0, len(c) - 1)], 0.0)
+        self.C = np.where(o_all[None, :] <= bb, window(cS)[None, :], window(cO)[None, :])
+        gl = np.arange(self.G)[None, :]
+        iA = M * (o_all[:, None] + 1) - 1 - gl
+        iB = iA - M
+        self.iA = np.where(iA >= 0, iA, self.G)
+        self.iB = np.where(iB >= 0, iB, self.G)
+        self.cell = np.where(self.mask, b0[:, None] * self.G + self.g, 0)   # row of C, lattice cell
         day = self.g // M                                  # calendar day of each lattice cell
         since, until = day - a[:, None], b0[:, None] - day  # position counted from intake / dispatch
         # position indicators: day k after intake (rows 0..SPAN-1) and day k before dispatch
@@ -80,6 +108,40 @@ class ReportList:
         self.pos_all = np.stack([np.where(self.mask, since == k, False) for k in range(SPAN)]
                                 + [np.where(self.mask, until == k, False) for k in range(SPAN)]
                                 ).astype(float)
+
+
+MAX_DELAY = 14              # report delays are whole days in 0..MAX_DELAY
+
+
+def delay_pmf(spoilage, report, S, T, iters=5000, tol=1e-12):
+    """Claim-delay distribution p_0..p_MAX_DELAY from two-sided truncated pairs: K = report - spoilage is
+    observed only if S - O <= K <= T - O. Nonparametric maximum likelihood (truncation only, no
+    censoring): the stationarity condition gives the fixed point p_k = n_k / sum_i 1{k in I_i} / P(I_i),
+    iterated from the empirical distribution until it stops moving."""
+    O = np.asarray(spoilage, np.int64)
+    if O.size == 0:                                       # route never seen: no information
+        return np.eye(MAX_DELAY + 1)[0]
+    k_obs = np.asarray(report, np.int64) - O
+    if k_obs.min() < 0 or k_obs.max() > MAX_DELAY:
+        raise ValueError("report delays must lie in 0..%d days" % MAX_DELAY)
+    lo = np.clip(S - O, 0, MAX_DELAY)
+    hi = np.clip(T - O, 0, MAX_DELAY)
+    ks = np.arange(MAX_DELAY + 1)
+    # lots sharing a spoilage day share a window: group them
+    (wlo, whi), cnt = np.unique(np.stack([lo, hi]), axis=1, return_counts=True)
+    inside = (ks[None, :] >= wlo[:, None]) & (ks[None, :] <= whi[:, None])
+    n_k = np.bincount(k_obs, minlength=MAX_DELAY + 1).astype(float)
+    p = n_k / n_k.sum()
+    for _ in range(iters):
+        P = inside @ p
+        denom = (cnt / P) @ inside
+        new = n_k / np.maximum(denom, 1e-300)
+        new /= new.sum()
+        if np.max(np.abs(new - p)) < tol:
+            p = new
+            break
+        p = new
+    return p
 
 
 def neg_loglik(d, h, Fv, theta, pos):
@@ -90,7 +152,8 @@ def neg_loglik(d, h, Fv, theta, pos):
     kap = np.exp(np.tensordot(theta, pos, axes=1)) if len(theta) else 1.0
     hc = np.where(d.mask, h[d.g], 0.0) * kap
     fO = np.where(d.mask, Fe[d.jA] - Fe[d.jB], 0.0)
-    FT = np.where(d.mask, Fe[d.jT], 0.0)
+    Q = d.C @ (Fe[d.iA] - Fe[d.iB])                       # export probability per (dispatch day, cell)
+    FT = np.where(d.mask, Q.ravel()[d.cell], 0.0)
     num = np.maximum(np.sum(hc * fO, axis=1), 1e-300)
     den = np.maximum(np.sum(hc * FT, axis=1), 1e-300)
     nll = np.sum(d.cnt * (np.log(den) - np.log(num)))
@@ -98,10 +161,13 @@ def neg_loglik(d, h, Fv, theta, pos):
     dhc = wd * FT - wn * fO                               # d nll / d (lam * kappa) per cell
     dh = np.bincount(d.g.ravel(), weights=(dhc * kap).ravel(), minlength=G)
     dth = np.tensordot(pos, dhc * hc, axes=([1, 2], [0, 1])) if len(theta) else np.zeros(0)
-    qn, qd = (wn * hc).ravel(), (wd * hc).ravel()
+    qn, qd = (wn * hc).ravel(), wd * hc
+    dQ = np.bincount(d.cell[d.mask], weights=qd[d.mask], minlength=d.C.shape[0] * G)
+    dD = (d.C.T @ dQ.reshape(d.C.shape[0], G)).ravel()
     dF = (-np.bincount(d.jA.ravel(), weights=qn, minlength=G + 1)
           + np.bincount(d.jB.ravel(), weights=qn, minlength=G + 1)
-          + np.bincount(d.jT.ravel(), weights=qd, minlength=G + 1))[:G]
+          + np.bincount(d.iA.ravel(), weights=dD, minlength=G + 1)
+          - np.bincount(d.iB.ravel(), weights=dD, minlength=G + 1))[:G]
     return nll, dh, dF, dth
 
 
@@ -231,9 +297,11 @@ def main():
     a = ap.parse_args()
     data = Path(a.data_dir)
     study = json.loads((data / "store.json").read_text())
-    T, TB = int(study["data_cutoff_day"]), int(study["last_dispatch_day"])
+    S, T, TB = int(study["first_report_day"]), int(study["data_cutoff_day"]), int(study["last_dispatch_day"])
     raw = np.loadtxt(data / "reports.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
-    d = ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T)
+    staff = raw[:, 3] <= raw[:, 2]                        # spoiled on or before dispatch: store staff route
+    d = ReportList(raw[:, 1], raw[:, 2], raw[:, 3], T, delay_pmf(raw[staff, 3], raw[staff, 4], S, T),
+                   delay_pmf(raw[~staff, 3], raw[~staff, 4], S, T), S)
     med, q95 = fit(d, TB)
     Path(a.output).write_text(json.dumps({"median": float(med), "q95": float(q95)}) + "\n")
 
