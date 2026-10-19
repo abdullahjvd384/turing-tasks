@@ -18,7 +18,10 @@ V = {
     "STAND_INS": "the GPT estimator is off on the median by -0.85, +0.90, +0.63, +0.80, +0.64 and +1.18 days "
                  "(hidden_1 to hidden_6), and the Opus estimator by -0.72, +0.22, +0.49, +0.82, +0.63 and +1.06 days: "
                  "both fail (the median tolerance is 0.30), the GPT one on all six files and the Opus one on five. "
-                 "Graded by the real verifier they score 0 (controls `model_gpt`, `model_opus` below).",
+                 + ("Graded by the real verifier they score 0 (controls `model_gpt`, `model_opus` below)."
+                    if '"model_opus"' in (HERE / "control_results.json").read_text() else
+                    "Graded by the real verifier the GPT one scores 0 (control `model_gpt` below); the Opus one needs "
+                    "5 to 40 minutes per file, so its errors above come from a run without the time limit."),
     "ORACLE_TIME": "The oracle control graded all six final hidden files in 366 s in total in the verifier image (2 CPUs, "
                    "while other jobs shared the machine), far below the 600 s limit per file.",
     "TM": "0.30", "TQ": "0.50",

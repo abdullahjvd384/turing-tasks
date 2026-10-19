@@ -65,7 +65,7 @@ estimators for the closest member of this family (#392871, same likelihood, writ
 Opus 5.5 low) were run unchanged on this task's files (renamed to their input format; they ignore
 `nursery.json`), without a time limit. On the previous version's hidden files the GPT estimator was within
 0.19 / 0.30 days on all six and the Opus estimator within 0.10 / 0.09 on the three it finished, as good as
-the reference. On the final hidden files: the GPT estimator is off on the median by -0.85, +0.90, +0.63, +0.80, +0.64 and +1.18 days (hidden_1 to hidden_6), and the Opus estimator by -0.72, +0.22, +0.49, +0.82, +0.63 and +1.06 days: both fail (the median tolerance is 0.30), the GPT one on all six files and the Opus one on five. Graded by the real verifier they score 0 (controls `model_gpt`, `model_opus` below).
+the reference. On the final hidden files: the GPT estimator is off on the median by -0.85, +0.90, +0.63, +0.80, +0.64 and +1.18 days (hidden_1 to hidden_6), and the Opus estimator by -0.72, +0.22, +0.49, +0.82, +0.63 and +1.06 days: both fail (the median tolerance is 0.30), the GPT one on all six files and the Opus one on five. Graded by the real verifier the GPT one scores 0 (control `model_gpt` below); the Opus one needs 5 to 40 minutes per file, so its errors above come from a run without the time limit.
 
 ## Reference solution
 
@@ -202,6 +202,7 @@ The errors of the accuracy controls on the real files without the time limit are
 | relative risk ignored (no position profile) | 0 | 0 | 6 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
 | informational, a correct-class variant: the full method on stays of at most 3 days only (one-day stays identify the latency by themselves; it still needs the irrigation timing, both window ends and the delay estimate) | — | 1 | 0 | final files |
 | informational: exposure intensity uniform within the stay, but with the full six-day position profile and the irrigation timing (the profile absorbs most within-stay intensity trends) | — | 1 | 0 | final files |
+| correct structure, lognormal latency | 0 | 0 | 2 | final files |
 | correct structure, best of four parametric families | 0 | 0 | 3 | final files |
 | one fitted report curve for window weights and truncation | 0 | 0 | 10 | final files |
 | truncation ignored, uniform within the stay | 0 | 0 | 6 | final files |
@@ -219,7 +220,7 @@ The errors of the accuracy controls on the real files without the time limit are
 | correct answers, but the program imports pytest (installed in the verifier image, not allowed) | 0 | 0 | 18 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
 | correct answers, but the program imports pandas' dependency dateutil directly | 0 | 0 | 18 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
 
-All 28 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
+All 29 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
 
 **Difficulty evidence.** No blind agent trials were run for this task (author's decision). Evidence here:
 every method that skips a crux layer scores 0 with the real verifier on the real hidden files (table

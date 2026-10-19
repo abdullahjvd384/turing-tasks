@@ -12,6 +12,7 @@
 | relative risk ignored (no position profile) | 0 | 0 | 6 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
 | informational, a correct-class variant: the full method on stays of at most 3 days only (one-day stays identify the latency by themselves; it still needs the irrigation timing, both window ends and the delay estimate) | — | 1 | 0 | final files |
 | informational: exposure intensity uniform within the stay, but with the full six-day position profile and the irrigation timing (the profile absorbs most within-stay intensity trends) | — | 1 | 0 | final files |
+| correct structure, lognormal latency | 0 | 0 | 2 | final files |
 | correct structure, best of four parametric families | 0 | 0 | 3 | final files |
 | one fitted report curve for window weights and truncation | 0 | 0 | 10 | final files |
 | truncation ignored, uniform within the stay | 0 | 0 | 6 | final files |
@@ -29,4 +30,4 @@
 | correct answers, but the program imports pytest (installed in the verifier image, not allowed) | 0 | 0 | 18 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
 | correct answers, but the program imports pandas' dependency dateutil directly | 0 | 0 | 18 | before the hidden_6 change; fails unchanged hidden_1, hidden_2 |
 
-All 28 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
+All 29 controls behave as expected (— = informational, no fixed expectation); no control left a `reward.json`.
