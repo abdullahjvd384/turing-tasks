@@ -317,3 +317,8 @@ Note: `v3/data_final/`, `v3/data/` and `v3/cands/` are not committed (regenerabl
 `cd dev/task-392871/v3 && python gen_v3.py data_final` (~5 min) before `probe.py` / `profile_v3.py`; its hidden files must
 equal `tasks/task-392871/tests/data/` byte for byte (that is also the regen check). The calibration and control runs
 were cut short by the laptop shutdown; their partial logs are committed.
+
+**Calibration completed before shutdown** (`v3/logs/calibration_v3.jsonl`, summary `v3/logs/calibration_v3_summary.txt`):
+- ref 30 worst med 0.247 worst q95 0.361 fails@0.30/0.50: 0
+- independent 30 worst med 0.263 worst q95 0.355 fails@0.30/0.50: 0
+TODO step 1 is done: apply the tolerance rule to these numbers (no need to re-run the calibration).
