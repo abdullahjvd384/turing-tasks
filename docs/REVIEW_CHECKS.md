@@ -178,6 +178,11 @@ Applies when the verifier runs submitted code.
    true to it (C1). Before upload, read `_run` and follow each `return` and exception: does the
    promised cleanup happen on that path too?
 
+9. **"Empty working directory" literally true (failed #393445, Task Data Validation AR 2026-10-20, Check 5):**
+   the verifier copied the inputs into `work/data` before launching with `cwd=work`. Inputs go in a separate
+   root-owned directory; control `empty_workdir` (expected 1). `make_upload.py` refuses `work / "data"` with
+   that promise.
+
 ### A7. Similarity
 No public duplicate (official TB-Science repo, web, GitHub).
 
@@ -327,6 +332,9 @@ Hard gates: instruction and verifier present.
    (2026-10-12)**: the accuracy tests checked only presence and JSON types, so an output with an
    extra key or q95 < median could still pass them. Make every correctness test call the same
    complete contract function (exact keys, types, finiteness, ranges, ordering) before comparing.
+4b. **Exact numeric boundaries (failed #393445 Coverage check 2, 2026-10-20):** `-1e-324` parses to `-0.0`
+   and passed a non-negativity check. Parse with `parse_float=decimal.Decimal` and range-check the exact values;
+   control `negative_zero` (expected 0). `make_upload.py` refuses a float-parsing verifier.
 5. **Runtime gate** enforced (timeout on submitted code).
 6. **Determinism by inspection** (no verdict-affecting RNG, ordering, network or locale).
    **Failed #392871 (Task Data Validation AR 2026-10-19, Check 5):** NET_PROBE counted a successful

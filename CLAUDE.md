@@ -175,6 +175,18 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   `test_package_allowlist`; controls `unlisted_package`/`direct_dependency` expected 0. Copy from
   `tasks/task-392871/tests/test_state.py`; `make_upload.py` refuses without it (`docs/REVIEW_CHECKS.md` D3).
 
+## Task Data Validation AR of #393445 (2026-10-20, Execution contract + Coverage FAIL: apply to EVERY task)
+
+- **"Empty working directory" must be literally true.** `_run` created `work/data` with the inputs and then
+  launched the program with `cwd=work`. Put the `--data-dir` in its own root-owned, read-only directory
+  outside the working directory (`tasks/task-393445/tests/test_state.py`, `_run`), and keep a control
+  `empty_workdir` (exits 3 if `os.listdir(cwd)` is non-empty; expected 1).
+- **Range checks on the exact written number.** `json.loads` turns `-1e-324` into `-0.0`, which passed
+  `A >= 0`; `1.0000000000000001` becomes `1.0`. Parse the output with `parse_float=decimal.Decimal` and
+  check signs/bounds on those exact values before converting (`_contract` in task-393445); control
+  `negative_zero` expected 0. `make_upload.py` refuses both defects (flags #382838, #392871, #393406, #393413:
+  port before any re-upload).
+
 ## Lesson from #392739 (2026-10-18, GPT-6 solved it): test strong GENERIC estimators, not only textbook mistakes
 
 - One pass5 failure of a sibling task is not proof of robustness (each model gets one attempt).

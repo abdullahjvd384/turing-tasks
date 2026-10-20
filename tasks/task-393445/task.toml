@@ -1,0 +1,45 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/theatre-alarm-cascades-clock-offsets"
+description = "Write an estimator that recovers the branching matrix and the endogenous fractions of an operating theatre's patient-monitor, syringe-pump and volumetric-pump alarms, modelled as a Hawkes process with heavy-tailed delays, a randomly varying clinical-activity level shared by the three types and data-server outages, with the pump alarms stamped by a second clock whose offset from the reference clock is unknown and changes between sessions, graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "cox-process", "clock-synchronisation", "timestamp-misalignment", "latent-variables", "profile-likelihood", "alarm-cascades"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: mutually exciting event streams recorded on unsynchronised clocks"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call, plus margin
+timeout_sec = 4200
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
