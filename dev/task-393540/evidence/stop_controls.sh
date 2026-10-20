@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stop this task's control runs only: never touch other sessions' containers.
+pkill -f "python3 run_controls.py /mnt/c/Users/abdul/OneDrive/Desktop/TB-tasks/tasks/task-393540" ; sleep 1
+docker ps -q --filter ancestor=bperr-verifier:local | xargs -r docker kill > /dev/null
+echo "containers=$(docker ps -q --filter ancestor=bperr-verifier:local | wc -l)"

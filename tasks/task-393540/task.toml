@@ -1,0 +1,45 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/batch-pipeline-sampled-error-cascades"
+description = "Write an estimator that recovers the branching matrix and the endogenous fractions of a nightly data pipeline's ingestion-worker, transformation-job and warehouse-load errors, modelled as a Hawkes process with a heavy-tailed delay density, a randomly varying platform-load level shared by the three types, log-collector outages and sampled logging that keeps each error with a known per-type probability while the errors it drops still trigger later errors, graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "cox-process", "thinning", "sampled-logging", "latent-events", "stochastic-em", "data-pipelines"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: self-exciting process inference from independently thinned event logs with latent unlogged events"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call, plus margin
+timeout_sec = 4200
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
