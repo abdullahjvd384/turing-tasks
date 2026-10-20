@@ -1,5 +1,21 @@
 # Run records (#382838)
 
+## 2026-10-20, v6b (hidden_1 regenerated: latency with a right shoulder; everything else as v6)
+
+- Harbor oracle x1: reward 1.0, 0 exceptions, 17 min 37 s for the whole trial on a laptop also running two
+  verifier controls (job 2026-10-20__04-49-22); Harbor nop: 0.0 (job 2026-10-20__05-08-35).
+- Generator reproduction inside the verifier image (`regen.sh`): all 12 hidden files and `ground_truth.json`
+  identical (sha256 of ground_truth.json 5d6085d1d3fd8eb284da9767025a2eea85776e9ea78b9955737e56388d0898fa);
+  numpy 1.26.4, scipy 1.13.1. hidden_2..6 and the development files are byte-identical to v6.
+- Finite-sample identifiability: hidden_1 rerun on its final file (boundary differences 6.48 / 8.87 for q95,
+  16.55 / 10.58 for the median); the other files unchanged; ALL FILES PASS, smallest difference 3.70
+  (`profile_quantiles.txt`).
+- Calibration: hidden_1 refitted (5 reference fits, worst q95 error 0.353; 1 independent fit); the other files'
+  v6 fits unchanged (`calibration_runs.jsonl`).
+- Controls re-graded on the final files: reference, independent method, isolation probe (`state_carry`),
+  `cond_aic`, `right_only`, `model_opus`; every other control keeps its v6 grade because it fails a check on a
+  file that did not change (`control_results.json`, column "Graded on").
+
 ## 2026-10-19, v6 (washdown-time exposure + six-day intake/dispatch profile; tolerances 0.30 / 0.50)
 
 - Harbor oracle x1: reward 1.0, 0 exceptions, 5 min 17 s for the whole trial (job 2026-10-19__18-02-38);

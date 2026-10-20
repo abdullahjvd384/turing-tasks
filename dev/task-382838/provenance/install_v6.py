@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 TASK = ROOT / "tasks" / "task-382838"
 PROV = Path(__file__).resolve().parent
-work = Path(tempfile.mkdtemp(prefix="regen_v6_", dir=ROOT / "dev" / "task-382838" / ".tmp"))
+work = Path(tempfile.mkdtemp(prefix="regen_v6b_", dir=ROOT / "dev" / "task-382838" / ".tmp"))
 old_truth = (TASK / "tests" / "data" / "ground_truth.json").read_bytes()
 subprocess.run([sys.executable, str(PROV / "generate_data.py"), str(work)], check=True, stdout=subprocess.DEVNULL)
 for d in sorted((work / "dev").iterdir()):

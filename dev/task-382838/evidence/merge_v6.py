@@ -11,7 +11,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LOGS = HERE / "logs"
-CHANGED_AFTER = {"F": {"hidden_2", "hidden_4", "hidden_6"}}            # {lane: set of hidden files regenerated after that lane started}
+CHANGED_AFTER = {"F": {"hidden_1", "hidden_2", "hidden_4", "hidden_6"},   # {lane: set of hidden files regenerated after that lane started}
+                 **{lane: {"hidden_1"} for lane in ("A", "A2", "A3", "A4", "P", "P2")}}   # v6b: only hidden_1 regenerated
 
 
 def rows(name):
@@ -39,7 +40,7 @@ src = (HERE / "run_controls.py").read_text(encoding="utf-8")
 node = next(n for n in ast.parse(src).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "EXPECT")
 EXPECT = ast.literal_eval(node.value)
 res, lane_of = {}, {}
-for lane in ("F", "A", "A2", "A3", "A4", "P", "P2", "E"):
+for lane in ("F", "A", "A2", "A3", "A4", "P", "P2", "E", "B1", "B2", "B4"):     # B1, B2, B4: re-graded on the v6b files
     f = HERE / f"control_results_v6_{lane}.json"
     if f.exists():
         for k, v in json.loads(f.read_text()).items():

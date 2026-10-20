@@ -56,7 +56,9 @@ has seven layers, and each defeats a standard approach:
    profile, not the reported lots' curve: uniform weights within the stay without a profile (Reich et al.
    2009), no profile at all, and one fitted report curve for both the within-stay weights and the
    truncation each fail. Conditioning on the stay removes the intake volumes exactly.
-7. **The upper tail is mostly extrapolation.** With everything else right, a lognormal latency fails.
+7. **The upper tail is mostly extrapolation.** With everything else right, a lognormal latency fails, and so
+   does the best of four two-parameter families (lognormal, gamma, Weibull, log-logistic): hidden_1's latency has a
+   right shoulder that none of them reproduces. {COND_AIC}
 
 The layers interact: a method that ignores both the washdown timing and the profile can have the two
 biases cancel on one file and add on another, and the hidden files are built so that they add (night

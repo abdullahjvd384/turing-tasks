@@ -270,7 +270,7 @@ SPECS = {
                      intakes=dict(r0=-0.05),
                      exposure=dict(dispatch=[7.0, 3.5, 2.0, 1.4]),
                      latency=dict(kind="lognormal_mixture",
-                                  params=dict(components=[(0.82, 4.8, 0.30), (0.18, 9.6, 0.25)]))),
+                                  params=dict(components=[(1.0, 4.898, 0.271), (0.234, 11.249, 0.274)]))),
     "hidden_2": dict(seed=382838602, n=12000, S=13, T=57, TB=44, stay_probs=SHORTER, delay_probs=FAST, customer_delay_probs=OWNER8,
                      washdown=(20, 22),
                      force=dict(r0=0.19),

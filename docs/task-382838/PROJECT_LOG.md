@@ -258,3 +258,40 @@ hidden_1 q95 abs error 0.510 > 0.5. Also narrow: edge_only (hidden_6 median 0.35
 shapes (e.g. lognormal mixtures with a right shoulder) within |f'| <= 0.2, |f''| <= 0.25 so every 2-parameter
 family misses by a wide margin; instruction unchanged; then rerun identifiability --restrictions-only, profile
 check (cand_profile.py / profile_quantiles.py), calibration, controls, Harbor, README.
+
+## v6b (2026-10-20): hidden_1 latency with a right shoulder (open weakness of v6, partly fixed)
+
+Goal (author): give all six hidden files non-standard unimodal latency shapes so that every two-parameter family
+(control `cond_aic`, which failed v6 only by a hair: hidden_1 q95 0.510 > 0.5) misses widely; instruction unchanged.
+Method: `shape_screen.py` (population best fit of each family to a candidate density; the version without an
+exponential tilt tracks the real `cond_aic` fit: proxy 2.72 / 1.38 / 1.60 vs real 2.86 / 1.38 / 1.02 tolerance units),
+then real probes on the regenerated files (`real_probe.py`, `logs/probe6b/`).
+
+Finding: right-shouldered mixtures (body + a lognormal component at about 2.3 x the body median, weight 0.15-0.25)
+make `cond_aic` miss q95 by 1.2-3.7 days on every file, but on five of the six hidden set-ups they also leave q95
+unidentified to +-0.5: the profile-likelihood check (`dev/shared/profile_quantiles.py`) puts truth + 0.50 within
+0.02-2.8 units of the best fit (q95 near 14: all of hidden_2..6; q95 near 12.5-13: hidden_2/3/5/6 still fail; logs
+`logs/probe6b/g*_profile.log`, `logs/superseded_v6shoulder_profile_quantiles.log`), and the reference's calibration
+error grows to +0.47 / +0.68 (`logs/superseded_v6shoulder_calibration_v6_oracle.jsonl`). A wider q95 tolerance does not
+help (0.5 units at +0.50 on q95~14 data). Left-skewed shapes are matched by the Weibull (proxy miss ~0.5) and break
+unimodality. Only hidden_1 (S = 23, dispatch-side profile) passes everything with a shoulder.
+
+Decision (author, "Hybrid"): hidden_1 latency = 1.0 x LN(4.898, 0.271) + 0.234 x LN(11.249, 0.274) (median 5.302, q95
+13.262; |f'| 0.166, |f''| 0.186, unimodal); hidden_2..6 and the development files unchanged (byte-identical to v6),
+so their v6 calibration, profile and control records stay valid. hidden_1 evidence: 5 reference calibration fits
+(worst q95 0.353) + 1 independent fit, profile check (q95 boundaries +6.48 / +8.87, median +16.55 / +10.58), real-file
+errors (reference +0.010 / -0.061; GPT stand-in -0.994 / -1.440; uniform_day -0.362 / -0.430). Tolerance rule still
+exact: median 0.226 -> 0.25 raised to 0.30 by (d) (hidden_5 unchanged); q95 1.2 x max(0.353, 0.229, 0.395) = 0.474 ->
+0.50. Re-graded on the final files: oracle, hist_density, state_carry, cond_aic, right_only, model_opus (lanes B1-B3);
+every other control keeps its v6 grade because it fails a check on an unchanged file (merge_v6.py CHANGED_AFTER).
+README counts recomputed from the shipped files (one-day stays 671-1815, at least 706 lots per route in [S, T - 14];
+the old 409-1793 / 740 were stale). Still open: hidden_2..6 latencies remain closed-form families (log-logistic, gamma,
+Weibull, generalised gamma, lognormal); `cond_aic` now fails hidden_1 only, but by a wide margin. edge_only /
+own_route / pooled_delay on hidden_6 unchanged (a stronger hidden_6 intake profile widened them but failed the
+profile check, `logs/probe6b/h6orig_profile.log`).
+Verifier port (make_upload refusal, rule from #392871 Determinism FAIL): the offline probe `NET_PROBE` no longer
+does a name lookup (getaddrinfo of pypi.org; a hosts file or resolver cache can answer it offline); copied
+verbatim from tasks/task-392871/tests/test_state.py. It can only make `test_graded_offline` pass where it passed
+before; `nop` and `cond_aic` re-graded on the final verifier (lane B4). Timeouts: under load (two lanes + Harbor +
+host probes on 4 cores) right_only and cond_aic hit the 600 s limit on hidden_1 (lanes B3/B1); right_only keeps
+its v6 record (fails unchanged hidden_4) plus a no-limit hidden_1 probe (+1.08 / +1.23), cond_aic re-graded alone.
