@@ -1,4 +1,4 @@
-"""Generator for latent-failure-two-sided-claims-window (task #392871).
+"""Generator for latent-failure-two-sided-claims-window (task #392871), version 3.
 
 Writes the three development claim files and the six hidden claim files with their ground truth.
 
@@ -37,6 +37,7 @@ from scipy import optimize, special, stats
 GRID = 400_001          # exposure-time grid for inverse-CDF sampling (step < 2e-4 day)
 MAX_LATENCY = 21.0    # every latency distribution is conditioned on (0, 21] days
 MAX_DELAY = 14       # claim delays are whole days in 0..14
+N_LAG = 8            # owner-claim delay depends on the lag (failure day - check-out day) 1..7, the same from 8 on
 BATCH = 200_000         # candidate vehicles simulated per batch
 
 
@@ -166,8 +167,9 @@ def simulate(spec, seed):
     stay_p = np.asarray(spec["stay_probs"], float)
     stay_p /= stay_p.sum()
     inc = family(spec["latency"])
-    delay_p = np.asarray(spec["delay_probs"], float)
-    delay_p /= delay_p.sum()
+    delay_n = np.asarray(spec["delay_net"], float)
+    delay_n /= delay_n.sum()
+    delay_o = [np.asarray(p, float) / np.sum(p) for p in owner_delays(spec["delay_owner"])]
     out, have = [], 0
     while have < n:
         a = rng.choice(TB + 1, size=BATCH, p=arr)
@@ -186,10 +188,19 @@ def simulate(spec, seed):
         k = (np.cumsum(w, axis=1) < (rng.random(len(a)) * mass)[:, None]).sum(axis=1)   # day of exposure
         rows = np.arange(len(a))
         e = np.interp(dlo[rows, k] + rng.random(len(a)) * dmass[rows, k], cum, t)    # lam within that window
-        act = np.floor(e + inc.rvs(rng, len(e))).astype(np.int64)                # failure day
-        tick = act + rng.choice(MAX_DELAY + 1, size=len(act), p=delay_p)   # claim filed K days later
-        keep = (tick >= spec["S"]) & (tick <= T)            # claims portal window [S, T] (claim day)
-        out.append((a[keep], b[keep], act[keep], tick[keep]))
+        act = np.floor(e + inc.rvs(rng, len(e))).astype(np.int64)                # true failure day
+        net = act <= b                                     # failed in the network: found at the check-out inspection
+        rec = np.where(net, b, act)                        # recorded failure day (check-out day for network claims)
+        kd = np.empty(len(act), np.int64)
+        kd[net] = rng.choice(MAX_DELAY + 1, size=int(net.sum()), p=delay_n)   # network claim K days after check-out
+        lag_g = np.minimum(act - b, N_LAG) - 1             # owner claims: lag group of days from check-out to failure
+        for g in range(N_LAG):
+            sel = (~net) & (lag_g == g)
+            kd[sel] = rng.choice(MAX_DELAY + 1, size=int(sel.sum()), p=delay_o[g])
+        tick = rec + kd
+        start = np.where(net, spec["SN"], spec["SO"])     # dealer portal / owner portal launch day
+        keep = (tick >= start) & (tick <= T)               # claim recorded only if launch <= claim day <= T
+        out.append((a[keep], b[keep], rec[keep], tick[keep]))
         have += int(keep.sum())
     a, b, act, tick = (np.concatenate([o[k] for o in out])[:n].astype(np.int64) for k in range(4))
     order = np.lexsort((a, act, tick))                     # export ordered by claim day
@@ -207,7 +218,8 @@ def write_dataset(dirpath, spec, seed, prefix=""):
         fh.write(json.dumps({"service_start_hour": spec["service"][0],
                              "service_end_hour": spec["service"][1]}, indent=1) + "\n")
     with open(dirpath / f"{prefix}portal.json", "w", newline="\n") as fh:
-        fh.write(json.dumps({"portal_start_day": spec["S"], "export_day": spec["T"], "last_checkout_day": spec["TB"]}, indent=1) + "\n")
+        fh.write(json.dumps({"network_portal_start_day": spec["SN"], "owner_portal_start_day": spec["SO"],
+                             "export_day": spec["T"], "last_checkout_day": spec["TB"]}, indent=1) + "\n")
     return len(act)
 
 
@@ -234,60 +246,77 @@ LATE = S(*[(0.2 if k < 3 else 1.0) * 0.85 ** abs(k - 6) for k in range(15)])  # 
 QUICK = S(1, 0.55, 0.3, 0.17, 0.09, 0.05, 0.03, 0.015, 0.01, 0.005, 0.003, 0.002, 0.001, 0.001, 0.001)  # mostly 0-2 days
 MIXED = S(*[0.6 ** k + 0.15 * 0.9 ** abs(k - 10) for k in range(15)])      # fast batch plus a slow one
 
+def owner_delays(spec):
+    """Eight owner-claim delay distributions (lag 1, 2, ..., 7, 8 or more days from check-out to failure):
+    spec = list of (first_lag, pmf) breakpoints; each lag uses the pmf of the last breakpoint at or below it."""
+    return [[p for l0, p in spec if l0 <= lag][-1] for lag in range(1, N_LAG + 1)]
+
+
+SLUGGISH = S(*[(0.15 if k < 4 else 1.0) * 0.8 ** abs(k - 9) for k in range(15)])   # mode at 9 days
+
 SPECS = {
     # ---- development claim files (shipped to the agent, no truth shipped)
-    "network_1": dict(seed=392871301, n=1500, S=14, T=55, TB=41, stay_probs=SHORT, delay_probs=WEEKLY,
+    "network_1": dict(seed=392871311, n=1500, SN=14, SO=17, T=55, TB=41, stay_probs=SHORT, delay_net=WEEKLY,
+                      delay_owner=[(1, QUICK), (3, SLOW)],
                       service=(20, 22),
                       force=dict(r0=0.21),
                       checkins=dict(r0=0.0, steps=[dict(t=24.0, r=-0.13, w=3.0)]),
                       exposure=dict(checkin=[3.0, 2.0, 1.4]),
                       latency=dict(kind="gamma", params=dict(shape=6.0, scale=0.85))),
-    "network_2": dict(seed=392871302, n=1800, S=12, T=56, TB=42, stay_probs=MID, delay_probs=FAST,
+    "network_2": dict(seed=392871312, n=1800, SN=12, SO=12, T=56, TB=42, stay_probs=MID, delay_net=FAST,
+                      delay_owner=[(1, FAST), (5, LATE)],
                       service=(8, 10),
                       force=dict(r0=0.26, steps=[dict(t=28.0, r=0.08, w=3.0)]),
                       checkins=dict(r0=0.0, steps=[dict(t=18.0, r=0.10, w=3.0)]),
                       exposure=dict(checkout=[2.5, 1.8, 1.3]),
                       latency=dict(kind="lognormal_mixture",
                                    params=dict(components=[(0.82, 4.9, 0.27), (0.18, 9.6, 0.24)]))),
-    "network_3": dict(seed=392871303, n=1300, S=20, T=52, TB=39, stay_probs=SHORT, delay_probs=SLOW,
+    "network_3": dict(seed=392871313, n=1300, SN=20, SO=15, T=52, TB=39, stay_probs=SHORT, delay_net=SLOW,
+                      delay_owner=[(1, MIXED), (2, QUICK), (6, WEEKLY)],
                       service=(2, 4),
                       force=dict(r0=-0.04),
                       checkins=dict(r0=0.0),
                       exposure=dict(checkin=[1.0, 2.5, 3.0, 2.0], checkout=[2.0]),
                       latency=dict(kind="weibull", params=dict(shape=2.8, scale=6.6))),
     # ---- hidden claim files (verifier only)
-    "hidden_1": dict(seed=392871401, n=12000, S=24, T=56, TB=42, stay_probs=SHORT, delay_probs=LATE,
+    "hidden_1": dict(seed=392871401, n=12000, SN=14, SO=24, T=56, TB=42, stay_probs=SHORT, delay_net=FAST,
+                     delay_owner=[(1, QUICK), (3, FAST), (5, SLOW), (8, LATE)],
                      service=(2, 4),
                       force=dict(r0=-0.08),
                      checkins=dict(r0=-0.05),
                      exposure=dict(checkout=[7.0, 3.5, 2.0, 1.4]),
                      latency=dict(kind="lognormal_mixture",
                                   params=dict(components=[(0.80, 5.0, 0.27), (0.20, 9.8, 0.24)]))),
-    "hidden_2": dict(seed=392871402, n=12000, S=13, T=57, TB=44, stay_probs=SHORT, delay_probs=SLOW,
+    "hidden_2": dict(seed=392871402, n=12000, SN=13, SO=20, T=57, TB=44, stay_probs=SHORT, delay_net=SLOW,
+                     delay_owner=[(1, QUICK), (3, SLOW), (6, SLUGGISH)],
                      service=(20, 22),
                       force=dict(r0=0.19),
                      checkins=dict(r0=0.0, steps=[dict(t=19.0, r=0.10, w=3.0), dict(t=35.0, r=-0.18, w=3.0)]),
                      exposure=dict(checkin=[0.9, 2.5, 4.0, 3.0, 1.8, 1.3], checkout=[3.0, 2.2, 1.5]),
                      latency=dict(kind="loglogistic", params=dict(median=4.8, shape=5.5))),
-    "hidden_3": dict(seed=392871403, n=12000, S=17, T=52, TB=40, stay_probs=SHORTER, delay_probs=WEEKLY,
+    "hidden_3": dict(seed=392871403, n=12000, SN=17, SO=20, T=52, TB=40, stay_probs=SHORTER, delay_net=WEEKLY,
+                     delay_owner=[(1, QUICK), (3, MIXED), (6, SLUGGISH)],
                      service=(20, 22),
                       force=dict(r0=0.29, steps=[dict(t=27.0, r=0.09, w=3.0)]),
                      checkins=dict(r0=0.0),
                      exposure=dict(checkin=[4.0, 3.0, 2.0, 1.5], checkout=[2.0, 1.5]),
                      latency=dict(kind="gamma", params=dict(shape=5.5, scale=0.95))),
-    "hidden_4": dict(seed=392871404, n=12000, S=22, T=51, TB=40, stay_probs=SHORT, delay_probs=QUICK,
+    "hidden_4": dict(seed=392871404, n=12000, SN=12, SO=18, T=51, TB=40, stay_probs=SHORTER, delay_net=QUICK,
+                     delay_owner=[(1, QUICK), (3, FAST)],
                      service=(20, 22),
-                      force=dict(r0=-0.09),
-                     checkins=dict(r0=-0.06),
-                     exposure=dict(checkin=[7.0, 4.0, 2.5, 1.6, 1.2]),
+                     force=dict(r0=0.05),
+                     checkins=dict(r0=0.0),
+                     exposure=dict(checkin=[3.0, 2.0, 1.5]),
                      latency=dict(kind="weibull", params=dict(shape=2.8, scale=6.8))),
-    "hidden_5": dict(seed=392871405, n=12000, S=14, T=56, TB=43, stay_probs=SHORT, delay_probs=MIXED,
+    "hidden_5": dict(seed=392871405, n=12000, SN=14, SO=16, T=56, TB=43, stay_probs=SHORT, delay_net=MIXED,
+                     delay_owner=[(1, FAST), (3, SLOW), (7, SLUGGISH)],
                      service=(20, 22),
                       force=dict(r0=0.23, steps=[dict(t=32.0, r=-0.04, w=3.0)]),
                      checkins=dict(r0=0.0, steps=[dict(t=16.0, r=0.09, w=3.0)]),
                      exposure=dict(checkin=[5.0, 3.0, 1.6], checkout=[0.5, 0.7, 0.85]),
                      latency=dict(kind="gengamma", params=dict(a=2.4, c=1.5, scale=2.6))),
-    "hidden_6": dict(seed=392871406, n=12000, S=12, T=51, TB=40, stay_probs=SHORTER, delay_probs=FAST,
+    "hidden_6": dict(seed=392871406, n=12000, SN=12, SO=15, T=54, TB=40, stay_probs=SHORTER, delay_net=FAST,
+                     delay_owner=[(1, QUICK), (5, SLOW)],
                      service=(20, 22),
                       force=dict(r0=0.13, steps=[dict(t=27.0, r=0.27, w=2.5)]),
                      checkins=dict(r0=0.0, steps=[dict(t=27.0, r=-0.20, w=3.0)]),

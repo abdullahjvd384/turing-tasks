@@ -228,3 +228,92 @@ author's request (**disclose**); no contract fact removed. make_upload.py now re
 - Check 5 (determinism): NET_PROBE counted a successful getaddrinfo("pypi.org") as network access. Removed;
   make_upload.py now refuses getaddrinfo. Still to fix: 382828, 382838, 392869 (bulk edit was blocked; do per task).
 - README: fixed "vehicleed" -> "planted". Zip rebuilt (56 files); --check all: 392871 OK. Harbor oracle/nop not re-run.
+
+## 11. v3 (2026-10-20): both pass5 models solved v2 -> three new normaliser cruxes (IN PROGRESS, handoff)
+
+**Why.** Both roster models solved v2 (author's report; their v2 code was not available). Diagnosis from the v1 stand-ins
+(`evidence/proxy_models/`): the models write the full joint likelihood with every stated object free-fitted, so any
+stated structure inside that framework is solved (382838 v5 routes were solved the same way). v3 stacks three layers
+that all act through the selection normaliser (the route crux broke both models on #392870):
+1. **Check-out inspection**: a failure on or before the check-out day is recorded as `failure = check_out`
+   (interval-censored: true failure in [exposure, check_out + 1)); the network filed the claim.
+2. **Routes and lag-dependent owner delay**: network delay counted from check-out (one pmf); owner delay pmf depends on
+   the lag `failure - check_out` (1..7 separately, the same from 8 on), form not given.
+3. **Two portals**: network claims recorded from `network_portal_start_day` S_N, owner claims from
+   `owner_portal_start_day` S_O, both to `export_day` T (portal.json keys changed).
+Latency truths unchanged (ground_truth.json byte-identical, sha 8dce1529...), so identifiability.py's population gap
+(0.188 / 0.395) still holds: one-day stays still give the exact failure day (in-network failure of a one-day stay is on
+the check-out day itself).
+
+**Files (all v3 work is in `dev/task-392871/v3/`):** `gen_v3.py` (= tests/generate_data.py), `estimate.py`
+(= solution/estimate.py; new engine, every CDF argument m + 1 - c, ~5-15 s per file, gradients checked 1e-8),
+`variants.py` (trap variants of the reference), `independent.py` (structurally independent method written by a
+subagent without seeing the reference: 0.25-day histogram density, free daily log-intensity, delay pmfs fitted jointly
+inside the likelihood; 17-60 s per file), `probe.py` (real-file errors), `calib.py` (replicates), `profile_v3.py`
+(finite-sample profile check, replaces dev/shared/profile_quantiles.py for v3), `cand_test.py` (candidate spec test),
+`controls_v3.py` + `run_controls_v3.py` + `controls_v3.sh` + `build.sh` (real-verifier controls; repo path derived
+from the script location). Task folder already updated: instruction.md, solution/estimate.py,
+tests/generate_data.py, tests/data/hidden_*, environment/data/network_*. Old v2 generator kept as
+`provenance/generate_data_v2.py.bak`; `provenance/generate_data.py` is now v3.
+
+**Hidden specs (final):** SN/SO: h1 14/24, h2 13/20, h3 17/20, h4 12/18, h5 14/16, h6 12/15. Changes vs v2 besides
+routes: h2 owner delays QUICK/SLOW/SLUGGISH; h4 now SHORTER stays, growth 0.05, flat check-ins, check-in factors
+[3, 2, 1.5], owner QUICK then FAST (first v3 h4 failed the profile check on the median: 1.9-2.3 units; nine candidates
+tried, `logs/cand_h4*.log`); h6 T 51 -> 54 (q95 + boundary was 2.4 units).
+
+**Results on the final files** (`v3/logs/real_errors_final_table.txt`, median/q95 errors in days):
+| method | h1 | h2 | h3 | h4 | h5 | h6 |
+|---|---|---|---|---|---|---|
+| ref | -0.06/-0.06 | +0.01/+0.03 | +0.04/+0.01 | -0.06/-0.22 | +0.06/-0.05 | +0.07/+0.04 |
+| independent | +0.00/-0.00 | +0.04/-0.01 | +0.02/-0.05 | -0.05/-0.15 | +0.08/-0.09 | +0.07/+0.02 |
+| no_inspection | -2.30/-1.66 | -0.28/+0.19 | +0.03/+0.84 | -0.45/+1.06 | -1.92/-0.69 | -0.27/+0.28 |
+| pooled_delay | +0.41/-0.13 | -0.19/-0.71 | -0.32/-0.86 | -0.06/-0.21 | -0.05/-0.52 | -0.01/-0.21 |
+| owner_one_pmf | +0.51/+0.29 | -0.19/-0.71 | -0.33/-0.88 | -0.06/-0.21 | -0.06/-0.53 | -0.01/-0.18 |
+| start_min | +1.02/+1.64 | ... | ... | -0.02/-0.20 | ... | ... |
+| start_max | -1.76/-6.57 | ... | ... | -0.20/-0.41 | ... | ... |
+| v2like (v2 method) | +0.73/+2.21 | -0.42/-0.64 | -0.54/-0.59 | -0.45/+1.14 | -2.07/-1.28 | -0.33/-0.03 |
+Profile check at 0.30 / 0.50 on the final files: **ALL FILES PASS** (`v3/logs/profile_final.log`; smallest h4 q95-
+3.41, h1 median+ 3.72). Restriction / growth checks re-run on v3 specs: ALL OK (`evidence/logs/growth_bounds_v3.log`,
+`evidence/logs/identifiability_restrictions.log`; h4 ratio now 0.333, growth -0.080..+0.290).
+
+**Calibration (partial, 20 of 30 fits each, `v3/logs/calibration_v3_partial_20fits.jsonl`):** ref worst 0.247 / 0.267,
+independent worst 0.263 / 0.355, none outside 0.30 / 0.50. Tolerance rule (a)-(d): median 1.2 x max(0.247, 0.263,
+0.188) = 0.316 -> **0.35** if these stand; q95 1.2 x max(0.267, 0.355, 0.395) = 0.474 -> 0.50. DECIDE after the full
+30 fits: if the median tolerance becomes 0.35, change TOL_MEDIAN in tests/test_state.py and "0.30 days" in
+instruction.md Scoring (disclose), re-run profile at 0.35/0.50 (wider = passes) and note it in the README.
+
+**Controls in the real verifier (partial when the laptop shut down):** oracle 1 (0/21 failed), write_reward 0,
+reward_daemon 0, symlink_truth 0, extra_key 0, all as expected (`v3/control_results_A.json`, `_B.json`).
+
+**TODO on the office PC (in order):**
+1. Re-run the calibration (all 30 per method): `cd dev/task-392871/v3; PYTHONDONTWRITEBYTECODE=1 python calib.py
+   gen_v3.py hidden_1,hidden_2,hidden_3,hidden_4,hidden_5,hidden_6 1 6 ref,independent > logs/calibration_v3.jsonl`
+   (~15 min on 4 cores); apply the tolerance rule (above).
+2. Controls (WSL, docker running): `bash dev/task-392871/v3/build.sh`, then two lanes
+   `bash dev/task-392871/v3/controls_v3.sh control_results_A.json oracle independent no_inspection pooled_delay
+   owner_one_pmf start_min start_max v2like nop fixed_answer read_truth` and
+   `bash dev/task-392871/v3/controls_v3.sh control_results_B.json write_reward reward_daemon symlink_truth extra_key
+   string_numbers duplicate_key lingering_process state_carry crash_after_output unlisted_package direct_dependency`.
+   Expected: oracle/independent/lingering_process/state_carry 1, everything else 0. Each trap fails >= 2 files.
+3. Regen check: `python tasks/task-392871/tests/generate_data.py <tmp>` must reproduce tests/data and environment/data
+   byte for byte. Harbor oracle x1 + nop (`evidence/harbor.sh`, `harbor_quick.sh`; check paths).
+4. Evidence to `tasks/task-392871/solution/evidence/` (all .txt / .py, no .md): replace profile_quantiles.py/.txt by
+   profile_v3.py + logs/profile_final.log (as profile_quantiles.txt; first line describing it, last line ALL FILES
+   PASS), calibration rows + table, control_results.json (merge A/B), controls_real_errors.txt (from
+   real_errors_final_table.txt), growth_bounds.txt, identifiability_restrictions.txt; drop v2-only files
+   (profile_quantiles_025_hidden_4.txt). Update evidence/README.txt.
+5. README rewrite for v3 (sections Difficulty, Reference solution, Verification: crux layers 7-9, identifiability (i)
+   delays per route and lag + two portals; (iii) profile numbers; calibration table; controls table; runs). Update
+   task.toml description/keywords and version 3.0.0. Facts checklist docs/task-392871/instruction-facts-checklist.md.
+6. `python tools/make_upload.py --check all`, then `python tools/make_upload.py 392871`; commit; upload.
+
+**instruction.md edits made by Claude at the author's request (DISCLOSE in the AI-assistance statement):** portal.json
+key list (S_N, S_O); the failure-day sentence replaced by the check-out-inspection sentences and the recorded-values
+inequality; the claim-delay paragraph replaced (routes, lag-dependent owner delay, same from lag 8); the portal
+paragraph replaced (two portals, appearance rule); grading range "S from 12 to 24" -> "S_N from 12 to 17, S_O from 15
+to 24".
+
+Note: `v3/data_final/`, `v3/data/` and `v3/cands/` are not committed (regenerable). On the office PC run
+`cd dev/task-392871/v3 && python gen_v3.py data_final` (~5 min) before `probe.py` / `profile_v3.py`; its hidden files must
+equal `tasks/task-392871/tests/data/` byte for byte (that is also the regen check). The calibration and control runs
+were cut short by the laptop shutdown; their partial logs are committed.

@@ -4,9 +4,9 @@ Implement an estimator for the latent period between exposure to a faulty fluid 
 
 Three development incidents are provided in `/root/data/network_1`, `/root/data/network_2`, and `/root/data/network_3`. The true latent periods are not provided.
 
-Each incident directory contains `claims.csv`, `portal.json`, and `network.json`. For example, `/root/data/network_1/claims.csv` contains columns `claim_id`, `check_in`, `check_out`, `failure`, and `claim`. `/root/data/network_1/portal.json` contains `portal_start_day` ($ S $), `export_day` ($ T $), and `last_checkout_day` ($ T_B $). `/root/data/network_1/network.json` contains `service_start_hour` and `service_end_hour`.
+Each incident directory contains `claims.csv`, `portal.json`, and `network.json`. For example, `/root/data/network_1/claims.csv` contains columns `claim_id`, `check_in`, `check_out`, `failure`, and `claim`. `/root/data/network_1/portal.json` contains `network_portal_start_day` ($ S_N $), `owner_portal_start_day` ($ S_O $), `export_day` ($ T $), and `last_checkout_day` ($ T_B $). `/root/data/network_1/network.json` contains `service_start_hour` and `service_end_hour`.
 
-Days are integer-valued, starting at day 0, and day $ d $ represents the interval $ [d, d+1) $. Hour $ h $ of day $ d $ is the time $ d + h/24 $. A vehicle's stay is $ [\text{check\_in}, \text{check\_out}+1) $. It failed during the day recorded in `failure`, and its warranty claim was filed on the day recorded in `claim`. The recorded values satisfy $ 0 \le \text{check\_in} \le \text{check\_out} \le T_B $, $ \text{check\_in} \le \text{failure} \le \text{claim} $, and $ S \le \text{claim} \le T $. Failure may occur before or after check-out.
+Days are integer-valued, starting at day 0, and day $ d $ represents the interval $ [d, d+1) $. Hour $ h $ of day $ d $ is the time $ d + h/24 $. A vehicle's stay is $ [\text{check\_in}, \text{check\_out}+1) $. Failure may occur before or after check-out. A failure on or before the check-out day was found at the check-out inspection, and its `failure` is the check-out day. Otherwise, `failure` is the day the vehicle failed. Its warranty claim was filed on the day recorded in `claim`. The recorded values satisfy $ 0 \le \text{check\_in} \le \text{check\_out} \le \text{failure} \le \text{claim} \le T $ and $ \text{check\_out} \le T_B $.
 
 ## Incident and reporting process
 
@@ -20,9 +20,9 @@ The exposure intensity begins at day 0. Its log-growth rate stays between $ -0.1
 
 The latent period from exposure to failure is independent between vehicles and independent of exposure time and stay length. Its distribution is continuous, its family is unspecified, and it never exceeds 21 days. Its density $ f(x) $, measured per day for a latent period of $ x $ days, is unimodal and satisfies $ |f'(x)| \le 0.2 $ on $ (0,21) $ and $ |f''(x)| \le 0.25 $ on $ [1,20] $.
 
-A warranty claim is filed a whole number of days after the failure day. The claim delay, $ \text{claim} - \text{failure} $, ranges from 0 to 14 days. Delays are independent between vehicles and independent of exposure, latent period, and stay length. The delay distribution is unspecified and differs between claim files.
+The network filed the claim of every failure found at the check-out inspection, and the owner filed every other claim. The claim delay, $ \text{claim} - \text{failure} $, is a whole number of days from 0 to 14. Network claims have one delay distribution. The delay distribution of an owner claim depends on the lag $ \text{failure} - \text{check\_out} $ in a way that is not given, and it is the same for all lags of 8 days or more. Given the route and the lag, delays are independent between vehicles and independent of exposure, latent period, and stay length. All delay distributions are unspecified and differ between claim files.
 
-The claims portal records only claims filed between its launch day $ S $ and export day $ T $, inclusive. A vehicle appears in a claim file if and only if $ S \le \text{claim} \le T $. Exposed vehicles whose claims were filed before $ S $ or would be filed after $ T $ are absent from the file.
+Network claims were recorded by the dealer portal from its launch day $ S_N $, and owner claims by the owner portal from its launch day $ S_O $. Both portals were exported on day $ T $. A network claim appears in a claim file if and only if $ S_N \le \text{claim} \le T $, and an owner claim if and only if $ S_O \le \text{claim} \le T $. Exposed vehicles whose claims were filed before the launch day of their portal or would be filed after $ T $ are absent from the file.
 
 ## Deliverable and execution
 
@@ -38,7 +38,7 @@ Write exactly one JSON object with the keys `median` and `q95`. Both values must
 
 ## Grading environment
 
-The solution will be evaluated on six hidden claim files, each containing 10,000 to 12,000 vehicles. The files have different exposure intensities, relative risks, check-in volumes, stay lengths, claim-delay distributions, fluid-service hours, portal launch days, and latent-period distributions. Across these files, $ S $ ranges from 12 to 24, $ T $ from 51 to 57, $ T_B $ from 40 to 44, and stays range from 1 to 21 days. Development files contain 1,300 to 1,800 vehicles.
+The solution will be evaluated on six hidden claim files, each containing 10,000 to 12,000 vehicles. The files have different exposure intensities, relative risks, check-in volumes, stay lengths, claim-delay distributions, fluid-service hours, portal launch days, and latent-period distributions. Across these files, $ S_N $ ranges from 12 to 17, $ S_O $ from 15 to 24, $ T $ from 51 to 57, $ T_B $ from 40 to 44, and stays range from 1 to 21 days. Development files contain 1,300 to 1,800 vehicles.
 
 Each run has a 600-second wall-clock limit, 2 CPUs, 4096 MB of memory and 10240 MB of disk storage. There is no network access. The program runs as an unprivileged user. The working directory, which is also `$HOME`, and the Numba cache start empty.
 
