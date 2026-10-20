@@ -251,7 +251,7 @@ SPECS = {
                     exposure=dict(intake=[3.0, 2.0, 1.4]),
                     latency=dict(kind="gamma", params=dict(shape=5.0, scale=1.05))),
     "store_2": dict(seed=382838502, n=1800, S=12, T=55, TB=42, stay_probs=MID, delay_probs=WEEKLY, customer_delay_probs=LATE,
-                    washdown=(8, 10),
+                    washdown=(2, 4),
                      force=dict(r0=0.26, steps=[dict(t=28.0, r=0.08, w=3.0)]),
                     intakes=dict(r0=0.0, steps=[dict(t=18.0, r=0.10, w=3.0)]),
                     exposure=dict(dispatch=[2.5, 1.8, 1.3]),

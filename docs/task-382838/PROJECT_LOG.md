@@ -295,3 +295,16 @@ verbatim from tasks/task-392871/tests/test_state.py. It can only make `test_grad
 before; `nop` and `cond_aic` re-graded on the final verifier (lane B4). Timeouts: under load (two lanes + Harbor +
 host probes on 4 cores) right_only and cond_aic hit the 600 s limit on hidden_1 (lanes B3/B1); right_only keeps
 its v6 record (fails unchanged hidden_4) plus a no-limit hidden_1 probe (+1.08 / +1.23), cond_aic re-graded alone.
+
+## Auto review 2026-10-20 (score 4.6): tests Correctness/Coverage check 2 (input domain) FAIL, fixed
+
+Finding: the washdown window was unrestricted in instruction.md (any start/end hour), but every graded window is two
+hours long (02:00-04:00 hidden_1, 20:00-22:00 hidden_2..6) and the reference collapses each window to one midpoint
+lattice cell (M = 4: 03:00 / 09:00 / 15:00 / 21:00), so a conforming wider or differently placed window was neither
+graded nor handled exactly. Fix (class narrowed to what is graded, REVIEW_CHECKS C2.0): instruction now says the
+washdown ran "either from 02:00 to 04:00 or from 20:00 to 22:00" (Claude's minimal edit at the author's request,
+to disclose); development file store_2 moved from 08:00-10:00 to 02:00-04:00 so every shipped file is in the class.
+Hidden files, truth, calibration, profile and controls unchanged (the hidden data are byte-identical). Both allowed
+windows are graded and both midpoints are lattice points of the reference. Same latent defect in #382828
+(irrigation hours) and #392871 (service hours, "two-hour" stated but start unrestricted): same hidden windows,
+same dev 08-10 file.

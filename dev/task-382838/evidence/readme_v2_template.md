@@ -96,7 +96,7 @@ given that its report was recorded:
   days, each truncated to the stated 21-day maximum, with free weights and a penalty on third differences
   of the log-weights, started from a lognormal fit.
 - **Integration.** A quarter-day lattice on which the washdown time of every file falls (the windows are
-  02:00–04:00, 08:00–10:00 or 20:00–22:00, centred on lattice points); the window normaliser is a
+  02:00–04:00 or 20:00–22:00, the two windows the instruction allows, both graded: hidden_1 and hidden_2–6; centred on lattice points); the window normaliser is a
   $p$-weighted shift-sum of $F$; identical lots share one term; analytic gradients (checked against finite
   differences) and L-BFGS-B.
 
