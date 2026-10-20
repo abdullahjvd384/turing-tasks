@@ -1,0 +1,45 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/batch-plant-alarm-lockout-cascades"
+description = "Write an estimator that recovers the branching matrix and the endogenous fractions of a batch plant's reactor temperature, agitator and transfer-pump, and vent and pressure alarms, modelled as a Hawkes process with a heavy-tailed delay density, a randomly varying process-disturbance level shared by the three types, historian outages and a per-type re-annunciation lockout that suppresses repeat alarms which still trigger later alarms, graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "cox-process", "dead-time", "non-paralysable-dead-time", "latent-events", "stochastic-em", "alarm-management"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: self-exciting process inference under non-paralysable dead time with latent suppressed events"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call, plus margin
+timeout_sec = 4200
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
