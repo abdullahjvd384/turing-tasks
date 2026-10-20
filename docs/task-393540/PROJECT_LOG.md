@@ -157,3 +157,8 @@ f. Controls: `bash dev/task-393540/evidence/controls.sh` from WSL (paths in cont
    the README controls table (edit its hard-coded Harbor time first; the README placeholder it expects is
    `CONTROLS_AND_RUNS`, so restore that placeholder over the old Controls/Runs/Harbor paragraphs).
 g. Harbor oracle + nop (`harbor.sh`), `python tools/make_upload.py 393540`, update this log, commit.
+
+Update (office PC, after the push): step e is done for the regenerated data. Verifier image rebuilt; regeneration
+in the image byte-identical, new sha256(ground_truth.json) = 6ebf807d4bc7b3d4248df6f083bbfe5631837e15e43c88a2e02c3443343c6160
+(put it in README + runs.md); exit-path isolation check ALL PASS (logs/isolation_check.log). Re-run e only if
+the generator changes again.
