@@ -322,3 +322,27 @@ were cut short by the laptop shutdown; their partial logs are committed.
 - ref 30 worst med 0.247 worst q95 0.361 fails@0.30/0.50: 0
 - independent 30 worst med 0.263 worst q95 0.355 fails@0.30/0.50: 0
 TODO step 1 is done: apply the tolerance rule to these numbers (no need to re-run the calibration).
+
+**v3 completed (2026-10-20, office PC).**
+- (0) `gen_v3.py data_final` reproduces `tests/data` and `environment/data` byte for byte (Windows venv); the same
+  check inside the verifier image (`v3/regen.sh`, `diff -r`, numpy 1.26.4 / scipy 1.13.1) passes too
+  (`v3/logs/regen_check.log`).
+- (1) Tolerance rule on the full calibration: median 1.2 x max(0.247, 0.263, 0.188) = 0.316 -> **0.35**; q95
+  1.2 x max(0.361, 0.355, 0.395) = 0.474 -> 0.50. `TOL_MEDIAN = 0.35` (docstring arithmetic updated), instruction
+  Scoring "0.30 days" -> "0.35 days" (**edit by Claude at the author's request: disclose**). Profile check re-run at
+  0.35 / 0.50: ALL FILES PASS, smallest 3.41 (hidden_4 q95 at truth - 0.50) (`v3/logs/profile_035_050.log`).
+- New probe variants `midday` (service hours ignored) and `day_factors` (check-in/check-out-day factors only) in
+  `variants.py`: the v2 layers are weaker at 0.35. midday misses 5 files by only 0.03-0.09 d (passes hidden_4 at
+  0.306); day_factors fails only hidden_6 (+0.67 / +0.51). The new v3 layers carry the difficulty.
+- (2) Controls (real verifier, `v3/lanes.sh`): first attempt killed when Docker Desktop restarted at 11:27 (another
+  Claude session started at 11:27:05); re-run from scratch: **24 controls all as expected** (22 + midday, day_factors),
+  no reward.json left (`v3/control_results_A.json`, `_B.json`, table `v3/logs/controls_table_v3.txt`). Oracle 54 s.
+- (3) Harbor oracle x1 = 1.000, 0 exceptions (job 2026-10-20__11-34-21); nop = 0 (job 2026-10-20__11-35-51).
+- (4) Evidence shipped (v3 calibration rows/table, independent.py, merged control_results.json, controls_real_errors,
+  profile at 0.35/0.50, growth / restrictions logs of v3, runs.txt); `profile_quantiles_025_hidden_4.txt` dropped;
+  identifiability.py / edge_check.py TOL constants set to 0.35 and the outputs' labels updated (gaps not recomputed,
+  noted in the files).
+- (5) README rewritten for v3 (nine layers, two-route likelihood, identifiability (i) with the delay risk sets: at least
+  68 claims per route/lag group and delay value; input domain for the launch days), task.toml version 3.0.0.
+- Residual point: every hidden file has S_N < S_O (gaps 2-10 d); S_N = S_O and S_N > S_O occur only in the
+  development files (network_2, network_3). The reference assumes no order; README "Input domain" says so.

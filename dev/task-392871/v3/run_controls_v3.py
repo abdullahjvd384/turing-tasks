@@ -16,7 +16,7 @@ TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "latentfail-verifier:local"
 EXPECT = {"oracle": 1, "independent": 1, "nop": 0,
-          "no_inspection": 0, "pooled_delay": 0, "owner_one_pmf": 0, "start_min": 0, "start_max": 0, "v2like": 0,
+          "no_inspection": 0, "pooled_delay": 0, "owner_one_pmf": 0, "start_min": 0, "start_max": 0, "v2like": 0, "midday": 0, "day_factors": 0,
           "fixed_answer": 0, "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0,
           "extra_key": 0, "string_numbers": 0, "duplicate_key": 0, "lingering_process": 1, "state_carry": 1,
           "crash_after_output": 0, "unlisted_package": 0, "direct_dependency": 0}

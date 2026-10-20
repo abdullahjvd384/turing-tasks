@@ -50,6 +50,6 @@ During grading, `/root/estimator/` and the directory passed through `--data-dir`
 
 ## Scoring
 
-For every hidden claim file, the absolute median error must be at most 0.30 days and the absolute 95th-percentile error must be at most 0.50 days, measured against the latent-period distribution used to simulate that file. Reward is 1 only if both checks pass on all six files. There is no partial credit.
+For every hidden claim file, the absolute median error must be at most 0.35 days and the absolute 95th-percentile error must be at most 0.50 days, measured against the latent-period distribution used to simulate that file. Reward is 1 only if both checks pass on all six files. There is no partial credit.
 
 You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

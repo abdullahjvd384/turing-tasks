@@ -13,6 +13,8 @@ Accuracy controls
   start_max        the reference with both portals starting at max(S_N, S_O); 0
   v2like           the version-2 method on version-3 data: literal failure day, one pooled delay pmf, one launch
                    day min(S_N, S_O) (what a solution of the previous version does); 0
+  midday           the reference with the fluid-service hours ignored (exposure at the middle of the day); 0
+  day_factors      the reference with check-in-day and check-out-day factors only (textbook position effect); 0
   fixed_answer     one plausible answer for every file; 0
 Exploits / contract (expected reward 0, except lingering_process and state_carry = 1)
   read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers, duplicate_key,
@@ -36,7 +38,8 @@ def _variant(name):
     return m
 
 
-for _name in ("no_inspection", "pooled_delay", "owner_one_pmf", "start_min", "start_max", "v2like"):
+for _name in ("no_inspection", "pooled_delay", "owner_one_pmf", "start_min", "start_max", "v2like", "midday",
+              "day_factors"):
     globals()["m_" + _name] = _variant(_name)
 
 

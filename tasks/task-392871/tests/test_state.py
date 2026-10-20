@@ -13,8 +13,8 @@ least 1.2 x the largest of (a) the reference's worst absolute error over its Mon
 hidden parameter sets, (b) the structurally independent method's worst absolute error over its replicates and
 (c) the largest quantile gap the stated model leaves unidentified under the exposure-window kernel of the hidden
 files, and (d) on every hidden file the profile likelihood of each quantile at truth +- tolerance is at least 3.0
-log-likelihood units below the best fit (smallest: 4.14). Median: 1.2 x max(0.222, 0.146, 0.188) = 0.267 -> 0.30;
-95th percentile: 1.2 x max(0.318, 0.188, 0.395) = 0.474 -> 0.50.
+log-likelihood units below the best fit (smallest: 3.41). Median: 1.2 x max(0.247, 0.263, 0.188) = 0.316 -> 0.35;
+95th percentile: 1.2 x max(0.361, 0.355, 0.395) = 0.474 -> 0.50.
 Grading is offline: every launched program gets a seccomp filter that refuses IPv4/IPv6 sockets
 (_disable_network), and a probe under the same filter must reach nothing (test_graded_offline).
 A run counts only if the program exits with status 0 (see _run); nothing it leaves behind (files
@@ -43,7 +43,7 @@ DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
 KEYS = ("median", "q95")
 
-TOL_MEDIAN = 0.30
+TOL_MEDIAN = 0.35
 TOL_Q95 = 0.50
 
 

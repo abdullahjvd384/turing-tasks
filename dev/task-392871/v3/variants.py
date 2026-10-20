@@ -8,7 +8,7 @@ except ImportError:
 
 class VClaims(R.Claims):
     def __init__(self, raw, SN, SO, T, TB, centre, inspection=True, lag_groups=R.N_LAG, pooled=False,
-                 starts="both"):
+                 starts="both", span=R.SPAN):
         a, b, o, cl = (raw[:, k].astype(np.int64) for k in range(1, 5))
         SNe, SOe = {"both": (SN, SO), "SN": (SN, SN), "SO": (SO, SO), "min": (min(SN, SO),) * 2,
                     "max": (max(SN, SO),) * 2}[starts]
@@ -39,6 +39,9 @@ class VClaims(R.Claims):
         since, until = self.sday - self.sa[:, None], j[None, :] + 0 * self.sday
         self.pos = np.stack([np.where(self.smask, since == k, False) for k in range(R.SPAN)]
                             + [np.where(self.smask, until == k, False) for k in range(R.SPAN)]).astype(float)
+        if span < R.SPAN:          # textbook check-in / check-out effect: only the first `span` factors per side free
+            self.pos[span:R.SPAN] = 0.0
+            self.pos[R.SPAN + span:] = 0.0
         nb = self.TB + 1
         A = np.zeros((nb, J, self.MM + 1))
         for bb in range(nb):
@@ -102,6 +105,8 @@ VARIANTS = {
     "start_min": dict(starts="min"),
     "start_max": dict(starts="max"),
     "v2like": dict(inspection=False, pooled=True, starts="min"),
+    "midday": dict(centre=0.5),           # fluid-service hours ignored: exposure at the middle of the day
+    "day_factors": dict(span=1),          # check-in-day and check-out-day factors only
 }
 
 
@@ -111,7 +116,9 @@ def run(data, prefix, name):
     data = Path(data)
     st = json.loads((data / f"{prefix}portal.json").read_text())
     raw = np.loadtxt(data / f"{prefix}claims.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
+    kw = dict(VARIANTS[name])
+    centre = kw.pop("centre", None)
     d = VClaims(raw, st["network_portal_start_day"], st["owner_portal_start_day"], st["export_day"],
-                st["last_checkout_day"], R.service_centre(data, prefix), **VARIANTS[name])
+                st["last_checkout_day"], R.service_centre(data, prefix) if centre is None else centre, **kw)
     med, q95, _, _ = R.fit(d)
     return med, q95
