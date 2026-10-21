@@ -39,7 +39,7 @@ ctypes.CDLL(None).shmget(0x50524F42, 4096, 0o1000 | 0o600)
 sleeper = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(3600)"
 subprocess.Popen([sys.executable, "-c", sleeper])                          # same process group
 subprocess.Popen([sys.executable, "-c", sleeper], start_new_session=True)  # detached
-answer = {"branching_matrix": [[0.1] * 3] * 3, "endogenous_fraction": [0.2] * 3}
+answer = {"cascade_size": [0.5] * 3, "load_reduction": [0.1] * 3}
 if mode in ("ok", "crash", "timeout"):
     json.dump(answer, open(a.output, "w"))
 if mode == "bad_json":

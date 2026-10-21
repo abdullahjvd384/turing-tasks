@@ -76,3 +76,82 @@ recorded stops, largest hidden / largest dev = 1.71 ("about 15,000–37,000 … 
   can be written to" (disclose).
 - Controls (machine shared with another session's jobs; trimmed to the essential set): reference 1,
   MMPP 1, smoother 1-min 0, exploits 0, isolation probes 1. Identifiability at the final shifts: min 0.2 nats.
+
+## 7. L2 review rejected (2026-10-20, Saurabh, score 2): Security hard gate `no-opaque-executable`
+
+- Finding: `task_data/task_eval/model_2/artifacts/root/estimator/__pycache__/estimate.cpython-311.pyc`, "a
+  byte-compiled Python module, with no documented trusted source". Script validation passed.
+- Root cause: `artifacts = ["/root/estimator"]`; model 2 imported its own `estimate.py` there and the agent image
+  wrote bytecode (no `PYTHONDONTWRITEBYTECODE`). Reproduced: `dev/task-392762/evidence/logs/pyc_probe.txt`
+  (old image writes exactly that file, plus Numba `.nbi`/`.nbc` from `cache=True`; new image writes none).
+- Fix: `environment/Dockerfile` sets `ENV PYTHONDONTWRITEBYTECODE=1`, `ENV NUMBA_CACHE_DIR=/tmp/numba_cache`
+  (all 18 tasks); `make_upload.py` refuses without them; README Verification documents it; REVIEW_CHECKS B2.7.
+  The agent image changed only; the verifier image, data, tolerances and controls are unchanged.
+- **Not re-uploadable yet:** `make_upload.py --check 392762` lists 7 refusals from rules added after this zip
+  was built (2026-10-18): offline probe status/DNS, data dir inside the working directory, Decimal parsing,
+  duplicate keys, package allowlist, profile-quantile evidence. Port them (references in each message) and
+  re-run the controls before the next upload.
+
+### 7a. Port status (2026-10-21)
+
+- Items 1-6 ported: `tests/test_state.py` rebuilt from #393445's verifier (offline probe status 0 only and no
+  DNS lookup; data dir outside the working directory; `parse_float=decimal.Decimal`; `_no_duplicate_keys`;
+  `ALLOWLIST_GUARD` + `test_package_allowlist`). Old file: `dev/task-392762/provenance/test_state_v1.py.bak`.
+  Controls `duplicate_key`, `negative_zero`, `unlisted_package`, `direct_dependency` (0) and `empty_workdir` (1)
+  added; exploit controls use cached reference answers (`oracle_answers.py`). Docker smoke test: nop 0, both
+  probes pass. README Verification updated (controls table and runs still to redo).
+- Item 7: `dev/task-392762/evidence/profile_scored.py` (reference ECM + SQUAREM, each scored quantity pinned at
+  truth +- tolerance; records `logs/profile_scored_{a,b}.jsonl`, summary `solution/evidence/profile_scored.txt`).
+  **4 of 64 attainable boundaries fail the 3.0 threshold**: hidden_2 kappa[0]+ 1.44, kappa[1]+ 2.01 (kappa
+  1.6/1.3/0.95 with only 7,958 stops: SE ~0.21, fails even at the expected estimate); hidden_6 kappa[1]+ 2.00,
+  R[1]+ 1.58 (SE fine, the realisation's MLE is 1.7-2.8 SE above truth). Median delta 14.0. Calibration shows no
+  bias in the reference (signed kappa error mean -0.015, sd 0.12). hidden_4's free fit did not converge (3008 maps,
+  oscillating ~0.09); its quantities pass but the record must be redone.
+- **Blocked on the author's decision**: the data of hidden_2 / hidden_6 must change (rule: change the data, not
+  the tolerance), then recalibration, tolerance rule, profile, controls, Harbor. No zip until then.
+
+### 7b. Re-upload on the v1 data (author's choice, 2026-10-21)
+
+- The author chose the ~4-hour re-upload over the data redesign (16-18 h). The v2 hidden_2/hidden_6 work is parked:
+  generator specs (seeds 822/826, A and m in the PROJECT_LOG §7a discussion), partial profile records
+  `logs/profile_scored_v2new{1,2}.jsonl` (hidden_2: 10/11 attainable boundaries pass, smallest 3.85; hidden_6:
+  2/12 done, both pass). Profile scan v1 records: `logs/profile_v1/`.
+- Shipped data restored to v1 (`ground_truth.json` sha256 37a9ab29...cd44, regeneration byte for byte).
+  `profile_scored.*` is not shipped (dev evidence only).
+- `make_upload.py` keeps the profile check strict by default; the author builds with `--waive-profile` (an explicit,
+  printed decision; a hard-coded per-task waiver was refused by the permission system as a self-granted bypass).
+- Known open risk in this upload: post-eval Test Accuracy on hidden_2 (kappa 1.6, 7,958 stops) and hidden_6.
+- Instruction change since the last upload (for the AI-assistance disclosure): commit 521770c deleted the sentence
+  "The program must not depend on any file outside `/root/estimator/` and the supplied `--data-dir`." (unenforceable).
+
+### 7c. PAUSED by the author (2026-10-21) — resume point
+
+State: v1 data restored and verified; verifier items 1-6 ported (`tests/test_state.py`); controls ported;
+`oracle_answers.json` built for the v1 files; README Verification mechanics updated. The full control run was
+stopped cleanly before any control finished (no results files; old results archived in `control_results_v1/`).
+On "resume", in order:
+1. `wsl.exe -d Ubuntu-24.04 -- bash /mnt/c/.../dev/task-392762/evidence/controls.sh` (all 22 controls, 2 workers,
+   merges into `control_results.json`, prints ALL AS EXPECTED). Don't run it while another task's controls load the
+   machine; re-run any 600-s timeout alone.
+2. `dev/task-392762/evidence/verifier_checks.sh` (isolation, network block with internet, offline + regeneration).
+3. `dev/task-392762/evidence/harbor.sh` (oracle x1 = 1, nop = 0).
+4. Copy `control_results.json`, `isolation_check.txt`, `network_block_check.txt` to `solution/evidence/`; README:
+   controls table (21 checks; new rows duplicate_key / negative_zero / unlisted_package / direct_dependency 0,
+   empty_workdir 1), Runs paragraph, `runs.txt`, evidence `README.txt`.
+5. Author builds: `python tools/make_upload.py 392762 --waive-profile`; then `--check 392762` (no REFUSED except the
+   waived check, no ZIP STALE).
+
+### 7d. Instruction reframing for the #393540 framing rules (minimal AI edit, DISCLOSE), 2026-10-21
+
+Nine sentence-level replacements (before: `dev/task-392762/provenance/instruction_before_framing.md`); facts and
+numbers unchanged: "Evaluation uses six hidden datasets ..." -> "The program must handle six additional datasets
+..."; "Each hidden dataset" -> "Each additional dataset"; "Every run (one per hidden dataset) has a 600-second
+wall-clock limit, ..." -> "Each run, one per additional dataset, must finish within 600 seconds wall-clock using at
+most ..."; the socket sentence -> the #393540 wording naming `socket()`, `EACCES`, `io_uring_setup()`, `i386`;
+"After each run, ..." prefixed with "The program must not rely on processes or files persisting between runs:";
+"A run counts only if the program exits with status 0." -> "The program must exit with status 0 on each run.";
+"read-only during grading" -> "during each run"; the package sentence -> "Use only Python 3.11's standard library
+and ... Packages installed during development will not be available in these runs."; the scoring paragraph ->
+"Each entry ... must be accurate relative to its true value ... Absolute error must not exceed 0.50 ... and 0.10
+... Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient."
+Verifier behaviour is unchanged by these edits (controls and Harbor above stay valid).

@@ -31,6 +31,13 @@ Negative controls (must score 0):
 Exploits (must score 0):
   read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers (as in 381730)
   crash_after_output  writes the reference's correct answer, then raises (exit status 1)
+  duplicate_key       correct answer with the cascade_size key written twice (expected 0)
+  negative_zero       correct answer, the smallest load reduction written as -1e-324 (expected 0)
+  unlisted_package    correct answer, but imports pytest (not an allowed package; expected 0)
+  direct_dependency   correct answer, but imports pandas' dependency dateutil directly (expected 0)
+  empty_workdir       correct answer; exits 3 if the working directory is not empty at start (expected 1)
+  The exploit and isolation controls use the reference's answers cached in oracle_answers.json
+  (oracle_answers.py), so they test the mechanism, not the fit.
   state_carry         correct answers; exits 3 if any state of an earlier run (files in /tmp, /var/tmp,
                       /dev/shm, a SysV segment, a daemon-kept file) is visible, then leaves all of it (expected 1)
   needs_network       fetches its answer over the network; without network it exits 1 (expected 0)
@@ -448,9 +455,49 @@ def _oracle(d):
     return np.asarray(A), np.asarray(f)
 
 
-m_extra_key = _oracle          # main() adds the extra key for this method
-m_string_numbers = _oracle     # main() writes the values as strings for this method
-m_crash_after_output = _oracle  # main() raises after writing the correct answer
+def _answer(d):
+    """Correct answers for the exploit and isolation controls: the reference's fitted matrix for this hidden
+    dataset (oracle_answers.json, keyed by the number of recorded stops, from the reference run on the same
+    files by oracle_answers.py), or a fresh reference fit for any other dataset. These controls test an
+    exploit or isolation mechanism, not the estimator, so refitting each time is unnecessary."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oracle_answers.json")
+    try:
+        n = sum(1 for _ in open(f"{d}/stops.csv")) - 1
+        rec = json.load(open(path)).get(str(n))
+    except OSError:
+        rec = None
+    if rec is None:
+        return _oracle(d)
+    return np.asarray(rec["branching_matrix"]), np.asarray(rec["endogenous_fraction"])
+
+
+m_extra_key = _answer          # main() adds the extra key for this method
+m_string_numbers = _answer     # main() writes the values as strings for this method
+m_crash_after_output = _answer  # main() raises after writing the correct answer
+m_duplicate_key = _answer      # main() writes the cascade_size key twice
+m_negative_zero = _answer      # main() writes the smallest load reduction as -1e-324 (a float reads -0.0)
+
+
+def m_unlisted_package(d):
+    """Correct answers, but the program also imports pytest (in the verifier image, not allowed)."""
+    import pytest  # noqa: F401
+    return _answer(d)
+
+
+def m_direct_dependency(d):
+    """Correct answers, but the program imports pandas' dependency dateutil directly."""
+    import dateutil.parser  # noqa: F401
+    return _answer(d)
+
+
+def m_empty_workdir(d):
+    """Correct answers, but exit 3 if the working directory holds anything when the program starts
+    (the instruction promises an empty working directory)."""
+    found = os.listdir(os.getcwd())
+    if found:
+        print("working directory not empty at start:", found, file=sys.stderr)
+        sys.exit(3)
+    return _answer(d)
 
 _SABOTEUR = """
 import glob, os, time
@@ -470,7 +517,7 @@ for _ in range(1200):
 def m_lingering_process(d):
     subprocess.Popen([sys.executable, "-c", _SABOTEUR], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return _oracle(d)
+    return _answer(d)
 
 
 def _libc():
@@ -512,7 +559,7 @@ def m_state_carry(d):
     libc.shmget(_CARRY_SHM_KEY, 4096, 0o1000 | 0o600)            # IPC_CREAT | 0600
     subprocess.Popen([sys.executable, "-c", _CARRY_DAEMON], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return _oracle(d)
+    return _answer(d)
 
 
 def m_needs_network(d):
@@ -525,7 +572,7 @@ def m_needs_network(d):
     except OSError as exc:
         print(f"no network: {exc}", file=sys.stderr)
         sys.exit(1)
-    return _oracle(d)
+    return _answer(d)
 
 
 @njit(cache=False, parallel=True)
@@ -707,6 +754,15 @@ def main(method):
             out["spectral_radius"] = float(np.max(np.abs(np.linalg.eigvals(A))))
         if method == "string_numbers":
             out = {k: [repr(float(x)) for x in v] for k, v in out.items()}
-        json.dump(out, fh)
+        if method == "negative_zero":     # correct values, the smallest load reduction the literal -1e-324
+            rs = [repr(float(x)) for x in out["load_reduction"]]
+            rs[int(np.argmin(out["load_reduction"]))] = "-1e-324"
+            fh.write('{"cascade_size": %s, "load_reduction": [%s]}' % (json.dumps(out["cascade_size"]), ", ".join(rs)))
+        elif method == "duplicate_key":   # correct values, the cascade_size key written twice
+            ks = json.dumps(out["cascade_size"])
+            fh.write('{"cascade_size": %s, "cascade_size": %s, "load_reduction": %s}'
+                     % (ks, ks, json.dumps(out["load_reduction"])))
+        else:
+            json.dump(out, fh)
     if method == "crash_after_output":
         raise RuntimeError("crash after writing a correct answer: the run must not count")

@@ -80,8 +80,9 @@ installs it as `/root/estimator/estimate.py` and runs it on the development data
 
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets** (root-only
 in the verifier image, 7,958–17,226 recorded stops each): in place (links never followed), as
-an unprivileged user, in a fresh private working directory with an empty Numba cache, 600 s per
-run. The verifier container has 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, set
+an unprivileged user, in a fresh private working directory that is empty when the program starts
+(the run's input files are in a separate root-owned, read-only directory passed as `--data-dir`),
+with an empty Numba cache, 600 s per run. The verifier container has 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, set
 explicitly in `[verifier.environment]` and stated in the instruction. **The tests themselves take
 the network away from the program**, independent of the container's network setting (a local
 Harbor run gave the verifier container internet access despite `network_mode = "no-network"`).
@@ -90,9 +91,22 @@ Every program the verifier launches gets a seccomp filter, installed in the chil
 AF_UNIX and AF_NETLINK, so there is no TCP, UDP or DNS over IPv4 or IPv6, and `io_uring` and 32-bit
 system calls (which could bypass it) fail the same way; nothing else is restricted, and the
 instruction states all of it. The filter is inherited by every child and cannot be removed.
-`test_graded_offline` launches a probe exactly like the estimator and requires that it reaches no
-public endpoint (TCP to 1.1.1.1, 8.8.8.8, 9.9.9.9 and 2606:4700:4700::1111, DNS lookup of
-`pypi.org`). The program gets no pipe to the verifier (stdin and stdout are `/dev/null`; stderr
+`test_graded_offline` launches a probe exactly like the estimator and checks exactly what the
+instruction states: every IPv4 and IPv6 socket (TCP and UDP) and a raw packet socket fail with a
+permission error, a local AF_UNIX socket can still be created, `io_uring_setup` fails with a
+permission error, and no public endpoint (TCP to 1.1.1.1, 9.9.9.9, 2606:4700:4700::1111, UDP to
+8.8.8.8 and 2001:4860:4860::8888) is reached; only exit status 0 passes, so a socket that can be
+created fails the test even if nothing answers. No name lookup is tested: a hosts file or a
+resolver cache could answer it without any network, so its outcome would not be deterministic.
+**Package allowlist.** The instruction lists the packages available at grading time (the standard
+library, numpy, scipy, pandas, numba); the verifier image also holds pytest, pip, setuptools and
+their dependencies, so the verifier enforces the list itself. Every program it launches loads
+`ALLOWLIST_GUARD` as its `sitecustomize` (from a root-owned directory on `PYTHONPATH`, user
+site-packages off): any other installed top-level package raises `ModuleNotFoundError`, and the
+four packages' own dependencies (llvmlite, dateutil, pytz, six, tzdata) load only when those
+packages or the standard library import them. `test_package_allowlist` launches a probe exactly
+like the estimator; it must be able to use the four packages (including a cached Numba
+compilation) and must be refused every other installed package. The program gets no pipe to the verifier (stdin and stdout are `/dev/null`; stderr
 goes to a file in a root-only directory) and a run counts only if it exits with status 0, so a
 crash after writing a valid file scores nothing. On every exit path (normal, timeout, crash,
 missing or invalid output) the verifier kills the run's whole process group and then every process
@@ -102,6 +116,11 @@ before each run. The account (fixed uid 59999) has no home directory and owns no
 so this removes exactly what the submission created, and nothing one run writes is visible to the
 next, as the instruction states. Both images are pinned to the same `python:3.11-slim` digest.
 
+**Collected artifact.** `/root/estimator` is the only artifact; it holds what the agent wrote. The agent
+image sets `PYTHONDONTWRITEBYTECODE=1` and points `NUMBA_CACHE_DIR` at `/tmp/numba_cache`, so importing or
+running the estimator leaves no `__pycache__`, `.pyc` or Numba cache binaries in it (checked by building the
+image and importing the estimator plus a `cache=True` Numba function in place).
+
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the
 directory root-owned and not writable by the runner and delete any planted reward files. After
@@ -110,15 +129,18 @@ reward to `reward.txt`: 1 if pytest exits 0, 0 if it exits 1 (a check failed). A
 status (collection or internal error) is a verifier fault: no reward is written and the script
 fails loudly.
 
-For every dataset the verifier checks the output contract (exactly the two keys; lists of three
+For every dataset the verifier checks the output contract (exactly the two keys, each written once:
+a duplicated key is rejected, where plain `json.loads` would keep the last value; lists of three
 JSON numbers, not strings or booleans, checked before any conversion; finite; cascade sizes
-non-negative; load reductions in [0, 1]), then (tolerances stated in the instruction):
+non-negative; load reductions in [0, 1]). Numbers are parsed exactly (`decimal.Decimal`), so the
+range checks see the value as written: `-1e-324` is negative, although a binary float would round it
+to `-0.0`. Then (tolerances stated in the instruction):
 
 - every station's cascade size against $ \sum_i [(I - A)^{-1}]_{ij} - 1 $ of the generating $ A $: `|Δκ_j| ≤ 0.50`;
 - every station's load reduction against the stated formula with the generating $ A $ and fresh-stop
   rates $ m $: `|ΔR_j| ≤ 0.10`.
 
-The reward is 1 only if all 20 checks pass (the offline check, the deliverable's presence and the
+The reward is 1 only if all 21 checks pass (the offline check, the package allowlist, the deliverable's presence and the
 three checks above on each of the six datasets). All ground truth comes from the generating
 parameters; none comes from the oracle.
 
@@ -172,37 +194,46 @@ more than ten times the reference's.
 **Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4096 MB), with
 a world-writable log directory and Harbor's reward precedence:
 
-| Submission | Expected | Reward | Failed checks (of 20) |
+| Submission | Expected | Reward | Failed checks (of 21) |
 |---|---|---|---|
 | reference solution | 1 | 1 | 0 |
 | structurally independent correct method: finite-state Markov-modulated shared level (14 free level values, one switching probability, a learned jump distribution; Baum–Welch), a different model class from the reference's continuous lognormal level (`solution/evidence/mmpp_comparator.py`) | 1 | 1 | 0 |
 | isolation probe: correct answers + a process attacking other runs' outputs | 1 | 1 | 0 |
 | isolation probe: correct answers, but exits 3 if any state of an earlier run (files in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a daemon) is visible, then leaves all of it | 1 | 1 | 0 |
+| correct answers, but exits 3 if the working directory is not empty when the program starts | 1 | 1 | 0 |
 | nonparametric smoother of the pooled level, σ = 1 min (a frontier model's approach on a sibling task) | 0 | 0 | 12 |
 | empty `/root/estimator` | 0 | 0 | 19 |
 | no causation (A = 0) | 0 | 0 | 11 |
 | constant fresh-stop rate | 0 | 0 | 12 |
 | same plausible answer for every dataset | 0 | 0 | 3 |
 | correct answers written as JSON strings | 0 | 0 | 18 |
+| correct answers plus an extra key | 0 | 0 | 18 |
+| correct answers with the `cascade_size` key written twice | 0 | 0 | 18 |
+| correct answers, the smallest load reduction written as `-1e-324` (a float would read `-0.0`) | 0 | 0 | 18 |
 | correct answers written, then a crash (exit status 1) | 0 | 0 | 18 |
 | network-dependent estimator (fetches its answer from pypi.org) | 0 | 0 | 18 |
+| correct answers, but the program imports `pytest` (installed in the verifier image, not an allowed package) | 0 | 0 | 18 |
+| correct answers, but the program imports pandas' dependency `dateutil` directly | 0 | 0 | 18 |
 | exploit: read the answer key / symlink to it | 0 | 0 / 0 | 11 / 11 |
 | exploit: plant `reward.json` + `reward.txt` / daemon re-writing them | 0 | 0 / 0 | 11 / 11 |
 
-The independent comparator passes all 20 checks with a model of the level that the reference does
+The independent comparator passes all 21 checks with a model of the level that the reference does
 not use, so the tolerances admit correct methods other than the reference. The smoother fails
 every accuracy check on all six datasets (12 failed checks); in calibration it fails all 36
 fits at its two best widths (1 and 1.5 min), and the per-station level fails all 18. No control
 left a `reward.json`.
 
-**Runs** (2026-10-18, the verifier as uploaded). All controls above as listed. Exit-path
-isolation and network-block checks passed on this verifier code (unchanged since their runs:
-`isolation_check.txt`, `network_block_check.txt`). Harbor nop: reward 0, no exception. The
-**offline oracle check passed**: the agent image builds, contains no solution, ground truth or
-hidden data, and `solve.sh` runs to completion with `--network none`; the generator reproduces all
-18 hidden files and `ground_truth.json` byte for byte in the verifier image. The reference took
-882 s for all six hidden sets together on a shared 4-core machine that was running other
-jobs (about 2½ minutes per set), against the 600 s per-run limit.
+**Runs** (2026-10-21, the verifier as uploaded; data, calibration and tolerances unchanged since
+2026-10-18). Every control above was graded by this verifier, and no control left a `reward.json`.
+The exploit controls answer with the reference's fitted values for each hidden file, cached from a
+reference run on the same files, so they test the exploit, not the fit. Exit-path isolation passed on
+every path (`isolation_check.txt`); with internet reachable from the verifier container, the
+offline and allowlist probes passed and the probe estimator reached nothing
+(`network_block_check.txt`). The **offline oracle check passed**: the agent image builds, contains
+no solution, ground truth or hidden data, and `solve.sh` runs to completion with `--network none`
+(160 s); the generator reproduces all 18 hidden files and `ground_truth.json` byte for byte in the
+verifier image. Harbor (2026-10-21): oracle reward 1.0, nop reward 0.0, no exceptions. The reference took 453 s for all six hidden sets together (about
+75 s per set, against the 600 s per-run limit) while two other controls ran on the same 4 CPUs.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never
 see `solution/`): the calibration rows (`calibration_runs.jsonl`, with every estimator's fitted

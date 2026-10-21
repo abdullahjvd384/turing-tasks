@@ -480,3 +480,10 @@ lane stopped cleanly (stop_controls.sh). Resume steps:**
   ("Use only ... not be available in these runs"); (8) accuracy paragraph -> "`median` and `q95` must be accurate
   ... Absolute error must not exceed 0.20 days for `median` and 0.45 days for `q95`. Every additional line list
   must satisfy every listed bound; satisfying only some bounds is insufficient."
+
+### 14.2 Platform oracleValidation run #118782 (2026-10-21 09:02): "oracle trial 6839995__task__YEPBNi5 is marked invalid" — PLATFORM issue
+Oracle Check itself COMPLETED (9 min 20 s); every graded oracle trial passed 22/22 (58hD4Hy, smRghT5); the
+failing attempts show "No check summary available" (no test report produced = infrastructure, not a task
+failure: a task defect would show failed tests). Our side re-checked: zip has LF scripts, same file modes as the
+previous accepted zip; Harbor on the EXACT unzipped upload: oracle 1.0 (0 exceptions, 5 min 42 s), nop 0.0
+(`logs/harbor_zip.log`). Action: rerun Oracle Check, no task change.

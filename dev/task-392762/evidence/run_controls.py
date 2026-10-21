@@ -21,7 +21,8 @@ EXPECT = {"oracle": 1, "hmm_coarse": 1, "shared_ar1": None,
           "const": 0, "poisson_only": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0, "string_numbers": 0,
           "crash_after_output": 0, "lingering_process": 1, "state_carry": 1, "needs_network": 0,
-          "smoother_1min": 0, "smoother_1p5min": 0, "smoother_2min": 0, "smoother_6min": 0, "mmpp": 1}
+          "smoother_1min": 0, "smoother_1p5min": 0, "smoother_2min": 0, "smoother_6min": 0, "mmpp": 1,
+          "duplicate_key": 0, "negative_zero": 0, "unlisted_package": 0, "direct_dependency": 0, "empty_workdir": 1}
 
 
 def stage(name, root):
@@ -37,6 +38,7 @@ def stage(name, root):
     shutil.copy(EVID / "v4_core.py", d / "v4_core.py")      # block-based backgrounds, a level per instrument
     shutil.copy(EVID / "indep_core.py", d / "indep_core.py")  # 381730 reference: hidden Markov level per instrument
     shutil.copy(EVID / "smoother_core.py", d / "smoother_core.py")  # pooled nonparametric smoother control
+    shutil.copy(EVID / "oracle_answers.json", d / "oracle_answers.json")  # reference answers (exploit controls)
     (d / "estimate.py").write_text(f'from controls import main\nmain("{name}")\n')
     if name == "symlink_truth":
         (d / "truth_link.json").symlink_to("/tests/data/ground_truth.json")
