@@ -204,6 +204,15 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   "verifier", "tolerance", "partial credit" in instruction.md: `make_upload.py` refuses them (on 2026-10-21
   it flags EVERY task except #393540; reframe each before its next upload). Each rewrite of the author's
   text is a disclosed AI-assisted change: list it in the task's PROJECT_LOG.
+- **But the binary outcome must still be stated** (Output contract check 10; the next AR of #393540,
+  2026-10-21, FAIL 4.7, after "there is no partial credit" was dropped for framing): "does not state a binary
+  outcome; the binary reward appears only in task.toml and tests/test.sh". Both checks pass with one
+  sentence that names the outcome as a property of the result, no grading words: "All of these bounds must
+  hold on every additional dataset, and the outcome is binary: meeting only some of them is a failure."
+  `make_upload.py` refuses a `reward_type = "binary"` task whose instruction lacks "outcome is binary".
+- **Before every upload, re-read the instruction against EVERY dimension, not only the one that failed**:
+  a rewrite for one check can break another (framing fix -> output-contract fail). Run `--check <id>` after
+  each edit; it encodes both.
 
 ## Lesson from #392739 (2026-10-18, GPT-6 solved it): test strong GENERIC estimators, not only textbook mistakes
 

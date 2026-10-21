@@ -83,6 +83,7 @@ type labels). Sentences written or changed by Claude (minimal, factual; the auth
    unspecified and may differ between datasets"; the tolerance values again after the recalibration.
 7. changed (fix of the Evaluation-framing AR, 2026-10-21): nine sentences reframed from evaluation mechanics to
    requirements on the program, mostly in the reviewer's suggested words; exact before/after list in section 8.
+8. changed (fix of the Output-contract AR, 2026-10-21): binary-outcome clause added to the last sentence (section 9).
 
 ## 4. Measured facts (`dev/.../logs/facts.txt`)
 
@@ -259,4 +260,21 @@ regeneration evidence (section 7) still describe the uploaded version.
   verifier / tolerance / partial credit / "counts only if" / "checks must pass" in instruction.md); exit-status
   message updated. `--check all` on 2026-10-21: 393540 OK; every other task now flagged (reframe each before its
   next upload). CLAUDE.md and docs/REVIEW_CHECKS.md (new A0) record the rule and the accepted phrasings.
+- Zip rebuilt: `uploads/task-393540.zip` (56 files), `make_upload.py 393540` all checks pass, no ZIP STALE.
+
+## 9. Task Data Validation AR (2026-10-21, second run): FAIL 4.7, "instruction.md - Output contract" -> fixed
+
+Evaluation framing now PASSES; every other dimension passes. Output contract check 10 failed: "requires the
+bounds on every additional dataset but does not state a binary outcome. The binary reward appears only in
+task.toml and tests/test.sh". Cause: the framing fix (section 8, item 9) dropped "there is no partial credit",
+the instruction's only statement of the binary outcome.
+
+**instruction.md change (by Claude at the author's request; DISCLOSE as section 3 item 8):** "All of these bounds
+must hold on every additional dataset." -> "All of these bounds must hold on every additional dataset, and the
+outcome is binary: meeting only some of them is a failure." (no grading words, so A0 framing stays satisfied).
+
+- `tools/make_upload.py`: refuses a `reward_type = "binary"` task whose instruction lacks "outcome is binary"
+  (self-tested: the previous text is refused). CLAUDE.md and REVIEW_CHECKS (A0 note, A2.3, A5 list of the 11
+  output-contract checks) record it, plus the rule to re-read every dimension after any rewrite.
+- No data, tests, tolerances or solution changed: section 7 evidence still describes the uploaded version.
 - Zip rebuilt: `uploads/task-393540.zip` (56 files), `make_upload.py 393540` all checks pass, no ZIP STALE.

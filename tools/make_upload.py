@@ -325,6 +325,17 @@ def main(task_id, write=True):
         fail(f'instruction.md describes the evaluation ("{framing.group(0)}"; Evaluation framing FAIL on #393540): '
              'state requirements on the program instead ("The program must handle six additional datasets ...", '
              '"must finish within 600 seconds ...", "must exit with status 0", "Absolute error must not exceed ...")')
+    # Output contract check 10 (#393540 Task Data Validation AR 2026-10-21, FAIL 4.7, right after the framing fix
+    # removed "there is no partial credit"): "requires the bounds on every additional dataset but does not state a
+    # binary outcome; the binary reward appears only in task.toml and tests/test.sh". The two checks pull in
+    # opposite directions: state the binary outcome as a property of the result, without grading words:
+    # "All of these bounds must hold on every additional dataset, and the outcome is binary: meeting only some of
+    # them is a failure."
+    if toml.get("metadata", {}).get("reward_type") == "binary" and not re.search(
+            r"\boutcome is binary\b|\bbinary outcome\b", flat, re.I):
+        fail('instruction.md does not state the binary outcome (Output contract check 10 FAIL on #393540): add, '
+             'without grading words, "All of these bounds must hold on every additional dataset, and the outcome '
+             'is binary: meeting only some of them is a failure."')
     # Writing quality check 1 (removable scenario repetition), #382828 Task Data Validation 2026-10-19: "Each
     # involves a plant nursery whose irrigation supply carried a waterborne pathogen" restated the objective.
     # Every sentence must add a contract fact; the data section lists files, not the story again.
