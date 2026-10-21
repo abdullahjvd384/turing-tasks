@@ -10,3 +10,9 @@ COPY data /root/data
 
 # Location of the deliverable; must start empty
 RUN mkdir -p /root/estimator
+
+# /root/estimator is collected as the task artifact. Keep compiled caches out of it: no Python
+# bytecode (__pycache__/*.pyc) is written, and Numba's on-disk cache goes to /tmp instead of
+# /root/estimator/__pycache__.
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV NUMBA_CACHE_DIR=/tmp/numba_cache
