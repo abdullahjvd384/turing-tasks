@@ -60,6 +60,16 @@ files as text, so satisfy it literally (`tools/make_upload.py` enforces all of t
 
 ## A. `instruction.md` dimensions
 
+### A0. Evaluation framing (failed #393540, Task Data Validation AR 2026-10-21, score 4.7)
+Sub-checks: **Evaluator named**, **Grading mechanics**, **Grading-framed limits and thresholds**. The
+instruction must state requirements on the deliverable, not how it is evaluated: no "hidden datasets",
+"Evaluation uses", "During grading", "A run counts only if", "Scoring compares", "The tolerances are",
+"no partial credit". Reframe each as a requirement on the program: "The program must handle six additional
+datasets ...", "must finish within 600 seconds wall-clock using at most 2 CPUs ...", "The program must exit
+with status 0 on each run.", "Absolute error must not exceed ...", "All of these bounds must hold on every
+additional dataset." Environment facts stay as facts ("In every run, creating any socket ... fails with a
+permission error"). `make_upload.py` refuses the flagged words.
+
 ### A1. Writing quality and form
 Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector signal.
 1. **Expert voice.** Correct field terms. Length is parsing, model or execution-contract
@@ -79,8 +89,9 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
      **Superseded for CPUs/memory (2026-10-15):** "leave CPUs/memory out when they equal the
      agent's" made #381775 fail the *blocking* Execution contract check (A6.4, A6.7). The two
      checks are reconciled by stating the caps **as limits of each run of the program, inside the
-     one sentence that already gives the time limit**: "Each run has a 600-second wall-clock
-     limit, 2 CPUs and 4096 MB of memory, no network access, …". The writing-quality judge of the
+     one sentence that already gives the time limit**, framed as a requirement (A0): "Each run, one
+     per additional dataset, must finish within 600 seconds wall-clock using at most 2 CPUs, 4096 MB
+     of memory and 10240 MB of disk storage." The writing-quality judge of the
      same review accepted such grading-time conditions as contract-bound. Never add a separate
      sentence about the agent's environment.
    **Check 6 (one reading only) failed on #381730 (auto review 2026-10-17)**: "It is independent of event arrivals" for a level that drives the arrival rate has two readings (statistically independent of the realised arrivals, impossible, vs exogenous). Write "exogenous: its path is not influenced by the events". Also check every pronoun after an inserted sentence ("It" now pointed at the inserted sentence) and every "Thus/therefore" after an insertion (it must still follow from what precedes it).
@@ -107,8 +118,8 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
 1. **Every gating metric named** (decisive): every verifier assertion that affects reward is named
    in the instruction.
 2. **Thresholds withheld or consistent**: either not stated, or stated exactly as in the tests.
-3. **Pass/fail structure stated**: binary outcome and evaluation unit (e.g. all checks on all
-   hidden datasets; no partial credit).
+3. **Pass/fail structure stated**: binary outcome and evaluation unit, framed as a requirement
+   (A0): "All of these bounds must hold on every additional dataset."
 4. **Metric definitions unambiguous**: no common alternative variant left open.
 
 ### A3. Author-chosen items stated
@@ -174,7 +185,7 @@ Applies when the verifier runs submitted code.
    files written directly under `/tmp`. A vague reset claim is checked against every exit path
    of `_run`. Write what is actually done, e.g.: "After each run, all of its processes are stopped
    and every file it created, in the working directory, in `/tmp` or anywhere else, is deleted
-   before the next run. A run counts only if the program exits with status 0." Then make the code
+   before the next run. The program must exit with status 0 on each run." Then make the code
    true to it (C1). Before upload, read `_run` and follow each `return` and exception: does the
    promised cleanup happen on that path too?
 
@@ -237,7 +248,7 @@ reward 1". Required in every verifier that runs submitted code:
   (reference: `tasks/task-381775/tests/test_state.py`, `_run`);
 - **the output is used only if the return code is 0** (and no timeout); otherwise the run yields
   no output and fails the contract test;
-- the instruction says "A run counts only if the program exits with status 0";
+- the instruction says "The program must exit with status 0 on each run." (A0 framing);
 - a control `crash_after_output` (writes the correct answer, then raises) must score 0.
 `tools/make_upload.py` refuses a `test_state.py` that captures output or never checks the
 return code.

@@ -65,9 +65,10 @@ only runs when both models failed.
   `instruction.md` state the per-run time limit, what is reset between runs (working dir, caches
   such as Numba) and the size range of the hidden inputs relative to the dev data. **Always**
   state **every cap of `[verifier.environment]`** (`cpus`, `memory_mb`, **`storage_mb`**, `gpus`;
-  exact numbers) as limits of each run, in the sentence that gives the time limit: "Each run has
-  a 600-second wall-clock limit, 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, no
-  network access, ...". Omitting CPUs/memory failed the *blocking* Execution contract check on
+  exact numbers) as limits of each run, in the sentence that gives the time limit, framed as a
+  requirement (Evaluation framing, see below): "Each run, one per additional dataset, must finish
+  within 600 seconds wall-clock using at most 2 CPUs, 4096 MB of memory and 10240 MB of disk
+  storage." Omitting CPUs/memory failed the *blocking* Execution contract check on
   #381775 (2026-10-15); omitting `storage_mb = 10240` failed it again on #382876 (2026-10-17).
   `make_upload.py` checks every key, and refuses unknown keys there.
 - **`test.sh` exit codes:** reward 1 only for pytest exit 0, reward 0 only for exit 1; any other
@@ -113,7 +114,8 @@ only runs when both models failed.
   submitted program through pipes and must ignore the output of any run that does not exit 0.
   Run it with `stdin`/`stdout` = `DEVNULL` and stderr to a file in a root-only directory, and use
   the output only if `returncode == 0` (copy `_run` from `tasks/task-381775/tests/test_state.py`).
-  The instruction says "A run counts only if the program exits with status 0", and a control
+  The instruction says "The program must exit with status 0 on each run." (the older "A run counts
+  only if ..." fails Evaluation framing), and a control
   `crash_after_output` (correct answer written, then an uncaught exception) must score 0.
 - `python tools/make_upload.py <id>` enforces both and refuses the zip otherwise. Always build
   uploads with it.
@@ -186,6 +188,22 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   check signs/bounds on those exact values before converting (`_contract` in task-393445); control
   `negative_zero` expected 0. `make_upload.py` refuses both defects (flags #382838, #392871, #393406, #393413:
   port before any re-upload).
+
+## Evaluation framing (#393540 Task Data Validation AR 2026-10-21, FAIL 4.7: apply to EVERY task)
+
+- **The instruction states requirements on the program, never the evaluation.** Failed sentences:
+  "Evaluation uses six hidden datasets ...", "Each hidden dataset contains ...", "Every run (one per hidden
+  dataset) has a 600-second limit ...", "During grading, creating any socket ...", "After each run ...",
+  "A run counts only if the program exits with status 0", "Scoring compares ...", "The tolerances are ...".
+  Accepted form (reviewer's own rewrites): "The program must handle six additional datasets from the same
+  family ...", "Each additional dataset contains ...", "Each run, one per additional dataset, must finish
+  within 600 seconds wall-clock using at most 2 CPUs, ...", "In every run, creating any socket ... fails",
+  "The program must not rely on processes or files persisting between runs: after each run ...",
+  "The program must exit with status 0 on each run.", "Absolute error must not exceed 0.12 for ...", "All of
+  these bounds must hold on every additional dataset." No "hidden", "grading", "scoring", "evaluation",
+  "verifier", "tolerance", "partial credit" in instruction.md: `make_upload.py` refuses them (on 2026-10-21
+  it flags EVERY task except #393540; reframe each before its next upload). Each rewrite of the author's
+  text is a disclosed AI-assisted change: list it in the task's PROJECT_LOG.
 
 ## Lesson from #392739 (2026-10-18, GPT-6 solved it): test strong GENERIC estimators, not only textbook mistakes
 

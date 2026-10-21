@@ -81,6 +81,8 @@ type labels). Sentences written or changed by Claude (minimal, factual; the auth
    dataset"; the tolerance values (from this task's calibration).
 6. changed (fix of the Task Data Validation AR, section 6): the level sentence now says "its form is
    unspecified and may differ between datasets"; the tolerance values again after the recalibration.
+7. changed (fix of the Evaluation-framing AR, 2026-10-21): nine sentences reframed from evaluation mechanics to
+   requirements on the program, mostly in the reviewer's suggested words; exact before/after list in section 8.
 
 ## 4. Measured facts (`dev/.../logs/facts.txt`)
 
@@ -215,3 +217,46 @@ consumer); the author then had its autostart disabled permanently (backup of the
   sentence and the new tolerance numbers in instruction.md).
 - Sibling tasks with the same latent defect (one level form in every hidden set): #381730, #390027, #392739,
   #392762, #392869, #393406, #393413, #393445, #393448: NOT yet fixed (out of this session's scope).
+
+## 8. Task Data Validation AR (2026-10-21): FAIL 4.7, "instruction.md - Evaluation framing" -> fixed
+
+Every other dimension passed (writing quality, author-chosen items, output contract, execution contract,
+scientific validity, security, similarity, genuine solution, anti-cheat, correctness/coverage/determinism,
+environment). The new dimension's sub-checks: Evaluator named, Grading mechanics, Grading-framed limits and
+thresholds, all FAIL: the instruction described the evaluation instead of requirements on the program.
+
+**instruction.md changes (by Claude at the author's request; DISCLOSE as section 3 item 7).** The reviewer's
+suggested rewrites were used where it gave them; the author's wording was kept wherever it was not grading-framed:
+1. "Evaluation uses six hidden datasets from the same family but with different parameters, with ..." ->
+   "The program must handle six additional datasets from the same family, with different parameters, the same
+   format, ..." (reviewer's text).
+2. "Each hidden dataset contains" -> "Each additional dataset contains" (reviewer's text).
+3. "Every run (one per hidden dataset) has a 600-second wall-clock limit, 2 CPUs, 4096 MB of memory and 10240 MB
+   of disk storage." -> "Each run, one per additional dataset, must finish within 600 seconds wall-clock using at
+   most 2 CPUs, 4096 MB of memory and 10240 MB of disk storage." (reviewer's text, "of memory"/"of disk" kept).
+4. "During grading, creating any socket ..." -> "In every run, creating any socket ..." (rest unchanged; the
+   reviewer's "must not create sockets" would add a requirement with no failing verifier path).
+5. "After each run, all of its processes are stopped ..." -> "The program must not rely on processes or files
+   persisting between runs: after each run, all of its processes are stopped ..." (prefix from the reviewer;
+   the exact reset sentence is kept, A6.8).
+6. "A run counts only if the program exits with status 0." -> "The program must exit with status 0 on each
+   run." (reviewer's text).
+7. "are read-only during grading;" -> "are read-only during each run;".
+8. "Packages installed during development will not be available during grading." -> "... will not be available
+   in these runs."
+9. "Scoring compares every entry of `branching_matrix` with the true matrix, the spectral radius of the
+   submitted matrix with that of the true matrix, and each `endogenous_fraction` with the true realised share in
+   the hidden data, all by absolute error. The tolerances are 0.12 ... All checks must pass on every hidden
+   dataset; there is no partial credit." -> "Each `branching_matrix` entry and the output matrix's spectral radius
+   must be accurate relative to the true matrix, and each `endogenous_fraction` must be accurate relative to the
+   true realised share in the additional data, all by absolute error. Absolute error must not exceed 0.12 for
+   each matrix entry, 0.09 for the spectral radius, and 0.12 for each endogenous fraction. All of these bounds
+   must hold on every additional dataset." (reviewer's text; "submitted" -> "output").
+Nothing else changed: no data, tests, tolerances or solution, so calibration, controls, Harbor, isolation and
+regeneration evidence (section 7) still describe the uploaded version.
+
+- `tools/make_upload.py`: new Evaluation-framing check (refuses hidden / grading / scoring / evaluation /
+  verifier / tolerance / partial credit / "counts only if" / "checks must pass" in instruction.md); exit-status
+  message updated. `--check all` on 2026-10-21: 393540 OK; every other task now flagged (reframe each before its
+  next upload). CLAUDE.md and docs/REVIEW_CHECKS.md (new A0) record the rule and the accepted phrasings.
+- Zip rebuilt: `uploads/task-393540.zip` (56 files), `make_upload.py 393540` all checks pass, no ZIP STALE.

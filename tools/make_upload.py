@@ -219,7 +219,7 @@ def main(task_id, write=True):
         if not re.search(r"returncode\s*(!=|==)\s*0", code):
             fail("tests/test_state.py never requires exit status 0; a crashed run must yield no output")
         if not re.search(r"exits? with (a )?status 0|exit status (of )?0", flat):
-            fail('instruction.md must state that a run counts only if the program exits with status 0')
+            fail('instruction.md must require exit status 0 ("The program must exit with status 0 on each run."); output of any other run is ignored')
         # L2 review #459733 of #381730 (2026-10-17): process-group kill, cleanup on every exit path,
         # nothing written outside the workdir (e.g. directly under /tmp) survives into the next run
         if not re.search(r"os\.killpg\(", code):
@@ -312,6 +312,19 @@ def main(task_id, write=True):
     if hedge:
         fail(f'instruction.md uses the hedge "{hedge.group(0)}" (Writing quality check 6: two readings). '
              "State an exact bound the generator satisfies, or quantify the claim")
+    # Evaluation framing (#393540 Task Data Validation AR 2026-10-21, FAIL 4.7): the instruction must state
+    # requirements on the deliverable, not describe the evaluation. Flagged: "Evaluation uses six hidden
+    # datasets", "Each hidden dataset", "Every run (one per hidden dataset) has a 600-second limit", "During
+    # grading, ...", "A run counts only if ...", "Scoring compares ...", "The tolerances are ...". Accepted
+    # reframing: "The program must handle six additional datasets ...", "Each run ... must finish within 600
+    # seconds wall-clock using at most 2 CPUs ...", "The program must exit with status 0 on each run.",
+    # "Absolute error must not exceed 0.12 for ...", "All of these bounds must hold on every additional dataset."
+    framing = re.search(r"\b(hidden|grading|graded|grader|scoring|scored?|evaluation|evaluated|verifier|"
+                        r"tolerances?|partial credit|counts only if|checks? must pass)\b", flat, re.I)
+    if framing:
+        fail(f'instruction.md describes the evaluation ("{framing.group(0)}"; Evaluation framing FAIL on #393540): '
+             'state requirements on the program instead ("The program must handle six additional datasets ...", '
+             '"must finish within 600 seconds ...", "must exit with status 0", "Absolute error must not exceed ...")')
     # Writing quality check 1 (removable scenario repetition), #382828 Task Data Validation 2026-10-19: "Each
     # involves a plant nursery whose irrigation supply carried a waterborne pathogen" restated the objective.
     # Every sentence must add a contract fact; the data section lists files, not the story again.
