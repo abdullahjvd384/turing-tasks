@@ -1,11 +1,16 @@
 """Build uploads/task-<id>.zip from tasks/task-<id>/ and refuse if it breaks a known rule.
 
 usage: python tools/make_upload.py <id>          e.g.  python tools/make_upload.py 381730
+       python tools/make_upload.py <id> --waive-profile   the author's explicit decision to build although the
+                                                profile-likelihood check of the hidden files fails (printed)
        python tools/make_upload.py --check all  audit every task (no zip written); run it at the
                                                 start of every session and after every new rule,
                                                 so a rule learned on one task reaches all of them
                                                 (#382876 L2 review #459298 repeated defects already
                                                 fixed on #381730 and #381775)
+Every refusal of a task is listed (not just the first), and --check prints "ZIP STALE" when
+uploads/task-<id>.zip differs from the task folder (#382876 L2 review 2026-10-20 graded a zip built
+before the duplicate-key fix). Upload only a zip just built, with neither REFUSED nor ZIP STALE.
 
 Checks (each one comes from a validator or reviewer finding on this project):
   * only the allowed top-level entries (no authoring/, jobs/, .gitignore, stray files)
@@ -34,6 +39,10 @@ Checks (each one comes from a validator or reviewer finding on this project):
     every Dockerfile `pip install` is its own RUN line of exact name==x.y.z pins (no -r, no &&, no
     continuation); tests/Dockerfile installs pytest==8.4.1 pytest-json-ctrf==0.3.5; test.sh uses the
     literal paths --ctrf /logs/verifier/ctrf.json and echo 0/1 > /logs/verifier/reward.txt
+  * no opaque executable can reach a collected artifact (#392762 L2 review 2026-10-20, Security hard
+    gate "no-opaque-executable": a model imported its own estimate.py and the collected
+    /root/estimator held __pycache__/estimate.cpython-311.pyc): environment/Dockerfile sets
+    ENV PYTHONDONTWRITEBYTECODE=1 and ENV NUMBA_CACHE_DIR=<dir outside every artifact source>
 """
 import os
 import re
@@ -43,6 +52,9 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# --waive-profile (passed by the author on the command line, never hard-coded): skip ONLY the profile-likelihood
+# check of a task whose data is known to fail it, as an explicit, printed decision. Every other check still applies.
+WAIVE_PROFILE = False
 ALLOWED = {"environment", "solution", "tests", "instruction.md", "README.md", "task.toml"}
 REQUIRED = {"environment", "solution", "tests", "instruction.md", "task.toml"}
 SKIP_DIRS = {"__pycache__", ".numba", ".pytest_cache", ".ipynb_checkpoints"}
@@ -65,19 +77,30 @@ class Refused(Exception):
     pass
 
 
-def fail(msg):
-    raise Refused(msg)
+# Every refusal of the task being checked. Checks do not stop at the first one: on 2026-10-20 #382876 was
+# rejected (L2 review, Coverage FAIL: duplicate JSON keys) for a defect the lint already knew, because a
+# first-refusal-only report showed one defect per run and hid the rest (the duplicate-key lint never ran
+# on #392739/#392762 either: they stopped at the offline-probe refusal).
+PROBLEMS = []
+
+
+def fail(msg, fatal=False):
+    """Record a refusal and continue with the other checks; fatal=True stops (later checks need what is
+    missing)."""
+    PROBLEMS.append(msg)
+    if fatal:
+        raise Refused(msg)
 
 
 def main(task_id, write=True):
     src = ROOT / "tasks" / f"task-{task_id}"
     if not src.is_dir():
-        fail(f"{src} does not exist")
+        fail(f"{src} does not exist", fatal=True)
     top = {p.name for p in src.iterdir()}
     if top - ALLOWED:
         fail(f"unexpected top-level entries {sorted(top - ALLOWED)} (allowed: {sorted(ALLOWED)})")
     if REQUIRED - top:
-        fail(f"missing {sorted(REQUIRED - top)}")
+        fail(f"missing {sorted(REQUIRED - top)}", fatal=True)
 
     files = []
     for dirpath, dirnames, filenames in os.walk(src):
@@ -350,7 +373,10 @@ def main(task_id, write=True):
     # Coverage (boundary), #382838 Task Data Validation auto review 2026-10-18: json.loads keeps the last of
     # duplicate keys, so {"median": 5, "median": 5, "q95": 10} passed an exact-two-keys contract. The output
     # must be parsed with an object_pairs_hook that rejects repeated keys (_no_duplicate_keys).
-    if "json.loads(out.read_text()" in code and "object_pairs_hook" not in code:
+    # Checked per call: every json.load(s) of anything but the verifier's own ground truth needs the hook.
+    unhooked = [m.group(0) for m in re.finditer(r"json\.loads?\((?:[^()]|\([^()]*\))*\)", code)
+                if "ground_truth" not in m.group(0) and "object_pairs_hook=_no_duplicate_keys" not in m.group(0)]
+    if unhooked or "def _no_duplicate_keys" not in code:
         fail("tests/test_state.py parses the program's output with plain json.loads, which silently accepts "
              "duplicate keys ({\"median\": 5, \"median\": 5, ...}); parse with object_pairs_hook=_no_duplicate_keys "
              "(see tasks/task-382838/tests/test_state.py) and add a duplicate_key control (expected 0)")
@@ -464,13 +490,18 @@ def main(task_id, write=True):
     # Finite-sample identifiability of every hidden file (#392871 Test Accuracy FAIL x2, 2026-10-19): tasks of the
     # latent-period family ship an identifiability programme; they must also ship the profile likelihood of the
     # scored quantiles on the real hidden files (dev/shared/profile_quantiles.py) with every boundary >= 3.0 units.
+    # Hawkes-family tasks scored on functions of the branching matrix ship profile_scored.txt instead
+    # (dev/task-392762/evidence/profile_scored.py: the reference's ECM with each scored quantity pinned).
     ev = src / "solution" / "evidence"
-    if (ev / "identifiability.py").is_file():
-        pq = ev / "profile_quantiles.txt"
-        if not pq.is_file() or "ALL FILES PASS" not in pq.read_text(encoding="utf-8"):
-            fail("solution/evidence/profile_quantiles.txt missing or not 'ALL FILES PASS': run "
-                 "dev/shared/profile_quantiles.py on the final hidden files at the stated tolerances; a file whose "
-                 "boundary (truth +- tolerance) is within 3.0 log-likelihood units of the best fit fails Test "
+    if (ev / "identifiability.py").is_file() and WAIVE_PROFILE:
+        print(f"{task_id}: WAIVED by the author (--waive-profile): profile-likelihood check of the hidden files")
+    elif (ev / "identifiability.py").is_file():
+        recs = [ev / n for n in ("profile_quantiles.txt", "profile_scored.txt") if (ev / n).is_file()]
+        if not any("ALL FILES PASS" in p.read_text(encoding="utf-8") for p in recs):
+            fail("solution/evidence/profile_quantiles.txt (latency quantiles: dev/shared/profile_quantiles.py) or "
+                 "profile_scored.txt (functions of a branching matrix: dev/task-392762/evidence/profile_scored.py) "
+                 "missing or not 'ALL FILES PASS': run it on the final hidden files at the stated tolerances; a file "
+                 "whose boundary (truth +- tolerance) is within 3.0 log-likelihood units of the best fit fails Test "
                  "Accuracy (#392871); change that file's data, not the tolerance (CLAUDE.md)")
 
     # Turing script validation (qualityChecks run #83484, 2026-10-16) matches these literally
@@ -499,6 +530,22 @@ def main(task_id, write=True):
                     continue
                 if not re.fullmatch(r"[A-Za-z0-9_.\-\[\]]+==[0-9][A-Za-z0-9_.+\-]*", tok):
                     fail(f"{df.relative_to(src)}: '{tok}' is not pinned as name==x.y.z")
+    # Security hard gate "no-opaque-executable" (#392762 L2 review, 2026-10-20): the platform sweeps the
+    # collected artifacts of every eval run; a model that imported its own estimate.py left
+    # /root/estimator/__pycache__/estimate.cpython-311.pyc, and Numba's cache=True writes .nbi/.nbc
+    # binaries to the same place. The agent image must not write either into an artifact directory.
+    edf = src / "environment" / "Dockerfile"
+    edf_text = edf.read_text(encoding="utf-8") if edf.is_file() else ""
+    if not re.search(r"^ENV PYTHONDONTWRITEBYTECODE=1\s*$", edf_text, re.M):
+        fail("environment/Dockerfile must set ENV PYTHONDONTWRITEBYTECODE=1 (a collected artifact holding "
+             "__pycache__/*.pyc fails the Security hard gate no-opaque-executable, #392762)")
+    numba_dir = re.search(r"^ENV NUMBA_CACHE_DIR=(/\S+)\s*$", edf_text, re.M)
+    sources = [a if isinstance(a, str) else a.get("source", "") for a in toml.get("artifacts", [])]
+    if not numba_dir:
+        fail("environment/Dockerfile must set ENV NUMBA_CACHE_DIR=/tmp/numba_cache (Numba cache=True "
+             "writes .nbi/.nbc binaries next to the source, inside the collected artifact)")
+    elif any((numba_dir.group(1).rstrip("/") + "/").startswith(s.rstrip("/") + "/") for s in sources if s):
+        fail(f"environment/Dockerfile: NUMBA_CACHE_DIR {numba_dir.group(1)} lies inside an artifact source")
     tdf = src / "tests" / "Dockerfile"
     if tdf.is_file() and not re.search(r"pip install[^\n]*pytest==8\.4\.1[^\n]*pytest-json-ctrf==0\.3\.5",
                                        tdf.read_text(encoding="utf-8")):
@@ -508,7 +555,7 @@ def main(task_id, write=True):
         if literal not in test_sh:
             fail(f"tests/test.sh must contain the literal '{literal}'")
 
-    if not write:
+    if PROBLEMS or not write:
         return
     out = ROOT / "uploads" / f"task-{task_id}.zip"
     out.parent.mkdir(exist_ok=True)
@@ -520,8 +567,36 @@ def main(task_id, write=True):
     print("    top level:", sorted({n.split('/')[0] for n in names}))
 
 
+def stale_zip(task_id):
+    """Why uploads/task-<id>.zip differs from tasks/task-<id>/ (None if it matches or does not exist).
+    #382876 (L2 review 2026-10-20) was graded on a zip built 2026-10-17, before the duplicate-key fix of
+    2026-10-18 reached its verifier: a rule fixed in the folder is not fixed in an old zip."""
+    out = ROOT / "uploads" / f"task-{task_id}.zip"
+    src = ROOT / "tasks" / f"task-{task_id}"
+    if not out.is_file():
+        return None
+    current = {}
+    for dirpath, dirnames, filenames in os.walk(src):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for f in filenames:
+            p = Path(dirpath, f)
+            current[p.relative_to(src).as_posix()] = p
+    with zipfile.ZipFile(out) as z:
+        names = set(z.namelist())
+        if names != set(current):
+            diff = sorted(names ^ set(current))
+            return f"file list differs ({len(diff)}: {', '.join(diff[:3])}{' ...' if len(diff) > 3 else ''})"
+        changed = sorted(n for n in names if z.read(n) != current[n].read_bytes())
+    if changed:
+        return f"{len(changed)} file(s) changed since the build ({', '.join(changed[:3])}{' ...' if len(changed) > 3 else ''})"
+    return None
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if "--waive-profile" in args:
+        args.remove("--waive-profile")
+        WAIVE_PROFILE = True
     check = args[:1] == ["--check"]
     ids = args[1:] if check else args
     if check and ids == ["all"]:
@@ -531,11 +606,22 @@ if __name__ == "__main__":
         sys.exit(2)
     refused = 0
     for i in ids:
+        PROBLEMS.clear()
         try:
             main(i, write=not check)
-            if check:
-                print(f"{i}: OK (passes every check)")
-        except Refused as exc:
+        except Refused:
+            pass
+        except Exception as exc:                       # a check crashed on a broken task: still a refusal
+            PROBLEMS.append(f"checks aborted by {type(exc).__name__}: {exc}")
+        if PROBLEMS:
             refused += 1
-            print(f"{i}: REFUSED: {exc}" if check else f"REFUSED: {exc}")
+            print(f"{i}: REFUSED ({len(PROBLEMS)} problem(s)):" if check else f"REFUSED ({len(PROBLEMS)} problem(s)):")
+            for n, msg in enumerate(PROBLEMS, 1):
+                print(f"    {n}. {msg}")
+        elif check:
+            print(f"{i}: OK (passes every check)")
+        if check:
+            stale = stale_zip(i)
+            if stale:
+                print(f"{i}: ZIP STALE: {stale}; never upload it, rebuild with python tools/make_upload.py {i}")
     sys.exit(1 if refused else 0)

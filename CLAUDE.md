@@ -177,11 +177,31 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   refusal to the affected task before it is (re)uploaded. A zip in `uploads/` is stale the moment
   a rule is added: rebuild it, never upload an old one.
 
+- **L2 review of #382876 (2026-10-20, rejected, score 2): stale zip again.** The reviewer graded a zip built
+  2026-10-17, one day before the duplicate-key fix reached the folder (`{"median":5,"q95":10,"q95":10}` passed
+  the two-key contract). `make_upload.py` now lists **every** refusal per task (it used to stop at the first,
+  hiding the rest) and `--check` flags `ZIP STALE` when a zip differs from its folder. Upload only a zip you
+  just built, after `--check <id>` shows neither REFUSED nor ZIP STALE. A "similarity_check.py timed out"
+  Similarity failure is a platform-tool timeout, not a task defect: report it and ask for a re-run.
+
 - **Package allowlist must be enforced** (#392871 post-eval Requirement Coverage FAIL, 2026-10-19: the
   verifier image has pytest, so "use only the standard library and numpy/scipy/pandas/numba" was violable
   undetected). Every launched program gets `ALLOWLIST_GUARD` (sitecustomize via `PYTHONPATH`), probed by
   `test_package_allowlist`; controls `unlisted_package`/`direct_dependency` expected 0. Copy from
   `tasks/task-392871/tests/test_state.py`; `make_upload.py` refuses without it (`docs/REVIEW_CHECKS.md` D3).
+
+## L2 review of #392762 (2026-10-20, rejected, score 2: Security hard gate `no-opaque-executable`)
+
+- **The security sweep scans the eval runs' collected artifacts too**, not only the zip. It flagged
+  `task_eval/model_2/artifacts/root/estimator/__pycache__/estimate.cpython-311.pyc`: the model imported its own
+  `estimate.py`, CPython cached the bytecode next to it, and Harbor collected `/root/estimator`. Numba
+  `cache=True` would leave `.nbi`/`.nbc` binaries the same way. **Every `environment/Dockerfile` sets
+  `ENV PYTHONDONTWRITEBYTECODE=1` and `ENV NUMBA_CACHE_DIR=/tmp/numba_cache`** (outside every artifact
+  source); `make_upload.py` refuses otherwise (all 18 tasks fixed 2026-10-20). Proof script:
+  `dev/shared/pyc_probe.sh`. Never let the image, `solve.sh` or a cache put a binary into an artifact directory.
+- `artifacts` entries could also take `exclude` patterns in Harbor 0.24
+  (`{ source = "/root/estimator", exclude = ["__pycache__", "*.pyc"] }`), but the platform's schema-1.4 gate has
+  only ever seen the string form: don't use it until the platform confirms it.
 
 ## Task Data Validation AR of #393445 (2026-10-20, Execution contract + Coverage FAIL: apply to EVERY task)
 

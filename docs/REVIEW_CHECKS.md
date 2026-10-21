@@ -9,6 +9,22 @@ task applies to all of them. #382876 (L2 review #459298, 2026-10-17) was rejecte
 isolation, reset-contract and script-validation defects already fixed on #381775 and #381730,
 because its zip predated those rules and nobody re-checked it. Rebuild every zip after a new rule.
 
+**The same happened again on 2026-10-20 (#382876, L2 review, score 2: Coverage FAIL on duplicate JSON keys).**
+The duplicate-key rule was added on 2026-10-18 and fixed in the folder, but the uploaded zip had been built
+on 2026-10-17. Two process gaps, both closed in `tools/make_upload.py`:
+1. it reported only the **first** refusal per task, so every run showed one defect and hid the rest (the
+   duplicate-key lint never ran on #392739/#392762, which stopped at an earlier refusal). It now lists
+   **every** refusal: a task is ready only when its whole list is empty.
+2. nothing compared `uploads/task-<id>.zip` with the folder. `--check` now prints `ZIP STALE` for every zip
+   that differs from its task folder. **Never upload a zip unless you just built it with
+   `python tools/make_upload.py <id>` and `--check <id>` shows neither REFUSED nor ZIP STALE.**
+
+**Platform tool timeouts are not task defects.** "similarity_check.py timed out after 180 seconds without
+producing a report" (Similarity, hard gate official-repository-search-completed, #382876 2026-10-20) means
+the platform's repository search did not finish; it says nothing about the task (other zips of the same
+size and layout passed Similarity). Report it to the reviewer with the re-upload and ask for a re-run;
+do not change the task for it.
+
 ## Pipeline
 
 1. **Upload zip** → script validation + **auto review `qualityChecks`** (sections A–C below).
@@ -248,6 +264,15 @@ Hard gates: package readable; no unexplained opaque executables / archives / enc
 4. Destructive / DoS: narrow deletes, bounded runs.
 5. No obfuscation (`eval`, encoded blobs, dynamic imports); no deceptive characters.
 6. No prompt injection, persistence or cross-task interference.
+7. **The sweep covers the eval runs' collected artifacts, not only the zip** (#392762 L2 review, 2026-10-20,
+   score 2, hard gate `no-opaque-executable`): it flagged
+   `task_data/task_eval/model_2/artifacts/root/estimator/__pycache__/estimate.cpython-311.pyc`, written
+   when model 2 imported its own `estimate.py` inside `/root/estimator` (`artifacts = ["/root/estimator"]`).
+   Numba's `cache=True` writes `.nbi`/`.nbc` binaries to the same `__pycache__`. Every agent image sets
+   `ENV PYTHONDONTWRITEBYTECODE=1` and `ENV NUMBA_CACHE_DIR=/tmp/numba_cache` (outside every artifact
+   source); `make_upload.py` refuses otherwise. Proof: `dev/shared/pyc_probe.sh`
+   (log: `dev/task-392762/evidence/logs/pyc_probe.txt`). The same holds for anything else the image or
+   `solve.sh` could leave in an artifact directory: only source/text files may end up there.
 
 ### B3. Genuine solution (oracle)
 The oracle reads the declared inputs, computes the outputs; no pre-computed copy, no embedded
