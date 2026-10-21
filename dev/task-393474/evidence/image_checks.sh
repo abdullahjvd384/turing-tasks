@@ -1,0 +1,18 @@
+#!/bin/bash
+# Build the verifier image, check regeneration byte for byte inside it, run the exit-path isolation check.
+# usage (WSL): bash image_checks.sh
+set -u
+EV=$(cd "$(dirname "$0")" && pwd)
+TASK=$(cd "$EV/../../../tasks/task-393474" && pwd)
+docker build -q -t rlerr-verifier:local "$TASK/tests" || exit 1
+echo "== regeneration"
+docker run --rm --network none -v "$TASK/environment/data:/devdata:ro" rlerr-verifier:local bash -c '
+python3 /tests/generate_data.py /tmp/regen > /dev/null || exit 3
+echo "hidden files: $(find /tmp/regen/tests/data -name "hidden_*.csv" | wc -l)"
+diff -r /tmp/regen/tests/data /tests/data && echo "hidden files and ground_truth.json: identical"
+diff -r /tmp/regen/environment/data /devdata && echo "development files: identical"
+sha256sum /tests/data/ground_truth.json
+python3 -c "import numpy, scipy; print(\"numpy\", numpy.__version__, \"scipy\", scipy.__version__)"'
+echo "== isolation"
+docker run --rm --network none -v "$EV:/check:ro" rlerr-verifier:local python3 /check/isolation_check.py > "$EV/logs/isolation_check.log" 2>&1
+echo "isolation exit $?"; tail -3 "$EV/logs/isolation_check.log"
