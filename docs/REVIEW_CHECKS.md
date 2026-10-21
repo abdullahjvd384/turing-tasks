@@ -69,10 +69,12 @@ datasets ...", "must finish within 600 seconds wall-clock using at most 2 CPUs .
 with status 0 on each run.", "Absolute error must not exceed ...", "All of these bounds must hold on every
 additional dataset." Environment facts stay as facts ("In every run, creating any socket ... fails with a
 permission error"). `make_upload.py` refuses the flagged words.
-**Interaction with A5.10 (failed #393540 right after the framing fix, 2026-10-21):** dropping "there is no
-partial credit" removed the only statement of the binary outcome. Keep one, framed as a property of the
-result: "All of these bounds must hold on every additional dataset, and the outcome is binary: meeting only
-some of them is a failure." `make_upload.py` requires "outcome is binary" for `reward_type = "binary"`.
+**Interaction with A5.10 (#393540, three ARs on 2026-10-21, each FAIL 4.7):** "there is no partial credit"
+failed A0; dropping it ("All of these bounds must hold on every additional dataset.") failed A5.10 (no binary
+outcome stated); "the outcome is binary: meeting only some of them is a failure" failed A0 again ("frames the
+all-bounds requirement as a binary outcome"). Use the A0 judge's own rewrite, an all-or-nothing REQUIREMENT:
+"Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient."
+`make_upload.py` requires that clause for `reward_type = "binary"` and refuses the three failed phrasings.
 
 ### A1. Writing quality and form
 Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector signal.
@@ -123,8 +125,8 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
    in the instruction.
 2. **Thresholds withheld or consistent**: either not stated, or stated exactly as in the tests.
 3. **Pass/fail structure stated**: binary outcome and evaluation unit, framed as a requirement
-   (A0): "All of these bounds must hold on every additional dataset, and the outcome is binary: meeting
-   only some of them is a failure." (A5.10 needs the word binary.)
+   (A0): "Every additional dataset must satisfy every listed bound; satisfying only some bounds is
+   insufficient." (never "outcome is binary" / "no partial credit": both fail A0)
 4. **Metric definitions unambiguous**: no common alternative variant left open.
 
 ### A3. Author-chosen items stated
@@ -153,7 +155,8 @@ and the data, never as method instructions. Quantify vague words ("smooth", "sma
 Hard gates: required files present; categorical vocabularies closed. The 2026-10-21 report (#393540) listed 11
 checks: 1 artifact named, 2 type/structure, 3 representation, 4 literal keys, 5 cardinality, 6 schema in prose,
 7 output location exists and is empty, 8 every scored property named, 9 bounds equal the tests, **10 binary
-outcome stated in the instruction** (FAIL on #393540 when only task.toml / test.sh showed it), 11 error metric
+outcome stated in the instruction** (FAIL on #393540 when only task.toml / test.sh showed it; state it as the
+requirement "satisfying only some bounds is insufficient", see A0), 11 error metric
 pinned (absolute / relative).
 1. Every declared artifact (`task.toml` `artifacts`) named in the instruction.
 2. File type and structure stated.

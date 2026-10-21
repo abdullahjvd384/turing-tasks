@@ -84,6 +84,7 @@ type labels). Sentences written or changed by Claude (minimal, factual; the auth
 7. changed (fix of the Evaluation-framing AR, 2026-10-21): nine sentences reframed from evaluation mechanics to
    requirements on the program, mostly in the reviewer's suggested words; exact before/after list in section 8.
 8. changed (fix of the Output-contract AR, 2026-10-21): binary-outcome clause added to the last sentence (section 9).
+9. changed (third AR, 2026-10-21): that last sentence replaced by the framing judge's own rewrite (section 10).
 
 ## 4. Measured facts (`dev/.../logs/facts.txt`)
 
@@ -276,5 +277,29 @@ outcome is binary: meeting only some of them is a failure." (no grading words, s
 - `tools/make_upload.py`: refuses a `reward_type = "binary"` task whose instruction lacks "outcome is binary"
   (self-tested: the previous text is refused). CLAUDE.md and REVIEW_CHECKS (A0 note, A2.3, A5 list of the 11
   output-contract checks) record it, plus the rule to re-read every dimension after any rewrite.
+- No data, tests, tolerances or solution changed: section 7 evidence still describes the uploaded version.
+- Zip rebuilt: `uploads/task-393540.zip` (56 files), `make_upload.py 393540` all checks pass, no ZIP STALE.
+
+## 10. Task Data Validation AR (2026-10-21, third run): FAIL 4.7, "instruction.md - Evaluation framing" -> fixed
+
+Output contract now PASSES (check 10 included); every other dimension passes. Evaluation framing failed only
+"Grading mechanics": "instruction.md:19 'the outcome is binary: meeting only some of them is a failure.' ->
+'Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient.'"
+("frames the all-bounds requirement as a binary outcome"). Evaluator named and grading-framed limits PASS.
+
+**instruction.md change (by Claude at the author's request; DISCLOSE as section 3 item 9):** "All of these bounds
+must hold on every additional dataset, and the outcome is binary: meeting only some of them is a failure." ->
+"Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient." (the
+framing judge's own rewrite, verbatim). It keeps the all-or-nothing statement that output-contract check 10
+asked for (the run before this one passed check 10 with the "only some ... is a failure" clause), stated as a
+requirement on the program instead of as an outcome.
+
+The three failed phrasings and the accepted one (`make_upload.py` self-test, 2026-10-21, real tool on swapped
+copies of the instruction): "...; there is no partial credit." refused (framing + all-or-nothing); "All of these
+bounds must hold on every additional dataset." refused (all-or-nothing); "..., and the outcome is binary: ..."
+refused (framing + all-or-nothing); the current text: OK.
+- `tools/make_upload.py`: framing check also refuses "outcome is binary", "binary outcome", "is a failure",
+  "pass or fail"; the check-10 rule now requires the "only some ... is insufficient" clause. CLAUDE.md and
+  REVIEW_CHECKS (A0 interaction note, A2.3, A5.10) give the three failures and the one accepted sentence.
 - No data, tests, tolerances or solution changed: section 7 evidence still describes the uploaded version.
 - Zip rebuilt: `uploads/task-393540.zip` (56 files), `make_upload.py 393540` all checks pass, no ZIP STALE.

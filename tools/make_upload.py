@@ -320,22 +320,26 @@ def main(task_id, write=True):
     # seconds wall-clock using at most 2 CPUs ...", "The program must exit with status 0 on each run.",
     # "Absolute error must not exceed 0.12 for ...", "All of these bounds must hold on every additional dataset."
     framing = re.search(r"\b(hidden|grading|graded|grader|scoring|scored?|evaluation|evaluated|verifier|"
-                        r"tolerances?|partial credit|counts only if|checks? must pass)\b", flat, re.I)
+                        r"tolerances?|partial credit|counts only if|checks? must pass|outcome is binary|binary outcome|"
+                        r"is a failure|pass(?:es)? or fail)\b", flat, re.I)
     if framing:
         fail(f'instruction.md describes the evaluation ("{framing.group(0)}"; Evaluation framing FAIL on #393540): '
              'state requirements on the program instead ("The program must handle six additional datasets ...", '
              '"must finish within 600 seconds ...", "must exit with status 0", "Absolute error must not exceed ...")')
-    # Output contract check 10 (#393540 Task Data Validation AR 2026-10-21, FAIL 4.7, right after the framing fix
-    # removed "there is no partial credit"): "requires the bounds on every additional dataset but does not state a
-    # binary outcome; the binary reward appears only in task.toml and tests/test.sh". The two checks pull in
-    # opposite directions: state the binary outcome as a property of the result, without grading words:
-    # "All of these bounds must hold on every additional dataset, and the outcome is binary: meeting only some of
-    # them is a failure."
+    # Output contract check 10 vs Evaluation framing (#393540, three ARs on 2026-10-21, each FAIL 4.7):
+    #   "... there is no partial credit."                              -> framing FAIL (grading mechanics)
+    #   "All of these bounds must hold on every additional dataset."   -> output contract 10 FAIL (no binary outcome)
+    #   "..., and the outcome is binary: meeting only some of them is a failure." -> framing FAIL ("frames the
+    #       all-bounds requirement as a binary outcome")
+    # The framing judge's own rewrite states the all-or-nothing structure as a REQUIREMENT, which also covers
+    # check 10: "Every additional dataset must satisfy every listed bound; satisfying only some bounds is
+    # insufficient." Require that all-or-nothing clause for binary-reward tasks.
     if toml.get("metadata", {}).get("reward_type") == "binary" and not re.search(
-            r"\boutcome is binary\b|\bbinary outcome\b", flat, re.I):
-        fail('instruction.md does not state the binary outcome (Output contract check 10 FAIL on #393540): add, '
-             'without grading words, "All of these bounds must hold on every additional dataset, and the outcome '
-             'is binary: meeting only some of them is a failure."')
+            r"only some\b[^.;]{0,40}\b(is|are) insufficient", flat, re.I):
+        fail('instruction.md does not state the all-or-nothing requirement (Output contract check 10; #393540): end '
+             'the accuracy paragraph with "Every additional dataset must satisfy every listed bound; satisfying only '
+             'some bounds is insufficient." (never "the outcome is binary" or "no partial credit": Evaluation '
+             'framing FAIL)')
     # Writing quality check 1 (removable scenario repetition), #382828 Task Data Validation 2026-10-19: "Each
     # involves a plant nursery whose irrigation supply carried a waterborne pathogen" restated the objective.
     # Every sentence must add a contract fact; the data section lists files, not the story again.

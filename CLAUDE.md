@@ -204,12 +204,17 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   "verifier", "tolerance", "partial credit" in instruction.md: `make_upload.py` refuses them (on 2026-10-21
   it flags EVERY task except #393540; reframe each before its next upload). Each rewrite of the author's
   text is a disclosed AI-assisted change: list it in the task's PROJECT_LOG.
-- **But the binary outcome must still be stated** (Output contract check 10; the next AR of #393540,
-  2026-10-21, FAIL 4.7, after "there is no partial credit" was dropped for framing): "does not state a binary
-  outcome; the binary reward appears only in task.toml and tests/test.sh". Both checks pass with one
-  sentence that names the outcome as a property of the result, no grading words: "All of these bounds must
-  hold on every additional dataset, and the outcome is binary: meeting only some of them is a failure."
-  `make_upload.py` refuses a `reward_type = "binary"` task whose instruction lacks "outcome is binary".
+- **The all-or-nothing structure must be stated, as a REQUIREMENT** (three ARs of #393540 on 2026-10-21,
+  each FAIL 4.7, alternating between two dimensions):
+  1. "...; there is no partial credit." -> Evaluation framing FAIL (grading mechanics);
+  2. "All of these bounds must hold on every additional dataset." -> Output contract check 10 FAIL ("does
+     not state a binary outcome; the binary reward appears only in task.toml and tests/test.sh");
+  3. "..., and the outcome is binary: meeting only some of them is a failure." -> Evaluation framing FAIL
+     ("frames the all-bounds requirement as a binary outcome").
+  **Use exactly the framing judge's own rewrite:** "Every additional dataset must satisfy every listed bound;
+  satisfying only some bounds is insufficient." Never "outcome", "binary", "failure", "pass or fail",
+  "partial credit". `make_upload.py` requires the "only some ... is insufficient" clause for
+  `reward_type = "binary"` and refuses the three failed phrasings (self-tested on 2026-10-21).
 - **Before every upload, re-read the instruction against EVERY dimension, not only the one that failed**:
   a rewrite for one check can break another (framing fix -> output-contract fail). Run `--check <id>` after
   each edit; it encodes both.
