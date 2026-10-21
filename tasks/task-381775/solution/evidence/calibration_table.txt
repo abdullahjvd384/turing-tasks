@@ -20,6 +20,14 @@ Each cell: mean error / SD / worst |error| / share of replicates within the tole
 | ref_hq | -0.007 / 0.004 / 0.012 / 100% | -0.005 / 0.005 / 0.011 / 100% | +0.002 / 0.013 / 0.020 / 100% | +0.001 / 0.014 / 0.018 / 100% | -0.006 / 0.016 / 0.027 / 100% | -0.000 / 0.007 / 0.013 / 100% | 36 | 0.027 | 6/6 |
 | grid_g | -0.008 / 0.004 / 0.013 / 100% | -0.010 / 0.019 / 0.027 / 100% | +0.004 / 0.015 / 0.025 / 100% | -0.007 / 0.017 / 0.034 / 100% | -0.003 / 0.073 / 0.117 / 67% | +0.006 / 0.011 / 0.017 / 100% | 36 | 0.117 | 4/6 |
 
+## Structurally independent correct method (`logpoly_comparator.py`), 3 replicates per set: `calibration_logpoly.jsonl`
+
+Same seeds as the reference's replicates 0-2. Cells: mean error / SD / worst |error| / share within 0.040.
+
+| Estimator | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 | Fits | Worst | Replicates all-pass |
+|---|---|---|---|---|---|---|---|---|---|
+| logpoly (structurally independent) | -0.000 / 0.002 / 0.002 / 100% | -0.003 / 0.007 / 0.011 / 100% | -0.001 / 0.010 / 0.011 / 100% | +0.003 / 0.019 / 0.018 / 100% | -0.015 / 0.017 / 0.027 / 100% | -0.005 / 0.007 / 0.013 / 100% | 18 | 0.027 | 3/3 |
+
 ## Traps (the mistakes the task is built to catch), 4 replicates per set: `calibration_traps.jsonl`
 
 | Estimator | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | hidden_6 | fits | worst | all pass, same replicate |

@@ -9,12 +9,17 @@ The task passes only if every hidden literature passes.
 Tolerance rule (README.md, Verification): TOL_MEAN is the smallest multiple of 0.005 that is at
 least 1.25 x the reference's worst absolute error over 120 Monte Carlo replicates of the hidden
 parameter sets (1.25 x 0.0289 = 0.0361 -> 0.040).
-Grading is offline: every launched program gets a seccomp filter that refuses IPv4/IPv6 sockets
-(_disable_network), and a probe under the same filter must reach nothing (test_graded_offline).
-A run counts only if the program exits with status 0 (see _run); nothing it leaves behind (files
-anywhere, IPC objects, processes) survives into the next run (see _purge_runner_state).
+Grading is offline: every launched program gets a seccomp filter under which every non-local socket
+and io_uring fail with a permission error (_disable_network); a probe under the same filter must
+find exactly that and reach nothing (test_graded_offline, exit status 0 only).
+Only the standard library, numpy, scipy, pandas and numba can be imported (ALLOWLIST_GUARD,
+test_package_allowlist). The working directory starts empty: the input is handed over in its own
+root-owned directory outside it (see _run). A run counts only if the program exits with status 0
+(see _run); nothing it leaves behind (files anywhere, IPC objects, processes) survives into the next
+run (see _purge_runner_state).
 """
 import ctypes
+import decimal
 import json
 import math
 import os
@@ -205,7 +210,7 @@ def _stop(proc):
 def _no_duplicate_keys(pairs):
     """object_pairs_hook for reading the program's output: a JSON object in which any key appears more
     than once is rejected. json.loads would otherwise keep only the last value, so
-    {"median": 5, "median": 5, "q95": 10} would look like an object with exactly the required keys."""
+    {"mean_effect": 0.1, "mean_effect": 0.1} would look like an object with exactly the required key."""
     keys = [k for k, _ in pairs]
     dup = sorted({k for k in keys if keys.count(k) > 1})
     if dup:
@@ -221,17 +226,17 @@ def _run(dataset):
     regular output file; a crash, a signal, a timeout or a non-zero exit yields no usable output
     even if a valid file was written. The program gets no pipe to the verifier: stdin and stdout
     are /dev/null and stderr goes to a file in a root-only directory, opened by the verifier and
-    inherited as a descriptor. It runs without network access (_disable_network). On every exit path (normal, timeout, crash, missing or invalid
+    inherited as a descriptor. It runs without network access (_disable_network) and can import
+    only the standard library and the four allowed packages (_runner_env, ALLOWLIST_GUARD). On every exit path (normal, timeout, crash, missing or invalid
     output) the whole process group and every runner process are killed and every file and IPC
     object the runner owns is deleted (_purge_runner_state). Returns (parsed JSON or None, log)."""
     _kill_runner_processes()
     _purge_runner_state()                                  # nothing from an earlier run survives
     logdir = Path(tempfile.mkdtemp(prefix="runlog_"))      # 0700, root-owned: not reachable by path
-    work = Path(tempfile.mkdtemp(prefix="literature_"))  # 0700
+    work = Path(tempfile.mkdtemp(prefix="literature_"))      # 0700; stays empty until the program runs
+    data = Path(tempfile.mkdtemp(prefix="literaturedata_"))  # root-owned, outside the working directory
     try:
         errlog = logdir / "stderr.log"
-        data = work / "data"
-        data.mkdir()
         # hidden files are stored as hidden_<name> and handed over under the documented names
         for name in ("studies.csv",):
             shutil.copyfile(DATA_ROOT / dataset / f"hidden_{name}", data / name)
@@ -246,8 +251,7 @@ def _run(dataset):
         cmd = ["python3", str(ESTIMATOR_DIR / ENTRY), "--data-dir", str(data), "--output", str(out)]
         with open(errlog, "wb") as err:
             proc = subprocess.Popen(cmd, cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                    stderr=err, env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work),
-                                                     "NUMBA_CACHE_DIR": str(work / ".numba")},
+                                    stderr=err, env=_runner_env(work, NUMBA_CACHE_DIR=str(work / ".numba")),
                                     preexec_fn=_disable_network, **kwargs)
             try:
                 proc.wait(timeout=CALL_TIMEOUT_SEC)
@@ -264,12 +268,17 @@ def _run(dataset):
         if not out.is_file() or out.is_symlink():
             return None, "no output file written\n" + log
         try:
-            return json.loads(out.read_text(), object_pairs_hook=_no_duplicate_keys), log
+            # numbers are kept exact (decimal.Decimal) so the range checks in _contract see the value as
+            # written: -1e-324 is negative and 1.0000000000000001 exceeds 1, although binary floats
+            # would round them to -0.0 and 1.0
+            return json.loads(out.read_text(), object_pairs_hook=_no_duplicate_keys,
+                              parse_float=decimal.Decimal), log
         except (ValueError, UnicodeDecodeError) as exc:          # JSONDecodeError is a ValueError
             return None, f"output is not valid JSON: {exc}\n" + log
     finally:
         _kill_runner_processes()
         shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(data, ignore_errors=True)
         shutil.rmtree(logdir, ignore_errors=True)
         _purge_runner_state()
 
@@ -348,44 +357,266 @@ def _disable_network():
     _LIBC.prctl(22, 2, ctypes.addressof(_PROG), 0, 0)                     # PR_SET_SECCOMP, FILTER
 
 
-# Run as the runner under the same filter as the estimator. Exit status: 0 = IPv4/IPv6 sockets
-# are refused (network disabled); 1 = sockets can be created but no public endpoint answers;
-# 2 = a public endpoint (TCP to a public resolver, or a DNS lookup of pypi.org) was reached.
+# Run as the runner under the same filter as the estimator; checks exactly what the instruction states.
+# Exit status 0 = every non-local socket (IPv4 TCP and UDP, IPv6 TCP and UDP, raw packet) fails with a
+# permission error, a local AF_UNIX socket can still be created, io_uring_setup fails with a permission
+# error, and no public endpoint (TCP connection to a public resolver) is reached. A name lookup is not
+# tested: a hosts file or a resolver cache can answer it without any network access, so its outcome
+# would not be deterministic; with every IPv4/IPv6 socket refused no lookup can leave the machine.
+# 1 = some non-local socket could be created (the promised permission error did not happen);
+# 2 = a public endpoint was reached; 3 = AF_UNIX was refused or io_uring_setup did not fail with a
+# permission error.
 NET_PROBE = r'''
-import socket, sys
-targets = [(socket.AF_INET, ("1.1.1.1", 443)), (socket.AF_INET, ("8.8.8.8", 53)),
-           (socket.AF_INET, ("9.9.9.9", 443)), (socket.AF_INET6, ("2606:4700:4700::1111", 443))]
-refused, reached = 0, False
-for family, addr in targets:
+import ctypes, errno, platform, socket, sys
+created, reached, wrong = 0, False, []
+kinds = [(socket.AF_INET, socket.SOCK_STREAM, ("1.1.1.1", 443)), (socket.AF_INET, socket.SOCK_DGRAM, ("8.8.8.8", 53)),
+         (socket.AF_INET, socket.SOCK_STREAM, ("9.9.9.9", 443)), (socket.AF_INET6, socket.SOCK_STREAM, ("2606:4700:4700::1111", 443)),
+         (socket.AF_INET6, socket.SOCK_DGRAM, ("2001:4860:4860::8888", 53)), (getattr(socket, "AF_PACKET", 17), socket.SOCK_RAW, None)]
+for family, kind, addr in kinds:
     try:
-        s = socket.socket(family, socket.SOCK_STREAM)
+        s = socket.socket(family, kind)
     except PermissionError:
-        refused += 1
         continue
+    except OSError as exc:
+        wrong.append(f"socket({family}, {kind}) failed with {exc!r}, not a permission error")
+        continue
+    created += 1
     try:
-        s.settimeout(3)
-        s.connect(addr)
-        reached = True
+        if addr is not None:
+            s.settimeout(3)
+            s.connect(addr)
+            if kind == socket.SOCK_STREAM:
+                reached = True
     except OSError:
         pass
     finally:
         s.close()
 try:
-    socket.setdefaulttimeout(3)
-    reached = reached or bool(socket.getaddrinfo("pypi.org", 443))
-except OSError:
-    pass
-sys.exit(2 if reached else (0 if refused == len(targets) else 1))
+    socket.socket(socket.AF_UNIX, socket.SOCK_STREAM).close()
+except OSError as exc:
+    wrong.append(f"local AF_UNIX socket refused: {exc!r}")
+libc = ctypes.CDLL(None, use_errno=True)
+params = ctypes.create_string_buffer(120)
+if platform.machine() in ("x86_64", "aarch64"):
+    rc = libc.syscall(425, 1, params)                         # io_uring_setup
+    if rc != -1 or ctypes.get_errno() not in (errno.EACCES, errno.EPERM):
+        wrong.append(f"io_uring_setup returned {rc}, errno {ctypes.get_errno()}: not a permission error")
+for w in wrong:
+    print(w, file=sys.stderr)
+sys.exit(2 if reached else 1 if created else 3 if wrong else 0)
 '''
+
+
+# ---------------------------------------------------------------- package allowlist for submitted code
+# The instruction says: use only Python 3.11's standard library and numpy, scipy, pandas and numba.
+# The verifier image also holds pytest and its plugins, pip, setuptools, wheel, packaging and Pygments,
+# so the verifier enforces the list itself: every program it launches gets ALLOWLIST_GUARD as its
+# sitecustomize (PYTHONPATH points at a root-owned directory the runner can read but not change), and
+# SETUPTOOLS_USE_DISTUTILS=stdlib keeps setuptools' start-up hook from loading. Under the guard:
+#   * a top-level module installed in site-packages that is not one of the four allowed packages or one
+#     of their own dependencies (DEPENDENCIES) cannot be imported from anywhere: ModuleNotFoundError;
+#   * the dependencies (llvmlite, dateutil, pytz, six, tzdata) load only when the allowed packages or
+#     the standard library import them; importing one directly from submitted code fails the same way;
+#   * the standard library, the four packages and the program's own modules import normally.
+# test_package_allowlist checks all of this with a probe launched exactly like the estimator.
+ALLOWLIST_GUARD = r'''
+"""Package allowlist of the grading verifier: only the standard library, numpy, scipy, pandas, numba."""
+import builtins, importlib, os, sys, sysconfig
+from importlib.machinery import PathFinder
+
+ALLOWED = frozenset({"numpy", "scipy", "pandas", "numba"})
+DEPENDENCIES = frozenset({"llvmlite", "dateutil", "pytz", "six", "tzdata"})   # of the allowed packages
+_paths = sysconfig.get_paths()
+_SITE = tuple({os.path.realpath(_paths[k]) + os.sep for k in ("purelib", "platlib")})
+_STDLIB = os.path.realpath(_paths["stdlib"]) + os.sep
+_LIBS = tuple(s + n + os.sep for s in _SITE for n in ALLOWED | DEPENDENCIES) + tuple(
+    s + n + ".py" for s in _SITE for n in DEPENDENCIES)
+_SKIP = (os.path.dirname(os.path.realpath(importlib.__file__)) + os.sep, os.path.realpath(__file__))
+_STD = frozenset(sys.stdlib_module_names) | frozenset(sys.builtin_module_names)
+
+
+def _refuse(top):
+    raise ModuleNotFoundError(f"No module named {top!r}: grading allows only the Python standard "
+                              "library, numpy, scipy, pandas and numba", name=top)
+
+
+def _installed(spec):
+    """True if the module spec points into site-packages (an installed package)."""
+    locs = list(spec.submodule_search_locations or []) + ([spec.origin] if spec.origin else [])
+    return any(os.path.realpath(p).startswith(_SITE) for p in locs)
+
+
+def _from_library(frame):
+    """True if the import was requested by an allowed package, a dependency or the standard library
+    (frames of the import machinery and of this guard are skipped)."""
+    while frame is not None:
+        fn = frame.f_code.co_filename
+        if fn.startswith("<frozen") or os.path.realpath(fn).startswith(_SKIP):
+            frame = frame.f_back
+            continue
+        fn = os.path.realpath(fn)
+        return fn.startswith(_LIBS) or (fn.startswith(_STDLIB) and not fn.startswith(_SITE))
+    return False
+
+
+def _check(top, frame, spec):
+    if top in _STD or top in ALLOWED or spec is None or not _installed(spec):
+        return                                     # standard library, allowed, or the program's own
+    if top not in DEPENDENCIES or not _from_library(frame):
+        _refuse(top)
+
+
+class _AllowlistFinder:
+    """First meta-path finder: decides every top-level import that is not yet loaded."""
+    @staticmethod
+    def find_spec(fullname, path=None, target=None):
+        if "." not in fullname and fullname not in _STD and fullname not in ALLOWED:
+            _check(fullname, sys._getframe(1), PathFinder.find_spec(fullname))
+        return None
+
+
+_import = builtins.__import__
+_import_module = importlib.import_module
+
+
+def _loaded_spec(top):
+    mod = sys.modules.get(top)
+    return getattr(mod, "__spec__", None) if mod is not None else None
+
+
+def _guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
+    """Already-loaded modules bypass the finders, so plain import statements are checked here too."""
+    if level == 0 and name:
+        top = name.partition(".")[0]
+        if top not in _STD and top not in ALLOWED and top in sys.modules:
+            _check(top, sys._getframe(1), _loaded_spec(top))
+    return _import(name, globals, locals, fromlist, level)
+
+
+def _guarded_import_module(name, package=None):
+    if not name.startswith("."):
+        top = name.partition(".")[0]
+        if top not in _STD and top not in ALLOWED and top in sys.modules:
+            _check(top, sys._getframe(1), _loaded_spec(top))
+    return _import_module(name, package)
+
+
+sys.meta_path.insert(0, _AllowlistFinder)
+builtins.__import__ = _guarded_import
+importlib.import_module = _guarded_import_module
+'''
+GUARD_DIR = Path("/opt/package_allowlist")
+
+
+def _install_guard():
+    """Write ALLOWLIST_GUARD as sitecustomize.py into a root-owned directory the runner can read."""
+    global GUARD_DIR
+    if not AS_ROOT:                                        # local runs without root
+        GUARD_DIR = Path(tempfile.mkdtemp(prefix="package_allowlist_"))
+    GUARD_DIR.mkdir(parents=True, exist_ok=True)
+    (GUARD_DIR / "sitecustomize.py").write_text(ALLOWLIST_GUARD)
+    os.chmod(GUARD_DIR, 0o755)
+    os.chmod(GUARD_DIR / "sitecustomize.py", 0o644)
+
+
+def _runner_env(work, **extra):
+    """Environment of every program the verifier launches: the package allowlist guard is loaded at
+    start-up (PYTHONPATH -> sitecustomize.py), no user site-packages, setuptools' hook off."""
+    return {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work), "PYTHONPATH": str(GUARD_DIR),
+            "PYTHONNOUSERSITE": "1", "SETUPTOOLS_USE_DISTUTILS": "stdlib", **extra}
+
+
+def _probe(code, prefix, timeout=300):
+    """Run python3 -c code as the runner in a fresh working directory, exactly as the estimator is
+    launched (no pipes, no-network filter, _runner_env). Returns (exit status, stderr tail)."""
+    _kill_runner_processes()
+    work = Path(tempfile.mkdtemp(prefix=prefix))
+    logdir = Path(tempfile.mkdtemp(prefix="probelog_"))    # 0700, root-owned
+    try:
+        kwargs = {"start_new_session": True}
+        if AS_ROOT:
+            pw = pwd.getpwnam(RUNNER)
+            os.chown(work, pw.pw_uid, pw.pw_gid)
+            kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
+        with open(logdir / "stderr.log", "wb") as err:
+            proc = subprocess.Popen(["python3", "-c", code], cwd=work, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.DEVNULL, stderr=err,
+                                    env=_runner_env(work, NUMBA_CACHE_DIR=str(work / ".numba")),
+                                    preexec_fn=_disable_network, **kwargs)
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                pass
+            finally:
+                _stop(proc)
+        return proc.returncode, _stderr_tail(logdir / "stderr.log")
+    finally:
+        _kill_runner_processes()
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(logdir, ignore_errors=True)
+        _purge_runner_state()
+
+
+# Run as the runner under the guard. Exit status 0 = every allowed import works (including a cached
+# Numba compilation and pandas' own use of its dependencies) and every other installed top-level module
+# in site-packages, and every dependency imported directly, raises ModuleNotFoundError.
+ALLOWLIST_PROBE = r'''
+import importlib, os, sys, sysconfig
+bad = []
+for name in ("json", "argparse", "numpy", "scipy.optimize", "scipy.special", "scipy.stats", "pandas", "numba"):
+    try:
+        importlib.import_module(name)
+    except Exception as exc:
+        bad.append(f"allowed {name} failed: {exc!r}")
+import numpy as np, pandas as pd
+try:
+    pd.Timestamp("2026-01-01", tz="UTC"); pd.to_datetime(["2026-01-02"]); pd.DataFrame({"a": [1]}).describe()
+    with open("probe_numba.py", "w") as fh:      # Numba caches only functions defined in a file
+        fh.write("import numba\n@numba.njit(cache=True)\ndef f(x):\n    return x + 1.0\n")
+    sys.path.insert(0, os.getcwd())
+    assert importlib.import_module("probe_numba").f(1.0) == 2.0
+except Exception as exc:
+    bad.append(f"allowed package use failed: {exc!r}")
+site = sysconfig.get_paths()["purelib"]
+tops = set()
+for entry in os.listdir(site):
+    if entry.endswith((".dist-info", ".egg-info", ".libs", ".pth")) or entry == "__pycache__":
+        continue
+    tops.add(entry.split(".")[0])
+allowed = {"numpy", "scipy", "pandas", "numba"}
+for name in sorted(tops - allowed):
+    for how in ("statement", "import_module"):
+        try:
+            if how == "statement":
+                exec(f"import {name}", {})
+            else:
+                importlib.import_module(name)
+            bad.append(f"{name} importable ({how})")
+        except ModuleNotFoundError:
+            pass
+        except Exception as exc:
+            bad.append(f"{name}: unexpected {exc!r} ({how})")
+if bad:
+    print("\n".join(bad), file=sys.stderr)
+sys.exit(1 if bad else 0)
+'''
+
+
+@pytest.fixture(scope="module")
+def allowlist():
+    """Run ALLOWLIST_PROBE as the runner, launched exactly like the estimator."""
+    _install_guard()
+    return _probe(ALLOWLIST_PROBE, "allowlist_")
 
 
 @pytest.fixture(scope="module")
 def offline():
     """Before any submitted code runs: lock the reward directory, record what the runner owns,
-    then run NET_PROBE as the runner under the no-network filter, exactly as the estimator is
-    launched. Returns the probe's exit status (see NET_PROBE)."""
+    install the package allowlist guard, then run NET_PROBE as the runner under the no-network
+    filter, exactly as the estimator is launched. Returns the probe's exit status (see NET_PROBE)."""
     _lock_reward_dir()
     _record_preexisting()
+    _install_guard()
     _kill_runner_processes()
     work = Path(tempfile.mkdtemp(prefix="netprobe_"))
     try:
@@ -396,8 +627,7 @@ def offline():
             kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
         proc = subprocess.Popen(["python3", "-c", NET_PROBE], cwd=work, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(work)},
-                                preexec_fn=_disable_network, **kwargs)
+                                env=_runner_env(work), preexec_fn=_disable_network, **kwargs)
         try:
             proc.wait(timeout=120)
         except subprocess.TimeoutExpired:
@@ -424,17 +654,23 @@ def results(offline):
 
 
 def _is_number(x):
-    """A JSON number: int or float, but not a bool (bool is a subclass of int) and not a string."""
-    return isinstance(x, (int, float)) and not isinstance(x, bool)
+    """A JSON number: an integer or a decimal literal (parsed exactly as decimal.Decimal; float for the
+    constants Infinity/NaN), but not a bool (bool is a subclass of int) and not a string."""
+    return isinstance(x, (int, float, decimal.Decimal)) and not isinstance(x, bool)
+
+
+def _finite(x):
+    """Finite as a binary float too (a decimal literal such as 1e400 overflows to inf)."""
+    return math.isfinite(float(x))
 
 
 def _contract(results, ds):
     """The complete output contract, checked in this order before any value is used: the program
     exited with status 0 within the time limit and wrote the output file (see _run); it is a JSON
-    object with exactly the key mean_effect; the value is a JSON number (int or float, never a
-    string or a boolean, checked before any conversion); it is finite. Returns the value only if
-    every check holds. The accuracy test calls this first, so no comparison ever runs
-    on a non-conforming artifact."""
+    object with exactly the key mean_effect (once); the value is a JSON number (an integer or a decimal
+    literal, kept exact as decimal.Decimal; never a string or a boolean, checked before any
+    conversion); it is finite. Returns the value only if every check holds. The accuracy test calls
+    this first, so no comparison ever runs on a non-conforming artifact."""
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
     assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
@@ -442,19 +678,33 @@ def _contract(results, ds):
                                    f"missing {sorted(set(KEYS) - set(res))}, extra {sorted(set(res) - set(KEYS))}")
     value = res["mean_effect"]
     assert _is_number(value), f"{ds}: 'mean_effect' must be a JSON number, got {value!r}"
-    value = float(value)
-    assert math.isfinite(value), f"{ds}: mean_effect must be finite"
-    return value
+    assert _finite(value), f"{ds}: mean_effect must be finite"
+    return float(value)
 
 
 def test_graded_offline(offline):
-    """The program runs without network access, as the instruction requires. Every program the
-    verifier launches gets the no-network seccomp filter (_disable_network); a probe launched
-    exactly like the estimator (as the runner, under the filter) must reach no public endpoint:
-    no TCP connection to 1.1.1.1, 8.8.8.8, 9.9.9.9 or 2606:4700:4700::1111 and no DNS lookup of
-    pypi.org. Exit status 0 means IPv4/IPv6 sockets are refused outright, 1 that none answered."""
-    assert offline in (0, 1), (f"a program launched by the verifier could reach the network "
-                               f"(probe exit status {offline}); grading must be offline")
+    """The program runs without network access, as the instruction requires, and the stated sandbox
+    rules hold: during grading, creating any socket other than a local AF_UNIX or AF_NETLINK socket
+    fails with a permission error, and so does io_uring. Every program the verifier launches gets the
+    seccomp filter (_disable_network); NET_PROBE, launched exactly like the estimator (as the runner,
+    under the filter), must find every IPv4, IPv6 and packet socket refused with a permission error,
+    a local AF_UNIX socket still usable, io_uring_setup refused with a permission error, and no public
+    endpoint reachable (exit status 0). A socket that can be created, even if nothing answers, fails."""
+    meaning = {1: "a non-local socket could be created (no permission error)", 2: "a public endpoint was reached",
+               3: "AF_UNIX refused or io_uring not refused with a permission error"}
+    assert offline == 0, (f"grading sandbox does not match the instruction: probe exit status {offline} "
+                          f"({meaning.get(offline, 'probe failed')})")
+
+
+def test_package_allowlist(offline, allowlist):
+    """The program may use only Python 3.11's standard library and numpy, scipy, pandas and numba,
+    as the instruction states. Every program the verifier launches runs under ALLOWLIST_GUARD; a probe
+    launched exactly like the estimator must be able to use the four packages (including a cached Numba
+    compilation) and must get ModuleNotFoundError for every other package installed in the verifier
+    image (pytest, pluggy, packaging, pip, setuptools, ...) and for the packages' own dependencies
+    imported directly."""
+    status, err = allowlist
+    assert status == 0, f"package allowlist not enforced as stated (probe exit status {status}):\n{err}"
 
 
 def test_estimator_present():

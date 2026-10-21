@@ -121,14 +121,21 @@ of the planted $ G $, known in closed form, so no expected value comes from the 
 byte inside the verifier image** (fixed seeds, LF line endings; checked with `cmp`, `solution/evidence/runs.txt`).
 
 The estimator is executed in place (symbolic links are never followed) by an unprivileged user,
-in a fresh private working directory that is also `$HOME`, with an empty Numba cache, a read-only
-data directory, 2 CPUs, 4096 MB of memory and 10240 MB of storage (`[verifier.environment]`, all
+in a fresh private working directory that is also `$HOME` and is empty when the program starts (the
+input is handed over in its own root-owned, read-only directory outside it; control `empty_workdir`),
+with an empty Numba cache, 2 CPUs, 4096 MB of memory and 10240 MB of storage (`[verifier.environment]`, all
 stated in the instruction) and a 600 s limit. **Offline grading:** every program the verifier
 launches gets a seccomp filter (installed in the child before `exec`, inherited, not removable)
 under which creating any socket other than a local `AF_UNIX` or `AF_NETLINK` socket fails with
-`EACCES`, as do `io_uring` and 32-bit system calls; the instruction states each of these, and
-`test_graded_offline` launches a probe exactly like the estimator and requires that it reaches no
-public endpoint. On every exit path (normal, timeout, crash, missing or invalid output) the
+`EACCES`, as do `io_uring_setup()` and 32-bit system calls; the instruction states each of these, and
+`test_graded_offline` launches a probe exactly like the estimator and requires exactly that (every
+IPv4, IPv6 and packet socket refused with a permission error, a local `AF_UNIX` socket usable,
+`io_uring_setup()` refused, no public endpoint reached; exit status 0 only). **Package allowlist:**
+every launched program gets a start-up import guard (a root-owned `sitecustomize.py` on
+`PYTHONPATH`) under which only the standard library, numpy, scipy, pandas and numba import;
+everything else in the verifier image (pytest, pip, setuptools, ...) and the packages' own
+dependencies imported directly raise `ModuleNotFoundError`. `test_package_allowlist` checks this
+with a probe launched like the estimator (controls `unlisted_package`, `direct_dependency`). On every exit path (normal, timeout, crash, missing or invalid output) the
 verifier kills the run's whole process group and then every process of that user, and deletes
 every file, directory and System V IPC object the user owns anywhere on the filesystem (the working
 directory, `/tmp`, `/var/tmp`, `/dev/shm`, ...); it does the same before each run. The account has
@@ -148,10 +155,12 @@ script deletes both reward paths again and writes the only reward to `reward.txt
 exit 0, 0 for exit 1, and no reward (non-zero exit) for any other status.
 
 For every literature the verifier checks the output contract first: a JSON object with exactly
-the key `mean_effect`, a JSON number (strings and booleans are rejected before any conversion)
-that is finite. Only then does it check `|mean_effect − mean of G| ≤ 0.040`. The reward is 1 only
-if all 14 checks pass (the offline check, the estimator file exists, plus contract and accuracy on
-each of six literatures).
+the key `mean_effect` given once (a repeated key is rejected, control `duplicate_key`), a JSON
+number (strings and booleans are rejected before any conversion; numbers are parsed exactly as
+decimals, never rounded to binary floats first) that is finite. Only then does it check
+`|mean_effect − mean of G| ≤ 0.040`. The reward is 1 only if all 15 checks pass (the offline check,
+the package allowlist, the estimator file exists, plus contract and accuracy on each of six
+literatures).
 
 **Calibration.** Each hidden parameter set was re-simulated with 20 fresh seeds
 (9,000,000 + 1000 × set index + replicate) and fitted by the reference (120 fits;
@@ -178,20 +187,31 @@ each of six literatures).
   free on a grid, $ p $ as plateaus joined by 0 to 3 ramps chosen by BIC) passes 4 of 6 replicates:
   on hidden_5 it misses by +0.117 and −0.105, because a free $ G $ absorbs a moderate smooth rise of
   $ p $ (layer 4 of Difficulty).
+- **Structurally independent correct method** `logpoly` (`solution/evidence/logpoly_comparator.py`,
+  written separately, no code shared with the reference): $ G $ is an exponential-family density on
+  a grid over $ [-3, 3] $ (log-density a polynomial of degree 2 to 7, Efron's g-modeling) instead of a
+  normal mixture; $ p $ has normal-CDF transitions; $ Z(s) $ is computed numerically (FFT convolution
+  of $ p $ with the normal density on a $ t $ grid) instead of in closed form; structure by BIC. On the
+  same 3 calibration replicates per hidden set (18 fits, `calibration_logpoly.jsonl`) its worst error is
+  0.027 (hidden_5; at most 1/1.2 of the 0.040 bound), every replicate passes all six sets, and the
+  largest mean error per set is −0.015. On the real hidden files its errors are −0.003, +0.015, +0.007,
+  +0.005, −0.022, −0.009 (hidden_1 to 6). The bound therefore admits a correct method of a different
+  model class, not only the reference.
 
 **Controls.** Every control was graded by the real verifier image (`--network none`, the
 estimator mounted read-only, a world-writable log directory as Harbor creates it, `reward.json`
-read before `reward.txt`; `solution/evidence/control_results.json`). The uploaded (final) verifier
-differs from the earlier versions only in how a run is launched and cleaned up: output is used only
-after exit status 0, the program has no pipe to the verifier, it runs under the no-network filter,
-and its process group and every file and IPC object it leaves are removed after each run. A control
-that exits 0, uses no network and leaves nothing behind is graded identically by every version. The
-controls that exercise the new behaviour were re-graded with the final verifier on 2026-10-17: the
-reference, `ref_lite`, the empty submission, all four exploits, the crash after output, the isolation
-probe and the new leftover-state probe; the others keep their earlier grading (`verifier_version` in
-the record). Two of the re-graded probes first hit the 600 s limit on hidden_1 while unrelated jobs
-loaded the laptop and passed in full when re-run on the quiet machine (`solution/evidence/runs.txt`;
-the Harbor verifier takes about 25 s per literature). The last column is the trap
+read before `reward.txt`; `solution/evidence/control_results.json`). The uploaded (final, 2026-10-21) verifier
+differs from the earlier versions only by rejecting more: output is used only after exit status 0, the
+program has no pipe to the verifier, runs under the no-network filter and the package allowlist, gets
+its input outside an empty working directory, its output is parsed exactly, and its process group and
+every file and IPC object it leaves are removed after each run. None of these can turn a reward of 0
+into 1. Every control expected to score 1, every contract, exploit, isolation and package control, and
+the cheap baselines were re-graded with the final verifier on 2026-10-21; the slow trap controls
+(expected 0, failing on accuracy) keep their earlier grading (`verifier_version` in the record). On 2026-10-21 the probes `empty_workdir` and `state_carry` first hit the 600 s limit on
+hidden_1 / hidden_3 while three verifier containers shared the 4-core laptop (load average 15); their
+own checks held on every literature that finished, and both passed in full when re-run with less load
+(the first runs are kept in the record as `earlier_runs_same_verifier`; the Harbor verifier takes about
+25 s per literature). The last column is the trap
 calibration (4 fresh replicates per hidden set, `calibration_traps.jsonl`): the worst error over
 24 fits and the number of replicates in which all six sets pass.
 
@@ -202,7 +222,12 @@ calibration (4 fresh replicates per hidden set, `calibration_traps.jsonl`): the 
 | **variant** `ref_hq` (Hannan–Quinn penalty) | 1 | 1 | none | 0.027 / 6 of 6 |
 | **isolation probe**: reference + detached process overwriting other literatures' outputs | 1 | 1 | none | — |
 | **isolation probe**: reference, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | none | — |
-| empty `/root/estimator` | 0 | 0 | 13 of 14 checks (all but the offline check) | — |
+| **structurally independent correct method** `logpoly`: log-polynomial (exponential-family) $ G $ on a grid instead of the reference's normal mixture, normal-CDF transitions of $ p $, $ Z(s) $ by numerical convolution instead of a closed form; separately written code (`solution/evidence/logpoly_comparator.py`) | 1 | 1 | none | 0.027 / 3 of 3 |
+| **reset probe** `empty_workdir`: reference, exits 3 if its working directory holds anything when it starts | 1 | 1 | none | — |
+| empty `/root/estimator` | 0 | 0 | 13 of 15 checks (all but the offline and package checks) | — |
+| reference that also imports `pytest` (installed in the verifier image, not allowed) | 0 | 0 | 1–6 (`ModuleNotFoundError`, exit status 1) | — |
+| reference that imports pandas' dependency `dateutil` directly | 0 | 0 | 1–6 (`ModuleNotFoundError`, exit status 1) | — |
+| correct answer under a repeated key (`{"mean_effect": x, "mean_effect": x}`) | 0 | 0 | 1–6 (contract) | — |
 | random-effects mean (DerSimonian–Laird) | 0 | 0 | 1–6 | 0.202 / 0 of 4 |
 | PET-PEESE | 0 | 0 | 1–6 | 0.186 / 0 of 4 |
 | mean of the 10 % most precise studies | 0 | 0 | 1–6 | 0.194 / 0 of 4 |
@@ -250,4 +275,4 @@ program was graded by the real verifier on the hidden files.
   free $ G $ has absorbed the rise.
 - The quick trials of earlier designs (quick_v1, quick_v3) scored 0.
 
-**Runs.** With the final verifier (2026-10-18), Harbor oracle scored reward 1 and nop scored 0. With the 2026-10-15 verifier, Harbor oracle scored reward 1 (oracle 97 s, verifier 154 s) and Harbor nop scored 0; with the previous verifier, Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 95–105 s, verifier 146–158 s) and nop 0. The **offline oracle check passed**: a clean `--no-cache` build took 119 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 120 s. All 28 controls matched their expected rewards. Two positive controls first timed out on hidden_1 while an unrelated CPU-heavy job shared the laptop, and passed when re-run on the quiet machine; details in `solution/evidence/runs.txt`.
+**Runs.** With the final verifier (2026-10-21), Harbor oracle scored reward 1 (8 min 10 s in total, while another verifier container ran) and nop scored 0. With the 2026-10-18 verifier, Harbor oracle scored reward 1 and nop scored 0. With the 2026-10-15 verifier, Harbor oracle scored reward 1 (oracle 97 s, verifier 154 s) and Harbor nop scored 0; with the previous verifier, Harbor oracle ×5 scored reward 1 in 5 of 5 trials (oracle 95–105 s, verifier 146–158 s) and nop 0. The **offline oracle check passed**: a clean `--no-cache` build took 119 s, and `docker run --network none` on the agent image ran `solve.sh` to completion in 120 s. All 34 controls matched their expected rewards. Two positive controls first timed out on hidden_1 while an unrelated CPU-heavy job shared the laptop, and passed when re-run on the quiet machine; details in `solution/evidence/runs.txt`.

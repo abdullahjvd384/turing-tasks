@@ -107,3 +107,14 @@ oracle run in this file and in `control_results.json` returned reward 1.
   control took 447 s for six literatures, against 118 s on 2026-10-15); both passed all 14 checks
   when re-run alone (state_carry 670 s, lingering_process 636 s in total). Full grader output:
   logs/control_*.log in the author's notes. The Harbor verifier takes about 25 s per literature.
+
+## 2026-10-21: final verifier (L2 review 476257 fixes)
+
+- Harbor oracle x1 on the current folder: reward 1.0, 0 exceptions, total 8 min 10 s (job 2026-10-21__11-33-25;
+  another verifier container ran at the same time). Harbor nop: reward 0.0 (job 2026-10-21__11-41-50).
+- Controls: 25 graded with the final verifier in four streams (A to D), all as expected; 34 controls in total as
+  expected. `empty_workdir` and `state_carry` first timed out on hidden_1 / hidden_3 with three verifier containers
+  on the 4-core laptop (load average 15) and passed 15/15 when re-run with less load (718 s and 524 s).
+- `logpoly` (structurally independent correct method): reward 1, 15/15, 1313 s with two other containers running.
+- Agent-image bytecode probe (`pyc_probe2.sh`): `/root/estimator` holds only source files after an import, a Numba
+  `cache=True` call, `sys.dont_write_bytecode = False`, `compileall` and `py_compile`; 749 `.pyc` in `/tmp/pycache`.

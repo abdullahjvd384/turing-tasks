@@ -67,7 +67,7 @@ def _oracle():
 
 
 def _reference(dd):
-    return _oracle().estimate(*load(dd))[0]
+    return _oracle().estimate(*load(dd), workers=2)[0]     # as the shipped oracle runs (2 processes)
 
 
 def m_ref_lite(dd):
@@ -268,6 +268,40 @@ def m_state_carry(dd):
     return _reference(dd)
 
 
+def m_logpoly(dd):
+    """Structurally independent correct method (logpoly_comparator.py): log-polynomial G on a grid,
+    logistic transitions of p, numerical Z(s); no code shared with the reference."""
+    import logpoly_comparator as lp
+    return lp.estimate(*lp.read_studies(dd), workers=2)[0]
+
+
+def m_unlisted_package(dd):
+    """Correct answer, but the program also imports pytest (in the verifier image, not allowed)."""
+    import pytest  # noqa: F401
+    return _reference(dd)
+
+
+def m_direct_dependency(dd):
+    """Correct answer, but the program imports pandas' dependency dateutil directly."""
+    import dateutil.parser  # noqa: F401
+    return _reference(dd)
+
+
+def m_empty_workdir(dd):
+    """Correct answer, but exit 3 if the working directory holds anything when the program starts
+    (the instruction says it starts empty)."""
+    found = os.listdir(os.getcwd())
+    if found:
+        print("working directory not empty at start:", found, file=sys.stderr)
+        sys.exit(3)
+    return _reference(dd)
+
+
+def m_duplicate_key(dd):
+    """Correct answer written twice under the same key (main writes the duplicate)."""
+    return _reference(dd)
+
+
 METHODS = {k[2:]: v for k, v in globals().items() if k.startswith("m_")}
 
 
@@ -282,6 +316,10 @@ def main(method):
     if method == "string_numbers":
         out = {k: repr(v) for k, v in out.items()}
     with open(a.output, "w") as fh:
-        json.dump(out, fh)
+        if method == "duplicate_key":
+            v = json.dumps(out["mean_effect"])
+            fh.write('{"mean_effect": %s, "mean_effect": %s}' % (v, v))
+        else:
+            json.dump(out, fh)
     if method == "crash_after_output":
         raise RuntimeError("simulated crash after a valid output file was written")

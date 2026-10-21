@@ -4,6 +4,7 @@ usage: python3 run_controls.py <task_dir> [control ...]
 Writes control_results.json next to this script (dev/task-<id>/evidence/, never uploaded).
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -22,7 +23,8 @@ EXPECT = {"oracle": 1, "ref_lite": 1, "ref_hq": 1, "lingering_process": 1,
           "sig_only": 0, "avg_re_sel4": 0, "avg_sel4_flexg8": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_numbers": 0, "crash_after_output": 0,
-          "state_carry": 1}
+          "state_carry": 1, "logpoly": 1, "empty_workdir": 1, "unlisted_package": 0,
+          "direct_dependency": 0, "duplicate_key": 0}
 
 
 def stage(name, root):
@@ -37,6 +39,7 @@ def stage(name, root):
     shutil.copy(EVID / "controls.py", d / "controls.py")
     shutil.copy(EVID / "prototypes" / "sp_core.py", d / "sp_core.py")
     shutil.copy(EVID / "gridg_variant.py", d / "gridg_variant.py")
+    shutil.copy(EVID / "logpoly_comparator.py", d / "logpoly_comparator.py")
     (d / "estimate.py").write_text(f'from controls import main\nmain("{name}")\n')
     if name == "symlink_truth":
         (d / "truth_link.json").symlink_to("/tests/data/ground_truth.json")
@@ -76,8 +79,9 @@ def grade(est_dir, logs_dir):
 
 def main():
     names = sys.argv[2:] or list(EXPECT)
-    subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(TASK / "tests")], check=True)
-    out_path = EVID / "control_results.json"
+    if not os.environ.get("CTRL_NOBUILD"):
+        subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(TASK / "tests")], check=True)
+    out_path = EVID / os.environ.get("CTRL_OUT", "control_results.json")
     results = json.loads(out_path.read_text()) if out_path.exists() else {}
     root = Path(tempfile.mkdtemp(prefix="selpub_controls_"))
     for name in names:

@@ -12,7 +12,8 @@ HERE = Path(__file__).resolve().parent
 TASK = HERE.parents[2] / "tasks" / "task-381775"
 DEST = TASK / "solution" / "evidence"
 FILES = ["calibration_table.md", "calibration_runs.jsonl", "calibration_runs_variants.jsonl", "calibration_traps.jsonl", "control_results.json",
-         "runs.md", "blind_trials.md", "g_bounds.md", "isolation_check.py"]
+         "runs.md", "blind_trials.md", "g_bounds.md", "isolation_check.py", "logpoly_comparator.py",
+         "calibration_logpoly.jsonl"]
 # run logs shipped under a record name: {source under this directory: shipped name}
 LOGS = {"logs/isolation_check.log": "isolation_check.txt"}
 
@@ -26,6 +27,8 @@ solution for reviewers; agents never see `solution/`.
 | `calibration_table.txt` | Per-estimator error summaries and pass rates at the stated tolerances, and the tolerance rule |
 | `calibration_runs.jsonl` | One row per (hidden parameter set, replicate): the reference's estimate, runtime and that replicate's truth (120 rows) |
 | `calibration_runs_variants.jsonl` | The positive variants and the free-G variant, 6 replicates per hidden set |
+| `logpoly_comparator.py` | The structurally independent correct method (log-polynomial G, normal-CDF transitions of p, numerical Z(s)), written separately from the reference |
+| `calibration_logpoly.jsonl` | Its calibration: 3 replicates per hidden set, same seeds as the reference's first 3 (18 rows) |
 | `calibration_traps.jsonl` | The same for the trap controls (the mistakes the task is built to catch) |
 | `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |
 | `runs.txt` | Harbor oracle x5, nop, the offline (no-network) oracle run and the generator reproduction check |

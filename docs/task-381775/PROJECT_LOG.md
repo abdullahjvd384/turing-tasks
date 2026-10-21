@@ -1136,3 +1136,64 @@ old `task.toml` structure, storage cap not stated, network rule not enforced. Fi
   runs." → ". After each run, all of its processes are stopped and every file it created, in the working
   directory, in `/tmp` or anywhere else, is deleted before the next run."
 - Controls: `state_carry` added (expected 1); exit-path isolation check (`isolation_check.py`) shipped.
+
+### 12.19 L2 review 476257 (2026-10-21, score 2, FAILED): root causes and fixes
+
+Findings: (1) Security hard gate `no-opaque-executable`: seven `.pyc` under
+`task_eval/model_{1,2}/artifacts/root/estimator/__pycache__/`; (2) Execution contract check 4: storage cap
+10240 MB not stated; (3) check 5: "nothing is retained between runs" false (files under `/tmp`); (4) script
+validation: old `task.toml` structure.
+
+**Root cause of (2)-(4):** the review graded the zip uploaded on 2026-10-15. All three were fixed in the folder
+on 2026-10-17 (§12.18) but could not be re-uploaded (a completed task is re-uploadable only on a rework request).
+**Root cause of (1):** the agent image wrote bytecode next to the models' own modules; fixed for all tasks on
+2026-10-20 (`ENV PYTHONDONTWRITEBYTECODE=1`, `NUMBA_CACHE_DIR=/tmp/numba_cache`, commit b520f48), also after
+that upload.
+
+**The folder itself was no longer uploadable**: `make_upload.py --check 381775` refused it for 8 rules added
+since 10-17 (from reviews of other tasks). All ported now:
+- `tests/test_state.py`: infrastructure taken whole from #392762 (current reference): strict offline probe
+  (exit 0 only; every IPv4/IPv6/packet socket must fail with `EACCES`, `AF_UNIX` usable, `io_uring_setup()`
+  refused; no name lookup), package allowlist guard + `test_package_allowlist`, output parsed with
+  `parse_float=decimal.Decimal`, and the `--data-dir` moved to its own root-owned directory outside the working
+  directory (the old `_run` put it in `work/data`, so "the working directory starts empty" was false; not flagged
+  by the lint because the instruction says "start empty", not "empty working directory"). 15 checks.
+- **`instruction.md` (minimal edits by Claude, DISCLOSE on the form), wording taken from the accepted rewrites
+  of #392762/#393540:**
+  1. "Evaluation uses six hidden literatures of the same kind and format, ..." → "The program must handle six
+     additional literatures of the same kind and format, ..."; "Each contains 10,000–12,000 ..." → "Each
+     additional literature contains 10,000–12,000 ...".
+  2. "Each run has a 600-second wall-clock limit, 2 CPUs, 4096 MB of memory and 10240 MB of disk storage, no
+     network access, and runs as an unprivileged user." → "Each run, one per additional literature, must finish
+     within 600 seconds wall-clock using at most 2 CPUs, 4096 MB of memory and 10240 MB of disk storage. Runs have
+     no network access and use an unprivileged user."
+  3. "During grading, creating any socket other than a local `AF_UNIX` or `AF_NETLINK` socket fails with a
+     permission error, and so do `io_uring` and 32-bit system calls." → "In every run, `socket()` fails with the
+     permission error `EACCES` (`PermissionError` in Python) for every address family other than the local
+     `AF_UNIX` and `AF_NETLINK`, and so do `io_uring_setup()` and every 32-bit system call (`i386`)."
+  4. "A run counts only if the program exits with status 0." → "The program must exit with status 0 on each run."
+  5. "After each run, all of its processes ..." → "The program must not rely on processes or files persisting
+     between runs: after each run, all of its processes ..."
+  6. "For each hidden literature, ... must be at most 0.040. The task receives a reward of 1 only if this check
+     passes for all six hidden literatures; there is no partial credit." → "For each additional literature, ...
+     must not exceed 0.040. This bound must hold on every additional literature; satisfying it on only some
+     literatures is insufficient, and a single violated bound on any one literature leaves the requirement unmet."
+  7. "The available environment is Python 3.11 with the standard library, `numpy==1.26.4`, ... Packages installed
+     during development will not be available." → "Use only Python 3.11's standard library and `numpy==1.26.4`, ...
+     Packages installed during development will not be available in these runs." (the verifier now enforces the
+     list, so it is stated as a requirement).
+- **Bytecode, second layer (all 18 tasks):** `ENV PYTHONPYCACHEPREFIX=/tmp/pycache` in every
+  `environment/Dockerfile`; `make_upload.py` refuses its absence. `PYTHONDONTWRITEBYTECODE` alone is bypassed by
+  `sys.dont_write_bytecode = False`, `compileall`, `py_compile`. Proof (`dev/shared/pyc_probe2.sh`,
+  `logs/pyc_probe2.log`): after an import, a Numba `cache=True` call, all three bypass routes, `/root/estimator`
+  holds only `estimate.py` and `helper.py`; 749 `.pyc` went to `/tmp/pycache`.
+- New controls: `unlisted_package`, `direct_dependency`, `duplicate_key` (expected 0), `empty_workdir`,
+  `logpoly` (expected 1).
+- Comparator `logpoly` (`dev/task-381775/evidence/logpoly_comparator.py`, shipped): log-polynomial G (degree 2-7
+  on the data's range of the [-3, 3] grid), normal-CDF transitions of p, Z(s) by FFT convolution, BIC, diagonal
+  search with early stop. A first version with logistic transitions and a basis over all of [-3, 3] missed
+  literature_1 by +0.039 and hidden_5 by -0.032 (logistic shape bias; gamma edge) and was replaced. Final: real
+  files hidden_1-6 -0.003/+0.015/+0.007/+0.005/-0.022/-0.009, dev literature_1/2/3 -0.019/+0.018/-0.001
+  (logs/logpoly_diag_v2.log); calibration 18 fits worst 0.027, 3/3 replicates all-pass; real verifier reward 1.
+- Controls on the final verifier: 25 re-graded (A-D), all 34 as expected; Harbor oracle 1 / nop 0
+  (2026-10-21). Zip rebuilt; `make_upload.py --check 381775` OK.
