@@ -16,6 +16,6 @@ The program must handle six additional datasets from the same family, with diffe
 
 Use only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0`. Packages installed during development will not be available in these runs.
 
-Each entry of `cascade_size` and of `load_reduction` must be accurate relative to its true value, computed from the generating $ A $ and $ m $, by absolute error. Absolute error must not exceed 0.50 for each cascade size and 0.10 for each load reduction. Every listed bound must hold on every additional dataset; this is an all-or-nothing requirement, and satisfying only some bounds is insufficient.
+Each entry of `cascade_size` and of `load_reduction` must be accurate relative to its true value, computed from the generating $ A $ and $ m $, by absolute error. Absolute error must not exceed 0.50 for each cascade size and 0.10 for each load reduction. Every listed bound must hold on every additional dataset; satisfying only some bounds is insufficient, and a single violated bound on any one dataset leaves the requirement unmet.
 
 You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

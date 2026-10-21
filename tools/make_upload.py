@@ -344,9 +344,9 @@ def main(task_id, write=True):
     # "Absolute error must not exceed 0.12 for ...", "All of these bounds must hold on every additional dataset."
     framing = re.search(r"\b(hidden|grading|graded|grader|scoring|scored?|evaluation|evaluated|verifier|"
                         r"tolerances?|partial credit|counts only if|checks? must pass|outcome is binary|binary outcome|"
-                        r"is a failure|pass(?:es)? or fail)\b", flat, re.I)
+                        r"is a failure|pass(?:es)? or fail|all-or-nothing)\b", flat, re.I)
     if framing:
-        fail(f'instruction.md describes the evaluation ("{framing.group(0)}"; Evaluation framing FAIL on #393540): '
+        fail(f'instruction.md describes the evaluation ("{framing.group(0)}"; Evaluation framing FAIL on #393540, #392762): '
              'state requirements on the program instead ("The program must handle six additional datasets ...", '
              '"must finish within 600 seconds ...", "must exit with status 0", "Absolute error must not exceed ...")')
     # Output contract check 10 vs Evaluation framing (#393540, three ARs on 2026-10-21, each FAIL 4.7):
@@ -354,19 +354,22 @@ def main(task_id, write=True):
     #   "All of these bounds must hold on every additional dataset."   -> output contract 10 FAIL (no binary outcome)
     #   "..., and the outcome is binary: meeting only some of them is a failure." -> framing FAIL ("frames the
     #       all-bounds requirement as a binary outcome")
-    # The framing judge's own rewrite states the all-or-nothing structure as a REQUIREMENT: "Every additional
-    # dataset must satisfy every listed bound; satisfying only some bounds is insufficient." That alone FAILED
-    # check 10 on #392762 (Task Data Validation AR 2026-10-21, 4.7: "does not state that the outcome is binary")
-    # while passing framing: the judge wants the binary nature named, not implied. Name it as a property of the
-    # requirement, with no grading words: "Every listed bound must hold on every additional
-    # dataset; this is an all-or-nothing requirement, and satisfying only some bounds is insufficient." Require both for binary-reward tasks.
+    # Then on #392762 (two ARs on 2026-10-21, each FAIL 4.7; the two judges pull in opposite directions):
+    #   "Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient."
+    #       -> framing PASS but contract 10 FAIL ("does not state that the outcome is binary")
+    #   "...; this is an all-or-nothing requirement, and satisfying only some bounds is insufficient."
+    #       -> contract PASS but framing FAIL ("'all-or-nothing' frames the requirement as pass/fail mechanics")
+    # Keep the framing judge's clause and add the binary rule as plain logic about the requirement, no scoring word:
+    # "Every listed bound must hold on every additional dataset; satisfying only some bounds is insufficient, and a
+    # single violated bound on any one dataset leaves the requirement unmet." Required for binary-reward tasks.
     if toml.get("metadata", {}).get("reward_type") == "binary" and not (
             re.search(r"only some\b[^.;]{0,40}\b(is|are) insufficient", flat, re.I)
-            and re.search(r"\ball-or-nothing requirement\b", flat, re.I)):
-        fail('instruction.md does not state the all-or-nothing requirement explicitly (Output contract check 10 FAIL on '
-             '#393540 and #392762): end the accuracy paragraph with "Every listed bound must hold on every additional '
-             'dataset; this is an all-or-nothing requirement, and satisfying only some bounds is insufficient." (never "the outcome is '
-             'binary", "is a failure" or "no partial credit": Evaluation framing FAIL)')
+            and re.search(r"\bsingle violated bound\b[^.;]{0,60}\bunmet\b", flat, re.I)):
+        fail('instruction.md does not state the binary requirement explicitly (Output contract check 10 FAIL on #393540 '
+             'and #392762): end the accuracy paragraph with "Every listed bound must hold on every additional dataset; '
+             'satisfying only some bounds is insufficient, and a single violated bound on any one dataset leaves the '
+             'requirement unmet." (never "all-or-nothing", "the outcome is binary", "is a failure" or "no partial '
+             'credit": Evaluation framing FAIL)')
     # Writing quality check 1 (removable scenario repetition), #382828 Task Data Validation 2026-10-19: "Each
     # involves a plant nursery whose irrigation supply carried a waterborne pathogen" restated the objective.
     # Every sentence must add a contract fact; the data section lists files, not the story again.

@@ -247,6 +247,13 @@ other task for the same defect immediately** (#381730 was rejected for defects a
      listed bound must hold on every additional dataset; this is an all-or-nothing requirement, and satisfying
      only some bounds is insufficient." (a property of the requirement; no grading word). `make_upload.py`
      now requires both "all-or-nothing requirement" and the "only some ... insufficient" clause.
+  5. **"all-or-nothing" then FAILED Evaluation framing on #392762** (next AR, 4.7: "'all-or-nothing' frames the
+     requirement as pass/fail mechanics"; its suggested rewrite was variant 4, which had failed check 10). The two
+     judges pull in opposite directions; satisfy both literally: keep the framing judge's clause and state the
+     binary rule as plain logic about the requirement. **Use:** "Every listed bound must hold on every additional
+     dataset; satisfying only some bounds is insufficient, and a single violated bound on any one dataset leaves
+     the requirement unmet." `make_upload.py` requires the "only some ... insufficient" and "single violated bound
+     ... unmet" clauses and refuses "all-or-nothing".
 - **Before every upload, re-read the instruction against EVERY dimension, not only the one that failed**:
   a rewrite for one check can break another (framing fix -> output-contract fail). Run `--check <id>` after
   each edit; it encodes both.

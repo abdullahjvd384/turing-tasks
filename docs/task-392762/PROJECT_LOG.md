@@ -167,3 +167,13 @@ Verifier behaviour is unchanged by these edits (controls and Harbor above stay v
   additional dataset; this is an all-or-nothing requirement, and satisfying only some bounds is insufficient."
 - Prevention: make_upload requires "all-or-nothing requirement" + the "only some ... insufficient" clause for
   binary tasks; CLAUDE.md / REVIEW_CHECKS A0 updated; `--check all` run to list the other exposed tasks.
+
+### 7f. Task Data Validation AR (2026-10-21, FAIL 4.7): Evaluation framing, Grading mechanics
+
+- Finding: "'all-or-nothing' frames the requirement as pass/fail mechanics"; suggested rewrite "Every listed bound
+  must hold on every additional dataset; satisfying only some bounds is insufficient." = the wording that failed
+  Output contract check 10 on the previous AR. All other dimensions passed, Output contract included.
+- Partly agreed: "all-or-nothing" is scoring vocabulary; the suggested rewrite would re-open check 10.
+- Fix (minimal AI edit, DISCLOSE): "Every listed bound must hold on every additional dataset; satisfying only some
+  bounds is insufficient, and a single violated bound on any one dataset leaves the requirement unmet."
+- Prevention: make_upload refuses "all-or-nothing" and requires both clauses; CLAUDE.md / REVIEW_CHECKS A0.
