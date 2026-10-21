@@ -257,11 +257,16 @@ Apply on every design, and every time a blind trial or pass5 shows an agent pass
   2026-10-08): `openai/gpt-6-sol` (max) **and** `anthropic/claude-opus-5-5` (low) must both fail
   (previously one was enough). If either passes, add *scientific* difficulty, never formatting
   tricks or oracle-only tolerances.
-  **Prove it before submitting:** run blind agent trials (an agent gets only instruction.md and
-  the dev data and is graded on the hidden sets by the real verifier), including a low-effort
-  one **and a careful high-effort one**: both must fail now. If any passes with margin, harden
-  the science first.
-  #381730 failed pass5 twice by skipping this.
+  **NO blind or model trials (author's standing decision, 2026-10-20: AI credits are limited).**
+  Do not run any agent/model trial, neither a quick (low-effort) one nor a careful (high-effort)
+  one, and do not spawn subagents to act as blind solvers, unless the author explicitly asks for
+  one in that session. Instead, before submitting: (a) design the crux by the hardening rules
+  below; (b) prove it with cheap deterministic negative controls run by the real verifier (every
+  crux shortcut, their combinations, and GPT's pooled smoother at several widths, all 0 jointly);
+  (c) record in the README / PROJECT_LOG that pass5 robustness is unproven by trials ("Not run
+  (author's decision): blind / model trials"). Never claim a trial that was not run.
+  (Earlier rule, now suspended: blind trials before submitting; #381730 failed pass5 twice
+  without them, so the pass5 risk is accepted knowingly.)
 - Keep the GitHub repo **private** (hidden data + solutions).
 - **Commit hygiene:** several tasks (and sessions) share this repo. Stage only the paths of the
   task you are working on (`git add tasks/task-<id> docs/...`), never `git add -A`.
