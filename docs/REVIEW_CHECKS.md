@@ -119,6 +119,14 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
    (c) no raw HTML; (d) **math as LaTeX, not code spans**: inline `$ ... $` **with a space just
    inside each `$`**, display math with `$$` on **separate lines** above and below the
    expression. Only paths, names, commands, keys and literal code stay as code spans.
+   (e) **every code-like identifier in backticks, and API names instead of generic words** (failed #393540,
+   Task Data Validation AR 2026-10-21, score 4.7): "Code-like identifiers lack backticks in 'a local AF_UNIX
+   or AF_NETLINK socket fails with a permission error, and so do io_uring and 32-bit system calls'", although
+   `AF_UNIX`, `AF_NETLINK` and `io_uring` WERE backticked (the judge quotes plain text). Name the exact calls
+   and errno: "`socket()` fails with the permission error `EACCES` (`PermissionError` in Python) for every
+   address family other than the local `AF_UNIX` and `AF_NETLINK`, and so do `io_uring_setup()` and every
+   32-bit system call (`i386`)." `make_upload.py` refuses snake_case / ALLCAPS / call() / --flag / /path /
+   $VAR / file names / camelCase outside backticks or math, and a socket rule without `socket()`.
 
 ### A2. Scoring transparency
 1. **Every gating metric named** (decisive): every verifier assertion that affects reward is named

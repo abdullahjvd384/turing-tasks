@@ -419,6 +419,29 @@ def main(task_id, write=True):
     bad = [sp for sp in spans if mathy.search(sp) and not sp.startswith(("python3 ", "/"))]
     if bad:
         fail(f"instruction.md writes math as code spans ({bad[0][:50]!r}); use $ ... $ (Writing quality 7d)")
+    # Writing quality check 7 (#393540 Task Data Validation AR 2026-10-21, FAIL 4.7): "Code-like identifiers lack
+    # backticks in 'a local AF_UNIX or AF_NETLINK socket fails with a permission error, and so do io_uring ...'".
+    # The judge quotes plain text (backticks stripped), and flagged a sentence whose identifiers WERE backticked
+    # but where generic words stood for API names ("creating any socket", "io_uring", "a permission error").
+    # Name the exact API (`socket()`, `io_uring_setup()`, `EACCES`, `PermissionError`) in backticks, and leave no
+    # code-like token outside backticks or $ ... $: snake_case, ALLCAPS, call(), --flag, /path, $VAR, file names,
+    # camelCase / CamelCase.
+    plain = re.sub(r"`[^`]*`", " ", re.sub(r"\$\$.*?\$\$", " ", re.sub(r"```.*?```", " ", instruction, flags=re.S), flags=re.S))
+    plain = re.sub(r"\$[^$\n]+\$", " ", plain)
+    codelike = re.compile(r"(?<![\w`])([A-Za-z]\w*_\w+|[A-Z]{2,}\d*\b|\w+\(\)|--[a-z][\w-]*|/[\w.$-]+(?:/[\w.$-]+)+"
+                          r"|\$[A-Z_]{2,}|\w+\.(?:py|csv|json|txt|sh|toml|md)\b|[a-z]+[A-Z]\w*|[A-Z][a-z]+[A-Z]\w*)")
+    plain_words = {"JSON", "CSV", "CPU", "CPUs", "MB", "GB", "TCP", "UDP", "DNS", "IPv4", "IPv6", "API", "ID", "OK"}
+    loose = sorted({m.group(1) for m in codelike.finditer(plain) if m.group(1) not in plain_words})
+    if loose:
+        fail(f"instruction.md has code-like tokens outside backticks or $ ... $ (Writing quality check 7 FAIL on "
+             f"#393540): {loose[:8]}; put identifiers, calls, errno names, paths and file names in backticks and "
+             "math in $ ... $")
+    # The network/sandbox sentence names exact APIs, never generic words for them (same review): write
+    # "`socket()` fails with the permission error `EACCES` (`PermissionError` in Python) for every address family
+    # other than the local `AF_UNIX` and `AF_NETLINK`, and so do `io_uring_setup()` and every 32-bit system call".
+    if re.search(r"AF_UNIX", instruction) and not re.search(r"`socket\(\)`", instruction):
+        fail("instruction.md describes the socket restriction without naming `socket()` (Writing quality check 7 FAIL "
+             "on #393540): name the exact calls and errno in backticks, see tasks/task-393540/instruction.md")
     # Genuine solution, #381774 auto review: "return best[1] if best else 0.25" is a hard-coded output
     # fallback; any constant answer path in the oracle fails the check. Compute it, or fail loudly.
     fallback = re.compile(r"\bif\s+(not\s+)?[A-Za-z_]\w*(\s+is\s+(not\s+)?None)?\s+else\s+[-+]?\d*\.\d+")

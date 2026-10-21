@@ -85,6 +85,7 @@ type labels). Sentences written or changed by Claude (minimal, factual; the auth
    requirements on the program, mostly in the reviewer's suggested words; exact before/after list in section 8.
 8. changed (fix of the Output-contract AR, 2026-10-21): binary-outcome clause added to the last sentence (section 9).
 9. changed (third AR, 2026-10-21): that last sentence replaced by the framing judge's own rewrite (section 10).
+10. changed (fourth AR, 2026-10-21): the socket/io_uring sentence names the exact APIs in backticks (section 11).
 
 ## 4. Measured facts (`dev/.../logs/facts.txt`)
 
@@ -301,5 +302,30 @@ refused (framing + all-or-nothing); the current text: OK.
 - `tools/make_upload.py`: framing check also refuses "outcome is binary", "binary outcome", "is a failure",
   "pass or fail"; the check-10 rule now requires the "only some ... is insufficient" clause. CLAUDE.md and
   REVIEW_CHECKS (A0 interaction note, A2.3, A5.10) give the three failures and the one accepted sentence.
+- No data, tests, tolerances or solution changed: section 7 evidence still describes the uploaded version.
+- Zip rebuilt: `uploads/task-393540.zip` (56 files), `make_upload.py 393540` all checks pass, no ZIP STALE.
+
+## 11. Task Data Validation AR (2026-10-21, fourth run): FAIL 4.7, "instruction.md - Writing quality and form" -> fixed
+
+Evaluation framing and Output contract now PASS; every other dimension passes. Writing quality check 7 failed:
+"Code-like identifiers lack backticks in 'a local AF_UNIX or AF_NETLINK socket fails with a permission error, and
+so do io_uring and 32-bit system calls'". In the source (and the zip) `AF_UNIX`, `AF_NETLINK` and `io_uring` were
+backticked; the judge quotes plain text (every quote in the report has its backticks stripped), and the same
+sentence passed check 7 in the four earlier runs. A code-like scan of the whole instruction (snake_case,
+ALLCAPS, call(), --flag, /path, $VAR, file names, camelCase outside backticks / math) found nothing. Since the
+judge is noisy, the sentence now leaves no generic word standing for an API name.
+
+**instruction.md change (by Claude at the author's request; DISCLOSE as section 3 item 10):** "In every run,
+creating any socket other than a local `AF_UNIX` or `AF_NETLINK` socket fails with a permission error, and so do
+`io_uring` and 32-bit system calls." -> "In every run, `socket()` fails with the permission error `EACCES`
+(`PermissionError` in Python) for every address family other than the local `AF_UNIX` and `AF_NETLINK`, and so do
+`io_uring_setup()` and every 32-bit system call (`i386`)." Same meaning, matching the seccomp filter in
+`tests/test_state.py` exactly (socket() -> EACCES except AF_UNIX/AF_NETLINK; io_uring_setup -> EACCES; i386-arch
+system calls -> EACCES).
+
+- `tools/make_upload.py`: refuses code-like tokens outside backticks or $ ... $ and a socket rule that does not
+  name `socket()` (self-tested: the failed sentence is refused, the new one passes). REVIEW_CHECKS A1.7(e) and
+  CLAUDE.md record it. `--check`: no other task has loose code-like tokens, but every other task with a socket
+  rule is flagged for the generic socket sentence (besides the framing and all-or-nothing rules).
 - No data, tests, tolerances or solution changed: section 7 evidence still describes the uploaded version.
 - Zip rebuilt: `uploads/task-393540.zip` (56 files), `make_upload.py 393540` all checks pass, no ZIP STALE.

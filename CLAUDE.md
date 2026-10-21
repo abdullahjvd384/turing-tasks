@@ -85,6 +85,12 @@ only runs when both models failed.
   with its absolute path at least once (e.g. `/root/data/dataset_1/events.csv`); math (equations,
   inequalities, symbols) as `$ ... $` with a space inside each `$`, display math with `$$` on
   separate lines; only paths, names, commands and literal code stay as code spans.
+  **Every code-like token goes in backticks, and the sandbox sentence names exact APIs** (Writing quality 7
+  FAIL on #393540, 2026-10-21, although the identifiers were backticked: the judge reads plain text and
+  objected to generic words for API names). Use "`socket()` fails with the permission error `EACCES`
+  (`PermissionError` in Python) for every address family other than the local `AF_UNIX` and `AF_NETLINK`,
+  and so do `io_uring_setup()` and every 32-bit system call (`i386`)." `make_upload.py` refuses loose
+  code-like tokens and a socket rule without `socket()`.
 - **Ship the evidence the README cites** in `solution/evidence/` (sanitised copies; agents never
   see `solution/`), never as claims without records.
 
