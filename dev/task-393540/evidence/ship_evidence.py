@@ -21,7 +21,7 @@ solution for reviewers; agents never see `solution/`.
 
 | File | What it records |
 |---|---|
-| `calibration_table.txt` | Tolerance rule with its numbers, and per-estimator / per-dataset errors and pass rates at 0.13 / 0.11 / 0.14 |
+| `calibration_table.txt` | Tolerance rule with its numbers, and per-estimator / per-dataset errors and pass rates at 0.12 / 0.09 / 0.12 |
 | `facts.txt` | Measured facts behind the instruction's bounds (shape ratio, level spread and correlation, kernel and logging probabilities, error counts, unlogged shares) |
 | `calibration_runs.jsonl` | One row per (parameter set, replicate, estimator): errors against that replicate's truth and the estimates |
 | `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |

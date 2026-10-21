@@ -79,6 +79,8 @@ type labels). Sentences written or changed by Claude (minimal, factual; the auth
 5. changed numbers / hidden-set sentence: "logging rule", "Their logging probabilities are between 0.35 and
    0.70", "between 8,100 and 11,500 logged errors, at most 1.04 times as many as the largest development
    dataset"; the tolerance values (from this task's calibration).
+6. changed (fix of the Task Data Validation AR, section 6): the level sentence now says "its form is
+   unspecified and may differ between datasets"; the tolerance values again after the recalibration.
 
 ## 4. Measured facts (`dev/.../logs/facts.txt`)
 
@@ -137,7 +139,7 @@ task with a hidden level of "unspecified form" (#381730, #390027, #392739, #3927
 4. All v1 evidence moved to `dev/task-393540/evidence/logs/v1_single_level_form/` (calibration, controls,
    oracle answers). `uploads/task-393540.zip` is STALE (v1, failed AR): never upload it.
 
-**Still to do (in order):**
+**Still to do (in order):** (all done on 2026-10-20/21, see section 7)
 a. Calibration: `python dev/task-393540/evidence/calibrate.py tasks/task-393540 dev/task-393540/evidence/calibration_runs.jsonl 0 3 2`
    (resumes from finished rows), then `python dev/task-393540/evidence/summarize_calibration.py > dev/task-393540/evidence/calibration_table.md`.
    Check every shortcut is 0/3 joint; check the MMPP comparator copes with the OU sets (if it does badly,
@@ -162,3 +164,54 @@ Update (office PC, after the push): step e is done for the regenerated data. Ver
 in the image byte-identical, new sha256(ground_truth.json) = 6ebf807d4bc7b3d4248df6f083bbfe5631837e15e43c88a2e02c3443343c6160
 (put it in README + runs.md); exit-path isolation check ALL PASS (logs/isolation_check.log). Re-run e only if
 the generator changes again.
+
+## 7. Fix completed (laptop, 2026-10-20/21): steps a–g
+
+Machine: home laptop (2 cores / 4 threads, Docker VM 3 GB). Dev scripts' office-PC paths (`TB-tasks`) changed to
+`Turing-tasks` (controls.sh, harbor.sh, stop_controls.sh). OneDrive was stopped for the runs (it was the top CPU
+consumer); the author then had its autostart disabled permanently (backup of the settings:
+`C:\Users\abdul\onedrive_autostart_backup.txt`).
+
+- **a. Calibration** (3 replicates x 6 hidden sets x 8 estimators, 144 fits, `calibration_runs.jsonl`). The first
+  MMPP comparator (one switching probability + learned jump distribution, no gradual moves) was poor on the log-OU
+  sets (hidden_1, hidden_6: rho up to 0.132, f up to 0.146 vs the reference's 0.071 / 0.095); through the 1.25x
+  rule it would have set 0.12 / 0.17 / 0.19. As instructed, the COMPARATOR was fixed instead of the tolerances:
+  `mmpp_comparator.py` now learns a free 14 x 14 transition matrix (Baum-Welch, Dirichlet prior 0.5 per row), which
+  represents gradual drift between neighbouring states as well as jumps. Re-run (18 fits): worst 0.076 / 0.069 /
+  0.081, 18/18, 3/3 joint. Old rows: `logs/calibration_mmpp_switching_only.jsonl` (not shipped).
+  Reference 0.093 / 0.071 / 0.095, 18/18, 3/3 joint. Shortcuts, all 0/3 joint: ignore 0/18 sets, rescale 0/18, one
+  level per night 0/18, rescale + one level 0/18, smoother 1 min 0/18, smoother 1.5 min 3/18 (hidden_5 only, the
+  semi-Markov set with the smallest level spread, SD/mean 0.885).
+- **b. Tolerances** (rule unchanged: smallest multiple of 0.01 >= 1.25 x worst correct-estimator error):
+  A 1.25 x 0.0931 = 0.1163 -> 0.12; rho 1.25 x 0.0714 = 0.0892 -> 0.09; f 1.25 x 0.0947 = 0.1184 -> 0.12 (all three
+  from the reference). Both correct estimators <= 0.79 of every gate. Set in `test_state.py` (constants + docstring),
+  `instruction.md` (tolerance sentence: numbers only, DISCLOSE as section 3 item 6) and README.
+- **c. Oracle answers**: reference on the shipped hidden sets worst 0.038 / 0.060 / 0.053 (runs.md has every set).
+- **d. Facts**: `facts.py` prints `level_facts` per dataset; SD/mean 0.885-1.534, one-minute corr 0.807-0.885;
+  unlogged per logged 1.21-1.39; 22-27 % with an unlogged parent; logged 8,126-11,039, ratio 1.035.
+- **e. Image** rebuilt on this machine; regeneration byte-identical (24 hidden files + ground_truth.json + dev files;
+  sha256 6ebf807d...6160, `logs/regen_check.log`, new script `image_checks.sh`); isolation ALL PASS.
+- **f. Controls** (`controls.sh`, now 4 streams). First pass: 23 of 26 as expected; reference, MMPP and
+  session_level failed by the 600-s limit because another session's verifier (#382876, `incubation-verifier`) ran
+  at the same time (cheap controls took 10x longer); Harbor oracle in the same window also timed out (reward 0,
+  `logs/harbor_overloaded_invalid.log`: "timed out after 600 s", contract test 3,321 s). Those runs are invalid, not
+  task results. Re-run on the quiet machine: `rerun_controls.sh` -> control_results_e/f/g.json (merged last).
+  Re-run results: reference reward 1 (0/27 failed, 1,599 s for six sets = 266 s per set while Harbor ran
+  alongside), MMPP comparator reward 1 (0/27), session_level reward 0 (17 accuracy failures). Merged: **all 26
+  controls as expected, no reward.json left**; every crux control fails through accuracy checks, none through
+  the contract/timeout test (ignore 18, rescale 17, one level per night 17, rescale + one level 18, smoother 1 min
+  11, 1.5 min 13 failed checks).
+- **Determinism**: two reference runs on dev_1 byte-identical (sha256 1148c282...b594, `logs/determinism.log`).
+- **Isolation + regeneration re-run on the final image** (tests/ with the new tolerances): ALL PASS; byte-identical.
+- **g. Harbor** (final code and tolerances, `logs/harbor_final.log`): oracle reward 1.0, 0 exceptions, 28 min 22 s;
+  nop 0.0. `finalize.py` filled the README controls/runs/Harbor text; `ship_evidence.py` shipped the evidence.
+- **Zip**: `uploads/task-393540.zip` (56 files, 0.54 MB, 2026-10-21 06:40), built by `tools/make_upload.py 393540`:
+  all checks pass. Contents verified: TOL 0.12 / 0.09 / 0.12 in tests and instruction, "may differ between
+  datasets", free-transition MMPP, 6 level forms recorded in ground_truth.json, new sha256 in the README.
+- Not run (author's decision): blind / model trials (standing rule since 2026-10-20, CLAUDE.md). pass5 robustness
+  is unproven by trials; the evidence is the controls above. Not run (time): the per-file profile-likelihood scan
+  (D3b), as in v1.
+- **Before re-upload, disclose** in the AI-assistance statement: section 3 items 1-6 (item 6: the level-form
+  sentence and the new tolerance numbers in instruction.md).
+- Sibling tasks with the same latent defect (one level form in every hidden set): #381730, #390027, #392739,
+  #392762, #392869, #393406, #393413, #393445, #393448: NOT yet fixed (out of this session's scope).

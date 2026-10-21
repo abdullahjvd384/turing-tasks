@@ -9,14 +9,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 merged = {}
-for part in ("a", "b", "c", "d", "e"):
+for part in ("a", "b", "c", "d", "e", "f", "g"):
     p = HERE / f"control_results_{part}.json"
     if p.exists():
         merged.update(json.loads(p.read_text()))
 
 ROWS = [
     ("oracle", "reference solution"),
-    ("mmpp", "structurally independent correct method: finite-state Markov-modulated shared level (14 free level values, one switching probability, learned jump distribution; Baum–Welch) with the unlogged errors imputed, a different model class from the reference's continuous lognormal level (`solution/evidence/mmpp_comparator.py`)"),
+    ("mmpp", "structurally independent correct method: finite-state Markov-modulated shared level (14 free level values, free 14 × 14 transition matrix; Baum–Welch) with the unlogged errors imputed, a different model class from the reference's fixed-grid level with a parametric jump-or-AR(1) transition (`solution/evidence/mmpp_comparator.py`)"),
     ("lingering_process", "isolation probe: correct answers + a detached process attacking other runs' outputs"),
     ("state_carry", "isolation probe: correct answers, but exits 3 if any state of an earlier run (files in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a daemon) is visible, then leaves all of it"),
     ("empty_workdir", "isolation probe: correct answers, but exits 3 if the working directory is not empty at start"),

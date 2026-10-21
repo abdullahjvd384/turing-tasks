@@ -2,9 +2,11 @@
 the control `mmpp`; see the README's Controls and Calibration tables).
 
 The platform-load level is modelled as a FINITE-STATE Markov-modulated Poisson process: K = 14
-free level values (learned), one switching probability per 30-s step and a learned jump distribution
-over the K levels, estimated by Baum-Welch. This is a different model class from the reference,
-which places a continuous lognormal prior on the level (log-sd fitted) on a fixed 61-point grid.
+free level values (learned) and a FREE K x K transition matrix per 30-s step (learned), estimated by
+Baum-Welch with a weak Dirichlet prior on each row. A general transition matrix between ordered free
+values represents abrupt jumps between any states as well as gradual drift between neighbouring
+states. This is a different model class from the reference, whose level lives on a fixed 61-point
+log grid with a parametric transition (a jump to a free distribution or a local AR(1) move).
 The errors that the sampled logging dropped (and those that occurred during outages) are imputed with
 the reference's block move, given a level path drawn from THIS model's posterior; excitation, kernel
 and profile M-steps are shared with the reference (imported from ../estimate.py), so the comparison
@@ -116,8 +118,10 @@ def _mmpp_posterior(c, binidx, step, e, phi, PH, nst, nsteps, Lk, pi0, T, unif):
 
 
 class LevelMMPP:
-    """Finite-state level: K free values, T = (1 - p) I + p 1 w^T (one switching probability per step and a
-    learned jump distribution w), initial distribution pi0; Baum-Welch updates after every E-step."""
+    """Finite-state level: K free values, a free K x K transition matrix T (Baum-Welch with a Dirichlet
+    prior of PRIOR pseudo-transitions per row, spread evenly), initial distribution pi0; Baum-Welch
+    updates after every E-step."""
+    PRIOR = 0.5
     def __init__(self, K=14, LSPAN=2.5):
         self.Lk = np.exp(np.linspace(-LSPAN, LSPAN, K)); self.pi0 = np.full(K, 1.0 / K)
         self.p_sw = 0.05; self.w = np.full(K, 1.0 / K)
@@ -137,20 +141,15 @@ class LevelMMPP:
         # Baum-Welch M-step of the level model (for the next E-step)
         Lk = np.maximum(r_k.sum(axis=0) / np.maximum((post * PH[:, None]).sum(axis=0), 1e-12), 1e-4)
         occ = post.sum(axis=0); self.Lk = Lk / (np.sum(occ * Lk) / np.sum(occ))
-        # parsimonious jump structure: EM split of self-transitions into "stay" and "jump to the same
-        # level", then closed-form p and w
-        diag = np.diag(xi).copy()
-        split = self.p_sw * self.w / np.maximum((1.0 - self.p_sw) + self.p_sw * self.w, 1e-12)
-        jump_to = xi.sum(axis=0) - diag + diag * split
-        self.p_sw = float(np.clip(jump_to.sum() / max(xi.sum(), 1e-12), 1e-5, 0.5))
-        w = np.maximum(jump_to / max(jump_to.sum(), 1e-12), 1e-8); self.w = w / w.sum()
+        # free transition matrix: expected transition counts plus a weak Dirichlet prior, row-normalised
         K = len(self.Lk)
-        self.T = (1.0 - self.p_sw) * np.eye(K) + self.p_sw * self.w[None, :]
+        T = xi + self.PRIOR / K
+        self.T = T / T.sum(axis=1, keepdims=True)
         pi0 = post[::st.nst].sum(axis=0); pi0 = np.maximum(pi0 / pi0.sum(), 1e-8); self.pi0 = pi0 / pi0.sum()
         return r, zeta, EL, path, ll
 
     def describe(self):
-        return f"mmpp K={len(self.Lk)} dwell={O.DT / self.p_sw:.0f}s"
+        return f"mmpp K={len(self.Lk)} mean dwell={O.DT / max(1.0 - float(np.mean(np.diag(self.T))), 1e-9):.0f}s"
 
 
 def estimate(data_dir, verbose=False):

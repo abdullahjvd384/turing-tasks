@@ -1,23 +1,28 @@
 # Run records (#393540, batch-pipeline-sampled-error-cascades), 2026-10-20
 
+The level process has three forms across the datasets (jump regimes: dev_1, hidden_2, hidden_3; log-OU diffusion:
+dev_2, hidden_1, hidden_6; semi-Markov discrete values: dev_3, hidden_4, hidden_5). Every record below is for this
+version of the data and code.
+
 - **Calibration** (3 replicates x 6 hidden sets, fresh seeds; `calibration_runs.jsonl`, `calibration_table.md`):
-  reference 18/18, 3/3 joint (worst 0.091 / 0.062 / 0.081); independent MMPP comparator 18/18, 3/3 joint
-  (0.098 / 0.085 / 0.107). Tolerance rule: smallest multiple of 0.01 >= 1.25 x worst correct-estimator error:
-  A 1.25 x 0.0980 = 0.1225 -> 0.13; rho 1.25 x 0.0848 = 0.1060 -> 0.11; f 1.25 x 0.1074 = 0.1343 -> 0.14.
-  Shortcut estimators: every one 0/3 joint (see `calibration_table.md`).
-- **Reference on the six shipped hidden sets** (same code, local run): hidden_1 0.026 / +0.024 / 0.033,
-  hidden_2 0.048 / +0.055 / 0.055, hidden_3 0.033 / -0.017 / 0.044, hidden_4 0.046 / +0.017 / 0.045,
-  hidden_5 0.078 / -0.047 / 0.066, hidden_6 0.030 / +0.014 / 0.043 (max |A| error / signed rho error / max f error).
-- **Imputation check** (development dataset 1, first run of the reference with a 40-iteration burn-in; the
-  shipped code uses 60): at the end of the run the sampler holds 12,053 unlogged errors (4,280 / 4,896 / 2,877 by
-  type) against the true 12,526 (10,985 sampled out + 1,541 in outages); estimate 0.036 / -0.003 / 0.027. The
-  logged-only warm-up fit puts the diagonal at 0.19 / 0.14 / 0.18 against the true 0.34 / 0.28 / 0.30. The
-  shipped code on the same dataset: 0.032 / +0.008 / 0.021 (max |A| error / signed rho error / max f error).
-- **Determinism**: two runs of the reference on development dataset 1 give byte-identical output (the block sweep
-  runs in parallel over nights, each night with its own fixed seed).
+  reference 18/18, 3/3 joint (worst 0.093 / 0.071 / 0.095); independent MMPP comparator (free 14 x 14 transition
+  matrix) 18/18, 3/3 joint (0.076 / 0.069 / 0.081). Tolerance rule: smallest multiple of 0.01 >= 1.25 x worst
+  correct-estimator error: A 1.25 x 0.0931 = 0.1163 -> 0.12; rho 1.25 x 0.0714 = 0.0892 -> 0.09; f 1.25 x 0.0947 =
+  0.1184 -> 0.12. Shortcut estimators: every one 0/3 joint (ignore 0/18 sets, rescale 0/18, one level per night
+  0/18, rescale + one level 0/18, smoother 1 min 0/18, smoother 1.5 min 3/18: hidden_5 only).
+- **Comparator revision**: the first MMPP comparator (one switching probability, learned jump distribution, no
+  gradual moves) reached 0.132 on rho and 0.146 on f on the log-OU sets (hidden_1, hidden_6), which would have set
+  the tolerances to 0.12 / 0.17 / 0.19. It was replaced by the free-transition-matrix version above before any
+  tolerance was fixed; its rows are kept as a record (`calibration_mmpp_switching_only.jsonl`, not shipped).
+- **Reference on the six shipped hidden sets** (same code, local run): hidden_1 0.037 / +0.029 / 0.044,
+  hidden_2 0.035 / +0.060 / 0.053, hidden_3 0.038 / -0.038 / 0.029, hidden_4 0.037 / -0.017 / 0.032,
+  hidden_5 0.030 / +0.019 / 0.042, hidden_6 0.027 / -0.003 / 0.024 (max |A| error / signed rho error / max f error).
+- **Determinism**: two runs of the reference on development dataset 1 give byte-identical output (sha256 1148c282...b594; the block sweep runs in parallel over nights, each night with its own fixed seed).
 - **Controls** (`control_results.json`, real verifier image with the final tolerances, 2 CPUs / 4096 MB, Harbor
-  reward precedence): all 26 as expected, no reward.json left (README table). Graded from WSL in two parallel streams on a fully loaded machine: the reference took 683 s for all six hidden sets (114 s per set on average, limit 600 s per run).
-- **Exit-path isolation** (`isolation_check.txt`): ALL PASS (ok, crash, no output, invalid JSON, timeout).
+  reward precedence): all 26 as expected, no reward.json left (README table); every crux control fails through accuracy checks, none through a timeout. First pass in four parallel streams; the reference, comparator and one-level-per-night controls hit the 600-s limit there because another task's verifier ran on the same machine (invalid runs, discarded) and were re-graded two at a time next to a Harbor run: the reference took 1598 s for all six hidden sets (266 s per set on average, limit 600 s per run).
+- **Exit-path isolation** (`isolation_check.txt`): ALL PASS (ok, crash, no output, invalid JSON, timeout), in the
+  verifier image built from the final `tests/`.
 - **Regeneration**: `python3 /tests/generate_data.py /tmp/regen` in the verifier image reproduces all 24 hidden
-  files and ground_truth.json byte for byte (sha256 491b77b3f39d66004056a9a96d32fcda53b0fcdd27c5671a9ad6e00048af26b4).
-- **Harbor** (local Docker): oracle reward 1.0, 0 exceptions (15 min 7 s including solve.sh on the three development datasets; final code and tolerances); nop reward 0.0. An earlier Harbor run with provisional tolerances (0.11 / 0.13 / 0.13, before calibration finished) also gave oracle 1.0 and nop 0.0.
+  files, ground_truth.json and the development files byte for byte (sha256 of ground_truth.json
+  6ebf807d4bc7b3d4248df6f083bbfe5631837e15e43c88a2e02c3443343c6160).
+- **Harbor** (local Docker): oracle reward 1.0, 0 exceptions (28 min 22 s including solve.sh on the three development datasets; final code and tolerances); nop reward 0.0.

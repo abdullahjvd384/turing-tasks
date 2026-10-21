@@ -11,8 +11,8 @@ The task passes only if every hidden dataset passes every check.
 Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.01 that is at
 least 1.25 x the worst absolute error of the two correct estimators (reference and structurally
 independent comparator) over 36 Monte Carlo fits of the six hidden parameter sets:
-A 1.25 x 0.0980 = 0.1225 -> 0.13; spectral radius 1.25 x 0.0848 = 0.1060 -> 0.11;
-endogenous fraction 1.25 x 0.1074 = 0.1343 -> 0.14.
+A 1.25 x 0.0931 = 0.1163 -> 0.12; spectral radius 1.25 x 0.0714 = 0.0892 -> 0.09;
+endogenous fraction 1.25 x 0.0947 = 0.1184 -> 0.12.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -46,9 +46,9 @@ DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
 D = 3
 
-TOL_A = 0.13
-TOL_RHO = 0.11
-TOL_F = 0.14
+TOL_A = 0.12
+TOL_RHO = 0.09
+TOL_F = 0.12
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0

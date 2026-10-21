@@ -16,6 +16,6 @@ Evaluation uses six hidden datasets from the same family but with different para
 
 Use only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0`. Packages installed during development will not be available during grading.
 
-Scoring compares every entry of `branching_matrix` with the true matrix, the spectral radius of the submitted matrix with that of the true matrix, and each `endogenous_fraction` with the true realised share in the hidden data, all by absolute error. The tolerances are 0.13 for each matrix entry, 0.11 for the spectral radius, and 0.14 for each endogenous fraction. All checks must pass on every hidden dataset; there is no partial credit.
+Scoring compares every entry of `branching_matrix` with the true matrix, the spectral radius of the submitted matrix with that of the true matrix, and each `endogenous_fraction` with the true realised share in the hidden data, all by absolute error. The tolerances are 0.12 for each matrix entry, 0.09 for the spectral radius, and 0.12 for each endogenous fraction. All checks must pass on every hidden dataset; there is no partial credit.
 
 You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.
