@@ -241,6 +241,12 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   satisfying only some bounds is insufficient." Never "outcome", "binary", "failure", "pass or fail",
   "partial credit". `make_upload.py` requires the "only some ... is insufficient" clause for
   `reward_type = "binary"` and refuses the three failed phrasings (self-tested on 2026-10-21).
+  4. **That sentence alone then FAILED check 10 on #392762** (Task Data Validation AR 2026-10-21, 4.7: "says
+     every additional dataset must meet every bound, but does not state that the outcome is binary"), while
+     framing passed. The judge wants the all-or-nothing nature NAMED, not implied by "every". **Use:** "Every
+     listed bound must hold on every additional dataset; this is an all-or-nothing requirement, and satisfying
+     only some bounds is insufficient." (a property of the requirement; no grading word). `make_upload.py`
+     now requires both "all-or-nothing requirement" and the "only some ... insufficient" clause.
 - **Before every upload, re-read the instruction against EVERY dimension, not only the one that failed**:
   a rewrite for one check can break another (framing fix -> output-contract fail). Run `--check <id>` after
   each edit; it encodes both.

@@ -155,3 +155,15 @@ and ... Packages installed during development will not be available in these run
 "Each entry ... must be accurate relative to its true value ... Absolute error must not exceed 0.50 ... and 0.10
 ... Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient."
 Verifier behaviour is unchanged by these edits (controls and Harbor above stay valid).
+
+### 7e. Task Data Validation AR (2026-10-21, FAIL 4.7): Output contract check 10
+
+- Finding: "instruction.md:19 says every additional dataset must meet every bound, but the agent-visible
+  instruction does not state that the outcome is binary" (all other dimensions passed, Evaluation framing too).
+- Root cause: the #393540 framing judge's rewrite ("Every additional dataset must satisfy every listed bound;
+  satisfying only some bounds is insufficient.") implies the all-or-nothing structure but never names it; check
+  10 wants it named. Grading words ("outcome is binary", "partial credit", "is a failure") fail framing instead.
+- Fix (minimal AI edit, DISCLOSE): last sentence of the accuracy paragraph -> "Every listed bound must hold on every
+  additional dataset; this is an all-or-nothing requirement, and satisfying only some bounds is insufficient."
+- Prevention: make_upload requires "all-or-nothing requirement" + the "only some ... insufficient" clause for
+  binary tasks; CLAUDE.md / REVIEW_CHECKS A0 updated; `--check all` run to list the other exposed tasks.

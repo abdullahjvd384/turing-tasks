@@ -354,15 +354,19 @@ def main(task_id, write=True):
     #   "All of these bounds must hold on every additional dataset."   -> output contract 10 FAIL (no binary outcome)
     #   "..., and the outcome is binary: meeting only some of them is a failure." -> framing FAIL ("frames the
     #       all-bounds requirement as a binary outcome")
-    # The framing judge's own rewrite states the all-or-nothing structure as a REQUIREMENT, which also covers
-    # check 10: "Every additional dataset must satisfy every listed bound; satisfying only some bounds is
-    # insufficient." Require that all-or-nothing clause for binary-reward tasks.
-    if toml.get("metadata", {}).get("reward_type") == "binary" and not re.search(
-            r"only some\b[^.;]{0,40}\b(is|are) insufficient", flat, re.I):
-        fail('instruction.md does not state the all-or-nothing requirement (Output contract check 10; #393540): end '
-             'the accuracy paragraph with "Every additional dataset must satisfy every listed bound; satisfying only '
-             'some bounds is insufficient." (never "the outcome is binary" or "no partial credit": Evaluation '
-             'framing FAIL)')
+    # The framing judge's own rewrite states the all-or-nothing structure as a REQUIREMENT: "Every additional
+    # dataset must satisfy every listed bound; satisfying only some bounds is insufficient." That alone FAILED
+    # check 10 on #392762 (Task Data Validation AR 2026-10-21, 4.7: "does not state that the outcome is binary")
+    # while passing framing: the judge wants the binary nature named, not implied. Name it as a property of the
+    # requirement, with no grading words: "Every listed bound must hold on every additional
+    # dataset; this is an all-or-nothing requirement, and satisfying only some bounds is insufficient." Require both for binary-reward tasks.
+    if toml.get("metadata", {}).get("reward_type") == "binary" and not (
+            re.search(r"only some\b[^.;]{0,40}\b(is|are) insufficient", flat, re.I)
+            and re.search(r"\ball-or-nothing requirement\b", flat, re.I)):
+        fail('instruction.md does not state the all-or-nothing requirement explicitly (Output contract check 10 FAIL on '
+             '#393540 and #392762): end the accuracy paragraph with "Every listed bound must hold on every additional '
+             'dataset; this is an all-or-nothing requirement, and satisfying only some bounds is insufficient." (never "the outcome is '
+             'binary", "is a failure" or "no partial credit": Evaluation framing FAIL)')
     # Writing quality check 1 (removable scenario repetition), #382828 Task Data Validation 2026-10-19: "Each
     # involves a plant nursery whose irrigation supply carried a waterborne pathogen" restated the objective.
     # Every sentence must add a contract fact; the data section lists files, not the story again.

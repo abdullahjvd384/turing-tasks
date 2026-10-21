@@ -90,7 +90,11 @@ failed A0; dropping it ("All of these bounds must hold on every additional datas
 outcome stated); "the outcome is binary: meeting only some of them is a failure" failed A0 again ("frames the
 all-bounds requirement as a binary outcome"). Use the A0 judge's own rewrite, an all-or-nothing REQUIREMENT:
 "Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient."
-`make_upload.py` requires that clause for `reward_type = "binary"` and refuses the three failed phrasings.
+That sentence alone FAILED A5.10 on #392762 (AR 2026-10-21, 4.7: "does not state that the outcome is binary";
+framing passed): name the all-or-nothing nature as a property of the requirement. **Use:** "Every listed bound
+must hold on every additional dataset; this is an all-or-nothing requirement, and satisfying only some bounds is
+insufficient." `make_upload.py` requires "all-or-nothing requirement" plus the "only some ... insufficient"
+clause for `reward_type = "binary"` and refuses the three failed phrasings.
 
 ### A1. Writing quality and form
 Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector signal.
