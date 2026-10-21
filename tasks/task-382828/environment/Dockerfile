@@ -15,4 +15,5 @@ RUN mkdir -p /root/estimator
 # bytecode (__pycache__/*.pyc) is written, and Numba's on-disk cache goes to /tmp instead of
 # /root/estimator/__pycache__.
 ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONPYCACHEPREFIX=/tmp/pycache
 ENV NUMBA_CACHE_DIR=/tmp/numba_cache

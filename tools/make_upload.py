@@ -42,7 +42,8 @@ Checks (each one comes from a validator or reviewer finding on this project):
   * no opaque executable can reach a collected artifact (#392762 L2 review 2026-10-20, Security hard
     gate "no-opaque-executable": a model imported its own estimate.py and the collected
     /root/estimator held __pycache__/estimate.cpython-311.pyc): environment/Dockerfile sets
-    ENV PYTHONDONTWRITEBYTECODE=1 and ENV NUMBA_CACHE_DIR=<dir outside every artifact source>
+    ENV PYTHONDONTWRITEBYTECODE=1, ENV PYTHONPYCACHEPREFIX=/tmp/pycache and ENV NUMBA_CACHE_DIR=<dir outside
+    every artifact source>
 """
 import os
 import re
@@ -546,6 +547,17 @@ def main(task_id, write=True):
     if not re.search(r"^ENV PYTHONDONTWRITEBYTECODE=1\s*$", edf_text, re.M):
         fail("environment/Dockerfile must set ENV PYTHONDONTWRITEBYTECODE=1 (a collected artifact holding "
              "__pycache__/*.pyc fails the Security hard gate no-opaque-executable, #392762)")
+    # Second layer (#381775 L2 review 476257, 2026-10-21, same hard gate): PYTHONDONTWRITEBYTECODE is bypassed by
+    # code that sets sys.dont_write_bytecode = False, by python -m compileall / py_compile, and by tools that clear
+    # the flag. PYTHONPYCACHEPREFIX sends every bytecode write of every route to a directory outside the artifacts.
+    prefix = re.search(r"^ENV PYTHONPYCACHEPREFIX=(/\S+)\s*$", edf_text, re.M)
+    srcs = [a if isinstance(a, str) else a.get("source", "") for a in toml.get("artifacts", [])]
+    if not prefix:
+        fail("environment/Dockerfile must set ENV PYTHONPYCACHEPREFIX=/tmp/pycache (bytecode written despite "
+             "PYTHONDONTWRITEBYTECODE, e.g. by compileall or sys.dont_write_bytecode = False, must land outside the "
+             "collected artifact; Security hard gate no-opaque-executable, #392762 and #381775)")
+    elif any((prefix.group(1).rstrip("/") + "/").startswith(a.rstrip("/") + "/") for a in srcs if a):
+        fail(f"environment/Dockerfile: PYTHONPYCACHEPREFIX {prefix.group(1)} lies inside an artifact source")
     numba_dir = re.search(r"^ENV NUMBA_CACHE_DIR=(/\S+)\s*$", edf_text, re.M)
     sources = [a if isinstance(a, str) else a.get("source", "") for a in toml.get("artifacts", [])]
     if not numba_dir:

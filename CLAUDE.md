@@ -199,6 +199,15 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   `ENV PYTHONDONTWRITEBYTECODE=1` and `ENV NUMBA_CACHE_DIR=/tmp/numba_cache`** (outside every artifact
   source); `make_upload.py` refuses otherwise (all 18 tasks fixed 2026-10-20). Proof script:
   `dev/shared/pyc_probe.sh`. Never let the image, `solve.sh` or a cache put a binary into an artifact directory.
+- **Second layer (L2 review 476257 of #381775, 2026-10-21, same hard gate; seven `.pyc` in two models'
+  `/root/estimator/__pycache__`):** `PYTHONDONTWRITEBYTECODE` alone is bypassed by `sys.dont_write_bytecode =
+  False`, `python -m compileall` and `py_compile`. Every `environment/Dockerfile` also sets
+  **`ENV PYTHONPYCACHEPREFIX=/tmp/pycache`**, which sends every bytecode write to `/tmp` (all 18 tasks;
+  `make_upload.py` refuses otherwise). Proof: `dev/shared/pyc_probe2.sh <task dir>` must list only source files.
+- **That review graded the zip uploaded on 2026-10-15**: its other three findings (old `task.toml`, storage cap
+  missing, "nothing is retained between runs") were already fixed in the folder on 10-17 but never re-uploaded,
+  because a completed task can only be re-uploaded on a rework request. **When a rework request arrives, rebuild
+  from the CURRENT folder after `--check <id>` is clean; every rule added since the last upload applies.**
 - `artifacts` entries could also take `exclude` patterns in Harbor 0.24
   (`{ source = "/root/estimator", exclude = ["__pycache__", "*.pyc"] }`), but the platform's schema-1.4 gate has
   only ever seen the string form: don't use it until the platform confirms it.
