@@ -96,8 +96,12 @@ must hold on every additional dataset; this is an all-or-nothing requirement, an
 insufficient." That passed A5.10 but FAILED A0 on the next #392762 AR ("'all-or-nothing' frames the requirement
 as pass/fail mechanics"). **Use:** "Every listed bound must hold on every additional dataset; satisfying only some
 bounds is insufficient, and a single violated bound on any one dataset leaves the requirement unmet."
-`make_upload.py` requires the "only some ... insufficient" and "single violated bound ... unmet" clauses for
-`reward_type = "binary"` and refuses "all-or-nothing" and the other failed phrasings.
+That FAILED A5.10 on #393474 (AR 2026-10-21: "does not state that the scoring outcome is binary"). **Root
+cause:** A5.10 is the Data Quality rubric item "Pass/fail structure stated ... (e.g. 'solved only if all 34
+instances pass')": it wants the TASK's two-valued result and its unit, not a requirement. **Use (only accepted
+form):** "The task is solved only if every listed bound holds on each of the six additional datasets, and it is not
+solved otherwise; satisfying only some bounds is insufficient." `make_upload.py` requires all three parts for
+`reward_type = "binary"` and refuses "binary", "outcome", "all-or-nothing" and the other failed phrasings.
 
 ### A1. Writing quality and form
 Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector signal.
@@ -155,9 +159,10 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
 1. **Every gating metric named** (decisive): every verifier assertion that affects reward is named
    in the instruction.
 2. **Thresholds withheld or consistent**: either not stated, or stated exactly as in the tests.
-3. **Pass/fail structure stated**: binary outcome and evaluation unit, framed as a requirement
-   (A0): "Every additional dataset must satisfy every listed bound; satisfying only some bounds is
-   insufficient." (never "outcome is binary" / "no partial credit": both fail A0)
+3. **Pass/fail structure stated**: the task's two-valued result and its unit, in the rubric's own form
+   (A0-safe): "The task is solved only if every listed bound holds on each of the six additional datasets, and
+   it is not solved otherwise; satisfying only some bounds is insufficient." (never "binary" / "outcome" /
+   "all-or-nothing" / "no partial credit": they fail A0; a requirement-only sentence fails A5.10)
 4. **Metric definitions unambiguous**: no common alternative variant left open.
 
 ### A3. Author-chosen items stated
@@ -186,8 +191,8 @@ and the data, never as method instructions. Quantify vague words ("smooth", "sma
 Hard gates: required files present; categorical vocabularies closed. The 2026-10-21 report (#393540) listed 11
 checks: 1 artifact named, 2 type/structure, 3 representation, 4 literal keys, 5 cardinality, 6 schema in prose,
 7 output location exists and is empty, 8 every scored property named, 9 bounds equal the tests, **10 binary
-outcome stated in the instruction** (FAIL on #393540 when only task.toml / test.sh showed it; state it as the
-requirement "satisfying only some bounds is insufficient", see A0), 11 error metric
+outcome stated in the instruction** (FAIL on #393540 when only task.toml / test.sh showed it; state the task's result in
+the rubric's form "The task is solved only if ... and it is not solved otherwise; ...", see A0), 11 error metric
 pinned (absolute / relative).
 1. Every declared artifact (`task.toml` `artifacts`) named in the instruction.
 2. File type and structure stated.

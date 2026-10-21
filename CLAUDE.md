@@ -263,6 +263,19 @@ other task for the same defect immediately** (#381730 was rejected for defects a
      dataset; satisfying only some bounds is insufficient, and a single violated bound on any one dataset leaves
      the requirement unmet." `make_upload.py` requires the "only some ... insufficient" and "single violated bound
      ... unmet" clauses and refuses "all-or-nothing".
+  6. **Variant 5 then FAILED check 10 on #393474** (AR 2026-10-21, 4.7, framing PASS: "agent-visible text does not
+     state that the scoring outcome is binary"). **ROOT CAUSE:** check 10 is the Data Quality rubric item "Pass/fail
+     structure stated: the text tells the agent that the outcome is binary and at what unit 'all requirements met'
+     is evaluated (e.g. 'solved only if all 34 instances pass')" (`docs/resources/[Terminal-Bench-Science] Data
+     Quality.docx`). Variants 1-5 described a REQUIREMENT and never the TASK's two-valued result; the words that
+     made check 10 pass ("binary", "all-or-nothing") are grading vocabulary for the framing judge. **Use the
+     rubric's own form (the only sentence allowed now):** "The task is solved only if every listed bound holds on
+     each of the six additional datasets, and it is not solved otherwise; satisfying only some bounds is
+     insufficient." `make_upload.py` requires "task is solved only if ... each/every/all ... datasets", "not solved
+     otherwise" and the "only some ... insufficient" clause, refuses "binary", "outcome(s)", "all-or-nothing", "is a
+     failure", "pass or fail", "partial credit" (self-tested: all six earlier variants refused, this one OK).
+     **Lesson: when two judges conflict, read the rubric item the failing judge cites and copy its own example's
+     form; never iterate on a judge's ad-hoc rewrite.** Every other task is flagged until it carries the sentence.
 - **Before every upload, re-read the instruction against EVERY dimension, not only the one that failed**:
   a rewrite for one check can break another (framing fix -> output-contract fail). Run `--check <id>` after
   each edit; it encodes both.

@@ -118,3 +118,36 @@ Sentences written or changed by Claude (minimal, factual; the author may reword 
 - Open risk: uniform_global passes 3 of 6 hidden sets (fails hidden_2, _4, _6), so the layer's crux alone
   rests on the burstier sets; the level crux fails every shortcut on every set.
 - **Before upload, disclose** section 2 items 1-6 in the AI-assistance statement.
+
+## 4. Task Data Validation AR (2026-10-21): FAIL 4.7, "instruction.md - Output contract" check 10 -> fixed
+
+Every other dimension passed (writing quality, author-chosen items, execution contract, scientific validity,
+security, similarity, genuine solution, anti-cheat, correctness/coverage/determinism, environment, evaluation
+framing). Check 10: "instruction.md:21 says every bound must hold on every dataset, but agent-visible text does
+not state that the scoring outcome is binary; the 1/0 reward rule appears only in tests/test.sh:21-23."
+
+**Root cause.** Check 10 is the Data Quality rubric item "Pass/fail structure stated: the text tells the agent
+that the outcome is binary and at what unit 'all requirements met' is evaluated (e.g. 'solved only if all 34
+instances pass')". The repo's sentence (variant 5 of a series tried on #393540 / #392762) stated a REQUIREMENT
+("must hold ... insufficient ... leaves the requirement unmet") and never the TASK's two-valued result. Earlier
+variants that passed check 10 did so only with "the outcome is binary" / "all-or-nothing", which the framing
+judge rejects as grading vocabulary. Every fix so far copied a judge's ad-hoc rewrite instead of the rubric.
+
+**instruction.md change (by Claude at the author's request; DISCLOSE as section 2 item 7):** "Every listed bound
+must hold on every additional dataset; satisfying only some bounds is insufficient, and a single violated bound on
+any one dataset leaves the requirement unmet." -> "The task is solved only if every listed bound holds on each of
+the six additional datasets, and it is not solved otherwise; satisfying only some bounds is insufficient." (the
+rubric's own form: the task's result, its unit, its two values; no "binary", "outcome", "credit", "pass/fail").
+Re-read against every dimension: no grading word (framing), no code-like token (writing 7), one restatement
+clause kept and the "single violated bound" clause dropped (writing 1, removable repetition).
+
+**Prevention.** `tools/make_upload.py` now requires "task is solved only if ... each/every/all ... datasets",
+"not solved otherwise" and "only some ... insufficient" for binary tasks and refuses bare "binary" and
+"outcome(s)" besides the earlier phrasings. Self-test on swapped copies of this instruction: all six historical
+variants REFUSED, the new sentence OK. `--check all`: every other task is flagged for this sentence (none can be
+uploaded with an old variant). CLAUDE.md (Evaluation framing item 6) and REVIEW_CHECKS (A0, A2.3, A5.10) record
+the root cause and the lesson: when two judges conflict, follow the rubric item's own example.
+
+No data, tests, tolerances or solution changed: section 3 evidence still describes the uploaded version. Zip
+rebuilt: `uploads/task-393474.zip` (66 files), `--check 393474` OK, no ZIP STALE.
+Residual risk (stated honestly): both checks are LLM judges; the new sentence has not yet been seen by either.
