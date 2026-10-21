@@ -364,3 +364,119 @@ REVIEW_CHECKS (step zero + D1 shift attack), memory. **Still exposed on 2026-10-
   **Instruction (minimal factual edit by Claude, disclose):** "2 CPUs and 4096 MB of memory" →
   "2 CPUs, 4096 MB of memory and 10240 MB of disk storage". `make_upload.py` now checks every key of
   `[verifier.environment]` (verified: it refuses the uploaded wording and passes the fix).
+
+### 12.4 L2 review (Saurabh, score 2, 2026-10-20): REJECTED again
+
+| # | Finding | Root cause | Fix |
+|---|---|---|---|
+| QD 1 | Similarity: "similarity_check.py timed out after 180 seconds without producing a report" | Platform tool timeout (hard gate official-repository-search-completed); nothing in the task (other zips of the same size passed Similarity) | None in the task; report it and ask for a re-run with the re-upload |
+| QD 2 | Coverage boundary: `{"median":5,"q95":10,"q95":10}` passes the two-key contract (reviewer cites `test_state.py:254,314`) | The uploaded zip (built 2026-10-17 09:42) predates the duplicate-key fix (commit 8eed4a7, 2026-10-18), which reached the folder but whose commit rebuilt only the 382838/392870/392871 zips. `make_upload.py --check` reported only the first refusal per task, so the remaining defects stayed hidden and nothing flagged the old zip | Folder: `_no_duplicate_keys` hook (already there) + explicit `test_duplicate_keys_rejected` with the reviewer's example + control `duplicate_key` (expected 0). Process: `make_upload.py` lists every refusal and `--check` prints ZIP STALE (CLAUDE.md, REVIEW_CHECKS step zero) |
+
+Full re-audit with the new all-refusals checker found 6 more open problems on 382876 (rules learned on other
+tasks after 2026-10-17). Fixed in the folder:
+- verifier ported from #393445: seccomp no-network filter + `test_graded_offline`, `ALLOWLIST_GUARD` +
+  `test_package_allowlist`, `parse_float=decimal.Decimal`, `--data-dir` outside the working directory;
+  controls `unlisted_package`/`direct_dependency`/`needs_network` (0), `empty_workdir` (1) added to
+  `run_controls.py` (**not yet run**: another session's controls occupied Docker);
+- **instruction.md, three minimal factual edits by Claude (disclose in the AI-assistance statement):**
+  1. "Infection risk was low, and ..." -> "A visitor's probability of infection is proportional to their total
+     risk over the visit, and ..." (generator: `infected = rng.random() < mass * scale`, exact);
+  2. "Its log-growth rate stays approximately between $ -0.1 $ and $ +0.3 $ per day and changes by no more than
+     approximately $ 0.15 $ per day over any seven-day period." -> "Its log-growth rate $ r(t) $ stays between
+     $ -0.1 $ and $ +0.3 $ per day, and $ |r(t) - r(s)| \le 0.15 $ whenever $ |t - s| \le 7 $ days."
+     (`solution/evidence/growth_bounds.txt`: all files -0.045..+0.300 (max 0.29998), 7-day change <= 0.142);
+  3. added after "The Numba cache starts empty.": "During grading, creating any socket other than a local
+     `AF_UNIX` or `AF_NETLINK` socket fails with a permission error, and so do `io_uring` and 32-bit system calls."
+
+**Still refused (science, needs the author's decision):**
+- **Finite-sample identifiability FAILS** (`dev/task-382876/evidence/logs/profile_quantiles_span2.log`,
+  `profile_quantiles_382876.py`): with only the four position factors free (arrival day, 2nd day, departure
+  day, day before departure; a small subset of the stated class) and no BIC, 5 of 6 hidden files have a
+  boundary within 3.0 units (worst +0.13 on hidden_2 median); the free fit on hidden_6 misses the median by
+  -0.365 d (tolerance 0.20). The reference passes only through BIC selection, which the #392871 rule forbids.
+  A reviewer applying the #392871 Test Accuracy standard rejects this. Fix = more informative DATA (v4), then
+  recalibration, controls, Harbor.
+- README controls table lacks a structurally independent correct method (C2.3a).
+
+## 13. v4 (2026-10-20/21): identifiable redesign — passes every check, but a quick Opus agent SOLVES it
+
+Author's request: rebuild the data properly so the task passes every check (profile-likelihood rule of #392871).
+- **Class stated** (instruction, Claude's minimal factual edit, to disclose): relative risk = arrival factor
+  (days 0-5 since arrival) x departure factor (days 0-5 until departure), 1 from day 6 on, floor 1/20 (wording
+  of #382838). Reference: `SPAN = 6`, all 12 factors free, no BIC (`provenance/estimate_v3c.py.bak` = old).
+- **Hidden data v4** (`provenance/generate_data.py`, old in `generate_data_v3c.py.bak`): 22,000-24,000 cases
+  (instruction updated), stay mixes SHORTER/VSHORT (1,075-7,215 one-day stays), multi-day factor profiles
+  (hidden_6 uses days 0-5), hidden_5 slow component shortened (q95 13.38 -> 11.23). Dev data unchanged.
+  Screening: `evidence/v4/screen.py`, candidates a-d (`candidates.py`): at 12,000 cases the median's SE ~0.075
+  made a 0.20 tolerance fail the 3-unit test on noise; 24k cases fixed it.
+- **Calibration** (`calibration_runs_v4_final.jsonl`, 30 fits): reference worst 0.107 / 0.167, independent
+  hist_density 0.126 / 0.252, sieve_coarse 0.103 / 0.252. Tolerances by rule 0.25 / 0.55 (q95 0.45 raised to
+  0.55 by the profile criterion on hidden_6). Profile check ALL FILES PASS at 0.25/0.55, min margin 4.17
+  (`solution/evidence/profile_quantiles.txt`). Restrictions ALL PASS. Verifier/instruction updated.
+- **Controls lane A** (real verifier): oracle 1, nop 0, hist_density 1 (rest running).
+- **Blind trial v4quick (Opus, effort low, 44 min): REWARD 1** (22/22 tests; `blind_trials/v4quick/`).
+  Its method = the reference method (per-visit conditional likelihood, free daily force of infection, free 6+6
+  factors, piecewise-linear density). Careful trial stopped (moot). Lesson (HARDENING principle 1 again):
+  once the class is stated and the data identify it, the task is a fully stated model, which design 2 already
+  showed a quick agent solves. Identifiability (stated class + informative data) and the v3c difficulty
+  (hidden form) cannot coexist in this data family. **v4 must not be uploaded as is: it would fail pass5.**
+- Controls lane A (real verifier, v4 data; `logs/controls_v4_A.log`, `control_results_v4_A.json`): 19/19 as
+  expected (oracle, hist_density, sieve_coarse 1; nop 0; duplicate_key, extra_key, string_numbers,
+  crash_after_output, unlisted_package, direct_dependency, needs_network 0; reward/answer-key exploits 0;
+  empty_workdir, lingering_process, state_carry 1). The verifier fixes of §12.4 work.
+
+### 13.1 Decision (author, 2026-10-21): design RETIRED
+
+This exported-case incubation design is not uploaded again: v3c is rejected by the identifiability rules, v4 is
+solved by a quick agent (pass5 would fail), and a further crux would make it a near-duplicate of #382838.
+`tasks/task-382876/` holds the v4 state for reference only. **Do not upload `uploads/task-382876.zip` (the stale
+2026-10-17 v3c build) or rebuild a zip from this folder.** The slot is free for a new design.
+What stays valid for every task: the §12.4 prevention fixes (`make_upload.py` lists every refusal and flags ZIP
+STALE; the ported verifier; the similarity-timeout note).
+
+## 14. Re-upload of v3c + review fixes (author's choice 2026-10-21) — PAUSED, resume point
+
+Author chose "old version + fixes": v3c data/reference (byte-identical to HEAD, restored from
+`provenance/*_v3c.py.bak`; v4 archived in `provenance/v4_retired/`), every verifier fix of §12.4, tolerances
+0.20/0.45, instruction = v3c + three minimal factual edits by Claude (to disclose): (1) "Infection risk was low"
+-> "A visitor's probability of infection is proportional to their total risk over the visit"; (2) growth-rate
+sentence with exact bounds; (3) the socket/io_uring/32-bit sentence. README Verification updated (offline
+filter, allowlist, data dir, duplicate keys, 22 tests). Controls restored from HEAD + duplicate_key,
+unlisted_package, direct_dependency, empty_workdir, needs_network, cached answers (`oracle_answers.json`,
+recomputed on v3c: reference errors <= 0.128 / 0.078).
+
+**Paused 2026-10-21 ~06:00 at the author's request; nothing finished in the control lane (oracle was running);
+lane stopped cleanly (stop_controls.sh). Resume steps:**
+1. In WSL: `cd .../dev/task-382876/evidence && CTRL_OUT=control_results_fix.json bash lane.sh oracle nop
+   sieve_coarse hist_density duplicate_key extra_key string_numbers crash_after_output fixed_answer read_truth
+   symlink_truth write_reward reward_daemon unlisted_package direct_dependency empty_workdir needs_network
+   lingering_process state_carry > logs/controls_fix.log` (expected: positives/isolation 1, rest 0).
+2. Trap controls keep their 2026-10-17 grades (`control_results_v3c.json`): the stricter verifier can only fail more.
+3. README controls table: label hist_density "structurally independent correct method (separately written
+   likelihood engine, smoothed-histogram density, BIC selection)", add the 5 new rows, counts of 22, runs date.
+4. Harbor oracle x2 + nop (`harbor.sh`, -k 2), regen check (`regen.sh`).
+5. `python tools/make_upload.py 382876 --waive-profile` (author-approved exception: profile rule), then
+   `--check 382876` (no REFUSED, no ZIP STALE).
+
+### 14.1 Completed 2026-10-21 — `uploads/task-382876.zip` built (46 files, 0.29 MB)
+
+- Controls (3 parallel lanes, final verifier): 19 re-graded, all as expected (oracle, hist_density [labelled
+  structurally independent: separately written engine], sieve_coarse, isolation probes, empty_workdir 1;
+  duplicate_key, extra_key, string_numbers, crash_after_output, unlisted_package, direct_dependency,
+  needs_network, fixed_answer, answer-key and reward exploits 0; no reward.json left). 11 trap controls keep
+  their 2026-10-17 grades (`merge_fix.py`). Harbor oracle x2 = 1/1, nop = 0 (`logs/harbor_fix.log`); regen
+  byte-identical (sha256 48709c16…a135); isolation check ALL PASS on the new verifier.
+- New make_upload rules from #393540 (Evaluation framing / output contract 10 / socket naming) applied to the
+  instruction: Claude's minimal rewrites, mirroring #393540's accepted sentences (pre-edit copy:
+  `provenance/instruction_before_framing.md`).
+- Built with `--waive-profile` (author's decision): the finite-sample profile rule of #392871 is NOT met on v3c
+  (5 of 6 files, §12.4); a Test Accuracy reviewer may flag it.
+- **Instruction edits by Claude to disclose:** (1) "Infection risk was low" -> proportional-probability
+  sentence; (2) exact growth-rate bounds; (3) socket()/EACCES/io_uring_setup()/32-bit sentence; (4) "The grader
+  uses six hidden line lists ... Each hidden list" -> "The program must handle six additional line lists ...
+  Each additional list"; (5) run-limits sentence reframed ("Each run, one per additional line list, must finish
+  within 600 seconds wall-clock using at most ..."); (6) "A run counts only if the program exits with status 0"
+  -> "The program must exit with status 0 on each run" (+ "read-only during each run"); (7) package sentence
+  ("Use only ... not be available in these runs"); (8) accuracy paragraph -> "`median` and `q95` must be accurate
+  ... Absolute error must not exceed 0.20 days for `median` and 0.45 days for `q95`. Every additional line list
+  must satisfy every listed bound; satisfying only some bounds is insufficient."

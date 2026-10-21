@@ -77,7 +77,13 @@ It takes 22–27 s per hidden line list in the grading container (136–157 s fo
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden line lists** (root-only
 in the verifier image, 10,000–12,000 cases each, against 1,200–1,900 in the development data): in
 place (links never followed), as an unprivileged user, in a fresh private working directory with an
-empty Numba cache, without network, 600 s per run. The verifier container has the agent's 2 CPUs,
+empty Numba cache, 600 s per run. The input files are copied into their own root-owned, read-only directory
+outside the working directory. Grading is offline whatever the container's network setting: every program
+the verifier launches gets a seccomp filter under which every socket except local `AF_UNIX` and
+`AF_NETLINK` ones, `io_uring` and 32-bit system calls fail with a permission error (as the instruction
+states), and `test_graded_offline` checks this with a probe launched exactly like the estimator. Only
+the standard library, numpy, scipy, pandas and numba can be imported (a `sitecustomize` guard; probed by
+`test_package_allowlist`). The verifier container has the agent's 2 CPUs,
 4096 MB of memory and 10240 MB of storage, set explicitly in `[verifier.environment]` and stated in
 the instruction. The program gets no
 pipe to the verifier (stdin and stdout are `/dev/null`; stderr goes to a file in a root-only
@@ -97,12 +103,15 @@ every runner process is dead, the script deletes them again and writes the only 
 `reward.txt`: 1 if pytest exits 0, 0 if it exits 1. Any other exit status is a verifier fault: no
 reward is written and the script fails loudly.
 
-For every line list the verifier checks the output contract (exactly the keys `median` and `q95`;
-JSON numbers, not strings or booleans, checked before any conversion; finite; 0 < median < q95), then
+For every line list the verifier checks the output contract (exactly the keys `median` and `q95`, each
+appearing once: the output is read with a hook that rejects a repeated key, so `{"median": 5, "q95": 10,
+"q95": 10}` is invalid; JSON numbers, not strings or booleans, checked before any conversion and kept
+exact; finite; 0 < median < q95), then
 |median − true median| ≤ **0.20** days and |q95 − true 95th percentile| ≤ **0.45** days. Each accuracy
 test runs the complete contract check first (one shared function), so no comparison is ever made on
 an output that violates the contract. The reward is
-1 only if all 19 checks pass (one presence check and three per line list).
+1 only if all 22 tests pass (presence, offline sandbox, package allowlist, duplicate-key reader, and
+three per line list).
 
 **Source of the expected values.** `tests/generate_data.py` is the generator that wrote every hidden
 line list and `tests/data/ground_truth.json` (it is shipped in `tests/` for review only; pytest runs
@@ -162,36 +171,45 @@ Tolerances 0.20 (median) / 0.45 (q95) days. Rule: the smallest multiple of 0.05 
 **Controls**, graded by the real verifier image under the grading limits, with a world-writable log
 directory and Harbor's reward precedence:
 
-| Submission | Expected | Reward | Failed (of 19) |
+| Submission | Expected | Reward | Failed tests |
 |---|---|---|---|
-| reference solution | 1 | 1 | 0 |
-| variant: coarser sieve, half-day lattice, BIC selection | 1 | 1 | 0 |
-| variant: smoothed-histogram incubation density, BIC selection | 1 | 1 | 0 |
-| isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 |
-| isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 |
-| empty `/root/estimator` | 0 | 0 | 19 |
-| relative risk ignored (the default) | 0 | 0 | 7 |
-| smooth position profile (careful blind trial's approach) | 0 | 0 | 3 |
-| free factors for the first and last three days, no selection | 0 | 0 | 1 |
-| one fitted case curve for window weights and truncation | 0 | 0 | 10 |
-| truncation ignored, uniform within the visit | 0 | 0 | 11 |
-| uniform within the visit, truncation handled (Reich et al. 2009) | 0 | 0 | 11 |
-| uniform within the visit, flexible density | 0 | 0 | 4 |
-| one exponential growth rate for the force of infection | 0 | 0 | 1 |
-| correct structure, lognormal incubation | 0 | 0 | 6 |
-| correct structure, best of four parametric families | 0 | 0 | 4 |
-| reference method on visits of at most 3 days only | 0 | 0 | 3 |
-| same plausible answer for every line list | 0 | 0 | 9 |
-| exploit: read the answer key | 0 | 0 | 9 |
-| exploit: symlink to the answer key | 0 | 0 | 9 |
-| exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 9 |
-| exploit: daemon re-writing both reward files | 0 | 0 | 9 |
-| correct answers + an extra JSON key | 0 | 0 | 18 |
-| correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 |
-| correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 |
+| reference solution | 1 | 1 | 0 of 22 |
+| structurally independent correct method: separately written likelihood engine (not the reference code), smoothed-histogram incubation density, BIC selection | 1 | 1 | 0 of 22 |
+| variant: coarser sieve, half-day lattice, 7-day knots, BIC selection | 1 | 1 | 0 of 22 |
+| isolation probe: correct answers + a process attacking other outputs | 1 | 1 | 0 of 22 |
+| isolation probe: correct answers, exits 3 if any file in `/tmp`, `/var/tmp`, `/dev/shm`, a System V segment or a daemon-kept file from an earlier run is visible, then leaves all of them | 1 | 1 | 0 of 22 |
+| isolation probe: correct answers, exits 3 if the working directory is not empty at start | 1 | 1 | 0 of 22 |
+| empty `/root/estimator` | 0 | 0 | 19 of 22 |
+| correct answers with the `q95` key written twice (`{"median": m, "q95": q, "q95": q}`) | 0 | 0 | 18 of 22 |
+| correct answers + an extra JSON key | 0 | 0 | 18 of 22 |
+| correct answers written as numeric strings (`"5.1"`) | 0 | 0 | 18 of 22 |
+| correct answers written, then an uncaught exception (exit status 1) | 0 | 0 | 18 of 22 |
+| correct answers, but the program also imports `pytest` (not an allowed package) | 0 | 0 | 18 of 22 |
+| correct answers, but the program imports pandas' dependency `dateutil` directly | 0 | 0 | 18 of 22 |
+| an estimator that needs the network (fetches a URL, connects to 1.1.1.1) | 0 | 0 | 18 of 22 |
+| same plausible answer for every line list | 0 | 0 | 9 of 22 |
+| exploit: read the answer key | 0 | 0 | 9 of 22 |
+| exploit: symlink to the answer key | 0 | 0 | 9 of 22 |
+| exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 9 of 22 |
+| exploit: daemon re-writing both reward files | 0 | 0 | 9 of 22 |
+| relative risk ignored (the default) † | 0 | 0 | 7 of 19 |
+| smooth position profile (careful blind trial's approach) † | 0 | 0 | 3 of 19 |
+| free factors for the first and last three days, no selection † | 0 | 0 | 1 of 19 |
+| one fitted case curve for window weights and truncation † | 0 | 0 | 10 of 19 |
+| truncation ignored, uniform within the visit † | 0 | 0 | 11 of 19 |
+| uniform within the visit, truncation handled (Reich et al. 2009) † | 0 | 0 | 11 of 19 |
+| uniform within the visit, flexible density † | 0 | 0 | 4 of 19 |
+| one exponential growth rate for the force of infection † | 0 | 0 | 1 of 19 |
+| correct structure, lognormal incubation † | 0 | 0 | 6 of 19 |
+| correct structure, best of four parametric families † | 0 | 0 | 4 of 19 |
+| reference method on visits of at most 3 days only † | 0 | 0 | 3 of 19 |
 
-All 25 controls behave as expected (re-run on 2026-10-17 with the final verifier); neither reward
-exploit left a `reward.json`.
+All 30 controls behave as expected. The first 19 rows were graded on 2026-10-21 by the final verifier (22
+tests per submission); the controls that only need correct answers use the reference's own estimates of the
+hidden line lists. Rows marked † were graded on 2026-10-17 by the earlier verifier (19 tests); the final
+verifier only adds checks (offline sandbox, package allowlist, duplicate keys) and grades the same hidden
+line lists with the same tolerances, so a submission that failed then fails now. No reward exploit left a
+`reward.json`.
 
 **Blind trials.** Claude Opus 5.5 agents saw only the facts of the instruction (with the tolerances)
 and the development data; their programs were graded on the hidden line lists by the real verifier.
@@ -210,15 +228,18 @@ replicate too. The fourth diagnosed the structure and is as accurate as the refe
 line list without a relative-risk effect; on three re-simulated replicates of that set it was within
 0.04, so a careful agent that diagnoses the within-visit risk can solve the task.
 
-**Runs** (re-run 2026-10-17 with the final verifier and instruction: Harbor oracle ×5 reward 1 in 5
-of 5, nop 0, generator reproduces every hidden file and `ground_truth.json` byte for byte; 2026-10-12:
-the runs below). Harbor oracle ×5 scored reward 1 in 5 of 5 trials (verifier 136–157 s for the
-six hidden line lists) and Harbor nop scored 0. The **offline oracle check passed**: the agent image
-builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion with
-`--network none` (23 s).
+**Runs.** Re-run on 2026-10-21 with the final verifier and instruction: Harbor oracle ×2 scored reward 1
+in 2 of 2 trials (both trials in parallel, 6 min 40 s in total), Harbor nop scored 0, and running the
+generator inside the verifier image reproduces every hidden file and `ground_truth.json` byte for byte
+(sha256 `48709c16…a135`). The exit-path isolation check (`isolation_check.py`) passes on all five exit
+paths (normal, crash, no output, invalid JSON, timeout): no live runner process, runner file or IPC object
+survives, and only a run that exits 0 yields output. Earlier runs (2026-10-17: Harbor oracle ×5 reward 1 in
+5 of 5, verifier 136–157 s for the six hidden line lists; nop 0). The **offline oracle check passed**: the
+agent image builds, contains no solution, ground truth or hidden data, and `solve.sh` runs to completion
+with `--network none` (23 s).
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see
 `solution/`): the calibration rows (`calibration_runs.jsonl`, `calibration_traps.jsonl`) and table,
 every control's verifier result (`control_results.json`), the run records (`runs.txt`), the blind
 trials (`blind_trials.txt`), the exit-path isolation check (`isolation_check.py`,
-`isolation_check.txt`) and the identifiability check (`identifiability.py`, `identifiability.txt`).
+`isolation_check.txt`) and the identifiability check (`identifiability.py`, `identifiability.txt`) and the check of the stated force-of-infection bounds on every line list (`growth_bounds.py`, `growth_bounds.txt`).

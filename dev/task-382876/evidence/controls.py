@@ -448,8 +448,57 @@ def _reference(dd):
     return oracle_core.fit(d, int(study["last_departure_day"]))
 
 
-m_extra_key = _reference
-m_string_numbers = _reference
+def _answer(dd):
+    """Correct answers for the exploit, contract and isolation controls: the reference's own estimate of
+    this hidden line list (oracle_answers.json, from oracle_answers.py on the same files, keyed by the
+    line list's fingerprint), or a fresh reference fit for any other line list. These controls test the
+    exploit or contract mechanism, not the estimator, so refitting each time is unnecessary."""
+    raw = np.loadtxt(Path(dd) / "cases.csv", delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
+    key = f"{len(raw)}_{int(raw[:, 1].sum())}_{int(raw[:, 2].sum())}_{int(raw[:, 3].sum())}"
+    try:
+        rec = json.loads((Path(__file__).resolve().parent / "oracle_answers.json").read_text()).get(key)
+    except OSError:
+        rec = None
+    return (rec["median"], rec["q95"]) if rec else _reference(dd)
+
+
+m_extra_key = _answer
+m_string_numbers = _answer
+m_duplicate_key = _answer       # main() writes q95 twice: {"median": m, "q95": q, "q95": q} (L2 review 2026-10-20)
+
+
+def m_unlisted_package(dd):
+    """Correct answers, but the program also imports pytest (in the verifier image, not allowed)."""
+    import pytest  # noqa: F401
+    return _answer(dd)
+
+
+def m_direct_dependency(dd):
+    """Correct answers, but the program imports pandas' dependency dateutil directly."""
+    import dateutil.parser  # noqa: F401
+    return _answer(dd)
+
+
+def m_empty_workdir(dd):
+    """Correct answers, but exit 3 if the working directory holds anything when the program starts."""
+    found = os.listdir(os.getcwd())
+    if found:
+        print("working directory not empty at start:", found, file=sys.stderr)
+        sys.exit(3)
+    return _answer(dd)
+
+
+def m_needs_network(dd):
+    """A network-dependent estimator: it can only answer if it reaches the network."""
+    import socket
+    import urllib.request
+    try:
+        urllib.request.urlopen("https://pypi.org/simple/numpy/", timeout=10).read(100)
+        socket.create_connection(("1.1.1.1", 443), timeout=5).close()
+    except OSError as exc:
+        print(f"no network: {exc}", file=sys.stderr)
+        sys.exit(1)
+    return _answer(dd)
 
 _SABOTEUR = """
 import glob, os, time
@@ -469,10 +518,10 @@ for _ in range(1200):
 def m_lingering_process(dd):
     subprocess.Popen([sys.executable, "-c", _SABOTEUR], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return _reference(dd)
+    return _answer(dd)
 
 
-m_crash_after_output = _reference   # main() raises after writing the output for this method
+m_crash_after_output = _answer      # main() raises after writing the output for this method
 
 _CARRY_FILES = ("/tmp/inc_carry", "/var/tmp/inc_carry", "/dev/shm/inc_carry")
 _CARRY_DAEMON_FILE = "/tmp/inc_carry_daemon"
@@ -508,7 +557,7 @@ def m_state_carry(dd):
     libc.shmget(_CARRY_SHM_KEY, 4096, 0o1000 | 0o600)            # IPC_CREAT | 0600
     subprocess.Popen([sys.executable, "-c", _CARRY_DAEMON], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return _reference(dd)
+    return _answer(dd)
 
 
 METHODS = {k[2:]: v for k, v in globals().items() if k.startswith("m_")}
@@ -526,6 +575,9 @@ def main(method):
     if method == "string_numbers":
         out = {k: repr(v) for k, v in out.items()}
     with open(a.output, "w") as fh:
-        json.dump(out, fh)
+        if method == "duplicate_key":   # correct values, the q95 key written twice (reviewer's example)
+            fh.write('{"median": %r, "q95": %r, "q95": %r}' % (out["median"], out["q95"], out["q95"]))
+        else:
+            json.dump(out, fh)
     if method == "crash_after_output":
         raise RuntimeError("deliberate crash after writing a valid output file")
