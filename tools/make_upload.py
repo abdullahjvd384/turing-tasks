@@ -8,6 +8,11 @@ usage: python tools/make_upload.py <id>          e.g.  python tools/make_upload.
                                                 so a rule learned on one task reaches all of them
                                                 (#382876 L2 review #459298 repeated defects already
                                                 fixed on #381730 and #381775)
+       python tools/make_upload.py --mark-uploaded <id>  right after uploading a zip: keeps a copy of exactly
+                                                what the platform holds (uploads/submitted/); every later
+                                                --check re-applies the CURRENT rules to that copy and
+                                                prints "PLATFORM COPY AT RISK" (#393540 L2 rejection
+                                                2026-10-22: a rule learned after the upload)
 Every refusal of a task is listed (not just the first), and --check prints "ZIP STALE" when
 uploads/task-<id>.zip differs from the task folder (#382876 L2 review 2026-10-20 graded a zip built
 before the duplicate-key fix). Upload only a zip just built, with neither REFUSED nor ZIP STALE.
@@ -93,8 +98,8 @@ def fail(msg, fatal=False):
         raise Refused(msg)
 
 
-def main(task_id, write=True):
-    src = ROOT / "tasks" / f"task-{task_id}"
+def main(task_id, write=True, src=None):
+    src = Path(src) if src else ROOT / "tasks" / f"task-{task_id}"
     if not src.is_dir():
         fail(f"{src} does not exist", fatal=True)
     top = {p.name for p in src.iterdir()}
@@ -644,11 +649,61 @@ def stale_zip(task_id):
     return None
 
 
+# The copy the PLATFORM holds. #393540 was rejected at L2 review 485068 (2026-10-22, score 2) on a zip uploaded
+# 2026-10-21 08:12 that passed every rule of that morning; the check-10 rule changed six hours later, --check flagged
+# the FOLDER among a dozen refused tasks, and nothing said that a copy under review now failed a known rule. The L2
+# review re-runs the QD judges on the uploaded copy, so every rule learned after an upload must be re-applied to it.
+SUBMITTED = ROOT / "uploads" / "submitted"
+
+
+def mark_uploaded(task_id):
+    """Record uploads/task-<id>.zip as the copy now on the platform (run right after uploading it)."""
+    import datetime
+    import hashlib
+    import shutil
+    out = ROOT / "uploads" / f"task-{task_id}.zip"
+    if not out.is_file():
+        sys.exit(f"{out} does not exist: build it with python tools/make_upload.py {task_id}")
+    stale = stale_zip(task_id)
+    if stale:
+        sys.exit(f"{task_id}: ZIP STALE ({stale}): rebuild before uploading, then mark it")
+    SUBMITTED.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(out, SUBMITTED / out.name)
+    digest = hashlib.sha256(out.read_bytes()).hexdigest()
+    with open(SUBMITTED / "register.txt", "a", encoding="utf-8") as fh:
+        fh.write(f"{task_id}  {datetime.date.today().isoformat()}  sha256={digest}\n")
+    print(f"{task_id}: platform copy recorded ({SUBMITTED.relative_to(ROOT) / out.name}, sha256 {digest[:12]})")
+
+
+def audit_submitted(task_id):
+    """Every current rule that the copy on the platform breaks ([] if none or no copy is recorded)."""
+    import tempfile
+    copy = SUBMITTED / f"task-{task_id}.zip"
+    if not copy.is_file():
+        return []
+    PROBLEMS.clear()
+    with tempfile.TemporaryDirectory() as tmp:
+        with zipfile.ZipFile(copy) as z:
+            z.extractall(tmp)
+        try:
+            main(task_id, write=False, src=tmp)
+        except Refused:
+            pass
+        except Exception as exc:
+            PROBLEMS.append(f"checks aborted by {type(exc).__name__}: {exc}")
+    found = list(PROBLEMS)
+    PROBLEMS.clear()
+    return found
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if "--waive-profile" in args:
         args.remove("--waive-profile")
         WAIVE_PROFILE = True
+    if args[:1] == ["--mark-uploaded"] and len(args) == 2 and re.fullmatch(r"\d+", args[1]):
+        mark_uploaded(args[1])
+        sys.exit(0)
     check = args[:1] == ["--check"]
     ids = args[1:] if check else args
     if check and ids == ["all"]:
@@ -676,4 +731,17 @@ if __name__ == "__main__":
             stale = stale_zip(i)
             if stale:
                 print(f"{i}: ZIP STALE: {stale}; never upload it, rebuild with python tools/make_upload.py {i}")
-    sys.exit(1 if refused else 0)
+    # Printed last, so it is the first thing read after a long --check all.
+    at_risk = {i: audit_submitted(i) for i in ids} if check else {}
+    at_risk = {i: p for i, p in at_risk.items() if p}
+    if at_risk:
+        print("\n" + "=" * 100)
+        print("PLATFORM COPY AT RISK: the zip on the platform breaks a rule learned after it was uploaded. An L2 review")
+        print("re-runs the judges on that copy (#393540 rejected 2026-10-22). Fix the folder NOW, rebuild, and ask the")
+        print("platform for a rework / re-upload before the review; after re-uploading run --mark-uploaded <id>.")
+        for i, probs in at_risk.items():
+            print(f"{i}: {len(probs)} rule(s) broken by the platform copy:")
+            for n, msg in enumerate(probs, 1):
+                print(f"    {n}. {msg}")
+        print("=" * 100)
+    sys.exit(1 if refused or at_risk else 0)

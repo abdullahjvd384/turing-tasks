@@ -283,6 +283,14 @@ other task for the same defect immediately** (#381730 was rejected for defects a
      failure", "pass or fail", "partial credit" (self-tested: all six earlier variants refused, this one OK).
      **Lesson: when two judges conflict, read the rubric item the failing judge cites and copy its own example's
      form; never iterate on a judge's ad-hoc rewrite.** Every other task is flagged until it carries the sentence.
+  8. **#393540 REJECTED at L2 review 485068 (2026-10-22, score 2) on check 10 alone**, with variant 3 ("Every
+     additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient."), a sentence
+     that had PASSED check 10 in its own AR the day before. **The L2 review re-runs the QD judges on the uploaded
+     copy; a sentence that passed once can fail there.** Ledger: every check-10 FAIL (v3 x2, v5, v7) is a sentence
+     that never names the TASK's two end states; every sentence that names them passed check 10. Variant 8 (superseded the
+     same day by item 9, variant 9): "Solving this task requires every listed bound to hold on each of the six additional
+     datasets; satisfying only some bounds, or satisfying them on only some of the datasets, is insufficient and
+     leaves the task unsolved rather than partly solved." Record each new AR verdict in the ledger in `make_upload.py`.
   9. **Variant 6 then FAILED Writing quality check 1 on #393545** (Task Data Validation AR 2026-10-22, 4.7; check 10
      and Evaluation framing both PASS): "Its latter two clauses repeat the first without adding a condition" (padding).
      Every variant 3-8 carries such restating clauses ("insufficient", "unmet", "not solved otherwise", "unsolved
@@ -290,6 +298,12 @@ other task for the same defect immediately** (#381730 was rejected for defects a
      and nothing more):** "The task is solved only if every listed bound holds on each of the six additional
      datasets." It names the task's result and unit (check 10), has no "otherwise" dichotomy (framing) and no
      restatement (check 1). `make_upload.py` refuses v3-v8 (self-tested) and so flags every other task until ported.
+- **Track the copy the platform holds** (root cause of the #393540 rejection: its zip was uploaded 2026-10-21 08:12,
+  the rule changed six hours later, and `--check` flagged only the FOLDER, buried among a dozen refused tasks).
+  **Right after every upload run `python tools/make_upload.py --mark-uploaded <id>`**; it stores the exact zip in
+  `uploads/submitted/`. Every `--check` re-applies the CURRENT rules to each stored copy and ends with a
+  **PLATFORM COPY AT RISK** block (exit 1). When it appears: fix the folder the same day, rebuild, and ask the platform
+  for a rework before the L2 review grades the old copy. Register the copies of every task now on the platform.
 - **Before every upload, re-read the instruction against EVERY dimension, not only the one that failed**:
   a rewrite for one check can break another (framing fix -> output-contract fail). Run `--check <id>` after
   each edit; it encodes both.

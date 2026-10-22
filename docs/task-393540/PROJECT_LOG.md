@@ -364,3 +364,5 @@ unchanged; the identical reward-directory port scored oracle 1.0 / nop 0.0 on #3
 Results (2026-10-22, real verifier image built from the fixed folder): nop 0, write_reward 0, reward_daemon 0,
 read_truth 0, crash_after_output 0 (all as expected, no `reward.json` left); isolation probe ALL PASS.
 Zip rebuilt with `make_upload.py 393540`. After re-uploading: `python tools/make_upload.py --mark-uploaded 393540`.
+
+**Superseded the same day (variant 9).** Before the push, #393545's AR (2026-10-22) failed Writing quality check 1 on the restating clauses of variant 6 ("... not solved otherwise; satisfying only some bounds is insufficient"); v8 carries two such clauses, and the gate (CLAUDE.md item 9) now allows only the rubric example's own form. **DISCLOSE (section 3 item 11, final text):** line 19's last sentence "Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient." -> "The task is solved only if every listed bound holds on each of the six additional datasets." No other change; zip rebuilt, `--check 393540` OK.
