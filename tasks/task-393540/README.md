@@ -150,10 +150,13 @@ directions.
 
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the directory
-root-owned and not writable by the runner, and delete any planted reward files. After pytest, when
-every runner process is dead, the script deletes them again and writes the only reward to
-`reward.txt`: 1 if pytest exits 0, 0 if it exits 1. Any other exit status is a verifier fault: no
-reward is written and the script fails loudly.
+**root-only** (owner root, mode 0700; `_lock_reward_dir` asserts both before the first run), so the runner
+can neither list, read, write nor traverse it, and they delete any planted reward files. It stays root-only
+for the whole of pytest. After pytest, `test.sh` kills any process of the runner account that is still alive
+(none is expected: every run already ends that way), deletes the reward paths again, reopens the directory
+for reading only (0755, still owned and writable by root alone) so that Harbor can collect the reward, and
+writes the only reward to `reward.txt`: 1 if pytest exits 0, 0 if it exits 1. Any other exit status is a
+verifier fault: no reward is written and the script fails loudly.
 
 For every dataset the verifier first checks the complete output contract: exactly the two keys, each
 appearing once; JSON numbers, not strings or booleans, checked before any conversion and parsed exactly

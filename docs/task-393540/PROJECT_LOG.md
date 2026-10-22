@@ -329,3 +329,38 @@ system calls -> EACCES).
   rule is flagged for the generic socket sentence (besides the framing and all-or-nothing rules).
 - No data, tests, tolerances or solution changed: section 7 evidence still describes the uploaded version.
 - Zip rebuilt: `uploads/task-393540.zip` (56 files), `make_upload.py 393540` all checks pass, no ZIP STALE.
+
+## 12. L2 review 485068 (2026-10-22): REJECTED, score 2, Output contract check 10 -> fixed
+
+Reviewer: "instruction.md:19 says every dataset must meet every bound, but agent-visible instructions do not state
+that the overall outcome is binary". Graded copy: the zip uploaded 2026-10-21 08:12 (line 19 and `test.sh:21-23`
+match it; sha256 b3e2b4ae... stored in `uploads/submitted/`).
+
+**Root cause.** (1) Wording: line 19 carried variant 3, a requirement that never names the TASK's two end states.
+It passed check 10 in AR #3 (section 10) by chance; the L2 review re-runs the QD judges and it failed there, as it
+had on #392762. Every check-10 failure in the repo (v3 x2, v5, v7) lacks the two end states; every sentence naming
+them passed check 10. (2) Process: the check-10 rule changed six hours after this upload (#393474, #393490, #393492),
+and `make_upload.py --check` flagged this FOLDER among a dozen refused tasks, but nothing marked that the copy UNDER
+REVIEW now failed a known rule. The platform copy also lacked `PYTHONPYCACHEPREFIX` and the root-only reward directory.
+
+**instruction.md change (by Claude at the author's request; DISCLOSE as section 3 item 11)**, line 19, last sentence
+only: "Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient." ->
+"Solving this task requires every listed bound to hold on each of the six additional datasets; satisfying only some
+bounds, or satisfying them on only some of the datasets, is insufficient and leaves the task unsolved rather than
+partly solved." (variant 8; same sentence as #393492.)
+
+Other fixes ported to the folder (each flagged by `--check` since 2026-10-21): `tests/test.sh` and `_lock_reward_dir`
+make `/logs/verifier` root-only (0700) before any submitted code runs (copied from #393490); README "Reward path"
+paragraph updated to match; `environment/Dockerfile` already had `PYTHONPYCACHEPREFIX` (zip was stale).
+No data, tolerances, scoring code or solution changed.
+
+Prevention: `make_upload.py` now (a) accepts only variant 8 (v3-v7 refused; self-tested), with a verdict ledger in
+the code; (b) `--mark-uploaded <id>` stores the exact uploaded zip in `uploads/submitted/`, and every `--check`
+re-applies the current rules to it and ends with "PLATFORM COPY AT RISK". CLAUDE.md records both.
+
+Re-verification: reward-channel controls on the real verifier image (`reward_dir_controls.sh`,
+`control_results_rewarddir.json`) and the exit-path isolation probe; results below. Harbor oracle not re-run (scoring
+unchanged; the identical reward-directory port scored oracle 1.0 / nop 0.0 on #393490).
+Results (2026-10-22, real verifier image built from the fixed folder): nop 0, write_reward 0, reward_daemon 0,
+read_truth 0, crash_after_output 0 (all as expected, no `reward.json` left); isolation probe ALL PASS.
+Zip rebuilt with `make_upload.py 393540`. After re-uploading: `python tools/make_upload.py --mark-uploaded 393540`.

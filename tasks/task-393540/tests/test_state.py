@@ -289,18 +289,22 @@ def _run(dataset):
 
 
 def _lock_reward_dir():
-    """The reward files are written only by tests/test.sh. Make the log directory root-owned
-    and not writable by the runner, and drop anything planted there, before any submitted code
-    runs (Harbor creates the directory world-writable and reads reward.json first)."""
+    """The reward files are written only by tests/test.sh. Before any submitted code runs, make the
+    log directory root-only (owner root, mode 0700: the runner can neither list, read, write nor
+    traverse it) and drop anything planted there (Harbor creates the directory world-writable and
+    reads reward.json first). It stays root-only until every run is over; test.sh reopens it for
+    reading only after pytest, when no runner process is left, and then writes the only reward."""
     if not AS_ROOT:
         return
     logs = Path("/logs/verifier")
     logs.mkdir(parents=True, exist_ok=True)
     try:
         os.chown(logs, 0, 0)
-        os.chmod(logs, 0o755)
-    except OSError:
+    except OSError:                                        # verified just below
         pass
+    os.chmod(logs, 0o700)
+    assert stat.S_IMODE(os.stat(logs).st_mode) == 0o700 and os.stat(logs).st_uid == 0, \
+        "reward directory could not be made root-only"
     for name in ("reward.json", "reward.txt"):
         p = logs / name
         if p.is_symlink() or p.is_file():
