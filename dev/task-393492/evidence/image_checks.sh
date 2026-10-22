@@ -1,0 +1,8 @@
+#!/bin/bash
+# Regeneration (byte for byte) and exit-path isolation inside the verifier image.
+set -u
+EV=/mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/dev/task-393492/evidence
+echo "== regeneration"
+docker run --rm --network none clinic-verifier:local bash -c "cd /tmp && python3 /tests/generate_data.py /tmp/regen >/dev/null && diff -r /tmp/regen/tests/data /tests/data && echo REGEN_IDENTICAL; sha256sum /tests/data/ground_truth.json"
+echo "== isolation"
+docker run --rm --network none -v "$EV":/check:ro clinic-verifier:local python3 /check/isolation_check.py

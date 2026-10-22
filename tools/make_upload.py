@@ -501,6 +501,17 @@ def main(task_id, write=True):
         if not any("independent" in l.lower() and re.search(r"\|\s*1\s*\|\s*1\s*\|", l) for l in rows):
             fail("README.md controls table has no structurally independent correct implementation scored as "
                  "passing (a row containing 'independent' with Expected 1 | Reward 1); see REVIEW_CHECKS C2.3a")
+    # Threshold rationale (#393545 Task Data Validation AR 2026-10-22, Correctness/Coverage FAIL): the README's
+    # Verification list still said "|estimate / truth - 1| <= 0.15" after TOL_TW became 0.17. Every bound the README
+    # states for a comparison (a line with "estimate" and "<= x" / "≤ x") must equal a TOL_* constant of the tests.
+    if (src / "README.md").is_file() and test_code:
+        tol_vals = {round(float(v), 9) for _, v in re.findall(r"^(TOL_\w+)\s*=\s*(\d+\.\d+)\s*$", test_code, re.M)}
+        for i, line in enumerate((src / "README.md").read_text(encoding="utf-8").splitlines(), 1):
+            if "estimate" in line:
+                for v in re.findall(r"(?:≤|<=)\s*(\d+\.\d+)", line):
+                    if tol_vals and round(float(v), 9) not in tol_vals:
+                        fail(f"README.md:{i} states the bound {v}, but tests/test_state.py's tolerances are "
+                             f"{sorted(tol_vals)}: the Verification description contradicts the test (#393545 AR)")
     readme = src / "README.md"
     if readme.is_file() and "Identifiability" not in readme.read_text(encoding="utf-8"):
         fail("README.md has no Identifiability paragraph: state the restrictions that identify the scored "
