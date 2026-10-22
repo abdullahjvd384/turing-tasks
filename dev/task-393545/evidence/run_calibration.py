@@ -23,18 +23,22 @@ TRUTH = json.loads((TASK / "tests" / "data" / "ground_truth.json").read_text())
 
 
 def data_dir(spec_name, rep, root):
+    """Replicate rep of a hidden spec (rep 0 = the shipped file) and its own truth (v4: the truth depends on the
+    replicate's animals, so it is written next to the data by the generator's simulate())."""
     d = Path(root) / f"{spec_name}_r{rep}"
-    if (d / "records.csv").exists():
-        return d, None
+    if (d / "records.csv").exists() and (d / "truth.json").exists():
+        return d, json.loads((d / "truth.json").read_text())
     d.mkdir(parents=True, exist_ok=True)
     if rep == 0:
         shutil.copy(TASK / "tests" / "data" / spec_name / "hidden_records.csv", d / "records.csv")
-        return d, TRUTH[spec_name]
-    spec = dict(G.SPECS[spec_name])
-    spec["seed"] = spec["seed"] + 1000 * rep
-    text, tr = G.simulate(spec)
-    with open(d / "records.csv", "w", newline="\n") as fh:
-        fh.write(text)
+        tr = TRUTH[spec_name]
+    else:
+        spec = dict(G.SPECS[spec_name])
+        spec["seed"] = spec["seed"] + 1000 * rep
+        text, tr, _ = G.simulate(spec)
+        with open(d / "records.csv", "w", newline="\n") as fh:
+            fh.write(text)
+    (d / "truth.json").write_text(json.dumps(tr))
     return d, tr
 
 
@@ -43,10 +47,7 @@ def job(args):
     os.environ["NUMBA_NUM_THREADS"] = "1"
     sys.path.insert(0, str(HERE))
     import controls as C
-    d, _ = data_dir(spec_name, rep, root)
-    spec = dict(G.SPECS[spec_name])
-    spec["seed"] = spec["seed"] + 1000 * rep
-    tr = TRUTH[spec_name]                       # the truth depends on the parameters only, not the seed
+    d, tr = data_dir(spec_name, rep, root)
     t0 = time.time()
     try:
         r = C.METHODS[method](str(d))
@@ -66,14 +67,18 @@ def main():
         for line in out.read_text().splitlines():
             r = json.loads(line)
             done.add((r["spec"], r["rep"], r["method"]))
-    root = Path(os.environ.get("CAL_TMP", tempfile.gettempdir())) / "cal393545"
+    root = Path(os.environ.get("CAL_TMP", tempfile.gettempdir())) / "cal393545v4"
     root.mkdir(parents=True, exist_ok=True)
     for name in G.SPECS:                       # generate the data once, serially
         if name.startswith("hidden_"):
             for rep in range(reps + 1):
                 data_dir(name, rep, root)
+    # optional filters: skip_specs.txt (specs to leave out) and only_specs.txt (the only specs to run)
+    skip = set((HERE / "skip_specs.txt").read_text().split()) if (HERE / "skip_specs.txt").exists() else set()
+    only = set(os.environ.get("ONLY_SPECS", "").split())
     jobs = [(name, rep, m, str(root)) for m in methods for rep in range(reps + 1)
-            for name in G.SPECS if name.startswith("hidden_") and (name, rep, m) not in done]
+            for name in G.SPECS if name.startswith("hidden_") and (name, rep, m) not in done
+            and (name not in skip or name in only) and (not only or name in only)]
     with get_context("spawn").Pool(workers) as pool:
         for rec in pool.imap_unordered(job, jobs):
             print(json.dumps(rec), flush=True)

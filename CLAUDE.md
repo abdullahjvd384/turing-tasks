@@ -4,6 +4,12 @@ Read `docs/task-381730/PROJECT_LOG.md` first (the first task; each task has its 
 **Before calling any task ready to upload, go through `docs/REVIEW_CHECKS.md` item by item**: it lists
 every check the platform's auto reviewers and the human reviewers run.
 
+**REJECTED / OUTDATED TASKS — DO NOT FOLLOW (author, 2026-10-22):** tasks **#382828**, **#382838** and **#392871** were
+never accepted by the platform, even after heavy hardening. Never port, copy or adapt their designs, generators,
+estimators, READMEs or instructions for a new task, and never cite them as an example of what works. The review rules
+learned from their failures (below) still apply to every task. For verifier code, copy from `tasks/task-393474`
+(passed every platform check) or `tasks/task-393490`, not from these three.
+
 ## Repo convention
 
 Each task lives at `tasks/task-<platform id>/` (e.g. `tasks/task-381730/`) and holds **exactly
@@ -188,7 +194,8 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   verifier image has pytest, so "use only the standard library and numpy/scipy/pandas/numba" was violable
   undetected). Every launched program gets `ALLOWLIST_GUARD` (sitecustomize via `PYTHONPATH`), probed by
   `test_package_allowlist`; controls `unlisted_package`/`direct_dependency` expected 0. Copy from
-  `tasks/task-392871/tests/test_state.py`; `make_upload.py` refuses without it (`docs/REVIEW_CHECKS.md` D3).
+  `tasks/task-393474/tests/test_state.py` (not from #392871, which was rejected); `make_upload.py` refuses without
+  it (`docs/REVIEW_CHECKS.md` D3).
 
 ## L2 review of #392762 (2026-10-20, rejected, score 2: Security hard gate `no-opaque-executable`)
 
@@ -276,6 +283,13 @@ other task for the same defect immediately** (#381730 was rejected for defects a
      failure", "pass or fail", "partial credit" (self-tested: all six earlier variants refused, this one OK).
      **Lesson: when two judges conflict, read the rubric item the failing judge cites and copy its own example's
      form; never iterate on a judge's ad-hoc rewrite.** Every other task is flagged until it carries the sentence.
+  9. **Variant 6 then FAILED Writing quality check 1 on #393545** (Task Data Validation AR 2026-10-22, 4.7; check 10
+     and Evaluation framing both PASS): "Its latter two clauses repeat the first without adding a condition" (padding).
+     Every variant 3-8 carries such restating clauses ("insufficient", "unmet", "not solved otherwise", "unsolved
+     rather than partly solved"; v8 has two). **The only sentence allowed now (variant 9, the rubric example's own form
+     and nothing more):** "The task is solved only if every listed bound holds on each of the six additional
+     datasets." It names the task's result and unit (check 10), has no "otherwise" dichotomy (framing) and no
+     restatement (check 1). `make_upload.py` refuses v3-v8 (self-tested) and so flags every other task until ported.
 - **Before every upload, re-read the instruction against EVERY dimension, not only the one that failed**:
   a rewrite for one check can break another (framing fix -> output-contract fail). Run `--check <id>` after
   each edit; it encodes both.

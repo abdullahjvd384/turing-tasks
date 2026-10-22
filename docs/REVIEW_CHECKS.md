@@ -160,8 +160,9 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
    in the instruction.
 2. **Thresholds withheld or consistent**: either not stated, or stated exactly as in the tests.
 3. **Pass/fail structure stated**: the task's two-valued result and its unit, in the rubric's own form
-   (A0-safe): "The task is solved only if every listed bound holds on each of the six additional datasets, and
-   it is not solved otherwise; satisfying only some bounds is insufficient." (never "binary" / "outcome" /
+   (A0-safe): "The task is solved only if every listed bound holds on each of the six additional datasets."
+   (variant 9: no restating clause such as "not solved otherwise" or "only some ... is insufficient", which
+   failed Writing quality check 1 on #393545 as padding; never "binary" / "outcome" /
    "all-or-nothing" / "no partial credit": they fail A0; a requirement-only sentence fails A5.10)
 4. **Metric definitions unambiguous**: no common alternative variant left open.
 

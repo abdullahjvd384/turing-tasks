@@ -16,9 +16,7 @@ TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = os.environ.get("BOUT_IMAGE", "bout-verifier:local")
 EXPECT = {"oracle": 1, "comparator": 1, "lingering_process": 1, "state_carry": 1, "empty_workdir": 1,
-          "hmm": 0, "geometric": 0, "nb_dwell": 0, "param_emis": 0, "nb_param": 0, "naive_edges": 0,
-          "fresh_start": 0, "no_scale": 0, "ignore_missing": 0, "viterbi_runs": 0,
-          "naive_edges_no_scale": 0, "ignore_missing_no_scale": 0,
+          "pooled": 0, "ratio": 0, "viterbi": 0, "hmm": 0, "frailty_naive": 0,
           "nop": 0, "fixed_answer": 0, "negative_zero": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_numbers": 0, "duplicate_key": 0, "crash_after_output": 0, "needs_network": 0,

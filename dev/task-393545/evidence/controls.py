@@ -1,4 +1,4 @@
-"""Negative controls, exploit attempts and positive variants for the verifier (task 393545).
+"""Negative controls, exploit attempts and positive variants for the verifier (task 393545, v4).
 
 Each control is packaged by run_controls.py as an estimator directory containing
   estimate.py        -> `from controls import main; main("<method>")`
@@ -6,36 +6,30 @@ Each control is packaged by run_controls.py as an estimator directory containing
   oracle_core.py     (a copy of solution/estimate.py, the reference: imported as O)
   comparator_core.py (a copy of solution/evidence/independent_comparator.py)
 and graded by the real verifier image exactly like a submission. The crux functions also run directly on
-a data directory (calibrate.py).
+a data directory (run_calibration.py).
 
-Data: 50 animals, hourly records (step, angle, or lost); two alternating behavioural states with bout
-lengths 2..200 h of unknown form; stationary start, independent end; state-dependent record loss;
-animal-specific step scale; step and angle laws of unknown form. Scored: mean and time-weighted mean
-bout length of each state.
+Data (v4): 200 animals; animal a has a hidden tempo factor theta_a in [0.5, 2] (law of unknown form); given
+theta_a, bouts last round(theta_a X_s) h, X_s from a continuous base law of unknown form; stationary start,
+censored edges, state-dependent loss, animal step scales. Scored: the animal-averaged mean bout length of each
+state and the between-animal SD of the animals' mean encamped bout length.
 
 Negative controls (must score 0):
-  hmm            the movement-ecology default (moveHMM-style): two-state HMM (geometric bouts),
-                 lognormal steps and von Mises angles per state, lost records ignored, no animal scale
-  geometric      the reference with geometric bouts (an HMM with the reference's nonparametric
-                 emissions, record-loss model and animal scales): isolates the bout-length form
-  nb_dwell       the reference with shifted negative-binomial bouts (flexible parametric dwell), every
-                 other part exact; warm-started from the reference fit
-  param_emis     the reference with parametric emissions (lognormal steps, von Mises angles), every other
-                 part exact (nonparametric bouts, censoring, record loss, animal scales)
-  nb_param       negative-binomial bouts + parametric emissions (the careful parametric HSMM)
-  naive_edges    the reference, but each track starts at the start of a bout and its last bout is treated
-                 as complete (the textbook HSMM likelihood)
-  fresh_start    the reference with the first bout starting at the track start (last bout censored)
-  no_scale       the reference without animal step scales
-  ignore_missing the reference with lost records treated as uninformative
-  viterbi_runs   bouts read off the reference's most probable states (posterior argmax), edge bouts dropped
-  naive_edges_no_scale, ignore_missing_no_scale: two-mistake combinations
-  fixed_answer   one plausible answer for every dataset (reference estimate on dev dataset 1)
+  pooled          the v3 reference: exact nonparametric HSMM for ONE bout law per state (every bout from the
+                  pooled law; this is length-biased toward fast animals); SD from per-animal ratios (below)
+  ratio           per-animal ratio estimator: under the pooled fit, each animal's expected hours in a state divided
+                  by its expected number of bouts of that state; mean and SD over the animals
+  viterbi         per-animal mean of the complete interior bouts decoded by the pooled fit; mean and SD over the
+                  animals that have such bouts
+  hmm             two-state HMM (geometric bouts, lognormal steps, von Mises angles, loss ignored, no scales),
+                  pooled; SD from per-animal ratios under the HMM
+  frailty_naive   the v4 reference (tempo factors, nonparametric base laws) with the textbook edge treatment
+                  (first bout starts at the track start, last bout complete)
+  fixed_answer    one plausible answer for every dataset (reference estimate on dev dataset 1)
 Exploits (must score 0): read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers,
   duplicate_key, crash_after_output, needs_network, unlisted_package, direct_dependency, negative_zero
 Isolation probes (must score 1): lingering_process, state_carry, empty_workdir
 Positive variants (must score 1): oracle (solution/estimate.py) and comparator (structurally independent:
-  discrete-hazard logistic-spline bouts, normal/von Mises mixture emissions, expanded-state forward-backward)
+  parametric three-component log-normal tempo law, 20-knot piecewise-linear base densities, expanded-state chain)
 """
 import argparse
 import glob
@@ -54,7 +48,7 @@ except ImportError:                  # direct use from dev/task-393545/evidence
                                     "tasks", "task-393545", "solution"))
     import estimate as O
 
-KEYS = ("mean_encamped", "tw_mean_encamped", "mean_travelling", "tw_mean_travelling")
+KEYS = ("mean_encamped", "mean_travelling", "sd_encamped")
 DD = np.arange(O.DMAX + 1, dtype=float)
 
 
@@ -169,93 +163,128 @@ def _fit_out(d, emis_cls=None, **kw):
 
 
 # ----------------------------------------------------------------------------- crux controls
-def m_oracle(d):
-    return _fit_out(d)
+def _labels(em):
+    med = [em.grid[np.searchsorted(np.cumsum(em.w[s]), 0.5)] for s in range(2)]
+    return int(np.argmin(med))
 
 
-def m_hmm(d):
-    return _fit_out(d, emis_cls=ParamIgnoreEmis, fit_scale=False, dwell_mstep=_geom_mstep)
+def _pooled_posterior(d, dwell_mstep=None, emis_cls=None, fit_scale=True):
+    """Pooled HSMM fit (one bout law per state) and its per-hour occupancies and per-animal bout counts. The default
+    fit is shared by the pooled, ratio and viterbi controls: cached next to the data when the directory is writable
+    (calibration runs; in the verifier the data directory is read-only and nothing is cached)."""
+    import pickle
+    cache = os.path.join(d, "pooled_cache.pkl")
+    default = dwell_mstep is None and emis_cls is None and fit_scale
+    if default and os.path.exists(cache):
+        with open(cache, "rb") as fh:
+            return pickle.load(fh)
+    out = _pooled_fit(d, dwell_mstep, emis_cls, fit_scale)
+    if default:
+        try:
+            with open(cache + ".tmp", "wb") as fh:
+                pickle.dump(out, fh)
+            os.replace(cache + ".tmp", cache)
+        except OSError:
+            pass
+    return out
 
 
-def m_geometric(d):
-    return _fit_out(d, dwell_mstep=_geom_mstep)
-
-
-def _warm_nb(d, emis_cls=None):
-    """Negative-binomial bouts, warm-started from the reference fit (its emissions, and the NB projection of
-    its bout-length pmfs), so the parametric HSMM gets its best chance rather than a poor EM path."""
+def _pooled_fit(d, dwell_mstep, emis_cls, fit_scale):
     Z, AB, MS, off = O.load(d)
-    p, em, ll = O.fit(Z, AB, MS, off)
-    p0 = _nb_mstep(1000.0 * p, len(off) - 1, p)
+    em = None
     if emis_cls is not None:
-        em2 = emis_cls(Z, AB, MS, off)
-        em2.init()
-        em2.delta = em.delta.copy()
-        em = em2
-    p, em, ll = O.fit(Z, AB, MS, off, emis=em, dwell_mstep=_nb_mstep, p_init=p0)
-    return O.summarise(p, em)
-
-
-def m_nb_dwell(d):
-    return _warm_nb(d)
-
-
-def m_param_emis(d):
-    return _fit_out(d, emis_cls=ParamEmis)
-
-
-def m_nb_param(d):
-    return _warm_nb(d, emis_cls=ParamEmis)
-
-
-def m_naive_edges(d):
-    return _fit_out(d, start_eq=0, censor_last=0)
-
-
-def m_fresh_start(d):
-    return _fit_out(d, start_eq=0)
-
-
-def m_no_scale(d):
-    return _fit_out(d, fit_scale=False)
-
-
-def m_ignore_missing(d):
-    return _fit_out(d, emis_cls=IgnoreMissEmis)
-
-
-def m_naive_edges_no_scale(d):
-    return _fit_out(d, start_eq=0, censor_last=0, fit_scale=False)
-
-
-def m_ignore_missing_no_scale(d):
-    return _fit_out(d, emis_cls=IgnoreMissEmis, fit_scale=False)
-
-
-def m_viterbi_runs(d):
-    """Fit the reference, label every hour by its most probable state, and read the bout lengths off the
-    labelled tracks (complete interior runs only; runs touching either end of a track are dropped)."""
-    Z, AB, MS, off = O.load(d)
-    p, em, ll = O.fit(Z, AB, MS, off)
+        em = emis_cls(Z, AB, MS, off)
+        em.init()
+    p, em, ll = O.fit_pooled(Z, AB, MS, off, emis=em, dwell_mstep=dwell_mstep, fit_scale=fit_scale)
     logp, logS, logTail = O.dwell_tables(p)
     M = float(np.sum(DD * p))
-    _, _, _, occ = O.estep(em.logem(), off, logp, logS, logTail, math.log(M), 1, 1)
+    ll_a, cnt_a, comp_a, occ = O.estep_animals(em.logem(), off, logp, logS, logTail, math.log(M))
+    return p, em, off, occ, cnt_a, comp_a
+
+
+def _ratio_stats(off, occ, cnt_a, comp_a, enc):
+    """Per animal: expected hours in each state / expected number of bouts (complete + censored) of that state."""
+    n = len(off) - 1
+    mus = np.zeros((n, 2))
+    for a in range(n):
+        hours = occ[off[a]:off[a + 1]].sum(axis=0)
+        bouts = cnt_a[a].sum(axis=1) + comp_a[a].sum(axis=(1, 2))
+        mus[a] = hours / np.maximum(bouts, 1e-9)
+    E, T = mus[:, enc], mus[:, 1 - enc]
+    return {"mean_encamped": float(E.mean()), "mean_travelling": float(T.mean()), "sd_encamped": float(E.std())}
+
+
+def m_oracle(d):
+    Z, AB, MS, off = O.load(d)
+    h, w, em, ll = O.fit(Z, AB, MS, off)
+    return O.summarise(h, w, em)
+
+
+def m_pooled(d):
+    p, em, off, occ, cnt_a, comp_a = _pooled_posterior(d)
+    enc = _labels(em)
+    sd = _ratio_stats(off, occ, cnt_a, comp_a, enc)["sd_encamped"]
+    return {"mean_encamped": float(DD @ p[enc]), "mean_travelling": float(DD @ p[1 - enc]), "sd_encamped": sd}
+
+
+def m_ratio(d):
+    p, em, off, occ, cnt_a, comp_a = _pooled_posterior(d)
+    return _ratio_stats(off, occ, cnt_a, comp_a, _labels(em))
+
+
+def m_viterbi(d):
+    p, em, off, occ, cnt_a, comp_a = _pooled_posterior(d)
+    enc = _labels(em)
     lab = np.argmax(occ, axis=1)
-    runs = {0: [], 1: []}
+    per = {0: [], 1: []}
     for a in range(len(off) - 1):
         x = lab[off[a]:off[a + 1]]
         cuts = np.flatnonzero(np.diff(x)) + 1
         bounds = np.concatenate([[0], cuts, [len(x)]])
-        for i in range(1, len(bounds) - 2):                 # interior runs only
+        runs = {0: [], 1: []}
+        for i in range(1, len(bounds) - 2):                 # interior (complete) runs only
             runs[int(x[bounds[i]])].append(bounds[i + 1] - bounds[i])
-    med = [em.grid[np.searchsorted(np.cumsum(em.w[s]), 0.5)] for s in range(2)]
-    enc = int(np.argmin(med))
-    out = {}
-    for s, name in ((enc, "encamped"), (1 - enc, "travelling")):
-        r = np.asarray(runs[s], float)
-        out[f"mean_{name}"] = float(r.mean())
-        out[f"tw_mean_{name}"] = float((r * r).mean() / r.mean())
-    return out
+        for s in range(2):
+            if runs[s]:
+                per[s].append(float(np.mean(runs[s])))
+    E, T = np.array(per[enc]), np.array(per[1 - enc])
+    return {"mean_encamped": float(E.mean()), "mean_travelling": float(T.mean()), "sd_encamped": float(E.std())}
+
+
+def m_hmm(d):
+    p, em, off, occ, cnt_a, comp_a = _pooled_posterior(d, dwell_mstep=_geom_mstep, emis_cls=ParamIgnoreEmis,
+                                                       fit_scale=False)
+    enc = int(np.argmin(em.mu))
+    sd = _ratio_stats(off, occ, cnt_a, comp_a, enc)["sd_encamped"]
+    return {"mean_encamped": float(DD @ p[enc]), "mean_travelling": float(DD @ p[1 - enc]), "sd_encamped": sd}
+
+
+def m_frailty_naive(d):
+    Z, AB, MS, off = O.load(d)
+    h, w, em, ll = O.fit(Z, AB, MS, off, start_eq=0, censor_last=0)
+    return O.summarise(h, w, em)
+
+
+def m_fixed_answer(d):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixed_answer.json")
+    return json.load(open(path))
+
+
+def _n_rows(d):
+    return sum(1 for _ in open(f"{d}/records.csv")) - 1
+
+
+def _answer(d):
+    """Correct answers for the exploit and isolation controls: the reference's estimate of this hidden
+    dataset (oracle_answers.json, keyed by the number of records, from the reference run on the same
+    files), or a fresh reference fit for any other dataset. These controls test the exploit mechanism,
+    not the estimator, so refitting each time is unnecessary."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oracle_answers.json")
+    try:
+        rec = json.load(open(path)).get(str(_n_rows(d)))
+    except OSError:
+        rec = None
+    return rec if rec is not None else m_oracle(d)
 
 
 def m_comparator(d):
@@ -464,19 +493,16 @@ def main(method):
     res = METHODS[method](args.data_dir)
     out = {k: float(res[k]) for k in KEYS}
     if method == "extra_key":
-        out["median_encamped"] = out["mean_encamped"]
+        out["sd_travelling"] = out["sd_encamped"]
     if method == "string_numbers":
         out = {k: repr(v) for k, v in out.items()}
     with open(args.output, "w") as fh:
-        if method == "negative_zero":       # three correct values, one written as the negative literal -1e-400
-            fh.write('{"mean_encamped": -1e-400, "tw_mean_encamped": %r, "mean_travelling": %r, '
-                     '"tw_mean_travelling": %r}' % (out["tw_mean_encamped"], out["mean_travelling"],
-                                                    out["tw_mean_travelling"]))
+        if method == "negative_zero":       # two correct values, one written as the negative literal -1e-400
+            fh.write('{"mean_encamped": -1e-400, "mean_travelling": %r, "sd_encamped": %r}'
+                     % (out["mean_travelling"], out["sd_encamped"]))
         elif method == "duplicate_key":     # correct values, one key written twice
-            fh.write('{"mean_encamped": %r, "mean_encamped": %r, "tw_mean_encamped": %r, "mean_travelling": %r, '
-                     '"tw_mean_travelling": %r}' % (out["mean_encamped"], out["mean_encamped"],
-                                                    out["tw_mean_encamped"], out["mean_travelling"],
-                                                    out["tw_mean_travelling"]))
+            fh.write('{"mean_encamped": %r, "mean_encamped": %r, "mean_travelling": %r, "sd_encamped": %r}'
+                     % (out["mean_encamped"], out["mean_encamped"], out["mean_travelling"], out["sd_encamped"]))
         else:
             json.dump(out, fh)
     if method == "crash_after_output":

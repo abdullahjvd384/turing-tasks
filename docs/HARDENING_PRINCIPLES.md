@@ -76,3 +76,25 @@ To break both, combine:
    agent each be caught?
 5. Re-run both blind trials (low effort and careful high effort) before any upload; see
    [`pass5` gate in CLAUDE.md](../CLAUDE.md).
+
+## When both models solved a task (#393545 v3 -> v4, 2026-10-22)
+
+v3 of #393545 (an HSMM with nonparametric bout laws, censored edges and a stated stationary start) was solved by both
+roster models. Diagnosis and the rules that came out of it:
+
+1. **Do not score parameters of the model the instruction describes.** If the target is a parameter of the standard
+   model for the stated structure (here: one bout-length law per state), a careful agent fits that model and wins.
+   Score a **functional the natural model gets systematically wrong even when fitted perfectly**: e.g. a unit-averaged
+   quantity under hidden unit-level heterogeneity, where any pooled law is length-biased (fast units contribute more
+   events). The previous winning solution then becomes a failing control; always run it as one.
+2. **Add a target the natural model cannot produce at all** (between-unit SD of a unit-level mean): identified only
+   through within-unit dependence, it needs a genuine deconvolution of the mixing law, and per-unit estimates are
+   dominated by their own noise.
+3. **Keep per-unit data thin and censored**, so "estimate each unit and average" is biased too.
+4. **Compute the pooled (naive) bias of every candidate target before scoring it.** Under a pure scale factor the
+   pooled time-weighted mean E[D^2]/E[D] equals the unit average exactly, so it added no difficulty and was dropped.
+5. **Check every hidden set's identifiability early with two different correct estimators on the same file.** A
+   large disagreement (hidden_6: +22 % vs +7 % on the SD) means a flat likelihood: change the data (lighter base
+   tail, wider heterogeneity), not the tolerance.
+6. **Make the independent comparator flexible enough for every generating form** (peaked laws need dense knots;
+   a k-point mixing law needs at least k mixture components) or it fails calibration for its own reasons.

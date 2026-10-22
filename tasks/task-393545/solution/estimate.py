@@ -89,6 +89,13 @@ def _track_estep(le, logp, logS, logTail, logM, start_eq, censor_last, cnt, occ,
     F = np.full((T + 1, 2), NEG)
     B = np.full((T + 1, 2), NEG)
     buf = np.empty(DMAX + 1)
+    # largest bout length with positive probability in each state (bounds every loop over bout lengths)
+    top = np.zeros(2, np.int64)
+    for s in range(2):
+        k = DMAX
+        while k > DMIN and logp[s, k] <= NEG:
+            k -= 1
+        top[s] = k
     # first-bout weight of a bout of state s ending at r (1-based), r < T
     for t in range(1, T):
         for s in range(2):
@@ -97,7 +104,7 @@ def _track_estep(le, logp, logS, logTail, logM, start_eq, censor_last, cnt, occ,
                 acc = (logS[s, t] - logM + C[t, s]) if t <= DMAX else NEG
             else:
                 acc = (logp[s, t] + math.log(0.5) + C[t, s]) if (t <= DMAX and t >= DMIN) else NEG
-            dmax = min(DMAX, t - 1)
+            dmax = min(top[s], t - 1)
             mx = acc
             for d in range(DMIN, dmax + 1):
                 v = F[t - d, o] + logp[s, d] - C[t - d, s]
@@ -120,7 +127,7 @@ def _track_estep(le, logp, logS, logTail, logM, start_eq, censor_last, cnt, occ,
                 acc = (logS[o, ell] + C[T, o] - C[t, o]) if ell <= DMAX else NEG
             else:
                 acc = (logp[o, ell] + C[T, o] - C[t, o]) if (ell <= DMAX and ell >= DMIN) else NEG
-            dmax = min(DMAX, T - t - 1)
+            dmax = min(top[o], T - t - 1)
             mx = acc
             for d in range(DMIN, dmax + 1):
                 v = logp[o, d] + C[t + d, o] - C[t, o] + B[t + d, o]
@@ -145,7 +152,7 @@ def _track_estep(le, logp, logS, logTail, logM, start_eq, censor_last, cnt, occ,
             if T <= DMAX:
                 whole = (logS[s, T] if censor_last == 1 else (logp[s, T] if T >= DMIN else NEG)) + math.log(0.5) + C[T, s]
         logL = _lse2(logL, whole)
-        for ell in range(1, min(DMAX, T - 1) + 1):
+        for ell in range(1, min(top[s], T - 1) + 1):
             lastw = logS[s, ell] if censor_last == 1 else (logp[s, ell] if ell >= DMIN else NEG)
             logL = _lse2(logL, F[T - ell, o] + lastw + C[T, s] - C[T - ell, s])
     # posteriors
@@ -183,7 +190,7 @@ def _track_estep(le, logp, logS, logTail, logM, start_eq, censor_last, cnt, occ,
                     comp[s, 1, t] += w        # kind 1: first bout, observed part t
                 else:
                     cnt[s, t] += w
-            dmax = min(DMAX, t - 1)
+            dmax = min(top[s], t - 1)
             for d in range(DMIN, dmax + 1):
                 v = F[t - d, o] + logp[s, d] + C[t, s] - C[t - d, s] + B[t, s] - logL
                 if v > -700.0:
@@ -192,7 +199,7 @@ def _track_estep(le, logp, logS, logTail, logM, start_eq, censor_last, cnt, occ,
                     diff[t - d + 1, s] += w
                     diff[t + 1, s] -= w
         # last bout of observed length ell
-        for ell in range(1, min(DMAX, T - 1) + 1):
+        for ell in range(1, min(top[s], T - 1) + 1):
             lastw = logS[s, ell] if censor_last == 1 else (logp[s, ell] if ell >= DMIN else NEG)
             v = F[T - ell, o] + lastw + C[T, s] - C[T - ell, s] - logL
             if v > -700.0:
@@ -226,6 +233,23 @@ def estep(LE, off, logp, logS, logTail, logM, start_eq, censor_last):
     return ll.sum(), cnt_a.sum(axis=0), comp_a.sum(axis=0), occ
 
 
+@nb.njit(parallel=True, cache=True)
+def estep_animals(LE, off, logp, logS, logTail, logM, start_eq=1, censor_last=1):
+    """Exact E-step per animal (stationary start, censored last bout): log-likelihood, expected bout-length
+    counts and censored-bout records of each animal, and the state occupancy of every hour."""
+    n = off.shape[0] - 1
+    TT = off[n]
+    cnt_a = np.zeros((n, 2, DMAX + 1))
+    comp_a = np.zeros((n, 2, 3, DMAX + 1))
+    occ = np.zeros((TT, 2))
+    ll = np.zeros(n)
+    for a in nb.prange(n):
+        le = LE[off[a]:off[a + 1]]
+        ll[a] = _track_estep(le, logp, logS, logTail, logM, start_eq, censor_last, cnt_a[a], occ[off[a]:off[a + 1]],
+                             comp_a[a])
+    return ll, cnt_a, comp_a, occ
+
+
 def dwell_tables(p):
     """log p, log P(D >= l) for l = 0..DMAX+1, and log sum_{r > T} P(D >= r) for T = 0..DMAX+1000."""
     with np.errstate(divide="ignore"):
@@ -257,7 +281,7 @@ def complete_counts(cnt, comp, p):
                 if S[r] > 0:
                     n[s, r:] += comp[s, kind, r] * ps[r:] / S[r]
         for T in np.flatnonzero(comp[s, 0] > 0):  # whole track of length T: D > T with weight p(D)(D - T)
-            if T < DMAX:
+            if 0 < T < DMAX:
                 wts = ps * np.maximum(d - T, 0)
                 if wts.sum() > 0:
                     n[s] += comp[s, 0, T] * wts / wts.sum()
@@ -394,7 +418,7 @@ def init_dwell(mean_guess=(12.0, 6.0)):
     return p
 
 
-def fit(Z, AB, MS, off, start_eq=1, censor_last=1, fit_scale=True, max_iter=400, tol=1e-7, verbose=False,
+def fit_pooled(Z, AB, MS, off, start_eq=1, censor_last=1, fit_scale=True, max_iter=400, tol=1e-7, verbose=False,
         dwell_mstep=None, emis=None, p_init=None):
     em = emis if emis is not None else Emis(Z, AB, MS, off)
     if emis is None:
@@ -433,19 +457,156 @@ def _moments(p):
     return np.concatenate([mu, (p * d * d).sum(axis=1) / mu])
 
 
-def summarise(p, em):
-    d = np.arange(DMAX + 1)
-    med = []
+# ----------------------------------------------------------------------------- heterogeneous animals
+THETA = np.exp(np.linspace(math.log(0.5), math.log(2.0), 9))    # grid for the tempo factors
+BASE = ((3.0, 60.0), (3.0, 20.0))                              # stated supports of the base laws X_s
+BW = 0.25                                                      # base-law histogram bin width
+
+
+def base_maps():
+    """A[s][k, d, b]: share of base bin b that theta_k maps to bout length d = round(theta_k x) (halves up),
+    so p_s(d | theta_k) = sum_b A[s][k, d, b] h_s[b] for a base histogram h_s (uniform within each bin);
+    c[s][k, b] = sum_d d A[s][k, d, b]."""
+    A, c = [], []
     for s in range(2):
-        cdf = np.cumsum(em.w[s])
-        med.append(em.grid[np.searchsorted(cdf, 0.5)])
-    enc = int(np.argmin(med))
-    out = {}
-    for s, name in ((enc, "encamped"), (1 - enc, "travelling")):
-        mu = float(np.sum(d * p[s]))
-        out[f"mean_{name}"] = mu
-        out[f"tw_mean_{name}"] = float(np.sum(d * d * p[s]) / mu)
-    return out
+        edges = np.arange(BASE[s][0], BASE[s][1] + 1e-9, BW)
+        nb_ = len(edges) - 1
+        As = np.zeros((len(THETA), DMAX + 1, nb_))
+        for k, th in enumerate(THETA):
+            lo, hi = th * edges[:-1], th * edges[1:]
+            for d in range(DMIN, DMAX + 1):
+                ov = np.minimum(hi, d + 0.5) - np.maximum(lo, d - 0.5)
+                As[k, d] = np.maximum(ov, 0.0) / (hi - lo)
+        A.append(As)
+        c.append(np.einsum("kdb,d->kb", As, np.arange(DMAX + 1, dtype=float)))
+    return A, c
+
+
+def _pk(A, h, k):
+    return np.vstack([A[0][k] @ h[0], A[1][k] @ h[1]])
+
+
+def _h_from_pooled(p):
+    """Base histograms whose theta = 1 image is the pooled pmf (bins inside [d - 0.5, d + 0.5) share p(d))."""
+    h = []
+    for s in range(2):
+        edges = np.arange(BASE[s][0], BASE[s][1] + 1e-9, BW)
+        mid = 0.5 * (edges[:-1] + edges[1:])
+        d = np.clip(np.floor(mid + 0.5).astype(int), DMIN, DMAX)
+        hs = p[s][d] + 1e-6
+        h.append(hs / hs.sum())
+    return h
+
+
+def mstep_base(m, Ak, c, h_old):
+    """Maximise sum_s sum_b m_s[b] log h_s[b] - sum_k Ak[k] log M_k, M_k = sum_s c_s[k] . h_s (the stationary
+    start of an animal of tempo theta_k), over the two base histograms: h_s[b] = m_s[b] / (kappa_s +
+    sum_k Ak[k] c_s[k, b] / M_k), with kappa_s by bisection and M_k by fixed point."""
+    h = [x.copy() for x in h_old]
+    for _ in range(200):
+        M = c[0] @ h[0] + c[1] @ h[1]
+        for s in range(2):
+            g = (Ak / M) @ c[s]
+            mask = m[s] > 0
+            gmin = g[mask].min()
+            lo, hi = -gmin + max(1e-12, 1e-12 * abs(gmin)), m[s].sum() + 1.0
+            for _ in range(100):
+                mid = 0.5 * (lo + hi)
+                if np.sum(m[s][mask] / (mid + g[mask])) > 1.0:
+                    lo = mid
+                else:
+                    hi = mid
+            hs = np.where(mask, m[s] / np.maximum(0.5 * (lo + hi) + g, 1e-300), 0.0)
+            h[s] = hs / hs.sum()
+        M_new = c[0] @ h[0] + c[1] @ h[1]
+        if np.max(np.abs(M_new / M - 1)) < 1e-11:
+            break
+    return h
+
+
+def frailty_estep(em, h, w, A, off, start_eq=1, censor_last=1):
+    """One E-step of the heterogeneous-animal model: the exact per-animal E-step under every tempo theta_k, the
+    animals' tempo posteriors r[a, k] ~ w_k L_a(theta_k), and the expected complete-data statistics: Ak[k] = sum_a
+    r[a, k], the base-bin masses m[s][b] (bout-length counts of every tempo allocated to the bins that round to
+    them) and the hourly state occupancies. Returns (log-likelihood, Ak, m, occ)."""
+    K, n = len(THETA), len(off) - 1
+    animal_of_hour = np.repeat(np.arange(n), np.diff(off))
+    d = np.arange(DMAX + 1, dtype=float)
+    LE = em.logem()
+    lmat = np.empty((n, K))
+    res = []
+    for k in range(K):
+        pk = _pk(A, h, k)
+        logp, logS, logTail = dwell_tables(pk)
+        M = float((d * pk).sum())
+        ll_a, cnt_a, comp_a, occ_k = estep_animals(LE, off, logp, logS, logTail, math.log(M), start_eq, censor_last)
+        lmat[:, k] = ll_a
+        res.append((pk, cnt_a, comp_a, occ_k))
+    lp = lmat + np.log(np.maximum(w, 1e-300))
+    mx = lp.max(axis=1, keepdims=True)
+    r = np.exp(lp - mx)
+    tot = r.sum(axis=1, keepdims=True)
+    ll = float((mx[:, 0] + np.log(tot[:, 0])).sum())
+    r /= tot
+    occ = np.zeros((off[-1], 2))
+    m = [np.zeros_like(h[0]), np.zeros_like(h[1])]
+    for k, (pk, cnt_a, comp_a, occ_k) in enumerate(res):
+        occ += r[animal_of_hour, k][:, None] * occ_k
+        nk = complete_counts(np.einsum("a,asd->sd", r[:, k], cnt_a), np.einsum("a,asjd->sjd", r[:, k], comp_a), pk)
+        for s in range(2):
+            ratio = np.where(pk[s] > 0, nk[s] / np.maximum(pk[s], 1e-300), 0.0)
+            m[s] += (ratio @ A[s][k]) * h[s]
+    return ll, r.sum(axis=0), m, occ
+
+
+def fit(Z, AB, MS, off, max_iter=400, verbose=False, start_eq=1, censor_last=1):
+    """Heterogeneous-animal HSMM: animal a has tempo theta_a (free weights w on the grid THETA); given theta_a its
+    bout lengths are round(theta_a X_s) with free base histograms h_s; emissions, loss and animal step scales as in
+    the pooled model. EM: the pooled fit initialises emissions and base laws; each iteration runs the exact
+    per-animal E-step under every theta_k, forms the posterior of each animal's tempo, and updates w, the base
+    histograms (exact M-step incl. the stationary-start term) and the emissions."""
+    p0, em, _ = fit_pooled(Z, AB, MS, off, start_eq=start_eq, censor_last=censor_last)
+    A, c = base_maps()
+    h = _h_from_pooled(p0)
+    K, n = len(THETA), len(off) - 1
+    w = np.full(K, 1.0 / K)
+    old, hist = -np.inf, []
+    for it in range(max_iter):
+        ll, Ak, m, occ = frailty_estep(em, h, w, A, off, start_eq, censor_last)
+        w = Ak / n
+        h = mstep_base(m, Ak if start_eq == 1 else 0.0 * Ak, c, h)   # no stationary-start term otherwise
+        em.mstep(occ)
+        out = _summary_values(A, h, w)
+        hist.append(out)
+        if verbose and it % 10 == 0:
+            print(it, round(ll, 3), np.round(out, 3), flush=True)
+        # EM moves slowly along the tempo/base-law trade-off; stop when no output has moved by more than 0.1 %
+        # over the last 10 iterations (the remaining drift is then a fraction of a percent)
+        if it >= 20 and np.max(np.abs(hist[-1] / hist[-11] - 1)) < 1e-3:
+            break
+        old = ll
+    return h, w, em, ll
+
+
+def _summary_values(A, h, w):
+    d = np.arange(DMAX + 1, dtype=float)
+    muE = np.array([d @ (A[0][k] @ h[0]) for k in range(len(THETA))])
+    muT = np.array([d @ (A[1][k] @ h[1]) for k in range(len(THETA))])
+    mE, mT = w @ muE, w @ muT
+    return np.array([mE, mT, math.sqrt(max(w @ muE ** 2 - mE ** 2, 0.0))])
+
+
+def summarise(h, w, em):
+    """mean_encamped / mean_travelling: average over the animals of each animal's mean bout length (at the EM fixed
+    point the tempo weights are the animals' average posterior, so this equals the average of the posterior means);
+    sd_encamped: the between-animal SD of the animals' mean encamped bout length under the fitted tempo law.
+    Internal state 0 is the short-step (encamped) state; checked here."""
+    med = [em.grid[np.searchsorted(np.cumsum(em.w[s]), 0.5)] for s in range(2)]
+    if int(np.argmin(med)) != 0:
+        raise RuntimeError("label switch: internal state 0 is not the short-step state")
+    A, _ = base_maps()
+    mE, mT, sdE = _summary_values(A, h, w)
+    return {"mean_encamped": float(mE), "mean_travelling": float(mT), "sd_encamped": float(sdE)}
 
 
 def main():
@@ -454,8 +615,8 @@ def main():
     ap.add_argument("--output", required=True)
     args = ap.parse_args()
     Z, AB, MS, off = load(args.data_dir)
-    p, em, ll = fit(Z, AB, MS, off)
-    res = summarise(p, em)
+    h, w, em, ll = fit(Z, AB, MS, off)
+    res = summarise(h, w, em)
     with open(args.output, "w") as fh:
         json.dump(res, fh, indent=2)
 

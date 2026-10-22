@@ -372,15 +372,27 @@ def main(task_id, write=True):
     # "The task is solved only if every listed bound holds on each of the six additional datasets, and it is not
     # solved otherwise; satisfying only some bounds is insufficient." Required for binary-reward tasks (all three
     # parts). Do not add more restatements (Writing quality check 1 penalises removable repetition).
-    if toml.get("metadata", {}).get("reward_type") == "binary" and not (
-            re.search(r"\btask is solved only if\b[^.:;]{0,120}\b(each|every|all)\b[^.:;]{0,60}\bdatasets?\b", flat, re.I)
-            and re.search(r"\bnot solved otherwise\b", flat, re.I)
-            and re.search(r"only some\b[^.;]{0,40}\b(is|are) insufficient", flat, re.I)):
-        fail('instruction.md does not state the task\'s binary result in the rubric\'s form (Output contract check 10 '
-             'FAIL on #393540, #392762 and #393474): end the accuracy paragraph with "The task is solved only if every '
-             'listed bound holds on each of the six additional datasets, and it is not solved otherwise; satisfying '
-             'only some bounds is insufficient." (adapt the dataset count; never "all-or-nothing", "binary", "outcome", "is a failure", '
-             '"pass or fail" or "partial credit": Evaluation framing FAIL)')
+    # Then on #393545 (Task Data Validation AR 2026-10-22, 4.7; check 10 PASS and Evaluation framing PASS) variant 6
+    # FAILED Writing quality check 1: "The padding is: 'The task is solved only if every listed bound holds on each of
+    # the six additional datasets, and it is not solved otherwise; satisfying only some bounds is insufficient.' Its
+    # latter two clauses repeat the first without adding a condition." Variants 3-8 all carry such restating clauses
+    # ("insufficient", "unmet", "not solved otherwise", "unsolved rather than partly solved"), so each risks check 1;
+    # v8 carries two. Variant 9 is the rubric example's own form and nothing else: it names the task's result
+    # ("solved") and its unit ("each of the six additional datasets"), "only if" makes it two-valued, and it has no
+    # "otherwise" dichotomy (framing) and no restatement (check 1):
+    #   "The task is solved only if every listed bound holds on each of the six additional datasets."
+    v9 = re.search(r"\bThe task is solved only if\b[^.:;]{0,120}\b(each|every|all)\b[^.:;]{0,60}\bdatasets?\.",
+                   flat, re.I)
+    padding = re.search(r"\b(only some\b[^.;]{0,80}\b(is|are) insufficient|not solved otherwise|"
+                        r"unsolved rather than partly solved|leaves the requirement unmet)\b", flat, re.I)
+    if toml.get("metadata", {}).get("reward_type") == "binary" and (not v9 or padding):
+        fail('instruction.md must state the task\'s two-valued result in the rubric\'s form and nothing more (check 10 '
+             'FAIL on #392762, #393474, #393492 for requirement-only sentences; Evaluation framing FAIL on #393490 for '
+             '"not solved otherwise"; Writing quality check 1 FAIL on #393545 for restating clauses'
+             + (f', found "{padding.group(0)}"' if padding else '') + '): end the accuracy paragraph with '
+             '"The task is solved only if every listed bound holds on each of the six additional datasets." '
+             '(variant 9; adapt the dataset count; never "all-or-nothing", "binary", "outcome", "is a failure", '
+             '"pass or fail", "otherwise", "insufficient" or "partial credit")')
     # Writing quality check 1 (removable scenario repetition), #382828 Task Data Validation 2026-10-19: "Each
     # involves a plant nursery whose irrigation supply carried a waterborne pathogen" restated the objective.
     # Every sentence must add a contract fact; the data section lists files, not the story again.

@@ -1,19 +1,19 @@
-"""Structurally independent comparator for collar-records-behavioural-bout-lengths.
+"""Structurally independent comparator for collar-records-behavioural-bout-lengths (v4: heterogeneous animals).
 
 A different model class from the reference (solution/estimate.py), fitted by its own code:
-  * bout lengths through their discrete hazard h_s(k) = P(D_s = k | D_s >= k), with logit h_s piecewise
-    linear in log k between 12 knots per state (h_s(1) = 0; h(120) = 1 for encamped bouts, h(40) = 1 for
-    travelling ones, the stated supports); the reference uses free probabilities;
-  * step length: log(step) - delta_a from a 3-component normal mixture per state (the reference: a fixed
-    48-kernel grid with free weights); angle: 2-component von Mises mixture per state (the reference: a
-    36-bin histogram); state-dependent loss probability; delta_a per animal;
-  * likelihood computed by the expanded-state (bout-age counter) hidden Markov chain: state (s, k) =
-    behaviour s in the k-th hour of its bout; (s, k) -> (s, k + 1) with probability 1 - h_s(k) and
-    -> (other state, 1) with probability h_s(k). Stationary start: P(s, k) at the first hour =
-    P(D_s >= k) / (mu_E + mu_T). The end of a track needs no special term (the chain simply stops).
-    The reference instead sums over bout end points (segment recursion).
-EM: scaled forward-backward on the expanded chain; the hazard knots are updated by maximising the
-expected complete-data log-likelihood (including the stationary-start term) with L-BFGS.
+  * tempo law: a three-component mixture of log-normal shapes discretised on 9 log-spaced nodes in [0.5, 2]
+    (8 parameters); the reference uses free weights on a 9-point grid;
+  * base laws X_s: smooth piecewise-linear densities with 20 log-spaced knots on the stated supports [3, 60] and [3, 20]
+    (positive heights, exp-parametrised); the reference uses 0.25-wide histograms; bout pmf of node k by exact
+    rounding, p(d | theta_k) = F_s((d + 0.5) / theta_k) - F_s((d - 0.5) / theta_k), F_s from the density on a
+    fine grid;
+  * step length: log(step) - delta_a from a 3-component normal mixture per state; angle: 2-component von Mises
+    mixture per state; state-dependent loss probability; delta_a per animal (as the v3 comparator);
+  * likelihood by the expanded-state (bout-age counter) chain run under every tempo node (hazards from the node's
+    pmf; stationary start P(s, k) = P(D_s >= k | theta) / (mu_E(theta) + mu_T(theta))); the reference sums over bout
+    end points.
+EM: per-animal node posteriors; the base-density knots and the tempo parameters are updated by maximising the
+expected complete-data log-likelihood (L-BFGS / Nelder-Mead).
 Usage: python3 independent_comparator.py --data-dir DIR --output FILE
 """
 import argparse
@@ -28,8 +28,10 @@ from scipy.special import i0e, expit
 
 DMIN, DMAX = 2, 120
 SUPPORT = (120, 40)   # largest bout length of state 0 (encamped, short steps) and state 1 (travelling)
-KNOTS = (np.log(np.array([2, 3, 4, 6, 8, 11, 15, 21, 30, 45, 70, 119], float)),
-         np.log(np.array([2, 3, 4, 5, 6, 8, 10, 13, 17, 22, 29, 39], float)))
+NODES = np.exp(np.linspace(math.log(0.5), math.log(2.0), 9))   # tempo nodes
+XB = ((3.0, 60.0), (3.0, 20.0))                                  # stated base supports
+NKNOT = 20
+FINE = [np.linspace(lo, hi, 4001) for lo, hi in XB]
 NM, NV = 3, 2
 KK = np.arange(DMAX + 1, dtype=float)
 
@@ -46,17 +48,6 @@ def load(d):
         lens.append(len(g))
     off = np.concatenate([[0], np.cumsum(lens)]).astype(np.int64)
     return np.concatenate(z), np.concatenate(ang), np.concatenate(miss), off
-
-
-def hazards(theta):
-    """theta: (2, 12) logit values at the knots -> h[s, k], k = 0..DMAX."""
-    h = np.zeros((2, DMAX + 1))
-    for s in range(2):
-        top = SUPPORT[s]
-        lk = np.log(KK[DMIN:top])
-        h[s, DMIN:top] = expit(np.interp(lk, KNOTS[s], theta[s]))
-        h[s, top:] = 1.0
-    return h
 
 
 def survival(h):
@@ -144,7 +135,7 @@ def fb(E, off, h, init):
             for s in range(2):
                 for k in range(DMAX + 1):
                     be[s, k] = nb_[s, k]
-    return ll_a.sum(), ev_a.sum(axis=0), ar_a.sum(axis=0), g1_a.sum(axis=0), occ
+    return ll_a, ev_a, ar_a, g1_a, occ
 
 
 class Model:
@@ -162,7 +153,8 @@ class Model:
         self.vm = np.array([[math.pi, 0.0], [0.0, math.pi]])
         self.vk = np.array([[0.5, 0.1], [2.0, 0.1]])
         self.loss = np.full(2, miss.mean())
-        self.theta = np.vstack([np.full(len(KNOTS[0]), -2.3), np.full(len(KNOTS[1]), -1.5)])
+        self.eta = [np.zeros(NKNOT), np.zeros(NKNOT)]                 # base-density log-heights
+        self.phi = np.array([-0.45, math.log(0.25), 0.0, math.log(0.25), 0.45, math.log(0.25), 0.0, 0.0])  # tempo mixture
 
     def comp_dens(self):
         zc = self.z - self.delta[self.animal]
@@ -184,21 +176,6 @@ class Model:
                                (1 - self.loss[s]) * st[:, s].sum(axis=1) * an[:, s].sum(axis=1))
         scale = E.max(axis=1)
         return E / scale[:, None], float(np.log(scale).sum())
-
-    def m_hazard(self, ev, ar, g1, n_tracks):
-        def negq(x):
-            th = x.reshape(2, -1)
-            h = hazards(th)
-            S, p = survival(h)
-            hk = np.clip(h[:, 1:DMAX + 1], 1e-12, 1 - 1e-12)
-            q = np.sum(ev[:, 1:] * np.log(hk) + (ar[:, 1:] - ev[:, 1:]) * np.log1p(-hk))
-            q += np.sum(g1[:, 1:] * np.log(np.maximum(S[:, 1:DMAX + 1], 1e-300)))
-            M = float(np.sum(S[:, 1:DMAX + 1]))                     # mu_E + mu_T = sum_k P(D >= k)
-            q -= n_tracks * math.log(M)
-            return -q
-        res = minimize(negq, self.theta.ravel(), method="L-BFGS-B", bounds=[(-12, 12)] * self.theta.size,
-                       options={"maxiter": 200})
-        self.theta = res.x.reshape(2, -1)
 
     def m_emis(self, occ, st, an):
         o = ~self.miss
@@ -236,24 +213,111 @@ class Model:
         self.delta -= self.delta.mean()
 
 
-def fit(z, ang, miss, off, max_iter=400, verbose=False):
+def base_cdf(eta, s):
+    """CDF of the piecewise-linear base density with knot log-heights eta on the state's support (fine grid)."""
+    lo, hi = XB[s]
+    knots = np.exp(np.linspace(np.log(lo), np.log(hi), NKNOT))       # log-spaced: dense where bouts are short
+    dens = np.interp(FINE[s], knots, np.exp(eta))
+    cdf = np.concatenate([[0.0], np.cumsum(0.5 * (dens[1:] + dens[:-1]) * np.diff(FINE[s]))])
+    return cdf / cdf[-1]
+
+
+def node_pmfs(eta):
+    """p[k, s, d] for every tempo node: P(round(theta_k X_s) = d), halves rounded up."""
+    d = np.arange(DMAX + 1, dtype=float)
+    p = np.zeros((len(NODES), 2, DMAX + 1))
+    for s in range(2):
+        F = base_cdf(eta[s], s)
+        for k, th in enumerate(NODES):
+            up = np.interp((d + 0.5) / th, FINE[s], F, left=0.0, right=1.0)
+            dn = np.interp((d - 0.5) / th, FINE[s], F, left=0.0, right=1.0)
+            q = np.maximum(up - dn, 0.0)
+            q[:DMIN] = 0.0
+            p[k, s] = q / q.sum()
+    return p
+
+
+def hazard_of(pk):
+    """Discrete hazard h[s, d] = p(d) / P(D >= d) (1 where the survival is 0) and survival S[s, d], d = 0..DMAX+1."""
+    S = np.zeros((2, DMAX + 2))
+    S[:, :DMAX + 1] = np.cumsum(pk[:, ::-1], axis=1)[:, ::-1]
+    h = np.where(S[:, :DMAX + 1] > 1e-300, pk / np.maximum(S[:, :DMAX + 1], 1e-300), 1.0)
+    h[:, :DMIN] = 0.0
+    return np.clip(h, 0.0, 1.0), S
+
+
+def tempo_weights(phi):
+    """Weights on NODES of a three-component mixture of normal shapes in log theta, phi = (m1, ls1, m2, ls2, m3, ls3,
+    a1, a2) with component weights softmax(a1, a2, 0). Parameters are clipped to a box (centres in [-3, 3],
+    log-widths in [-5, 3], logits in [-30, 30]) so the optimiser cannot overflow."""
+    x = np.log(NODES)
+    a = np.array([min(max(phi[6], -30.0), 30.0), min(max(phi[7], -30.0), 30.0), 0.0])
+    pis = np.exp(a - a.max())
+    pis /= pis.sum()
+    w = np.zeros_like(x)
+    for j in range(3):
+        mj = min(max(phi[2 * j], -3.0), 3.0)
+        sj = math.exp(min(max(phi[2 * j + 1], -5.0), 3.0))
+        w += pis[j] * np.exp(-0.5 * ((x - mj) / sj) ** 2) / sj
+    w = np.maximum(w, 1e-300)
+    return w / w.sum()
+
+
+def _neg_base_q(x, EV, AR, G1, Ak):
+    eta = [x[:NKNOT], x[NKNOT:]]
+    p = node_pmfs(eta)
+    q = 0.0
+    for k in range(len(NODES)):
+        h, S = hazard_of(p[k])
+        hk = np.clip(h[:, 1:], 1e-12, 1 - 1e-12)
+        q += np.sum(EV[k][:, 1:] * np.log(hk) + (AR[k][:, 1:] - EV[k][:, 1:]) * np.log1p(-hk))
+        q += np.sum(G1[k][:, 1:] * np.log(np.maximum(S[:, 1:DMAX + 1], 1e-300)))
+        q -= Ak[k] * math.log(float(np.sum(S[:, 1:DMAX + 1])))           # stationary start: 1 / (mu_E + mu_T)
+    return -q
+
+
+def fit(z, ang, miss, off, max_iter=300, verbose=False):
     m = Model(z, ang, miss, off)
-    n_tracks = len(off) - 1
+    n = len(off) - 1
+    K = len(NODES)
     old, hist = -np.inf, []
     for it in range(max_iter):
-        h = hazards(m.theta)
-        S, p = survival(h)
-        M = float(np.sum(S[:, 1:DMAX + 1]))
-        init = S[:, :DMAX + 1] / M
-        init[:, 0] = 0.0
+        p = node_pmfs(m.eta)
+        w = tempo_weights(m.phi)
         st, an = m.comp_dens()
         E, lscale = m.emissions(st, an)
-        ll, ev, ar, g1, occ = fb(E, off, h, init)
-        ll += lscale
-        m.m_hazard(ev, ar, g1, n_tracks)
+        lmat = np.empty((n, K))
+        res = []
+        for k in range(K):
+            h, S = hazard_of(p[k])
+            M = float(np.sum(S[:, 1:DMAX + 1]))
+            init = S[:, :DMAX + 1] / M
+            init[:, 0] = 0.0
+            ll_a, ev_a, ar_a, g1_a, occ_k = fb(E, off, h, init)
+            lmat[:, k] = ll_a
+            res.append((ev_a, ar_a, g1_a, occ_k))
+        lp = lmat + np.log(w)
+        mx = lp.max(axis=1, keepdims=True)
+        r = np.exp(lp - mx)
+        tot = r.sum(axis=1, keepdims=True)
+        ll = float((mx[:, 0] + np.log(tot[:, 0])).sum()) + lscale
+        r /= tot
+        occ = np.zeros((len(z), 2))
+        EV, AR, G1 = [], [], []
+        for k, (ev_a, ar_a, g1_a, occ_k) in enumerate(res):
+            occ += r[m.animal, k][:, None] * occ_k
+            EV.append(np.einsum("a,asd->sd", r[:, k], ev_a))
+            AR.append(np.einsum("a,asd->sd", r[:, k], ar_a))
+            G1.append(np.einsum("a,asd->sd", r[:, k], g1_a))
+        Ak = r.sum(axis=0)
+        x0 = np.concatenate(m.eta)
+        sol = minimize(_neg_base_q, x0, args=(EV, AR, G1, Ak), method="L-BFGS-B",
+                       bounds=[(-8, 8)] * len(x0), options={"maxiter": 60})
+        m.eta = [sol.x[:NKNOT], sol.x[NKNOT:]]
+        tq = lambda ph: -float(np.sum(Ak * np.log(tempo_weights(ph))))
+        m.phi = minimize(tq, m.phi, method="Nelder-Mead", options={"xatol": 1e-5, "fatol": 1e-7, "maxiter": 400}).x
         m.m_emis(occ, st, an)
-        mu = (p * KK).sum(axis=1)
-        q = np.concatenate([mu, (p * KK * KK).sum(axis=1) / mu])
+        q = _values(m)
         hist.append(q)
         if verbose and it % 10 == 0:
             print(it, round(ll, 3), np.round(q, 3), flush=True)
@@ -263,16 +327,21 @@ def fit(z, ang, miss, off, max_iter=400, verbose=False):
     return m
 
 
+def _values(m):
+    p = node_pmfs(m.eta)
+    w = tempo_weights(m.phi)
+    muE = p[:, 0] @ KK
+    muT = p[:, 1] @ KK
+    mE, mT = w @ muE, w @ muT
+    return np.array([mE, mT, math.sqrt(max(w @ muE ** 2 - mE ** 2, 0.0))])
+
+
 def summarise(m):
-    S, p = survival(hazards(m.theta))
     centre = (m.mw * m.mm).sum(axis=1)
-    enc = int(np.argmin(centre))
-    out = {}
-    for s, name in ((enc, "encamped"), (1 - enc, "travelling")):
-        mu = float((p[s] * KK).sum())
-        out[f"mean_{name}"] = mu
-        out[f"tw_mean_{name}"] = float((p[s] * KK * KK).sum() / mu)
-    return out
+    if int(np.argmin(centre)) != 0:
+        raise RuntimeError("label switch: internal state 0 is not the short-step state")
+    mE, mT, sdE = _values(m)
+    return {"mean_encamped": float(mE), "mean_travelling": float(mT), "sd_encamped": float(sdE)}
 
 
 def estimate(d, verbose=False):

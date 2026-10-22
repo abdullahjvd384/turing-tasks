@@ -3,16 +3,16 @@
 The submitted estimator (/root/estimator/estimate.py) is executed on hidden datasets that are
 drawn from the same generative family as the development datasets but with different
 parameters. Its estimates are compared with the ground truth known by construction
-(tests/generate_data.py, seeded simulation; nothing is fitted): for each behavioural state s
-(encamped, travelling), with p_s the generating bout-length distribution,
-  * mean_<s>    = sum_d d p_s(d), the mean bout length: relative error within TOL_MEAN;
-  * tw_mean_<s> = sum_d d^2 p_s(d) / mean_<s>, the time-weighted mean bout length: relative error
-    within TOL_TW.
+(tests/generate_data.py, seeded simulation; nothing is fitted). With mu_s(a) the mean bout length of
+animal a in state s (from its generating bout-length law, given its tempo factor):
+  * mean_encamped, mean_travelling = average over the dataset's animals of mu_s(a): relative error
+    within TOL_MEAN;
+  * sd_encamped = SD over the dataset's animals of mu_E(a) (divisor A): relative error within TOL_SD.
 The task passes only if every hidden dataset passes every check.
-Tolerances (README, Calibration): the smallest multiple of 0.01 that is at least 1.25 x the worst relative
-error of the two correct estimators over 36 calibration fits (mean 1.25 x 0.0798 -> 0.10; time-weighted
-mean 1.25 x 0.0845 -> 0.11), widened until every profile-likelihood boundary on the six hidden files is at
-least 3.0 log-likelihood units below the best fit (mean 0.12, time-weighted mean 0.17).
+Tolerances (README, Calibration and Identifiability): the calibration rule (smallest multiple of 0.01 that is at
+least 1.25 x the worst relative error of the two correct estimators over 36 fits) gives 0.06 for the means
+(1.25 x 0.0423) and 0.23 for the SD (1.25 x 0.1828); the profile likelihood of the shipped hidden files then
+widened them to 0.12 and 0.30, at which every boundary is at least 3.0 log-likelihood units below the best fit.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -45,9 +45,9 @@ TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
 DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 1800
 TOL_MEAN = 0.12
-TOL_TW = 0.17
+TOL_SD = 0.30
 STATES = ("encamped", "travelling")
-KEYS = tuple(f"{k}_{s}" for s in STATES for k in ("mean", "tw_mean"))
+KEYS = ("mean_encamped", "mean_travelling", "sd_encamped")
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -674,8 +674,8 @@ def _finite(x):
 
 def _contract(results, ds):
     """The complete output contract, checked in this order before any value is used: an output was
-    produced; it is a JSON object with exactly the four keys mean_encamped, tw_mean_encamped,
-    mean_travelling and tw_mean_travelling; each is a JSON number (an integer or decimal literal, never a
+    produced; it is a JSON object with exactly the three keys mean_encamped, mean_travelling and
+    sd_encamped; each is a JSON number (an integer or decimal literal, never a
     string or boolean, checked before any conversion); each is finite and strictly positive, both as
     written and as the binary float that is compared (so -1e-400, which a float would round to -0.0, is
     negative, and 1e-400, which rounds to 0.0, is rejected too). Returns a dict of floats only if every
@@ -728,8 +728,8 @@ def test_estimator_present():
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_output_contract(results, ds):
-    """Output JSON is an object with exactly the keys mean_encamped, tw_mean_encamped, mean_travelling and
-    tw_mean_travelling, each a JSON number (strings and booleans are rejected), finite and strictly
+    """Output JSON is an object with exactly the keys mean_encamped, mean_travelling and sd_encamped, each a
+    JSON number (strings and booleans are rejected), finite and strictly
     positive (see _contract)."""
     _contract(results, ds)
 
@@ -737,8 +737,8 @@ def test_output_contract(results, ds):
 @pytest.mark.parametrize("ds", DATASETS)
 @pytest.mark.parametrize("state", STATES)
 def test_mean_bout_length(results, ds, state):
-    """The output first passes the complete contract (_contract); then mean_<state> is within relative
-    error TOL_MEAN of the true mean bout length of that state, sum_d d p(d)."""
+    """The output first passes the complete contract (_contract); then mean_<state> is within relative error
+    TOL_MEAN of the average over the dataset's animals of each animal's mean bout length in that state."""
     est = _contract(results, ds)[f"mean_{state}"]
     true = TRUTH[ds][f"mean_{state}"]
     err = abs(est / true - 1.0)
@@ -747,13 +747,11 @@ def test_mean_bout_length(results, ds, state):
 
 
 @pytest.mark.parametrize("ds", DATASETS)
-@pytest.mark.parametrize("state", STATES)
-def test_time_weighted_mean_bout_length(results, ds, state):
-    """The output first passes the complete contract (_contract); then tw_mean_<state> is within relative
-    error TOL_TW of the true time-weighted mean bout length of that state, sum_d d^2 p(d) / sum_d d p(d)
-    (the mean length of the bout in progress at a randomly chosen hour spent in that state)."""
-    est = _contract(results, ds)[f"tw_mean_{state}"]
-    true = TRUTH[ds][f"tw_mean_{state}"]
+def test_between_animal_sd(results, ds):
+    """The output first passes the complete contract (_contract); then sd_encamped is within relative error
+    TOL_SD of the standard deviation over the dataset's animals (divisor = number of animals) of each animal's
+    mean encamped bout length."""
+    est = _contract(results, ds)["sd_encamped"]
+    true = TRUTH[ds]["sd_encamped"]
     err = abs(est / true - 1.0)
-    assert err <= TOL_TW, (f"{ds}: tw_mean_{state} {est:.3f} h, true {true:.3f}, relative error {err:.4f} "
-                           f"> {TOL_TW}")
+    assert err <= TOL_SD, f"{ds}: sd_encamped {est:.3f} h, true {true:.3f}, relative error {err:.4f} > {TOL_SD}"

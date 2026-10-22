@@ -118,6 +118,13 @@ description of `records.csv`; the behaviour model (two states, bout-length suppo
 record model (loss, animal factor, step and angle laws, median restriction); the definitions of $ \mu_s $ and
 $ \lambda_s $; the output keys; the additional-datasets size sentence; the relative-error sentence.
 
+**v4 (2026-10-22), also written by Claude (disclose):** the behaviour-model paragraph (tempo factor $ \theta_a $ in
+[0.5, 2] with an unstated law; bout length $ \lfloor \theta_a X + 1/2 \rfloor $ with a base law $ F_s $ supported within
+[3, 60] / [3, 20]; start and stop chosen without regard to the behaviour and to $ \theta_a $); the step variable renamed
+$ Y $ (it clashed with the bout variable $ X $); the targets paragraph ($ \bar\mu_s $, $ \sigma_E $); the three output
+keys; the record-count sentence (24,500-26,500); the accuracy sentence with 0.12 / 0.30. The time-weighted means of
+v3 were removed from the instruction.
+
 ## 3. Results (2026-10-22, v3)
 
 - Calibration: 144 fits (`solution/evidence/calibration_table.txt`). Correct estimators 0.080 / 0.084 worst; every
@@ -129,3 +136,95 @@ $ \lambda_s $; the output keys; the additional-datasets size sentence; the relat
 - Not run (author's decision): blind / model trials; pass5 robustness unproven.
 - New repo rule ported before grading: `/logs/verifier` root-only 0700 in test.sh and `_lock_reward_dir`
   (from #393490's updated verifier).
+
+## 4. v4 hardening (2026-10-22): both models solved v3 at pass5
+
+Author: "both AI models solved the current version successfully; redesign into an exceptionally challenging task".
+No trials (credits); evidence by calibration, crux controls, profile likelihood and real-verifier controls.
+
+### 4.1 Diagnosis of v3 (why it was solvable)
+1. **Fully stated model.** Two alternating states, i.i.d. bouts, supports, stationary start, loss model: an agent
+   writes exactly that explicit-duration HSMM (a standard tool: Guedon 2003, mhsmm) and checks it by simulating the
+   stated model; the "invisible" crux (stationary start) was disclosed in words and, alone, not decisive.
+2. **Target = parameter of the textbook model.** Bout-length moments are what a correct nonparametric HSMM
+   estimates; careful pattern matching (HSMM + survival for the last bout) lands on the answer.
+3. **Data-noise-limited tolerances** (0.12 / 0.17) forgave approximations; the nuisances never bit.
+
+### 4.2 Hardening principles applied (reusable; also added to docs/HARDENING_PRINCIPLES.md)
+- Score a **functional the natural model gets systematically wrong even when fitted perfectly** (here: an
+  animal-averaged quantity under hidden individual heterogeneity, where any pooled law is length-biased), not a
+  parameter of that model. The agent's best v3-style solution becomes a failing control.
+- Add a target the natural model **cannot produce at all** (between-animal SD: the pooled model has none; per-unit
+  estimates are dominated by their own noise) that is identified only through within-unit dependence, i.e. by a
+  genuine deconvolution of a mixing law.
+- Keep per-unit information thin (1-34 censored bouts per animal) so "estimate each unit and average" is biased.
+- Hide the forms (tempo law, base laws), state quantitative restrictions (tempo in [0.5, 2], base supports
+  [3, 60] / [3, 20], exact rounding rule) so the targets stay identified.
+- Check the crux against the *previous winning solution* explicitly (v3 reference = control `pooled`).
+- Pure scale heterogeneity leaves some functionals unbiased under pooling: the pooled time-weighted mean
+  E[D^2]/E[D] is exactly the animal average for a pure scale factor (+0.000 on every set), so v3's tw keys were
+  dropped. Always compute the pooled bias of every candidate target before scoring it.
+
+### 4.3 v4 design
+- Animal a: tempo theta_a in [0.5, 2] (law not given: two-/three-point, log-uniform, truncated lognormal); given
+  theta_a, bout = floor(theta_a X + 1/2), X from base law F_s on [3, 60] (E) / [3, 20] (T), form not given
+  (truncated lognormal / Weibull, uniform, bimodal mixtures). Records as in v3.
+- Scored: mean_encamped, mean_travelling = average over the dataset's animals of mu_s(a); sd_encamped = SD over
+  animals of mu_E(a). Truth exact from the per-animal pmfs and the dataset's drawn tempo factors.
+- Pooled bias factor 1/(E theta E 1/theta) - 1 = -0.10 .. -0.24 on the hidden sets.
+- Reference: pooled v3 HSMM warm start, then EM with a 9-point free tempo grid, 0.25-bin base histograms, exact
+  rounding maps A[k, d, b], per-animal E-step under every theta_k (stationary start of that tempo, censored last
+  bout), exact M-step with the stationary-start term. E-step loops bounded by each state's largest bout length
+  (about 3x faster). Stops when no output moves > 0.1 % over 10 iterations (EM's tail is slow along the
+  tempo/base trade-off: 300 iterations otherwise).
+- Comparator: three-component log-normal tempo law on 9 nodes, 20 log-spaced-knot piecewise-linear base densities,
+  expanded-state chain per node, L-BFGS / Nelder-Mead M-steps.
+
+### 4.4 Iterations (negative results kept)
+1. First comparator (two-component tempo law, 12 equally spaced knots): +6.8 / +7.2 / +32.9 % on hidden_5 (peaked
+   Weibull(4) base: knots 5.2 h apart too coarse) and -8.5 % SD on a three-point set (two components cannot fit three
+   clusters); also an OverflowError when Nelder-Mead pushed a log-width far out. Fixed: 20 log-spaced knots, three
+   tempo components, parameter box; all comparator fits re-run.
+2. hidden_6 first had a mild tempo law (log-sd 0.3, true SD 4.6 h): both estimators missed its SD by +14 %. Then
+   log-sd 0.55 with a very dispersed base law (lognormal log-sd 0.9): reference +22 %, comparator +7 % on the same
+   file, i.e. a flat likelihood in the spread. Final hidden_6: tempo log-sd 0.55, base lognormal log-sd 0.6; all
+   its fits re-run (results replace the earlier ones; earlier records kept in
+   dev/task-393545/evidence/calibration_runs_with_old_hidden6.jsonl).
+3. A reference test with 11 grid points and unbounded loops took 1671 s on the loaded machine (300 iterations);
+   9 points, bounded loops and the 0.1 % stopping rule: 2-11 min per fit on one core.
+
+### 4.5 Calibration (v4)
+36 fits of the two correct estimators (6 sets x shipped + 2 replicates): worst mean 0.042 (reference, hidden_6 rep 2),
+worst SD 0.183 (reference, hidden_6 rep 2; the comparator 0.145 on the same replicate). Rule (1.25 x worst, next
+0.01): 0.06 / 0.23, later widened to 0.12 / 0.30 by the profile likelihood (4.6). Crux controls (shipped + 1 replicate, 12 fits each): pooled, ratio, HMM, frailty with textbook
+edges fail 6/6 sets in every realisation; decoded bouts 4-5/6; all still fail >= 3/6 at 0.08 / 0.30.
+
+### 4.6 Profile likelihood and final tolerances (v4)
+- First scan at the calibration bounds 0.06 / 0.23: on hidden_1 the mean boundaries were only 0.61-2.43
+  log-likelihood units below the best fit (implied SE about 3.6 % vs a calibration spread of about 2 %). A
+  continuation test showed the free fit was converged (+0.09 units in 10 more iterations), so this is real: the
+  animal-averaged mean is identified only through the within-animal information that corrects the length bias. The
+  0.06 records are archived (dev/.../profile_v4_tol006.jsonl).
+- Final bounds 0.12 (means) and 0.30 (SD): all 36 boundaries attained and >= 3.0 units (smallest 3.74, hidden_5
+  travelling mean +tol; median 7.64). solution/evidence/profile_scored.txt. Crux shortcuts still fail >= 2/6 sets
+  in every realisation at 0.12 / 0.30; the v3 winner (exact pooled HSMM) fails 6/6 in both.
+- Profile-tool pitfalls fixed on the way (all logged in dev/.../logs): an SLSQP h-step was far too slow (50 min per
+  boundary); a linearised SD step without a ramp could not reach +-30 % in one step; a "closest attainable" fallback
+  collapsed the tempo weights (SD 0.001, drop 1940, not attained: rejected records). Final SD step: exact SLSQP on the
+  9 tempo weights + linearised base-law tilt with the multiplier root-found on the exact SD, target ramped over 20
+  iterations, min 25 iterations; failures are recorded instead of stopping the pool. A process kill by command-line
+  pattern also killed an unrelated run whose --only list contained the pattern: kill profile runs by PID only.
+
+## 5. Task Data Validation AR of v4 (2026-10-22): FAIL 4.7, "instruction.md - Writing quality and form" check 1 -> fixed
+
+Every other dimension passed (Output contract check 10 and Evaluation framing included). Check 1: "The padding is: 'The
+task is solved only if every listed bound holds on each of the six additional datasets, and it is not solved otherwise;
+satisfying only some bounds is insufficient.' Its latter two clauses repeat the first without adding a condition." The
+judge classed every other flagged sentence (invocation, sandbox, packages) as contract text. Root cause: the repo's
+required binary sentence (variant 6, and every later variant 7/8) adds restating clauses to satisfy the other two
+judges. Fix (variant 9, the Data Quality rubric example's own form): "The task is solved only if every listed bound
+holds on each of the six additional datasets." It names the task's result and unit (check 10) with no "otherwise"
+dichotomy (framing) and no restatement (check 1). **Disclose:** Claude deleted the two trailing clauses of the last
+sentence of the accuracy paragraph; nothing else changed (tests, data, solution and controls unaffected; the controls
+do not read the instruction). `tools/make_upload.py` now requires variant 9 for every binary task (self-tested: v3-v8
+refused, v9 accepted); CLAUDE.md item 9 and REVIEW_CHECKS A2.3 record it. Zip rebuilt; `--check 393545` OK.

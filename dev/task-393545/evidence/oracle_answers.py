@@ -1,6 +1,6 @@
-"""Reference estimates for the exploit/isolation controls (task 393545): oracle_answers.json keyed by the
+"""Reference estimates for the exploit/isolation controls (task 393545, v4): oracle_answers.json keyed by the
 number of records of each hidden file, fixed_answer.json = the estimate on development dataset 1.
-Reads the reference's calibration records when present (rep 0 = the shipped hidden file), else refits.
+Uses the reference's calibration records when present (rep 0 = the shipped hidden file), else refits.
 
 usage: python oracle_answers.py <task_dir> [calibration.jsonl]
 """
@@ -15,20 +15,20 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(TASK / "solution"))
 import estimate as E   # noqa: E402
 
-KEYS = ("mean_encamped", "tw_mean_encamped", "mean_travelling", "tw_mean_travelling")
+KEYS = ("mean_encamped", "mean_travelling", "sd_encamped")
 truth = json.loads((TASK / "tests" / "data" / "ground_truth.json").read_text())
 cal = {}
 if len(sys.argv) > 2:
     for line in Path(sys.argv[2]).read_text().splitlines():
         r = json.loads(line)
-        if r["method"] == "oracle" and r["rep"] == 0 and r["est"]:
+        if r["method"] == "oracle" and r["rep"] == 0 and isinstance(r["err"], dict):
             cal[r["spec"]] = r["est"]
 
 
 def fit(d):
     Z, AB, MS, off = E.load(str(d))
-    p, em, ll = E.fit(Z, AB, MS, off)
-    return E.summarise(p, em)
+    h, w, em, ll = E.fit(Z, AB, MS, off)
+    return E.summarise(h, w, em)
 
 
 ans = {}
