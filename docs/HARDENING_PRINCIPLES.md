@@ -98,3 +98,56 @@ roster models. Diagnosis and the rules that came out of it:
    tail, wider heterogeneity), not the tolerance.
 6. **Make the independent comparator flexible enough for every generating form** (peaked laws need dense knots;
    a k-point mixing law needs at least k mixture components) or it fails calibration for its own reasons.
+
+## Lessons from #393492 (both pass5 models solved v1; added by Claude Code on 2026-10-22, author to review)
+
+v1 stated the whole model except one nuisance function (the routine-visit hazard shape `g`); both models wrote the
+exact likelihood with a flexible `g` and passed. Version 2 was hardened as follows; the rules are general.
+
+1. **A hidden nuisance FUNCTION inside a stated model is not a crux.** A flexible sieve (piecewise constant,
+   spline) absorbs any shape. Hidden form only bites when the natural parametric choice is biased for the scored
+   quantity; measure that, do not assume it (on #393492 a gamma frailty recovered the population mean of a
+   two-point mixture to within 0.06: hidden distributional form adds little for a LINEAR functional such as a mean).
+2. **Test redesigns with the previous winners' method.** The repository's own v1 reference is the closest proxy
+   for what the models wrote. Generate candidate data, run that method, keep a structure only if it misses by
+   more than twice the tolerance on most hidden sets. On #393492: patient heterogeneity −0.40 / −0.14 on q12,
+   unlabelled event-triggered visits +0.37 on q12; both kept.
+3. **Prefer structures that break the winning method BY CONSTRUCTION**, not by tuning:
+   - unobserved heterogeneity with selection (relapse-prone units leave a state sooner, so pooled rates become
+     exposure-weighted harmonic means: a Jensen gap no amount of data removes);
+   - path-dependent (event-triggered) observation, which forces a state augmentation and a non-diagonal
+     observation step; a current-state model cannot represent it.
+4. **Stack independent cruxes that each need their own construction.** Every stated mechanism a model must
+   implement correctly multiplies its per-rollout failure probability; pass5 needs one failure per model.
+5. **Re-check the hidden-set design after every change:** a `fixed_answer` control must fail on most hidden sets
+   (v1's first data let one constant answer fail only 1 of 33 checks: the parameter sets were too similar), and
+   every hidden set must stay precise enough for the identifiability rule (spreading rates made two sets too
+   imprecise; slow transitions and very short sojourns are the culprits).
+6. **A richer exact model needs exact gradients to fit the time limit.** Numerical gradients over 40 parameters
+   and a mixture over a grid were 10× too slow; a forward–backward adjoint through the matrix exponentials (checked
+   against finite differences) plus warm-started stages brought a fit to ~250–315 s on 2 CPUs. Keep at least a 2×
+   margin under the per-run limit, and remember memory: the 8 GB laptop runs at most 4 fits at once.
+7. **Re-measure every "discoverable from the data" claim** before writing it; on #393492 two plausible claims were
+   false as stated (a crude dispersion index was below 1).
+
+## When both models solved a task (#393545 v3 -> v4, 2026-10-22)
+
+v3 of #393545 (an HSMM with nonparametric bout laws, censored edges and a stated stationary start) was solved by both
+roster models. Diagnosis and the rules that came out of it:
+
+1. **Do not score parameters of the model the instruction describes.** If the target is a parameter of the standard
+   model for the stated structure (here: one bout-length law per state), a careful agent fits that model and wins.
+   Score a **functional the natural model gets systematically wrong even when fitted perfectly**: e.g. a unit-averaged
+   quantity under hidden unit-level heterogeneity, where any pooled law is length-biased (fast units contribute more
+   events). The previous winning solution then becomes a failing control; always run it as one.
+2. **Add a target the natural model cannot produce at all** (between-unit SD of a unit-level mean): identified only
+   through within-unit dependence, it needs a genuine deconvolution of the mixing law, and per-unit estimates are
+   dominated by their own noise.
+3. **Keep per-unit data thin and censored**, so "estimate each unit and average" is biased too.
+4. **Compute the pooled (naive) bias of every candidate target before scoring it.** Under a pure scale factor the
+   pooled time-weighted mean E[D^2]/E[D] equals the unit average exactly, so it added no difficulty and was dropped.
+5. **Check every hidden set's identifiability early with two different correct estimators on the same file.** A
+   large disagreement (hidden_6: +22 % vs +7 % on the SD) means a flat likelihood: change the data (lighter base
+   tail, wider heterogeneity), not the tolerance.
+6. **Make the independent comparator flexible enough for every generating form** (peaked laws need dense knots;
+   a k-point mixing law needs at least k mixture components) or it fails calibration for its own reasons.

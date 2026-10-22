@@ -30,7 +30,7 @@ import generate_data as G  # noqa: E402
 def job(arg):
     name, r, est = arg
     import estimate as E
-    import discrete_comparator as C
+    import atoms_comparator as C
     spec = dict(G.SPECS[name])
     spec["seed"] = spec["seed"] + 1000 * r
     d = tempfile.mkdtemp(prefix=f"cal_{name}_{r}_")

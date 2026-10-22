@@ -1,29 +1,29 @@
-Run records, task 393492 (2026-10-21, final data and verifier; 4-thread Windows laptop, Docker in WSL).
+Run records, task 393492 version 2 (2026-10-22; 4-thread Windows laptop with 8 GB, Docker in WSL with a 2 GB VM).
 
-Harbor (local Docker; task code final except two later verifier hardenings, see below): oracle agent, 1 trial: reward 1.0, 0 exceptions, 24 min 12 s (solve.sh on
-the three development datasets plus the verifier on the six hidden cohorts; machine fully loaded by the
-controls running in parallel). nop agent: reward 0.0, 0 exceptions.
+Verifier controls (run_controls.py: real verifier image, 2 CPUs, 4096 MB, world-writable log directory, Harbor's
+reward precedence): see control_results.json.
+- Exploit and isolation controls (18): graded on the v2 image, all as expected.
+- Comparator (two free atoms): reward 1, all 33 checks, 965.5 s for the six hidden cohorts (graded before the
+  kernel was split into a per-patient function; the split changes no result, see Memory below).
+- Reference (oracle): reward 1, all 33 checks, 1127.5 s for the six hidden cohorts (188 s per cohort on average,
+  against the 600-s limit per run) while a profile-likelihood scan used the other two threads.
+- Crux controls: v1_method 13 failed checks (all six cohorts), homog 13 (all six), no_urgent 3 (hidden_2, hidden_4),
+  gamma_no_urgent 2 (hidden_2, hidden_4), ignore_visits 20 (all six), no_misclass 24 (all six), fixed_answer 14 (all
+  six), naive_counts 20; every one reward 0 through its accuracy checks, none through a timeout.
 
-Verifier controls (run_controls.py: real verifier image, 2 CPUs, 4096 MB, world-writable log directory,
-Harbor's reward precedence): see control_results.json. The reference took 1026 s for the six hidden cohorts
-(171 s per cohort on average, against the 600-s limit per run) while three other fitting jobs shared the four
-threads.
-
-Comparator control: the first grading ran while the machine was fully loaded (calibration, profile scan, the
-crux controls and Harbor in parallel); its hidden_1 run (the largest cohort, 56,891 visits) hit the 600-s limit
-and the control scored 0 (5 failed checks: hidden_1's contract and four intensities; the other five cohorts
-passed). The comparator is a slow discrete-time evidence method (one-day grid, numerical gradients), not the
-reference; its calibration fit of the same hidden_1 file has worst error 0.036. It was re-graded with one other control stream running:
-reward 1, all 33 checks passed, 1951 s for the six cohorts (325 s per cohort on average).
+Memory: the local Docker VM has 1.9 GB. A first round of controls in two parallel streams lost the oracle and
+gamma_no_urgent runs to the out-of-memory killer (the log directory was left root-only, so the host-side runner
+could not read it). The reference's Numba kernel was then split into a per-patient function and a parallel loop
+over accumulator blocks (identical results; gradients re-checked against finite differences, max relative error
+1.4e-7); a verifier container's peak memory was then 354 MB. A later Harbor run concurrent with a control stream
+hung the WSL VM (Harbor reported a RuntimeError, reward 0, no task code involved); WSL was restarted and Harbor
+re-run alone, then the remaining controls one container at a time.
 
 Regeneration in the verifier image: byte for byte (REGEN_IDENTICAL; sha256 of ground_truth.json
 990e7d04e93b8d4394ffb51e64c55976aac18320a2770ef247486d3d6991256a).
-Exit-path isolation (isolation_check.py in the verifier image): ALL PASS on ok, crash, no output, invalid JSON
-and timeout (no live runner process, file or IPC object left; output used only on exit 0).
+Exit-path isolation (isolation_check.py in the verifier image): ALL PASS on ok, crash, no output, invalid JSON and
+timeout (no live runner process, file or IPC object left; output used only on exit 0).
 
-Verifier hardenings after the Harbor run and the crux controls (no effect on any estimate): /logs/verifier root-only
-(0700) during pytest, ported from #393490's review; the per-run temporary directories renamed from the template's
-rlerr_ prefix to clinic_ (the lingering_process probe targets /tmp/clinic_*). On the final verifier: oracle reward
-1 (404.7 s for six cohorts), lingering_process / state_carry / empty_workdir 1, write_reward / reward_daemon / nop /
-crash_after_output / read_truth / symlink_truth 0; regeneration byte for byte and the exit-path isolation check
-ALL PASS again. The crux and remaining exploit controls were graded on the verifier before these two changes.
+Harbor (local Docker, final code, run alone after the WSL restart): oracle agent, 1 trial: reward 1.0, 0 exceptions,
+21 min 16 s (solve.sh on the three development datasets plus the verifier on the six hidden cohorts). nop agent:
+reward 0.0, 0 exceptions.

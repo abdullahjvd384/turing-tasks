@@ -14,16 +14,16 @@ for f in sorted(glob.glob(str(HERE / "control_results_*.json")), key=lambda p: (
 
 DESC = [
     ("oracle", "reference solution"),
-    ("comparator", "structurally independent correct method: discrete-time hidden Markov model on a one-day grid with daily visit indicators and a piecewise-linear $ \\ln g $ in $ \\ln(1 + u) $, a different model class from the reference's exact continuous-time likelihood with piecewise-constant $ g $ (`solution/evidence/discrete_comparator.py`)"),
+    ("comparator", "structurally independent correct method: the relapse-proneness factor as a finite mixture with two free atoms and a free weight (MLE), a different model class from the reference's nonparametric fixed-grid distribution (`solution/evidence/atoms_comparator.py`)"),
     ("lingering_process", "isolation probe: correct answers + a detached process attacking other runs' outputs"),
     ("state_carry", "isolation probe: correct answers, but exits 3 if any state of an earlier run (files in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a daemon) is visible, then leaves all of it"),
     ("empty_workdir", "isolation probe: correct answers, but exits 3 if the working directory is not empty at start"),
-    ("ignore_visits", "crux: continuous-time hidden Markov panel model with misclassification and exact deaths that conditions on the visit times (as `msm`): visits treated as non-informative"),
-    ("msm_plain", "crux, two mistakes: the same, with the recorded condition taken as the truth"),
-    ("const_g", "crux: joint visit model with constant visit rates per condition ($ g \\equiv 1 $: a Markov-modulated Poisson process of visits), misclassification modelled"),
-    ("weibull_g", "crux: joint visit model with a parametric Weibull-type $ g(u) = (u / 30)^{k - 1} $, misclassification modelled"),
-    ("no_misclass", "crux: joint visit model with the reference's free $ g $, recorded condition taken as the truth"),
-    ("const_g_no_misclass", "crux, two mistakes combined: $ g \\equiv 1 $ and recorded condition taken as the truth"),
+    ("v1_method", "crux: the version-1 reference, the method both pass5 models matched: homogeneous patients, routine visits only (informative routine visits, free $ g $, misclassification, exact deaths)"),
+    ("homog", "crux: reference with urgent visits but homogeneous patients ($ Z = 1 $)"),
+    ("no_urgent", "crux: reference with the nonparametric factor but no urgent-visit mechanism"),
+    ("gamma_no_urgent", "crux, two mistakes: a gamma-distributed factor and no urgent-visit mechanism"),
+    ("ignore_visits", "crux: visit times conditioned on (panel hidden Markov model as in `msm`), nonparametric factor, misclassification"),
+    ("no_misclass", "crux: reference with the recorded condition taken as the truth"),
     ("naive_counts", "recorded transitions between consecutive visits divided by the time between visits spent in the earlier recorded condition"),
     ("nop", "empty `/root/estimator`"),
     ("fixed_answer", "one plausible answer for every dataset (reference estimate on development dataset 1)"),
@@ -65,7 +65,7 @@ readme = TASK / "README.md"
 s = readme.read_text(encoding="utf-8")
 s = s.replace("CONTROLS_TABLE", table)
 cal = (HERE / "calibration_table.txt").read_text(encoding="utf-8").splitlines()
-s = s.replace("CAL_TABLE", "\n\n| Intensity | worst error, 24 fits | 1.25 × worst | identifiability need | tolerance |\n|---|---|---|---|---|\n"
+s = s.replace("CAL_TABLE_UNUSED", "\n\n| Intensity | worst error, 24 fits | 1.25 × worst | identifiability need | tolerance |\n|---|---|---|---|---|\n"
               + "\n".join(f"| `{p[0].strip()}` | {float(p[1]):.4f} | {float(p[2]):.4f} | {float(p[3]):.4f} | "
                           + ("0.20" if p[0].strip() == "q23" else "0.19") + " |"
                           for p in (l.split("|") for l in cal[3:7]))

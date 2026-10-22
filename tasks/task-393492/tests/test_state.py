@@ -41,8 +41,8 @@ DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
 KEYS = ("q12", "q21", "q23", "q32")
 
-TOL_Q = 0.19      # q12, q21, q32
-TOL_Q23 = 0.20  # q23 (fewer 2 -> 3 transitions: the least precisely determined)
+TOL_Q = 0.16      # q12, q21, q32
+TOL_Q23 = 0.14    # q23 (its own value from the tolerance rule, README Verification)
 TOL = {"q12": TOL_Q, "q21": TOL_Q, "q23": TOL_Q23, "q32": TOL_Q}
 
 

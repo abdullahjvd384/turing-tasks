@@ -23,16 +23,15 @@ import estimate as E  # noqa: E402
 TRUTH = json.loads((TASK / "tests" / "data" / "ground_truth.json").read_text())
 
 
-def hessian(f, x, h=1e-3):
+def hessian(fg, x, h=1e-4):
+    """Observed information from forward differences of the exact gradient, symmetrised."""
     n = len(x)
+    g0 = fg(x)[1]
     H = np.zeros((n, n))
-    f0 = f(x)
-    fp = np.array([f(x + h * np.eye(n)[i]) for i in range(n)])
     for i in range(n):
-        for j in range(i, n):
-            e = np.zeros(n); e[i] += h; e[j] += h
-            H[i, j] = H[j, i] = (f(x + e) - fp[i] - fp[j] + f0) / h ** 2
-    return H
+        e = np.zeros(n); e[i] = h
+        H[:, i] = (fg(x + e)[1] - g0) / h
+    return 0.5 * (H + H.T)
 
 
 def main():
@@ -41,10 +40,11 @@ def main():
         d = tempfile.mkdtemp(prefix=f"se_{ds}_")
         for n in ("visits.csv", "patients.csv"):
             shutil.copyfile(TASK / "tests" / "data" / ds / f"hidden_{n}", Path(d) / n)
-        est, model, res, th, names = E.fit(d, "full", return_model=True)
-        H = hessian(model.nll, th)
+        est, model, res, th = E.fit(d, "npmle", return_model=True)
+        names = model.names
+        H = hessian(model.f, th)
         cov = np.linalg.pinv(H)
-        row = dict(dataset=ds, estimate=est, nll=float(res.fun), nit=int(res.nit), nfev=int(res.nfev))
+        row = dict(dataset=ds, estimate=est, nll=float(model.f(th)[0]), nit=int(res.nit), nfev=int(res.nfev))
         for k in ("q12", "q21", "q23", "q32"):
             i = names.index("l" + k)
             se = float(math.sqrt(max(cov[i, i], 0.0)))

@@ -4,22 +4,25 @@ Each control is packaged by run_controls.py as an estimator directory containing
   estimate.py        -> `from controls import main; main("<method>")`
   controls.py        (this file)
   oracle_core.py     (a copy of solution/estimate.py, the reference: imported as O)
-  comparator_core.py (a copy of solution/evidence/discrete_comparator.py)
+  comparator_core.py (a copy of solution/evidence/atoms_comparator.py)
 and graded by the real verifier image exactly like a submission.
 
-In the data the visit intensity after the entry visit is g(u) lam[X(t)] (u = time since the previous
-visit, g of a form that differs between datasets), every visit records the condition with adjacent
-misclassification, and death times are exact. The crux controls keep everything else of the reference
-likelihood and change only the treatment of one crux (or two, for the combinations).
+In the data each patient has a relapse-proneness factor Z_i (mean 1, form differs between datasets) that
+multiplies the worsening intensities q12 and q23; routine visits have intensity g(u) lam[X(t)] (g of a form that
+differs between datasets); a worsening books an unlabelled urgent visit with probability beta after an
+exponential delay, cancelled by any earlier visit; every visit records the condition with adjacent
+misclassification; death times are exact. The crux controls keep everything else of the reference likelihood
+and change only the treatment of one crux (or two, for the combinations).
 
 Negative controls (must score 0):
-  ignore_visits   continuous-time hidden Markov panel model (misclassification, exact death times) that
-                  conditions on the visit times, as msm does: visits treated as non-informative
-  msm_plain       the same with the recorded condition taken as the truth (no misclassification)
-  const_g         joint visit model with g = 1 (a Markov-modulated Poisson process of visits)
-  weibull_g       joint visit model with a parametric Weibull-type g(u) = (u / 30)^(k - 1)
-  no_misclass     joint visit model with free g, the recorded condition taken as the truth
-  const_g_no_misclass  both of the last shortcuts at once
+  v1_method       the previous version's reference, which both pass5 models matched: homogeneous patients, no
+                  urgent visits (free g, misclassification, exact deaths, informative routine visits)
+  homog           reference with urgent visits but homogeneous patients (Z = 1)
+  gamma           reference with a gamma-distributed Z (one free shape) instead of the nonparametric one
+  no_urgent       reference with the nonparametric Z but no urgent-visit mechanism
+  gamma_no_urgent both of the last two shortcuts
+  ignore_visits   visit times conditioned on (panel hidden Markov model as in msm), nonparametric Z
+  no_misclass     reference with the recorded condition taken as the truth
   naive_counts    recorded transitions between consecutive visits divided by the time between visits
                   spent in the earlier recorded condition
   fixed_answer    one plausible answer for every dataset (reference estimate on dev dataset 1)
@@ -34,8 +37,8 @@ Isolation probes (must score 1):
   state_carry        correct answers; exits 3 if any state of an earlier run is visible
   empty_workdir      correct answers; exits 3 if the working directory is not empty at start
 Positive variant (must score 1):
-  comparator      structurally independent correct estimator: discrete-time (one-day step) hidden Markov
-                  model of the daily visit indicators with a log-spline g, fitted by maximum likelihood
+  comparator      structurally independent correct estimator for the heterogeneity: a finite mixture with two
+                  free atoms and a free weight (MLE), instead of the reference's fixed-grid nonparametric NPMLE
 """
 import argparse
 import glob
@@ -73,33 +76,45 @@ def _answer(d):
 
 
 # ----------------------------------------------------------------------------- crux controls
+def m_v1_method(d):
+    return O.fit(d, het="homog", trig=False)
+
+
+def m_homog(d):
+    return O.fit(d, het="homog", trig=True)
+
+
+def m_gamma(d):
+    return O.fit(d, het="gamma", trig=True)
+
+
+def m_no_urgent(d):
+    return O.fit(d, het="npmle", trig=False)
+
+
+def m_gamma_no_urgent(d):
+    return O.fit(d, het="gamma", trig=False)
+
+
 def m_ignore_visits(d):
-    return O.fit(d, "ignore_visits")
-
-
-def m_msm_plain(d):
-    return O.fit(d, "msm_plain")
-
-
-def m_const_g(d):
-    return O.fit(d, "const_g")
-
-
-def m_weibull_g(d):
-    return O.fit(d, "weibull_g")
+    return O.fit(d, het="npmle", visits=False)
 
 
 def m_no_misclass(d):
-    return O.fit(d, "no_misclass")
-
-
-def m_const_g_no_misclass(d):
-    return O.fit(d, "const_g_no_misclass")
+    return O.fit(d, het="npmle", trig=True, misclass=False)
 
 
 def m_naive_counts(d):
     v, pt = O.load(d)
-    return O.naive_counts(v)
+    c = v["condition"].to_numpy() - 1
+    t = v["time"].to_numpy()
+    same = v["patient"].to_numpy()[1:] == v["patient"].to_numpy()[:-1]
+    dt = np.diff(t)[same]
+    a, b = c[:-1][same], c[1:][same]
+    occ = np.bincount(a, weights=dt, minlength=3)
+    cnt = np.zeros((3, 3))
+    np.add.at(cnt, (a, b), 1.0)
+    return {"q12": cnt[0, 1] / occ[0], "q21": cnt[1, 0] / occ[1], "q23": cnt[1, 2] / occ[1], "q32": cnt[2, 1] / occ[2]}
 
 
 def m_comparator(d):

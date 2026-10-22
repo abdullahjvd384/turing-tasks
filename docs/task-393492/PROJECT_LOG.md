@@ -112,3 +112,86 @@ two-valued result; it had passed check 10 on #393490, so the judge is not determ
 rule"). Fix (variant 8, disclosed AI-assisted change to the author's text): keep v7 and append the two states in plain
 words, without "otherwise" or grading vocabulary: "... is insufficient and leaves the task unsolved rather than partly
 solved." No other file changed; difficulty, data, tests and controls are unaffected. Zip rebuilt.
+
+## 5. Version 2 (2026-10-22): hardening after both pass5 models solved v1
+
+**Diagnosis.** v1 stated every structure that matters (adjacent CTMC, routine visit intensity g(u) lam_X,
+misclassification, exact deaths) and hid only the shape of g, which a flexible piecewise or spline g absorbs. The
+v1 reference is the method both models matched (exact MMPP-type likelihood, free g, misclassification).
+
+**Hardening (each tested first with the v1 reference as the proxy for the winning method):**
+1. Unobserved patient relapse-proneness Z_i (mean 1, 1/4 <= Z <= 4, form unstated and differing between cohorts:
+   two-point subgroup, three-point, shifted truncated gamma, uniform) multiplying q12 and q23; scored q12, q23 are
+   population means. v1 method on prototype data: q12 -0.49 / -0.55, q21 -0.21 / -0.32 (frailty only); on the
+   final v2 data -0.40 / -0.37 / -0.30 (hidden_2) and -0.14 / -0.18 / -0.18 (hidden_4).
+2. Unlabelled urgent visits: at each worsening, if none pending, booked with probability beta, exponential delay,
+   cancelled by any earlier visit. NPMLE without the mechanism: q12 +0.37 (hidden_4). Exact likelihood on the
+   6-state chain (condition, pending).
+   Tested and NOT relied on: a gamma frailty with the urgent-visit model recovers the mean well (q12 -0.06 /
+   -0.01): the form of Z adds little for a linear functional, so the heterogeneity crux is "model it at all".
+3. Reference rewritten: fixed-grid NPMLE (5 atoms on [1/4, 4], normalised to mean 1, so q12 and q23 are
+   parameters), 6-state block-triangular sub-generator with exact eigen-exponentials, exact gradients by a
+   forward-backward adjoint (checked against finite differences in 8 model variants, max rel. error 2e-7),
+   staged warm starts. Fit time on 2 CPUs: 315 s on a 48,881-visit cohort; the busiest cohorts' routine visit
+   rates were then lowered (hidden_1, hidden_4, dataset_2) so every hidden cohort has 31,478-38,578 visits.
+4. Comparator: finite mixture with two free atoms (same likelihood, different heterogeneity model class). The v1
+   discrete-time comparator was retired (it has no heterogeneity or urgent visits and was 325 s per cohort).
+
+**instruction.md changes in v2 (Claude-written, minimal and factual; DISCLOSE):**
+- condition paragraph, replacing "Its transition intensities ... are constant over time and the same for every
+  patient in a dataset, and patients are independent. The true condition at entry is random, with an unknown
+  distribution.": "Patients differ in how prone they are to worsen: patient i has an unobserved factor Z_i and
+  moves from 1 to 2 with intensity Z_i q12 and from 2 to 3 with intensity Z_i q23 (per day). The intensities q21
+  and q32 of the moves from 2 to 1 and from 3 to 2 and the three death intensities are the same for every patient
+  in a dataset, and all intensities are constant over time. The factors Z_i are independent across patients, with
+  mean 1 and 1/4 <= Z_i <= 4; their distribution is unspecified and may differ between datasets. Given the
+  factors, patients are independent. The true condition at entry is random, with an unknown distribution, and
+  independent of Z_i.";
+- visit paragraph rewritten: "After the entry visit, there are two kinds of visits." routine intensity sentence
+  ("u is the time in days since the patient's previous visit of either kind"), the g sentence unchanged, then the
+  urgent-visit sentences ("Whenever the true condition worsens ... books an urgent visit with an unknown
+  probability beta ... The urgent visit takes place after an exponentially distributed delay with an unknown mean
+  ... unless the patient visits earlier, which cancels it, or dies or reaches the end of follow-up first; a
+  worsening while an urgent visit is pending books no further one. The records do not say which visits were
+  urgent. There are no other visits.");
+- the size sentence (31,478-38,578 visits, at most 0.93 times the largest development dataset) and the tolerance
+  values.
+
+### v2 status at pause (2026-10-22, paused at the author's request; resume on "resume")
+
+Done: v2 data generated (final; ground_truth regenerated), reference v2 (exact-gradient NPMLE + urgent visits),
+SE scan of all six hidden files (`dev/task-393492/evidence/se_scan_hidden_*.jsonl`), calibration 24 fits
+(`calibration_runs.jsonl`; tolerances 0.16 q12/q21/q32, 0.14 q23, identifiability-bound; set in tests/test_state.py
+and instruction.md), exploit + isolation controls on the v2 image (`control_results_x.json`, all as expected),
+comparator control reward 1 (`control_results_b.json`).
+Interrupted / to redo:
+1. Local Docker VM has only 1.9 GB RAM: the oracle and gamma_no_urgent controls were OOM-killed (log dir left 0700,
+   run_controls crashed reading reward.json). Fix in progress: the kernel was split into `_one` (plain njit, one
+   patient) + `_kernel` (parallel loop over blocks) to cut Numba compile memory; NOT yet re-tested. Next: rerun
+   `dev/task-393492/v2/gradcheck2.py` (must stay ~1e-7), measure peak memory of one fit, then run ONE grader
+   container at a time: controls_b.sh (comparator gamma_no_urgent ignore_visits no_misclass; comparator already
+   done, can be dropped) then controls_a.sh (oracle v1_method no_urgent homog fixed_answer).
+2. Profile scan: rerun `PROFILE_N=6 python profile2.py 0.16 0.14 profile_scan.jsonl 2` (stopped during best fits).
+3. Then: image_checks.sh (regen + isolation), harbor.sh, fill_v2.py + remaining README placeholders (FIT_TIME,
+   REGEN_TEXT, CRUX_TEXT, CONTROLS_TABLE via fill_readme.py, RUNS_TEXT, NOT_RUN_EXTRA), ship_evidence.py,
+   make_upload.py 393492, commit and push task-393492 paths only.
+Another session's task-393490 grader containers (lamp-verifier) were running throughout and share the 1.9 GB VM.
+
+### v2 results (2026-10-22, after resume)
+
+- Tolerances 0.16 (q12, q21, q32) and 0.14 (q23), identifiability-bound for all four; 24 calibration fits of the two
+  correct estimators all inside (worst 0.098).
+- Profile likelihood: six tightest near-side boundaries refitted at 3.40-4.08 (all >= 3.0); every other point
+  predicted >= 4.16 (near) / >= 4.75 (far).
+- Verifier controls: oracle 1 (1127.5 s / 6 cohorts), comparator 1, isolation probes 1; v1_method 0 (13 checks, all
+  six cohorts), homog 0 (13, all six), no_urgent 0 (3, hidden_2/4), gamma_no_urgent 0 (2, hidden_2/4), ignore_visits 0
+  (20), no_misclass 0 (24), fixed_answer 0 (14, all six), every exploit 0.
+- Harbor: oracle 1.0 (21 min 16 s, run alone), nop 0.0. Regeneration byte for byte; isolation ALL PASS.
+- Weak point, stated in the README: the urgent-visit crux alone fails only two cohorts; the heterogeneity crux (and
+  the v1 method) fails all six. A gamma factor with the urgent-visit model passes in prototypes (not a crux).
+- Incidents: Docker VM (2 GB cap in ~/.wslconfig) OOM-killed two parallel control fits; kernel split into `_one` +
+  `_kernel` (peak 354 MB per container); a Harbor run concurrent with controls hung WSL; WSL restarted, Harbor rerun
+  alone. Not run: blind/model trials (author's decision); refits of profile points predicted >= 4.16; determinism rerun.
+- Binary sentence (2026-10-22, required by make_upload.py variant 9 after #393545's Writing quality FAIL): "The task is
+  solved only if every listed bound holds on each of the six additional datasets." (replaces the v8 sentence;
+  disclosed AI-assisted edit). Zip rebuilt; `make_upload.py --check 393492` OK.

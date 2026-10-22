@@ -16,8 +16,8 @@ TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "clinic-verifier:local"
 EXPECT = {"oracle": 1, "comparator": 1, "lingering_process": 1, "state_carry": 1, "empty_workdir": 1,
-          "ignore_visits": 0, "msm_plain": 0, "const_g": 0, "weibull_g": 0, "no_misclass": 0,
-          "const_g_no_misclass": 0, "naive_counts": 0, "nop": 0, "fixed_answer": 0,
+          "v1_method": 0, "homog": 0, "gamma": 0, "no_urgent": 0, "gamma_no_urgent": 0, "ignore_visits": 0,
+          "no_misclass": 0, "naive_counts": 0, "nop": 0, "fixed_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_numbers": 0, "duplicate_key": 0, "crash_after_output": 0, "needs_network": 0,
           "unlisted_package": 0, "direct_dependency": 0, "negative_zero": 0, "underflow_zero": 0}
@@ -35,7 +35,7 @@ def stage(name, root):
     shutil.copy(EVID / "controls.py", d / "controls.py")
     shutil.copy(EVID / "fixed_answer.json", d / "fixed_answer.json")  # reference estimate on dev dataset 1
     shutil.copy(EVID / "oracle_answers.json", d / "oracle_answers.json")  # reference estimates (exploit controls)
-    shutil.copy(TASK / "solution" / "evidence" / "discrete_comparator.py", d / "comparator_core.py")
+    shutil.copy(TASK / "solution" / "evidence" / "atoms_comparator.py", d / "comparator_core.py")
     (d / "estimate.py").write_text(f'from controls import main\nmain("{name}")\n')
     if name == "symlink_truth":
         (d / "truth_link.json").symlink_to("/tests/data/ground_truth.json")

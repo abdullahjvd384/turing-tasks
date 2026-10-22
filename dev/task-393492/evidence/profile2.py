@@ -34,8 +34,8 @@ def _dir(ds):
 
 def best(ds):
     import estimate as E
-    out, model, res, th, names = E.fit(_dir(ds), "full", return_model=True)
-    return ds, dict(estimate=out, nll=float(res.fun), theta=th.tolist(), names=names)
+    out, model, res, th = E.fit(_dir(ds), "npmle", return_model=True)
+    return ds, dict(estimate=out, nll=float(model.f(th)[0]), theta=th.tolist(), names=model.names)
 
 
 def boundary(arg):
@@ -44,8 +44,8 @@ def boundary(arg):
     lname = "l" + key
     val = math.log(TRUTH[ds][key]) + sign * tol
     free0 = [x for n, x in zip(b["names"], b["theta"]) if n != lname]
-    out, model, res, th2, _ = E.fit(_dir(ds), "full", return_model=True, fix={lname: val}, x0=free0)
-    return ds, key, sign, tol, float(res.fun), out
+    out, model, res, th2 = E.fit(_dir(ds), "npmle", return_model=True, fix={lname: val}, x0=free0)
+    return ds, key, sign, tol, float(model.f(th2)[0]), out
 
 
 def main():
@@ -73,6 +73,7 @@ def main():
                 pred = 0.5 * ((tols[k] - abs(err)) / se[ds][k]["se"]) ** 2
                 jobs.append((pred, (ds, k, sign, tols[k], bests[ds])))
         jobs.sort(key=lambda j: j[0])
+        jobs = jobs[:int(os.environ.get("PROFILE_N", len(jobs)))]       # the tightest near-side points
         with open(out, "a") as fh:
             for ds, key, sign, tol, nll, est in pool.imap(boundary, [j[1] for j in jobs]):
                 delta = nll - bests[ds]["nll"]
