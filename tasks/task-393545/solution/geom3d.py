@@ -1,4 +1,4 @@
-"""Geometry of the two-level composite grid (helper; the same in every dataset).
+"""Geometry of the two-level composite grid (helper module of the reference solver).
 
 Domain [0,1]^3, cell-centered finite volumes on two levels:
   * level 0 (coarse): BASE_N^3 uniform cells, spacing H = 1/BASE_N;

@@ -10,10 +10,10 @@ mkdir -p $RUNS $EV/logs
 for name in "$@"; do
   d=$RUNS/solver_$name; rm -rf $d $RUNS/logs_$name; mkdir -p $d $RUNS/logs_$name
   case $name in
-    oracle) cp $TASK/solution/amr_poisson3d.py $d/ ;;
+    oracle) cp $TASK/solution/amr_poisson3d.py $TASK/solution/geom3d.py $TASK/solution/field3d.py $d/ ;;
     baseline_shipped) cp $TASK/environment/solver/amr_poisson3d.py $d/ ;;
     *) if [ -f $CTRL/gen/$name/amr_poisson3d.py ]; then cp $CTRL/gen/$name/amr_poisson3d.py $d/;
-       else cp $CTRL/wrappers/$name.py $d/amr_poisson3d.py; cp $TASK/solution/amr_poisson3d.py $d/ref_impl.py; fi ;;
+       else cp $CTRL/wrappers/$name.py $d/amr_poisson3d.py; cp $TASK/solution/amr_poisson3d.py $d/ref_impl.py; fi; cp $TASK/solution/geom3d.py $TASK/solution/field3d.py $d/ ;;
   esac
   chmod 755 $d; chmod 644 $d/*
   start=$(date +%s)

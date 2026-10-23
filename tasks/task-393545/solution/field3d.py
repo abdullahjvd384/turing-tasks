@@ -1,4 +1,4 @@
-"""Reading and painting of conductivity fields files (helper; not required).
+"""Reading and painting of conductivity fields files (helper module of the reference solver).
 
 A fields file is a JSON array of fields. Each field is an object with exactly one key, "boxes": an array
 of boxes [x0, x1, y0, y1, z0, z1, beta], where the six bounds are EVEN integers with

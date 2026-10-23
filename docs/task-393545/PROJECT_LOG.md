@@ -74,3 +74,19 @@ starting code, no Gaussian sources, no reference-time ratio: absolute 120 s per 
 certified by independent rho2 <= 2e-10 and flux in = flux out to 1e-9 (pyamg SA was too slow). The instruction has no
 description of any solver (fixes Writing quality 1-2). Lesson for every task: **never base a task on a public
 TB-Science task; the Similarity judge compares the objective and gates, not the wording.**
+
+## 7. v2 AR (2026-10-23): Similarity PASS; Writing quality check 1 + Output contract check 10 FAIL -> v2.1
+
+- Check 1: "The helper /root/problem/field3d.py ... both are optional" = removable agent-environment narration. Root
+  fix: the helper modules are no longer part of the environment (the instruction defines everything); the reference
+  ships its own copies in solution/ and solve.sh copies them into /root/solver. Verifier no longer installs /root/problem.
+- Check 10: variant 9 ("The task is solved only if ...") again "does not state a binary outcome". New sentence (variant
+  10): "The task has exactly two possible results, solved and unsolved; the task is solved only if every listed bound
+  holds on each of the four additional datasets." Names both end states, no grading word, no restating clause.
+  Add to the CLAUDE.md / make_upload.py ledger: v9 check-10 FAIL on #393545 (2026-10-23).
+- Oracle re-check with the new packaging timed out on dataset 4 at 120 s under machine load (other datasets 52-71 s vs 39-50 s alone): limit raised to 240 s (v2.1).
+- v2.1 AR (2026-10-23, 4.7): only Evaluation framing FAIL, on variant 10 ("presents the all-bounds requirement as a
+  solved-or-unsolved judgment"); Writing quality and Output contract PASS. Variant 11 = the framing judge's own rewrite
+  ("The deliverable must meet every listed bound on each of the four additional datasets; there is no intermediate
+  result between solved and unsolved.", "result" for its "outcome"); make_upload.py accepts it (uncommitted edit in a
+  shared file: commit it with the other sessions' make_upload changes).

@@ -5,11 +5,6 @@ RUN pip install numpy==1.26.4
 
 WORKDIR /root
 
-# Helper modules (grid geometry, fields-file reader): read-only
-COPY problem /root/problem
-RUN chmod 0444 /root/problem/geom3d.py /root/problem/field3d.py
-RUN chmod 0555 /root/problem
-
 # Development fields file (no ground truth is provided)
 COPY data /root/data
 

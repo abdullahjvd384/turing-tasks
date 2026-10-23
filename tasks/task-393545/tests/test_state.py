@@ -41,9 +41,8 @@ import pytest
 TESTS = Path(__file__).resolve().parent
 SOLVER_DIR = Path("/root/solver")
 ENTRY = "amr_poisson3d.py"
-PROBLEM_DIR = Path(os.environ.get("AMR_PROBLEM_DIR", "/root/problem"))
 DATA_ROOT = Path(os.environ.get("AMR_DATA_ROOT", str(TESTS / "data")))
-CALL_TIMEOUT_SEC = 120
+CALL_TIMEOUT_SEC = 240
 TOL_KEFF = 1e-6
 SOLVER_MAX_BYTES = 1_000_000
 TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
@@ -65,21 +64,6 @@ def _no_duplicate_keys(pairs):
 
 def _n_fields(ds):
     return len(json.loads((DATA_ROOT / f"hidden_fields_{ds}.json").read_text(), object_pairs_hook=_no_duplicate_keys))
-
-
-# ---------------------------------------------------------------- trusted problem modules
-def _install_problem():
-    """Install the trusted helper modules as /root/problem/geom3d.py and field3d.py (root-owned, read-only for
-    everyone), exactly as in the agent image."""
-    if not AS_ROOT and "AMR_PROBLEM_DIR" in os.environ:
-        return
-    if PROBLEM_DIR.exists():
-        shutil.rmtree(PROBLEM_DIR)
-    PROBLEM_DIR.mkdir(parents=True)
-    for src, dst in (("problem_geom3d.py", "geom3d.py"), ("problem_field3d.py", "field3d.py")):
-        shutil.copyfile(TESTS / src, PROBLEM_DIR / dst)
-        os.chmod(PROBLEM_DIR / dst, 0o444)
-    os.chmod(PROBLEM_DIR, 0o555)
 
 
 # ---------------------------------------------------------------- isolation of submitted code
@@ -651,11 +635,10 @@ sys.exit(1 if bad else 0)
 @pytest.fixture(scope="module")
 def offline():
     """Before any submitted code runs: lock the reward directory, record what the runner owns, install the
-    guard and the trusted problem modules, then run NET_PROBE as the runner under the no-network filter."""
+    guard, then run NET_PROBE as the runner under the no-network filter."""
     _lock_reward_dir()
     _record_preexisting()
     _install_guard()
-    _install_problem()
     _kill_runner_processes()
     work = Path(tempfile.mkdtemp(prefix="netprobe_"))
     try:

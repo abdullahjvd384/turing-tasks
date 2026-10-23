@@ -2,7 +2,7 @@
 """Reference solver: effective conductivity of high-contrast blocks on a two-level composite grid.
 
 For every field of a fields file: solve -div(beta grad u) = 0 on [0,1]^3 with u = 1 on x = 0, u = 0 on x = 1 and
-zero normal flux on the other four faces, on the two-level composite grid of /root/problem/geom3d.py, and report
+zero normal flux on the other four faces, on the two-level composite grid of geom3d.py (next to this file), and report
 k_eff, the total flux through x = 0. The discretisation is the one the task specifies: harmonic face
 transmissibilities on each level, Dirichlet faces lumped as 2 beta / H^2 (data on the right-hand side), and the
 conservative two-way coarse-fine coupling (four 2 x 2 fine subfaces per coarse face, T_cf = harm / (1.5 h), reflux
@@ -30,7 +30,7 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
-for _p in (os.environ.get("AMR_PROBLEM_DIR", "/root/problem"), _HERE):
+for _p in (_HERE,):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

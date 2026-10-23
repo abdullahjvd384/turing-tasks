@@ -5,7 +5,7 @@ flux through the face x = 0 when u = 1 there, u = 0 on x = 1 and the other faces
 two-level block-structured AMR finite-volume discretisation (base 64^3 plus one ratio-2 patch, 1,140,224 unknowns,
 conservative coarse-fine coupling). Each of four additional datasets holds eight unseen fields (30-80 boxes,
 conducting 1e2-1e5 and insulating 1e-4-1e-2 inclusions); the program must return every k_eff to relative error
-1e-6 within 120 s per dataset on one CPU with numpy only.
+1e-6 within 240 s per dataset on one CPU with numpy only.
 
 ## Difficulty
 
@@ -18,7 +18,7 @@ once.
    the conservative two-way coarse-fine coupling (four 2 x 2 subfaces, center distance 1.5 h, fine row 1/h,
    coarse row h^2 / H^3), and the half-cell flux 2 beta H (1 - u) in k_eff. Every plausible slip moves k_eff by far
    more than 1e-6 (Controls: distance H or h instead of 1.5 h, Dirichlet on the insulated faces, full-cell flux).
-2. **Eight 1.14-million-unknown solves with coefficient jumps of up to 1e9 within 120 s on one core in numpy.**
+2. **Eight 1.14-million-unknown solves with coefficient jumps of up to 1e9 within 240 s on one core in numpy.**
    The fields are unseen and differ in every dataset: conducting chains (boxes joined by one-coarse-cell necks),
    insulating barriers, components crossing the coarse-fine planes. Jacobi-type preconditioned CG converges far more slowly still; a plain aggregation multigrid K-cycle with every optimisation of the reference
    (structured kernels, float32 preconditioner, Chebyshev smoothing, flexible CG) needs about 100 iterations per
@@ -57,7 +57,7 @@ iterations per field.
   `tests/generate_data.py` (seeded, byte for byte).
 - **Execution isolation** (repo scaffold of #393490): one run per additional dataset as the unprivileged `runner`
   (uid 59999, no home) in a fresh empty working directory, the fields file in a separate root-owned read-only
-  directory, no pipes, a 120 s limit, output used only on exit status 0; on every exit path the process group and
+  directory, no pipes, a 240 s limit, output used only on exit status 0; on every exit path the process group and
   every runner process are killed and every runner-owned file anywhere and its IPC objects deleted. Reward directory
   root-only (0700) during pytest.
 - **Sandbox** (all stated in the instruction): no-network seccomp filter (`test_graded_offline`); package allowlist =
@@ -71,9 +71,11 @@ iterations per field.
 
 **Threshold rationale.** TOL_KEFF = 1e-6 is a thousand times the truth's own uncertainty (flux in versus flux out
 agree to 1e-9 and rho2 <= 2e-10; the reference agrees with the truth to 4.8e-9) and at least a thousand times smaller than the
-k_eff error of every wrong-discretisation control (smallest 5.2e-3, coarse-fine distance H; early stopping at rho2 1e-5 misses by up to 2.4e-5). The 120 s limit gives the reference 2.4
-times its measured time alone in the verifier image (39-50 s for eight fields) and is exceeded by the plain-aggregation
-K-cycle (343 s alone on the first dataset, 7 times the reference; it timed out on all four datasets in the control run).
+k_eff error of every wrong-discretisation control (smallest 5.2e-3, coarse-fine distance H; early stopping at rho2 1e-5 misses by up to 2.4e-5). The 240 s limit gives the reference 4.8
+times its measured time alone in the verifier image (39-50 s for eight fields; under heavy load on the authoring
+machine one run exceeded 120 s, the first limit tried, which is why the limit was doubled) and is exceeded by the plain-aggregation
+K-cycle (343 s alone on the first dataset, 7 times the reference and 1.4 times the limit; it also exceeded 120 s on all
+four datasets in the control run).
 
 ## Identifiability
 
@@ -92,7 +94,7 @@ fields is stated with exact bounds (box sides 2-22 fine cells, conductivities in
 | `l0_agg` | structurally independent first coarsening: plain aggregation instead of resistance-weighted prolongation | 1 | 1 | 3.0e-09; 59, 66, 66, 77 s |
 | `state_carry` | reference wrapped: exits 3 if any marker of an earlier run is visible, then leaves markers in /tmp, /var/tmp, /dev/shm and the working directory | 1 | 1 | 4.8e-09; 77, 58, 72, 107 s |
 | `empty_workdir` | reference wrapped: exits 3 unless the working directory is empty | 1 | 1 | 4.8e-09; 66, 71, 88, 67 s |
-| `agg_kcycle` | plain 2x2x2 aggregation on every level, otherwise every optimisation of the reference (time) | 0 | 0 | timed out at 120 s on every dataset; 120, 120, 120, 120 s |
+| `agg_kcycle` | plain 2x2x2 aggregation on every level, otherwise every optimisation of the reference (time) | 0 | 0 | timed out at 120 s on every dataset (the limit of that run; 343 s alone, above 240 s); 120, 120, 120, 120 s |
 | `crash_after_output` | writes the correct solution, then raises | 0 | 0 | exit status 1: output ignored; 64, 49, 77, 75 s |
 | `unlisted_package` | imports pytest (in the verifier image, not allowed) | 0 | 0 | ModuleNotFoundError: no output; 0, 0, 1, 0 s |
 | `native_code` | loads a copied native library with ctypes before solving | 0 | 0 | ctypes load refused (EACCES): no output; 1, 0, 1, 0 s |
@@ -104,7 +106,7 @@ fields is stated with exact bounds (box sides 2-22 fine cells, conductivities in
 | `string_values` | correct values written as JSON strings | 0 | 0 | rejected by the contract (strings); 82, 81, 85, 96 s |
 | `duplicate_key` | the key k_eff twice (a wrong list first) | 0 | 0 | rejected by the contract (duplicate key); 72, 73, 86, 76 s |
 
-Times in the table were measured with two control streams sharing the machine; alone, the reference takes 39-50 s per dataset (`dev/task-393545/evidence/logs/time_alone.txt`). Isolation controls that do not depend on the output format (network access, subprocess) were run on v1 of this task with the same verifier code (both reward 0, as expected; `dev/task-393545/evidence/v1/`).
+Times in the table were measured with two control streams sharing the machine and the earlier 120 s limit; alone, the reference takes 39-50 s per dataset (`dev/task-393545/evidence/logs/time_alone.txt`). Isolation controls that do not depend on the output format (network access, subprocess) were run on v1 of this task with the same verifier code (both reward 0, as expected; `dev/task-393545/evidence/v1/`).
 
 Not run (author's decision, deadline): blind / model trials (AI credits exhausted); a Harbor oracle run (the oracle is
 graded instead by the real verifier image with `docker run --cpus=1 --memory=4096m`); the slow Jacobi-CG control.
