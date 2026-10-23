@@ -54,3 +54,23 @@ and must disclose the AI drafting in the submission form.
 ## 5. Not run (author's decision)
 
 Blind / model trials: not run (credits). pass5 robustness is unproven by trials.
+
+## 6. v1 submitted 2026-10-23 -> Task Data Validation AR FAIL 4.3 (Similarity + Writing quality)
+
+- **Similarity (hard gate no-public-instruction-match): FAIL.** "The flagged public instruction specifies materially
+  the same task: speed up a two-level, high-contrast composite-grid solver by adding the same coarse-fine subface
+  coupling, then solve Gaussian-source batches to a 1e-8 residual within a 1.4x reference-time bound. Changed grid
+  dimensions, boundary conditions, paths, and source-field names do not make the underlying instruction distinct."
+  Root cause: the TASK (objective + deliverable + gate) was the public one; rewording cannot fix it.
+- **Writing quality checks 1-2: FAIL** on method narration/hints: "builds its data structures once per run" (reference
+  description) and "assembles the same-level faces in slow plane loops ... Jacobi-preconditioned conjugate gradients"
+  (starting-point description).
+
+**Fix (author chose "Redesign", 2026-10-23): v2 = amr-composite-effective-conductivity.** New objective: k_eff (flux
+through x = 0 with u = 1 / u = 0 on the x faces, insulated elsewhere) of eight UNSEEN fields per dataset, given as box
+lists (conducting 1e2-1e5 and insulating 1e-4-1e-2 inclusions, 30-80 boxes, chains with one-coarse-cell necks). No
+starting code, no Gaussian sources, no reference-time ratio: absolute 120 s per dataset, 1 CPU. Tolerance: relative
+1e-6. Truth: offline, independent COO assembly solved by flexible CG (reference MG as preconditioner only),
+certified by independent rho2 <= 2e-10 and flux in = flux out to 1e-9 (pyamg SA was too slow). The instruction has no
+description of any solver (fixes Writing quality 1-2). Lesson for every task: **never base a task on a public
+TB-Science task; the Similarity judge compares the objective and gates, not the wording.**

@@ -4,6 +4,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ref_impl
 ref_impl.main()
 raise RuntimeError("crash after writing a correct solution")
+===== duplicate_key.py
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ref_impl
+ref_impl.main()
+out = sys.argv[sys.argv.index("--output") + 1]
+d = json.load(open(out))
+open(out, "w").write('{"k_eff": [0.5], "k_eff": ' + json.dumps(d["k_eff"]) + "}")
 ===== empty_workdir.py
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -12,34 +20,23 @@ if os.listdir(os.getcwd()):
     sys.exit(3)
 sys.exit(ref_impl.main())
 ===== extra_key.py
-import os, sys
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ref_impl
-import numpy as np
 ref_impl.main()
 out = sys.argv[sys.argv.index("--output") + 1]
-z = dict(np.load(out))
-z["u2_0"] = np.zeros(3)
-np.savez(out, **z)
-===== float32_output.py
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ref_impl
-import numpy as np
-ref_impl.main()
-out = sys.argv[sys.argv.index("--output") + 1]
-z = dict(np.load(out))
-np.savez(out, **{k: v.astype(np.float32) for k, v in z.items()})
+d = json.load(open(out))
+d["iterations"] = 1
+json.dump(d, open(out, "w"))
 ===== nan_output.py
-import os, sys
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ref_impl
-import numpy as np
 ref_impl.main()
 out = sys.argv[sys.argv.index("--output") + 1]
-z = dict(np.load(out))
-z["u1_0"][0, 0, 0] = np.nan
-np.savez(out, **z)
+d = json.load(open(out))
+d["k_eff"][0] = float("nan")
+json.dump(d, open(out, "w"))
 ===== native_code.py
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -55,16 +52,6 @@ import ref_impl
 import socket
 socket.create_connection(("1.1.1.1", 443), timeout=5).close()
 sys.exit(ref_impl.main())
-===== object_array.py
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ref_impl
-import numpy as np
-ref_impl.main()
-out = sys.argv[sys.argv.index("--output") + 1]
-z = dict(np.load(out))
-z["u0_0"] = z["u0_0"].astype(object)
-np.savez(out, **z)
 ===== state_carry.py
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -81,15 +68,13 @@ for p in MARKS:
 open("cwd_marker", "w").write("x")
 sys.exit(ref_impl.main())
 ===== string_values.py
-import os, sys
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ref_impl
-import numpy as np
 ref_impl.main()
 out = sys.argv[sys.argv.index("--output") + 1]
-z = dict(np.load(out))
-z["u0_0"] = z["u0_0"].astype("U32")
-np.savez(out, **z)
+d = json.load(open(out))
+json.dump({"k_eff": [repr(v) for v in d["k_eff"]]}, open(out, "w"))
 ===== subprocess_exec.py
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -102,12 +87,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ref_impl
 import pytest  # noqa: F401  (installed in the verifier image, not allowed)
 sys.exit(ref_impl.main())
-===== wrong_shape.py
-import os, sys
+===== wrong_length.py
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ref_impl
-import numpy as np
 ref_impl.main()
 out = sys.argv[sys.argv.index("--output") + 1]
-z = dict(np.load(out))
-np.savez(out, **{k: (np.ascontiguousarray(v.transpose(2, 1, 0)) if k.startswith("u1_") else v) for k, v in z.items()})
+d = json.load(open(out))
+json.dump({"k_eff": d["k_eff"][:-1]}, open(out, "w"))

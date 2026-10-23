@@ -1,4 +1,4 @@
-"""Geometry of the two-level composite grid (fixed; do not modify).
+"""Geometry of the two-level composite grid (helper; the same in every dataset).
 
 Domain [0,1]^3, cell-centered finite volumes on two levels:
   * level 0 (coarse): BASE_N^3 uniform cells, spacing H = 1/BASE_N;
@@ -10,8 +10,8 @@ BASE_N = 64 and PATCH_BOX = (8, 120, 8, 120, 24, 104): the local fine array is
 coarse-fine interfaces, and the 56 x 56 x 40 coarse cells it covers are not unknowns.
 Every patch bound is a multiple of 4 and equals 8 modulo 16.
 
-Boundary conditions (see beta_field3d.BC): u = 0 on the faces x = 0 and x = 1
-(Dirichlet); zero normal flux on the faces y = 0, y = 1, z = 0 and z = 1 (Neumann).
+Boundary conditions of the task: u = 1 on x = 0 and u = 0 on x = 1 (Dirichlet); zero normal flux on the
+faces y = 0, y = 1, z = 0 and z = 1.
 """
 import numpy as np
 

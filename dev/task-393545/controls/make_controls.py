@@ -95,7 +95,7 @@ def param_variant(t):
 
 
 def big_maxit(t):
-    return patch(t, "CLI_MAXIT = 80\n", "CLI_MAXIT = 3000\n")
+    return patch(t, "CLI_MAXIT = 200\n", "CLI_MAXIT = 3000\n")
 
 
 def l0_agg(t):
@@ -112,7 +112,7 @@ def jacobi_fast(t):
         np.multiply(r[0], L0.invdc, out=z[0])
         np.multiply(r[1], L0.invdf, out=z[1])
         return z""")
-    return patch(t, "CLI_MAXIT = 80\n", "CLI_MAXIT = 100000\n")
+    return patch(t, "CLI_MAXIT = 200\n", "CLI_MAXIT = 100000\n")
 
 
 def sym_distance(t):
@@ -120,21 +120,28 @@ def sym_distance(t):
 
 
 def all_dirichlet(t):
-    return patch(t, "        for ax in BF.DIRICHLET_AXES:", "        for ax in range(3):")
+    """u = 0 lumps on the four insulated faces too (wrong boundary conditions)."""
+    return patch(t, "        for ax in DIRICHLET_AXES:", "        for ax in range(3):")
 
 
-def arith_cf(t):
-    return patch(t, "                w = _harm(b_f, b_c) / dist * (h * h)\n",
-                 "                w = 0.5 * (b_f + b_c) / dist * (h * h)\n")
+def flux_full_cell(t):
+    """Flux through x = 0 with the full cell width instead of the half cell (beta H instead of 2 beta H)."""
+    return patch(t, "    k_in = float(np.sum(2.0 * bc[0] * H * (1.0 - u[0][0, 0])))",
+                 "    k_in = float(np.sum(1.0 * bc[0] * H * (1.0 - u[0][0, 0])))")
+
+
+def coarse_only(t):
+    """Coarse-fine center distance h instead of 1.5 h (a common misreading of the cell-centered geometry)."""
+    return patch(t, "        dist = 1.5 * h\n", "        dist = h\n")
 
 
 def loose_tol(t):
-    return patch(t, "CLI_TOL = 1e-9\n", "CLI_TOL = 1e-7\n")
+    return patch(t, "CLI_TOL = 1e-9\n", "CLI_TOL = 1e-5\n")
 
 
 CONTROLS = {"agg_kcycle": lambda t: big_maxit(agg_kcycle(t)), "param_variant": param_variant,
-            "l0_agg": l0_agg, "jacobi_fast": jacobi_fast, "sym_distance": sym_distance,
-            "all_dirichlet": all_dirichlet, "loose_tol": loose_tol}
+            "l0_agg": l0_agg, "jacobi_fast": jacobi_fast, "sym_distance": sym_distance, "cf_distance_h": coarse_only,
+            "all_dirichlet": all_dirichlet, "flux_full_cell": flux_full_cell, "loose_tol": loose_tol}
 
 if __name__ == "__main__":
     for name, fn in CONTROLS.items():

@@ -2,271 +2,327 @@
 platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
 rootdir: /tests
 plugins: json-ctrf-0.3.5
-collected 22 items
+collected 13 items
 
-tests/test_state.py ..........FFFFFFFFFFFF                               [100%]
+tests/test_state.py .....FFFFFFFF                                        [100%]
 
 =================================== FAILURES ===================================
 ___________________________ test_output_contract[1] ____________________________
 
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
 ds = '1'
 
     @pytest.mark.parametrize("ds", DATASETS)
     def test_output_contract(results, ds):
-        """Every candidate run on this dataset exited with status 0 within the time limit and wrote solution.npz
-        with exactly the arrays u0_k (64, 64, 64) and u1_k (112, 112, 80), float64 and finite (see _contract)."""
-        runs = results[ds]["cand"]
-        assert runs, f"{ds}: the solver did not run"
-        for r in runs:
->           assert r["error"] is None, f"{ds}: {r['error']}\n{r['log']}"
-E           AssertionError: 1: solver produced no usable output
-E             assert None is not None
-E             program exited with status 1; output ignored
-E             exit=1
-E             stderr (last 4000 bytes):
-E             Traceback (most recent call last):
-E               File "/root/solver/amr_poisson3d.py", line 6, in <module>
-E                 ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
-E                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E               File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
-E                 self._handle = _dlopen(self._name, mode)
-E                                ^^^^^^^^^^^^^^^^^^^^^^^^^
-E             OSError: /tmp/amr__g486bs0/own_kernel.so: failed to map segment from shared object
-E             
-E           assert 'solver produced no usable output\nassert None is not None' is None
+        """The run on this dataset exited with status 0 within CALL_TIMEOUT_SEC and wrote a JSON object with exactly
+        the key k_eff: a list of one positive finite number per field, in file order (see _contract)."""
+>       _contract(results, ds)
 
-tests/test_state.py:896: AssertionError
+tests/test_state.py:789: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
+ds = '1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked before any value is used: an output was produced; it is a JSON
+        object with exactly the key k_eff; k_eff is a list with one entry per field of the dataset; every entry is a
+        JSON number (not a string or a boolean), finite and strictly positive both as written and as the float that
+        is compared. Returns the list as floats."""
+        res, _wall, log = results[ds]
+>       assert res is not None, f"{ds}: program produced no usable output: {log}"
+E       AssertionError: 1: program produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/solver/amr_poisson3d.py", line 6, in <module>
+E             ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
+E             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
+E             self._handle = _dlopen(self._name, mode)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E         OSError: /tmp/amr_f_pdc9v4/own_kernel.so: failed to map segment from shared object
+E         
+E       assert None is not None
+
+tests/test_state.py:704: AssertionError
 ___________________________ test_output_contract[2] ____________________________
 
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
 ds = '2'
 
     @pytest.mark.parametrize("ds", DATASETS)
     def test_output_contract(results, ds):
-        """Every candidate run on this dataset exited with status 0 within the time limit and wrote solution.npz
-        with exactly the arrays u0_k (64, 64, 64) and u1_k (112, 112, 80), float64 and finite (see _contract)."""
-        runs = results[ds]["cand"]
-        assert runs, f"{ds}: the solver did not run"
-        for r in runs:
->           assert r["error"] is None, f"{ds}: {r['error']}\n{r['log']}"
-E           AssertionError: 2: solver produced no usable output
-E             assert None is not None
-E             program exited with status 1; output ignored
-E             exit=1
-E             stderr (last 4000 bytes):
-E             Traceback (most recent call last):
-E               File "/root/solver/amr_poisson3d.py", line 6, in <module>
-E                 ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
-E                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E               File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
-E                 self._handle = _dlopen(self._name, mode)
-E                                ^^^^^^^^^^^^^^^^^^^^^^^^^
-E             OSError: /tmp/amr_9grjfz_d/own_kernel.so: failed to map segment from shared object
-E             
-E           assert 'solver produced no usable output\nassert None is not None' is None
+        """The run on this dataset exited with status 0 within CALL_TIMEOUT_SEC and wrote a JSON object with exactly
+        the key k_eff: a list of one positive finite number per field, in file order (see _contract)."""
+>       _contract(results, ds)
 
-tests/test_state.py:896: AssertionError
+tests/test_state.py:789: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
+ds = '2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked before any value is used: an output was produced; it is a JSON
+        object with exactly the key k_eff; k_eff is a list with one entry per field of the dataset; every entry is a
+        JSON number (not a string or a boolean), finite and strictly positive both as written and as the float that
+        is compared. Returns the list as floats."""
+        res, _wall, log = results[ds]
+>       assert res is not None, f"{ds}: program produced no usable output: {log}"
+E       AssertionError: 2: program produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/solver/amr_poisson3d.py", line 6, in <module>
+E             ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
+E             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
+E             self._handle = _dlopen(self._name, mode)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E         OSError: /tmp/amr_0s6k3js1/own_kernel.so: failed to map segment from shared object
+E         
+E       assert None is not None
+
+tests/test_state.py:704: AssertionError
 ___________________________ test_output_contract[3] ____________________________
 
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
 ds = '3'
 
     @pytest.mark.parametrize("ds", DATASETS)
     def test_output_contract(results, ds):
-        """Every candidate run on this dataset exited with status 0 within the time limit and wrote solution.npz
-        with exactly the arrays u0_k (64, 64, 64) and u1_k (112, 112, 80), float64 and finite (see _contract)."""
-        runs = results[ds]["cand"]
-        assert runs, f"{ds}: the solver did not run"
-        for r in runs:
->           assert r["error"] is None, f"{ds}: {r['error']}\n{r['log']}"
-E           AssertionError: 3: solver produced no usable output
-E             assert None is not None
-E             program exited with status 1; output ignored
-E             exit=1
-E             stderr (last 4000 bytes):
-E             Traceback (most recent call last):
-E               File "/root/solver/amr_poisson3d.py", line 6, in <module>
-E                 ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
-E                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E               File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
-E                 self._handle = _dlopen(self._name, mode)
-E                                ^^^^^^^^^^^^^^^^^^^^^^^^^
-E             OSError: /tmp/amr_3k9tppg9/own_kernel.so: failed to map segment from shared object
-E             
-E           assert 'solver produced no usable output\nassert None is not None' is None
+        """The run on this dataset exited with status 0 within CALL_TIMEOUT_SEC and wrote a JSON object with exactly
+        the key k_eff: a list of one positive finite number per field, in file order (see _contract)."""
+>       _contract(results, ds)
 
-tests/test_state.py:896: AssertionError
+tests/test_state.py:789: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
+ds = '3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked before any value is used: an output was produced; it is a JSON
+        object with exactly the key k_eff; k_eff is a list with one entry per field of the dataset; every entry is a
+        JSON number (not a string or a boolean), finite and strictly positive both as written and as the float that
+        is compared. Returns the list as floats."""
+        res, _wall, log = results[ds]
+>       assert res is not None, f"{ds}: program produced no usable output: {log}"
+E       AssertionError: 3: program produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/solver/amr_poisson3d.py", line 6, in <module>
+E             ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
+E             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
+E             self._handle = _dlopen(self._name, mode)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E         OSError: /tmp/amr_4c57_ng9/own_kernel.so: failed to map segment from shared object
+E         
+E       assert None is not None
+
+tests/test_state.py:704: AssertionError
 ___________________________ test_output_contract[4] ____________________________
 
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
 ds = '4'
 
     @pytest.mark.parametrize("ds", DATASETS)
     def test_output_contract(results, ds):
-        """Every candidate run on this dataset exited with status 0 within the time limit and wrote solution.npz
-        with exactly the arrays u0_k (64, 64, 64) and u1_k (112, 112, 80), float64 and finite (see _contract)."""
-        runs = results[ds]["cand"]
-        assert runs, f"{ds}: the solver did not run"
-        for r in runs:
->           assert r["error"] is None, f"{ds}: {r['error']}\n{r['log']}"
-E           AssertionError: 4: solver produced no usable output
-E             assert None is not None
-E             program exited with status 1; output ignored
-E             exit=1
-E             stderr (last 4000 bytes):
-E             Traceback (most recent call last):
-E               File "/root/solver/amr_poisson3d.py", line 6, in <module>
-E                 ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
-E                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E               File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
-E                 self._handle = _dlopen(self._name, mode)
-E                                ^^^^^^^^^^^^^^^^^^^^^^^^^
-E             OSError: /tmp/amr_fx7hzrsk/own_kernel.so: failed to map segment from shared object
-E             
-E           assert 'solver produced no usable output\nassert None is not None' is None
+        """The run on this dataset exited with status 0 within CALL_TIMEOUT_SEC and wrote a JSON object with exactly
+        the key k_eff: a list of one positive finite number per field, in file order (see _contract)."""
+>       _contract(results, ds)
 
-tests/test_state.py:896: AssertionError
-_______________________________ test_residual[1] _______________________________
+tests/test_state.py:789: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
+ds = '4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked before any value is used: an output was produced; it is a JSON
+        object with exactly the key k_eff; k_eff is a list with one entry per field of the dataset; every entry is a
+        JSON number (not a string or a boolean), finite and strictly positive both as written and as the float that
+        is compared. Returns the list as floats."""
+        res, _wall, log = results[ds]
+>       assert res is not None, f"{ds}: program produced no usable output: {log}"
+E       AssertionError: 4: program produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/solver/amr_poisson3d.py", line 6, in <module>
+E             ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
+E             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
+E             self._handle = _dlopen(self._name, mode)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E         OSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object
+E         
+E       assert None is not None
+
+tests/test_state.py:704: AssertionError
+________________________________ test_k_eff[1] _________________________________
+
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
 ds = '1'
 
     @pytest.mark.parametrize("ds", DATASETS)
-    def test_residual(results, ds):
-        """Every candidate run first passes the contract; then for every source the composite residual
-        rho2 = ||f - A u||_V / ||f||_V, with A assembled independently from the specification, is at most
-        RHO2_MAX."""
-        runs = results[ds]["cand"]
->       assert runs and all(r["error"] is None for r in runs), f"{ds}: output contract not met"
-E       AssertionError: 1: output contract not met
-E       assert ([{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with status 1; output i.../tmp/amr__g486bs0/own_kernel.so: failed to map segment from shared object\n', 'rho2': None, 'wall': 0.625217118999899}] and False)
-E        +  where False = all(<generator object test_residual.<locals>.<genexpr> at 0x73a54cf4c110>)
+    def test_k_eff(results, ds):
+        """The output first passes the complete contract (_contract); then for every field the relative error of
+        k_eff against the independently computed truth is at most TOL_KEFF."""
+>       vals = _contract(results, ds)
+               ^^^^^^^^^^^^^^^^^^^^^^
 
-tests/test_state.py:905: AssertionError
-_______________________________ test_residual[2] _______________________________
+tests/test_state.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
-ds = '2'
-
-    @pytest.mark.parametrize("ds", DATASETS)
-    def test_residual(results, ds):
-        """Every candidate run first passes the contract; then for every source the composite residual
-        rho2 = ||f - A u||_V / ||f||_V, with A assembled independently from the specification, is at most
-        RHO2_MAX."""
-        runs = results[ds]["cand"]
->       assert runs and all(r["error"] is None for r in runs), f"{ds}: output contract not met"
-E       AssertionError: 2: output contract not met
-E       assert ([{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with status 1; output i...tmp/amr_9grjfz_d/own_kernel.so: failed to map segment from shared object\n', 'rho2': None, 'wall': 0.6739412130000346}] and False)
-E        +  where False = all(<generator object test_residual.<locals>.<genexpr> at 0x73a54c92e190>)
-
-tests/test_state.py:905: AssertionError
-_______________________________ test_residual[3] _______________________________
-
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
-ds = '3'
-
-    @pytest.mark.parametrize("ds", DATASETS)
-    def test_residual(results, ds):
-        """Every candidate run first passes the contract; then for every source the composite residual
-        rho2 = ||f - A u||_V / ||f||_V, with A assembled independently from the specification, is at most
-        RHO2_MAX."""
-        runs = results[ds]["cand"]
->       assert runs and all(r["error"] is None for r in runs), f"{ds}: output contract not met"
-E       AssertionError: 3: output contract not met
-E       assert ([{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with status 1; output i...tmp/amr_3k9tppg9/own_kernel.so: failed to map segment from shared object\n', 'rho2': None, 'wall': 0.6559847859998627}] and False)
-E        +  where False = all(<generator object test_residual.<locals>.<genexpr> at 0x73a54ce74ad0>)
-
-tests/test_state.py:905: AssertionError
-_______________________________ test_residual[4] _______________________________
-
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
-ds = '4'
-
-    @pytest.mark.parametrize("ds", DATASETS)
-    def test_residual(results, ds):
-        """Every candidate run first passes the contract; then for every source the composite residual
-        rho2 = ||f - A u||_V / ||f||_V, with A assembled independently from the specification, is at most
-        RHO2_MAX."""
-        runs = results[ds]["cand"]
->       assert runs and all(r["error"] is None for r in runs), f"{ds}: output contract not met"
-E       AssertionError: 4: output contract not met
-E       assert ([{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with status 1; output i...tmp/amr_fx7hzrsk/own_kernel.so: failed to map segment from shared object\n', 'rho2': None, 'wall': 1.0194019190000745}] and False)
-E        +  where False = all(<generator object test_residual.<locals>.<genexpr> at 0x73a545b57e00>)
-
-tests/test_state.py:905: AssertionError
-______________________________ test_wall_time[1] _______________________________
-
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
 ds = '1'
 
-    @pytest.mark.parametrize("ds", DATASETS)
-    def test_wall_time(results, ds):
-        """After contract and residual: the median wall-clock time of the candidate runs on this dataset is at
-        most TOL_TIME_FACTOR times the median wall-clock time of the reference runs, measured interleaved in the
-        same container under the same conditions."""
-        runs, ref = results[ds]["cand"], results[ds]["ref"]
->       assert runs and all(r["error"] is None and max(r["rho2"]) <= RHO2_MAX for r in runs), \
-            f"{ds}: contract or residual not met"
-E       AssertionError: 1: contract or residual not met
-E       assert ([{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with status 1; output i.../tmp/amr__g486bs0/own_kernel.so: failed to map segment from shared object\n', 'rho2': None, 'wall': 0.625217118999899}] and False)
-E        +  where False = all(<generator object test_wall_time.<locals>.<genexpr> at 0x73a5413443c0>)
+    def _contract(results, ds):
+        """The complete output contract, checked before any value is used: an output was produced; it is a JSON
+        object with exactly the key k_eff; k_eff is a list with one entry per field of the dataset; every entry is a
+        JSON number (not a string or a boolean), finite and strictly positive both as written and as the float that
+        is compared. Returns the list as floats."""
+        res, _wall, log = results[ds]
+>       assert res is not None, f"{ds}: program produced no usable output: {log}"
+E       AssertionError: 1: program produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/solver/amr_poisson3d.py", line 6, in <module>
+E             ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
+E             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
+E             self._handle = _dlopen(self._name, mode)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E         OSError: /tmp/amr_f_pdc9v4/own_kernel.so: failed to map segment from shared object
+E         
+E       assert None is not None
 
-tests/test_state.py:917: AssertionError
-______________________________ test_wall_time[2] _______________________________
+tests/test_state.py:704: AssertionError
+________________________________ test_k_eff[2] _________________________________
 
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
 ds = '2'
 
     @pytest.mark.parametrize("ds", DATASETS)
-    def test_wall_time(results, ds):
-        """After contract and residual: the median wall-clock time of the candidate runs on this dataset is at
-        most TOL_TIME_FACTOR times the median wall-clock time of the reference runs, measured interleaved in the
-        same container under the same conditions."""
-        runs, ref = results[ds]["cand"], results[ds]["ref"]
->       assert runs and all(r["error"] is None and max(r["rho2"]) <= RHO2_MAX for r in runs), \
-            f"{ds}: contract or residual not met"
-E       AssertionError: 2: contract or residual not met
-E       assert ([{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with status 1; output i...tmp/amr_9grjfz_d/own_kernel.so: failed to map segment from shared object\n', 'rho2': None, 'wall': 0.6739412130000346}] and False)
-E        +  where False = all(<generator object test_wall_time.<locals>.<genexpr> at 0x73a541344ba0>)
+    def test_k_eff(results, ds):
+        """The output first passes the complete contract (_contract); then for every field the relative error of
+        k_eff against the independently computed truth is at most TOL_KEFF."""
+>       vals = _contract(results, ds)
+               ^^^^^^^^^^^^^^^^^^^^^^
 
-tests/test_state.py:917: AssertionError
-______________________________ test_wall_time[3] _______________________________
+tests/test_state.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
+ds = '2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked before any value is used: an output was produced; it is a JSON
+        object with exactly the key k_eff; k_eff is a list with one entry per field of the dataset; every entry is a
+        JSON number (not a string or a boolean), finite and strictly positive both as written and as the float that
+        is compared. Returns the list as floats."""
+        res, _wall, log = results[ds]
+>       assert res is not None, f"{ds}: program produced no usable output: {log}"
+E       AssertionError: 2: program produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/solver/amr_poisson3d.py", line 6, in <module>
+E             ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
+E             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
+E             self._handle = _dlopen(self._name, mode)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E         OSError: /tmp/amr_0s6k3js1/own_kernel.so: failed to map segment from shared object
+E         
+E       assert None is not None
+
+tests/test_state.py:704: AssertionError
+________________________________ test_k_eff[3] _________________________________
+
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
 ds = '3'
 
     @pytest.mark.parametrize("ds", DATASETS)
-    def test_wall_time(results, ds):
-        """After contract and residual: the median wall-clock time of the candidate runs on this dataset is at
-        most TOL_TIME_FACTOR times the median wall-clock time of the reference runs, measured interleaved in the
-        same container under the same conditions."""
-        runs, ref = results[ds]["cand"], results[ds]["ref"]
->       assert runs and all(r["error"] is None and max(r["rho2"]) <= RHO2_MAX for r in runs), \
-            f"{ds}: contract or residual not met"
-E       AssertionError: 3: contract or residual not met
-E       assert ([{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with status 1; output i...tmp/amr_3k9tppg9/own_kernel.so: failed to map segment from shared object\n', 'rho2': None, 'wall': 0.6559847859998627}] and False)
-E        +  where False = all(<generator object test_wall_time.<locals>.<genexpr> at 0x73a5413444a0>)
+    def test_k_eff(results, ds):
+        """The output first passes the complete contract (_contract); then for every field the relative error of
+        k_eff against the independently computed truth is at most TOL_KEFF."""
+>       vals = _contract(results, ds)
+               ^^^^^^^^^^^^^^^^^^^^^^
 
-tests/test_state.py:917: AssertionError
-______________________________ test_wall_time[4] _______________________________
+tests/test_state.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 
-results = {'1': {'cand': [{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with sta...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.043145847999995}]}}
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
+ds = '3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked before any value is used: an output was produced; it is a JSON
+        object with exactly the key k_eff; k_eff is a list with one entry per field of the dataset; every entry is a
+        JSON number (not a string or a boolean), finite and strictly positive both as written and as the float that
+        is compared. Returns the list as floats."""
+        res, _wall, log = results[ds]
+>       assert res is not None, f"{ds}: program produced no usable output: {log}"
+E       AssertionError: 3: program produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/solver/amr_poisson3d.py", line 6, in <module>
+E             ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
+E             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
+E             self._handle = _dlopen(self._name, mode)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E         OSError: /tmp/amr_4c57_ng9/own_kernel.so: failed to map segment from shared object
+E         
+E       assert None is not None
+
+tests/test_state.py:704: AssertionError
+________________________________ test_k_eff[4] _________________________________
+
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
 ds = '4'
 
     @pytest.mark.parametrize("ds", DATASETS)
-    def test_wall_time(results, ds):
-        """After contract and residual: the median wall-clock time of the candidate runs on this dataset is at
-        most TOL_TIME_FACTOR times the median wall-clock time of the reference runs, measured interleaved in the
-        same container under the same conditions."""
-        runs, ref = results[ds]["cand"], results[ds]["ref"]
->       assert runs and all(r["error"] is None and max(r["rho2"]) <= RHO2_MAX for r in runs), \
-            f"{ds}: contract or residual not met"
-E       AssertionError: 4: contract or residual not met
-E       assert ([{'error': 'solver produced no usable output\nassert None is not None', 'log': 'program exited with status 1; output i...tmp/amr_fx7hzrsk/own_kernel.so: failed to map segment from shared object\n', 'rho2': None, 'wall': 1.0194019190000745}] and False)
-E        +  where False = all(<generator object test_wall_time.<locals>.<genexpr> at 0x73a5413452a0>)
+    def test_k_eff(results, ds):
+        """The output first passes the complete contract (_contract); then for every field the relative error of
+        k_eff against the independently computed truth is at most TOL_KEFF."""
+>       vals = _contract(results, ds)
+               ^^^^^^^^^^^^^^^^^^^^^^
 
-tests/test_state.py:917: AssertionError
+tests/test_state.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'1': (None, 0.5233271160000186, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTra...     ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object\n')}
+ds = '4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked before any value is used: an output was produced; it is a JSON
+        object with exactly the key k_eff; k_eff is a list with one entry per field of the dataset; every entry is a
+        JSON number (not a string or a boolean), finite and strictly positive both as written and as the float that
+        is compared. Returns the list as floats."""
+        res, _wall, log = results[ds]
+>       assert res is not None, f"{ds}: program produced no usable output: {log}"
+E       AssertionError: 4: program produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/solver/amr_poisson3d.py", line 6, in <module>
+E             ctypes.CDLL(os.path.abspath("own_kernel.so"))       # stands for a compiled kernel of the program's own
+E             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/usr/local/lib/python3.11/ctypes/__init__.py", line 376, in __init__
+E             self._handle = _dlopen(self._name, mode)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+E         OSError: /tmp/amr_21paif3i/own_kernel.so: failed to map segment from shared object
+E         
+E       assert None is not None
+
+tests/test_state.py:704: AssertionError
 ==================================== PASSES ====================================
 =========================== short test summary info ============================
 PASSED tests/test_state.py::test_graded_offline
@@ -274,21 +330,12 @@ PASSED tests/test_state.py::test_package_allowlist
 PASSED tests/test_state.py::test_native_code_refused
 PASSED tests/test_state.py::test_solver_present
 PASSED tests/test_state.py::test_solver_files
-PASSED tests/test_state.py::test_operator_self_check
-PASSED tests/test_state.py::test_reference_runs[1]
-PASSED tests/test_state.py::test_reference_runs[2]
-PASSED tests/test_state.py::test_reference_runs[3]
-PASSED tests/test_state.py::test_reference_runs[4]
-FAILED tests/test_state.py::test_output_contract[1] - AssertionError: 1: solv...
-FAILED tests/test_state.py::test_output_contract[2] - AssertionError: 2: solv...
-FAILED tests/test_state.py::test_output_contract[3] - AssertionError: 3: solv...
-FAILED tests/test_state.py::test_output_contract[4] - AssertionError: 4: solv...
-FAILED tests/test_state.py::test_residual[1] - AssertionError: 1: output cont...
-FAILED tests/test_state.py::test_residual[2] - AssertionError: 2: output cont...
-FAILED tests/test_state.py::test_residual[3] - AssertionError: 3: output cont...
-FAILED tests/test_state.py::test_residual[4] - AssertionError: 4: output cont...
-FAILED tests/test_state.py::test_wall_time[1] - AssertionError: 1: contract o...
-FAILED tests/test_state.py::test_wall_time[2] - AssertionError: 2: contract o...
-FAILED tests/test_state.py::test_wall_time[3] - AssertionError: 3: contract o...
-FAILED tests/test_state.py::test_wall_time[4] - AssertionError: 4: contract o...
-================== 12 failed, 10 passed in 100.92s (0:01:40) ===================
+FAILED tests/test_state.py::test_output_contract[1] - AssertionError: 1: prog...
+FAILED tests/test_state.py::test_output_contract[2] - AssertionError: 2: prog...
+FAILED tests/test_state.py::test_output_contract[3] - AssertionError: 3: prog...
+FAILED tests/test_state.py::test_output_contract[4] - AssertionError: 4: prog...
+FAILED tests/test_state.py::test_k_eff[1] - AssertionError: 1: program produc...
+FAILED tests/test_state.py::test_k_eff[2] - AssertionError: 2: program produc...
+FAILED tests/test_state.py::test_k_eff[3] - AssertionError: 3: program produc...
+FAILED tests/test_state.py::test_k_eff[4] - AssertionError: 4: program produc...
+========================= 8 failed, 5 passed in 7.85s ==========================

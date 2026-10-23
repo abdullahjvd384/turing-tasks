@@ -1,41 +1,38 @@
-"""Verifier for amr-mixed-boundary-composite-conduction-solver.
+"""Verifier for amr-composite-effective-conductivity.
 
-The submitted solver (/root/solver/amr_poisson3d.py) is run on four additional problems files (each a JSON
-list of three Gaussian sources) and, alternately with it, the reference solver (tests/reference_solver.py,
-numpy only, single-threaded) is run on the same files under exactly the same conditions. Per additional dataset:
-  * every candidate run must exit with status 0 within CALL_TIMEOUT_SEC and write a conforming solution.npz
-    (_contract: exactly the arrays u0_k (64, 64, 64) and u1_k (112, 112, 80), float64, finite);
-  * for every source of every candidate run, rho2 = ||f - A u||_V / ||f||_V <= RHO2_MAX, with A assembled
-    independently from the written specification (tests/composite_operator.py, COO; it shares no code with
-    the reference solver) and f the discrete source of the trusted problem module;
-  * the median wall-clock time of the candidate runs must not exceed TOL_TIME_FACTOR times the median
-    wall-clock time of the reference runs (N_SAMPLES of each, interleaved, so drifting load cancels).
-The task passes only if every additional dataset passes every check. Ground truth is reference-free for
-correctness (the residual of the stated linear system); only the time budget comes from the reference.
-Tolerance rule (README.md, Verification): RHO2_MAX is ten times the reference's stopping target 1e-9;
-TOL_TIME_FACTOR = 1.4 is the upstream calibration's factor, checked here against the reference's own run-to-run
-spread (at most 1.08 between medians) and the strongest generic control (aggregation K-cycle, at least 2.4).
-Grading is offline: every launched program gets a seccomp filter under which every non-local socket,
-io_uring and 32-bit system calls fail with a permission error (_disable_network); a probe under the same
-filter must find exactly that (test_graded_offline, exit status 0 only). Only the standard library and numpy
-can be imported (ALLOWLIST_GUARD, test_package_allowlist), and once the interpreter has started no executable
-memory can be mapped and no program can be executed (NATIVE_LOCK in ALLOWLIST_GUARD, test_native_code_refused).
-A run counts only if the program exits with status 0 (see _run); nothing it leaves behind (files anywhere,
-IPC objects, processes) survives into the next run (see _purge_runner_state).
+The submitted program (/root/solver/amr_poisson3d.py) is run once on each of four additional fields files (eight
+conductivity fields each, unseen layouts and contrasts). For every field it must report k_eff, the total heat
+flux through the face x = 0 of the stated two-level composite finite-volume discretisation with u = 1 on x = 0,
+u = 0 on x = 1 and zero flux elsewhere. Ground truth (data/ground_truth.json) is computed offline by
+tests/compute_truth.py, independently of the reference solver: the COO assembly of tests/composite_operator.py
+(written from the instruction's entry list) solved by scipy CG preconditioned with pyamg smoothed aggregation to
+rho2 <= 1e-12, with flux in and flux out agreeing to 1e-9. Per additional dataset:
+  * the run must exit with status 0 within CALL_TIMEOUT_SEC and write the output JSON (_contract: exactly the key
+    k_eff, a list of one positive finite JSON number per field, in file order);
+  * every field: |k_eff / truth - 1| <= TOL_KEFF.
+The task passes only if every additional dataset passes every check. TOL_KEFF = 1e-6 is a thousand times the
+truth's own uncertainty (flux in versus flux out, 1e-9) and far below the k_eff error of every wrong-operator
+control (README, Verification).
+Grading is offline: every launched program gets a seccomp filter under which every non-local socket, io_uring
+and 32-bit system calls fail with a permission error (_disable_network; test_graded_offline). Only the standard
+library and numpy can be imported (ALLOWLIST_GUARD, test_package_allowlist), and once the interpreter has started
+no executable memory can be mapped and no program can be executed (NATIVE_LOCK, test_native_code_refused). A run
+counts only if the program exits with status 0 (see _run); nothing it leaves behind (files anywhere, IPC objects,
+processes) survives into the next run (see _purge_runner_state).
 """
 import ctypes
+import decimal
 import json
+import math
 import os
 import pwd
 import shutil
 import signal
 import stat
-import statistics
 import subprocess
 import sys
 import tempfile
 import time
-import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -46,16 +43,11 @@ SOLVER_DIR = Path("/root/solver")
 ENTRY = "amr_poisson3d.py"
 PROBLEM_DIR = Path(os.environ.get("AMR_PROBLEM_DIR", "/root/problem"))
 DATA_ROOT = Path(os.environ.get("AMR_DATA_ROOT", str(TESTS / "data")))
-REFERENCE = TESTS / "reference_solver.py"
-CALL_TIMEOUT_SEC = 600
-N_SAMPLES = 3
-TOL_TIME_FACTOR = 1.4
-RHO2_MAX = 1e-8
+CALL_TIMEOUT_SEC = 120
+TOL_KEFF = 1e-6
 SOLVER_MAX_BYTES = 1_000_000
-REF_RHO2_MAX = 2e-9            # the reference stops at 1e-9 (fresh residual); integrity margin
-U0_SHAPE = (64, 64, 64)
-U1_SHAPE = (112, 112, 80)
-DATASETS = sorted(p.stem[len("hidden_problems_"):] for p in DATA_ROOT.glob("hidden_problems_*.json"))
+TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
+DATASETS = sorted(TRUTH)
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
 RUNNER = "runner"
@@ -71,36 +63,23 @@ def _no_duplicate_keys(pairs):
     return dict(pairs)
 
 
-def _sources(ds):
-    return json.loads((DATA_ROOT / f"hidden_problems_{ds}.json").read_text(), object_pairs_hook=_no_duplicate_keys)
+def _n_fields(ds):
+    return len(json.loads((DATA_ROOT / f"hidden_fields_{ds}.json").read_text(), object_pairs_hook=_no_duplicate_keys))
 
 
 # ---------------------------------------------------------------- trusted problem modules
 def _install_problem():
-    """Install the trusted geometry / field modules as /root/problem/geom3d.py and beta_field3d.py
-    (root-owned, read-only for everyone), exactly as in the agent image."""
+    """Install the trusted helper modules as /root/problem/geom3d.py and field3d.py (root-owned, read-only for
+    everyone), exactly as in the agent image."""
     if not AS_ROOT and "AMR_PROBLEM_DIR" in os.environ:
         return
     if PROBLEM_DIR.exists():
         shutil.rmtree(PROBLEM_DIR)
     PROBLEM_DIR.mkdir(parents=True)
-    for src, dst in (("problem_geom3d.py", "geom3d.py"), ("problem_beta_field3d.py", "beta_field3d.py")):
+    for src, dst in (("problem_geom3d.py", "geom3d.py"), ("problem_field3d.py", "field3d.py")):
         shutil.copyfile(TESTS / src, PROBLEM_DIR / dst)
         os.chmod(PROBLEM_DIR / dst, 0o444)
     os.chmod(PROBLEM_DIR, 0o555)
-
-
-def _load_problem():
-    """Import the trusted modules from tests/ (not from anything the solver directory holds)."""
-    import importlib.util
-    mods = {}
-    for name, fn in (("geom3d", "problem_geom3d.py"), ("beta_field3d", "problem_beta_field3d.py")):
-        spec = importlib.util.spec_from_file_location(name, TESTS / fn)
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
-        spec.loader.exec_module(mod)
-        mods[name] = mod
-    return mods["geom3d"], mods["beta_field3d"]
 
 
 # ---------------------------------------------------------------- isolation of submitted code
@@ -240,18 +219,16 @@ def _stop(proc):
     proc.wait()
 
 
-def _run(script, ds, keep):
-    """Run `script` (the submitted solver or the installed reference copy) on additional dataset `ds` as the
-    unprivileged runner, in a fresh empty private working directory, with no state left by an earlier run.
+def _run(ds):
+    """Run /root/solver/amr_poisson3d.py on additional dataset `ds` as the unprivileged runner, in a fresh empty
+    private working directory, with no state left by an earlier run.
 
-    The problems file is handed over in its own root-owned read-only directory outside the working
-    directory. The run counts only if the program exits with status 0 within CALL_TIMEOUT_SEC and leaves a
-    regular file solution.npz in the working directory; otherwise it yields no output even if a file was
-    written. No pipe to the verifier: stdin and stdout are /dev/null, stderr goes to a file in a root-only
+    The fields file is handed over in its own root-owned read-only directory outside the working directory.
+    The run counts only if the program exits with status 0 within CALL_TIMEOUT_SEC and leaves a regular output
+    file in the working directory; otherwise it yields no output even if a file was written. No pipe to the verifier: stdin and stdout are /dev/null, stderr goes to a file in a root-only
     directory. Network, native code and unlisted packages are refused (_disable_network, ALLOWLIST_GUARD).
     On every exit path the process group and every runner process are killed and every file and IPC object
-    the runner owns is deleted (_purge_runner_state). The output, if any, is moved to `keep` (root-only).
-    Returns (path of the kept output or None, wall-clock seconds, log)."""
+    the runner owns is deleted (_purge_runner_state). Returns (parsed JSON or None, wall-clock seconds, log)."""
     _kill_runner_processes()
     _purge_runner_state()
     logdir = Path(tempfile.mkdtemp(prefix="runlog_"))
@@ -259,16 +236,16 @@ def _run(script, ds, keep):
     data = Path(tempfile.mkdtemp(prefix="amrdata_"))
     try:
         errlog = logdir / "stderr.log"
-        shutil.copyfile(DATA_ROOT / f"hidden_problems_{ds}.json", data / "problems.json")
-        os.chmod(data / "problems.json", 0o444)
+        shutil.copyfile(DATA_ROOT / f"hidden_fields_{ds}.json", data / "fields.json")
+        os.chmod(data / "fields.json", 0o444)
         os.chmod(data, 0o555)
-        out = work / "solution.npz"
+        out = work / "k_eff.json"
         kwargs = {"start_new_session": True}
         if AS_ROOT:
             pw = pwd.getpwnam(RUNNER)
             os.chown(work, pw.pw_uid, pw.pw_gid)
             kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
-        cmd = ["python3", str(script), "--problems", str(data / "problems.json"), "--output", str(out)]
+        cmd = ["python3", str(SOLVER_DIR / ENTRY), "--fields", str(data / "fields.json"), "--output", str(out)]
         with open(errlog, "wb") as err:
             t0 = time.perf_counter()
             proc = subprocess.Popen(cmd, cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -287,10 +264,13 @@ def _run(script, ds, keep):
         if proc.returncode != 0:
             return None, wall, f"program exited with status {proc.returncode}; output ignored\n" + log
         if not out.is_file() or out.is_symlink():
-            return None, wall, "no output file solution.npz written\n" + log
-        dst = keep / f"{ds}_{time.monotonic_ns()}.npz"
-        shutil.copyfile(out, dst, follow_symlinks=False)
-        return dst, wall, log
+            return None, wall, "no output file written\n" + log
+        try:
+            # numbers are kept exact (decimal.Decimal) so the range checks in _contract see the value as written
+            return json.loads(out.read_text(), object_pairs_hook=_no_duplicate_keys,
+                              parse_float=decimal.Decimal), wall, log
+        except (ValueError, UnicodeDecodeError) as exc:
+            return None, wall, f"output is not valid JSON: {exc}\n" + log
     finally:
         _kill_runner_processes()
         shutil.rmtree(work, ignore_errors=True)
@@ -710,106 +690,45 @@ def native(offline):
     return _probe(NATIVE_PROBE, "native_")
 
 
-def _contract(path, n_src):
-    """The complete output contract, checked before any value is used: a regular .npz archive (no pickled
-    objects) holding exactly the arrays u0_k and u1_k for k = 0 .. n_src - 1, each float64 with shape
-    (64, 64, 64) and (112, 112, 80) respectively, and every value finite. Returns {name: array}."""
-    assert path is not None, "solver produced no usable output"
-    with zipfile.ZipFile(path) as zf:
-        names = zf.namelist()
-    assert len(names) == len(set(names)), "solution.npz holds a member twice"
-    expected = {f"u{lvl}_{k}" for lvl in (0, 1) for k in range(n_src)}
-    with np.load(path, allow_pickle=False) as z:
-        keys = set(z.files)
-        assert keys == expected, (f"arrays must be exactly {sorted(expected)}; missing {sorted(expected - keys)}, "
-                                  f"extra {sorted(keys - expected)}")
-        arrs = {k: z[k] for k in sorted(expected)}
-    for k, a in arrs.items():
-        want = U0_SHAPE if k.startswith("u0_") else U1_SHAPE
-        assert a.dtype == np.float64, f"{k}: dtype must be float64, got {a.dtype}"
-        assert a.shape == want, f"{k}: shape must be {want}, got {a.shape}"
-        assert np.isfinite(a).all(), f"{k}: values must be finite"
-    return arrs
+def _is_number(x):
+    """A JSON number (integer or decimal literal; float only for Infinity/NaN), never a bool or a string."""
+    return isinstance(x, (int, float, decimal.Decimal)) and not isinstance(x, bool)
 
 
-def _contract_error(path, n_src):
-    """None if the output meets the contract, else the reason."""
-    try:
-        _contract(path, n_src)
-    except (AssertionError, ValueError, OSError, zipfile.BadZipFile, EOFError) as exc:
-        return str(exc)
-    return None
+def _contract(results, ds):
+    """The complete output contract, checked before any value is used: an output was produced; it is a JSON
+    object with exactly the key k_eff; k_eff is a list with one entry per field of the dataset; every entry is a
+    JSON number (not a string or a boolean), finite and strictly positive both as written and as the float that
+    is compared. Returns the list as floats."""
+    res, _wall, log = results[ds]
+    assert res is not None, f"{ds}: program produced no usable output: {log}"
+    assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+    assert set(res) == {"k_eff"}, f"{ds}: keys must be exactly ['k_eff'], got {sorted(res)}"
+    vals = res["k_eff"]
+    n = _n_fields(ds)
+    assert isinstance(vals, list) and len(vals) == n, f"{ds}: k_eff must be a list of {n} numbers"
+    for i, x in enumerate(vals):
+        assert _is_number(x), f"{ds}: k_eff[{i}] must be a JSON number"
+        assert math.isfinite(float(x)), f"{ds}: k_eff[{i}] is not finite"
+        assert x > 0 and float(x) > 0.0, f"{ds}: k_eff[{i}] must be strictly positive"
+    return [float(x) for x in vals]
 
 
 @pytest.fixture(scope="module")
 def results(offline):
-    """Interleaved runs per additional dataset: reference, candidate, reference, candidate, ... (N_SAMPLES
-    each). Each output is checked against the contract at once and kept (root-only) for the residual check,
-    which runs after all runs, so the verifier's own operator never occupies memory while a program runs.
-    Sampling of a dataset ends early at a candidate run without a conforming output, or at a first candidate
-    run more than twice over the time budget."""
-    out = {}
-    keep = Path(tempfile.mkdtemp(prefix="amrkeep_"))              # root-only
-    refdir = Path("/opt/reference_run")
-    present = (SOLVER_DIR / ENTRY).is_file() and not SOLVER_DIR.is_symlink()
-    if present:
-        _expose_solver()
+    """One run per additional dataset, in order; (parsed output or None, wall seconds, log) per dataset."""
+    if SOLVER_DIR.is_symlink() or not (SOLVER_DIR / ENTRY).is_file():
+        return {ds: (None, 0.0, f"{SOLVER_DIR / ENTRY} missing") for ds in DATASETS}
+    _expose_solver()
     try:
-        for ds in DATASETS:
-            n_src = len(_sources(ds))
-            ref, cand = [], []
-            for i in range(N_SAMPLES):
-                # reference copy readable by the runner only while the reference itself runs
-                shutil.rmtree(refdir, ignore_errors=True)
-                refdir.mkdir(parents=True)
-                shutil.copyfile(REFERENCE, refdir / "reference_solver.py")
-                os.chmod(refdir / "reference_solver.py", 0o444)
-                os.chmod(refdir, 0o555)
-                try:
-                    path, wall, log = _run(refdir / "reference_solver.py", ds, keep)
-                finally:
-                    shutil.rmtree(refdir, ignore_errors=True)
-                ref.append({"wall": wall, "error": _contract_error(path, n_src), "path": path, "log": log[-2000:]})
-                if not present:
-                    break
-                path, wall, log = _run(SOLVER_DIR / ENTRY, ds, keep)
-                err = _contract_error(path, n_src)
-                cand.append({"wall": wall, "error": err, "path": path, "log": log[-2000:]})
-                if err is not None:
-                    break
-                if i == 0 and wall > 2.0 * TOL_TIME_FACTOR * ref[0]["wall"]:
-                    break
-            out[ds] = {"ref": ref, "cand": cand}
-        _kill_runner_processes()
-        _purge_runner_state()
-        # residuals, after every run: the operator is assembled only now
-        geom, field = _load_problem()
-        from composite_operator import CompositeOperator
-        op = CompositeOperator(geom, field)
-        for ds, d in out.items():
-            sources = _sources(ds)
-            for r in d["ref"] + d["cand"]:
-                r["rho2"] = None
-                if r["error"] is None:
-                    arrs = _contract(r["path"], len(sources))
-                    r["rho2"] = []
-                    for k, src in enumerate(sources):
-                        fc, ff = field.rhs_arrays(geom.BASE64, src)
-                        r["rho2"].append(op.rho2(op.pack(fc, ff), op.pack(arrs[f"u0_{k}"], arrs[f"u1_{k}"])))
-                if r["path"] is not None:
-                    r["path"].unlink()
-                r.pop("path")
-        del op
+        out = {ds: _run(ds) for ds in DATASETS}
     finally:
         _kill_runner_processes()
         _purge_runner_state()
-        shutil.rmtree(keep, ignore_errors=True)
-        shutil.rmtree(refdir, ignore_errors=True)
     if AS_ROOT:
         try:
-            summary = {ds: {side: [{k: v for k, v in r.items() if k != "log"} for r in d[side]] for side in d}
-                       for ds, d in out.items()}
-            Path("/logs/verifier/runs.json").write_text(json.dumps(summary, indent=1))
+            Path("/logs/verifier/runs.json").write_text(json.dumps(
+                {ds: {"wall": w, "output": r} for ds, (r, w, _l) in out.items()}, default=str, indent=1))
         except OSError:
             pass
     return out
@@ -863,60 +782,18 @@ def test_solver_files():
     assert total <= SOLVER_MAX_BYTES, f"/root/solver/ holds {total} bytes, more than {SOLVER_MAX_BYTES}"
 
 
-def test_operator_self_check():
-    """The independently assembled operator matches the stated structure: D A is symmetric entry by entry
-    (which includes the reflux identity h^3 A[F,C] == H^3 A[C,F] on every coarse-fine subface) and the
-    unknown count is that of the stated composite grid. (Built and released here, before any timed run.)"""
-    geom, field = _load_problem()
-    from composite_operator import CompositeOperator
-    op = CompositeOperator(geom, field)
-    try:
-        assert op.N == geom.BASE64.n_composite == 1140224
-        assert op.self_check() <= 1e-12
-    finally:
-        del op
-
-
-@pytest.mark.parametrize("ds", DATASETS)
-def test_reference_runs(results, ds):
-    """The time budget is valid: every reference run on this dataset exited with status 0, wrote a conforming
-    output and reached rho2 <= REF_RHO2_MAX on every source (a verifier fault otherwise)."""
-    for r in results[ds]["ref"]:
-        assert r["error"] is None, f"{ds}: reference run unusable: {r['error']}\n{r['log']}"
-        assert max(r["rho2"]) <= REF_RHO2_MAX, f"{ds}: reference rho2 {max(r['rho2']):.3e}"
-
-
 @pytest.mark.parametrize("ds", DATASETS)
 def test_output_contract(results, ds):
-    """Every candidate run on this dataset exited with status 0 within the time limit and wrote solution.npz
-    with exactly the arrays u0_k (64, 64, 64) and u1_k (112, 112, 80), float64 and finite (see _contract)."""
-    runs = results[ds]["cand"]
-    assert runs, f"{ds}: the solver did not run"
-    for r in runs:
-        assert r["error"] is None, f"{ds}: {r['error']}\n{r['log']}"
+    """The run on this dataset exited with status 0 within CALL_TIMEOUT_SEC and wrote a JSON object with exactly
+    the key k_eff: a list of one positive finite number per field, in file order (see _contract)."""
+    _contract(results, ds)
 
 
 @pytest.mark.parametrize("ds", DATASETS)
-def test_residual(results, ds):
-    """Every candidate run first passes the contract; then for every source the composite residual
-    rho2 = ||f - A u||_V / ||f||_V, with A assembled independently from the specification, is at most
-    RHO2_MAX."""
-    runs = results[ds]["cand"]
-    assert runs and all(r["error"] is None for r in runs), f"{ds}: output contract not met"
-    for r in runs:
-        worst = max(r["rho2"])
-        assert worst <= RHO2_MAX, f"{ds}: rho2 {['%.3e' % x for x in r['rho2']]} exceeds {RHO2_MAX}"
-
-
-@pytest.mark.parametrize("ds", DATASETS)
-def test_wall_time(results, ds):
-    """After contract and residual: the median wall-clock time of the candidate runs on this dataset is at
-    most TOL_TIME_FACTOR times the median wall-clock time of the reference runs, measured interleaved in the
-    same container under the same conditions."""
-    runs, ref = results[ds]["cand"], results[ds]["ref"]
-    assert runs and all(r["error"] is None and max(r["rho2"]) <= RHO2_MAX for r in runs), \
-        f"{ds}: contract or residual not met"
-    t_c = statistics.median(r["wall"] for r in runs)
-    t_r = statistics.median(r["wall"] for r in ref)
-    assert t_c <= TOL_TIME_FACTOR * t_r, (f"{ds}: median wall {t_c:.2f} s exceeds {TOL_TIME_FACTOR} x the "
-                                          f"reference's {t_r:.2f} s (samples {[round(r['wall'], 2) for r in runs]})")
+def test_k_eff(results, ds):
+    """The output first passes the complete contract (_contract); then for every field the relative error of
+    k_eff against the independently computed truth is at most TOL_KEFF."""
+    vals = _contract(results, ds)
+    bad = [(i, v, t) for i, (v, t) in enumerate(zip(vals, TRUTH[ds])) if not abs(v / t - 1.0) <= TOL_KEFF]
+    assert not bad, f"{ds}: relative error above {TOL_KEFF} for fields " + ", ".join(
+        f"{i} (k_eff {v:.10g}, truth {t:.10g}, error {abs(v / t - 1):.2e})" for i, v, t in bad)

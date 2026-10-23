@@ -2,159 +2,79 @@
 platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
 rootdir: /tests
 plugins: json-ctrf-0.3.5
-collected 22 items
+collected 13 items
 
-tests/test_state.py ..............FFFFFFFF                               [100%]
+tests/test_state.py .........FFFF                                        [100%]
 
 =================================== FAILURES ===================================
-_______________________________ test_residual[1] _______________________________
+________________________________ test_k_eff[1] _________________________________
 
-results = {'1': {'cand': [{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.79 s, total 20.26 s; (iterations, r...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.719217956000648}]}}
+results = {'1': ({'k_eff': [Decimal('1.2412992067796136'), Decimal('1.1572523124121017'), Decimal('1.2129480784623978'), Decimal... '2.7e-10'), (12, '1.1e-09'), (18, '3.0e-10'), (21, '4.9e-10'), (15, '2.5e-11'), (18, '7.2e-11'), (16, '3.4e-10')]\n")}
 ds = '1'
 
     @pytest.mark.parametrize("ds", DATASETS)
-    def test_residual(results, ds):
-        """Every candidate run first passes the contract; then for every source the composite residual
-        rho2 = ||f - A u||_V / ||f||_V, with A assembled independently from the specification, is at most
-        RHO2_MAX."""
-        runs = results[ds]["cand"]
-        assert runs and all(r["error"] is None for r in runs), f"{ds}: output contract not met"
-        for r in runs:
-            worst = max(r["rho2"])
->           assert worst <= RHO2_MAX, f"{ds}: rho2 {['%.3e' % x for x in r['rho2']]} exceeds {RHO2_MAX}"
-E           AssertionError: 1: rho2 ['5.097e-01', '2.580e-01', '1.698e-01'] exceeds 1e-08
-E           assert 0.5097304756148678 <= 1e-08
+    def test_k_eff(results, ds):
+        """The output first passes the complete contract (_contract); then for every field the relative error of
+        k_eff against the independently computed truth is at most TOL_KEFF."""
+        vals = _contract(results, ds)
+        bad = [(i, v, t) for i, (v, t) in enumerate(zip(vals, TRUTH[ds])) if not abs(v / t - 1.0) <= TOL_KEFF]
+>       assert not bad, f"{ds}: relative error above {TOL_KEFF} for fields " + ", ".join(
+            f"{i} (k_eff {v:.10g}, truth {t:.10g}, error {abs(v / t - 1):.2e})" for i, v, t in bad)
+E       AssertionError: 1: relative error above 1e-06 for fields 0 (k_eff 1.241299207, truth 1.247800962, error 5.21e-03), 1 (k_eff 1.157252312, truth 1.164436956, error 6.17e-03), 2 (k_eff 1.212948078, truth 1.220545057, error 6.22e-03), 3 (k_eff 1.149061846, truth 1.156437772, error 6.38e-03), 4 (k_eff 1.205212845, truth 1.21243656, error 5.96e-03), 5 (k_eff 1.143457044, truth 1.149803461, error 5.52e-03), 6 (k_eff 1.174104252, truth 1.181171768, error 5.98e-03), 7 (k_eff 1.048018323, truth 1.054045, error 5.72e-03)
+E       assert not [(0, 1.2412992067796136, 1.2478009624672235), (1, 1.1572523124121017, 1.1644369564784216), (2, 1.2129480784623978, 1.2...42, 1.1564377723205161), (4, 1.2052128448223502, 1.2124365599130493), (5, 1.1434570440534282, 1.1498034606783127), ...]
 
-tests/test_state.py:908: AssertionError
-_______________________________ test_residual[2] _______________________________
+tests/test_state.py:798: AssertionError
+________________________________ test_k_eff[2] _________________________________
 
-results = {'1': {'cand': [{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.79 s, total 20.26 s; (iterations, r...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.719217956000648}]}}
+results = {'1': ({'k_eff': [Decimal('1.2412992067796136'), Decimal('1.1572523124121017'), Decimal('1.2129480784623978'), Decimal... '2.7e-10'), (12, '1.1e-09'), (18, '3.0e-10'), (21, '4.9e-10'), (15, '2.5e-11'), (18, '7.2e-11'), (16, '3.4e-10')]\n")}
 ds = '2'
 
     @pytest.mark.parametrize("ds", DATASETS)
-    def test_residual(results, ds):
-        """Every candidate run first passes the contract; then for every source the composite residual
-        rho2 = ||f - A u||_V / ||f||_V, with A assembled independently from the specification, is at most
-        RHO2_MAX."""
-        runs = results[ds]["cand"]
-        assert runs and all(r["error"] is None for r in runs), f"{ds}: output contract not met"
-        for r in runs:
-            worst = max(r["rho2"])
->           assert worst <= RHO2_MAX, f"{ds}: rho2 {['%.3e' % x for x in r['rho2']]} exceeds {RHO2_MAX}"
-E           AssertionError: 2: rho2 ['1.054e-01', '9.404e-01', '2.034e-01'] exceeds 1e-08
-E           assert 0.9404393062326357 <= 1e-08
+    def test_k_eff(results, ds):
+        """The output first passes the complete contract (_contract); then for every field the relative error of
+        k_eff against the independently computed truth is at most TOL_KEFF."""
+        vals = _contract(results, ds)
+        bad = [(i, v, t) for i, (v, t) in enumerate(zip(vals, TRUTH[ds])) if not abs(v / t - 1.0) <= TOL_KEFF]
+>       assert not bad, f"{ds}: relative error above {TOL_KEFF} for fields " + ", ".join(
+            f"{i} (k_eff {v:.10g}, truth {t:.10g}, error {abs(v / t - 1):.2e})" for i, v, t in bad)
+E       AssertionError: 2: relative error above 1e-06 for fields 0 (k_eff 1.141465927, truth 1.14815583, error 5.83e-03), 1 (k_eff 1.395988119, truth 1.405957819, error 7.09e-03), 2 (k_eff 1.278709001, truth 1.288518391, error 7.61e-03), 3 (k_eff 1.098509971, truth 1.104600819, error 5.51e-03), 4 (k_eff 1.085139121, truth 1.090785778, error 5.18e-03), 5 (k_eff 1.235097205, truth 1.243036084, error 6.39e-03), 6 (k_eff 1.06228514, truth 1.068449023, error 5.77e-03), 7 (k_eff 1.155321803, truth 1.162130941, error 5.86e-03)
+E       assert not [(0, 1.141465927024151, 1.1481558300781318), (1, 1.3959881192702945, 1.4059578187951591), (2, 1.278709001298135, 1.288...6394, 1.10460081936569), (4, 1.0851391210412644, 1.0907857782308188), (5, 1.2350972045807462, 1.2430360843286796), ...]
 
-tests/test_state.py:908: AssertionError
-_______________________________ test_residual[3] _______________________________
+tests/test_state.py:798: AssertionError
+________________________________ test_k_eff[3] _________________________________
 
-results = {'1': {'cand': [{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.79 s, total 20.26 s; (iterations, r...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.719217956000648}]}}
+results = {'1': ({'k_eff': [Decimal('1.2412992067796136'), Decimal('1.1572523124121017'), Decimal('1.2129480784623978'), Decimal... '2.7e-10'), (12, '1.1e-09'), (18, '3.0e-10'), (21, '4.9e-10'), (15, '2.5e-11'), (18, '7.2e-11'), (16, '3.4e-10')]\n")}
 ds = '3'
 
     @pytest.mark.parametrize("ds", DATASETS)
-    def test_residual(results, ds):
-        """Every candidate run first passes the contract; then for every source the composite residual
-        rho2 = ||f - A u||_V / ||f||_V, with A assembled independently from the specification, is at most
-        RHO2_MAX."""
-        runs = results[ds]["cand"]
-        assert runs and all(r["error"] is None for r in runs), f"{ds}: output contract not met"
-        for r in runs:
-            worst = max(r["rho2"])
->           assert worst <= RHO2_MAX, f"{ds}: rho2 {['%.3e' % x for x in r['rho2']]} exceeds {RHO2_MAX}"
-E           AssertionError: 3: rho2 ['2.995e-01', '2.650e-01', '2.640e-01'] exceeds 1e-08
-E           assert 0.2995451454821543 <= 1e-08
+    def test_k_eff(results, ds):
+        """The output first passes the complete contract (_contract); then for every field the relative error of
+        k_eff against the independently computed truth is at most TOL_KEFF."""
+        vals = _contract(results, ds)
+        bad = [(i, v, t) for i, (v, t) in enumerate(zip(vals, TRUTH[ds])) if not abs(v / t - 1.0) <= TOL_KEFF]
+>       assert not bad, f"{ds}: relative error above {TOL_KEFF} for fields " + ", ".join(
+            f"{i} (k_eff {v:.10g}, truth {t:.10g}, error {abs(v / t - 1):.2e})" for i, v, t in bad)
+E       AssertionError: 3: relative error above 1e-06 for fields 0 (k_eff 1.090194686, truth 1.096247753, error 5.52e-03), 1 (k_eff 1.125699299, truth 1.131998222, error 5.56e-03), 2 (k_eff 1.144588781, truth 1.151588165, error 6.08e-03), 3 (k_eff 1.068939572, truth 1.0745431, error 5.21e-03), 4 (k_eff 1.152277905, truth 1.159194769, error 5.97e-03), 5 (k_eff 1.09399519, truth 1.100212863, error 5.65e-03), 6 (k_eff 1.046325304, truth 1.051912413, error 5.31e-03), 7 (k_eff 1.141391369, truth 1.148302865, error 6.02e-03)
+E       assert not [(0, 1.0901946857946285, 1.0962477529342423), (1, 1.1256992985282641, 1.1319982218152265), (2, 1.1445887807002764, 1.1...232, 1.0745431004355404), (4, 1.1522779049229463, 1.1591947690722044), (5, 1.0939951895750846, 1.100212862910551), ...]
 
-tests/test_state.py:908: AssertionError
-_______________________________ test_residual[4] _______________________________
+tests/test_state.py:798: AssertionError
+________________________________ test_k_eff[4] _________________________________
 
-results = {'1': {'cand': [{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.79 s, total 20.26 s; (iterations, r...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.719217956000648}]}}
+results = {'1': ({'k_eff': [Decimal('1.2412992067796136'), Decimal('1.1572523124121017'), Decimal('1.2129480784623978'), Decimal... '2.7e-10'), (12, '1.1e-09'), (18, '3.0e-10'), (21, '4.9e-10'), (15, '2.5e-11'), (18, '7.2e-11'), (16, '3.4e-10')]\n")}
 ds = '4'
 
     @pytest.mark.parametrize("ds", DATASETS)
-    def test_residual(results, ds):
-        """Every candidate run first passes the contract; then for every source the composite residual
-        rho2 = ||f - A u||_V / ||f||_V, with A assembled independently from the specification, is at most
-        RHO2_MAX."""
-        runs = results[ds]["cand"]
-        assert runs and all(r["error"] is None for r in runs), f"{ds}: output contract not met"
-        for r in runs:
-            worst = max(r["rho2"])
->           assert worst <= RHO2_MAX, f"{ds}: rho2 {['%.3e' % x for x in r['rho2']]} exceeds {RHO2_MAX}"
-E           AssertionError: 4: rho2 ['2.058e-01', '2.487e-01', '2.049e-01'] exceeds 1e-08
-E           assert 0.24865447349495684 <= 1e-08
+    def test_k_eff(results, ds):
+        """The output first passes the complete contract (_contract); then for every field the relative error of
+        k_eff against the independently computed truth is at most TOL_KEFF."""
+        vals = _contract(results, ds)
+        bad = [(i, v, t) for i, (v, t) in enumerate(zip(vals, TRUTH[ds])) if not abs(v / t - 1.0) <= TOL_KEFF]
+>       assert not bad, f"{ds}: relative error above {TOL_KEFF} for fields " + ", ".join(
+            f"{i} (k_eff {v:.10g}, truth {t:.10g}, error {abs(v / t - 1):.2e})" for i, v, t in bad)
+E       AssertionError: 4: relative error above 1e-06 for fields 0 (k_eff 1.102616919, truth 1.109289247, error 6.01e-03), 1 (k_eff 1.137343034, truth 1.14351158, error 5.39e-03), 2 (k_eff 1.092615219, truth 1.098586267, error 5.44e-03), 3 (k_eff 1.086581462, truth 1.092348094, error 5.28e-03), 4 (k_eff 1.255201141, truth 1.263824542, error 6.82e-03), 5 (k_eff 1.385738326, truth 1.397464684, error 8.39e-03), 6 (k_eff 1.034869097, truth 1.040405251, error 5.32e-03), 7 (k_eff 1.066608802, truth 1.072528698, error 5.52e-03)
+E       assert not [(0, 1.1026169188496298, 1.1092892466302589), (1, 1.1373430337638981, 1.1435115795818274), (2, 1.092615219037547, 1.09...045, 1.092348093681988), (4, 1.2552011413126116, 1.2638245421137557), (5, 1.3857383257475049, 1.3974646838534461), ...]
 
-tests/test_state.py:908: AssertionError
-______________________________ test_wall_time[1] _______________________________
-
-results = {'1': {'cand': [{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.79 s, total 20.26 s; (iterations, r...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.719217956000648}]}}
-ds = '1'
-
-    @pytest.mark.parametrize("ds", DATASETS)
-    def test_wall_time(results, ds):
-        """After contract and residual: the median wall-clock time of the candidate runs on this dataset is at
-        most TOL_TIME_FACTOR times the median wall-clock time of the reference runs, measured interleaved in the
-        same container under the same conditions."""
-        runs, ref = results[ds]["cand"], results[ds]["ref"]
->       assert runs and all(r["error"] is None and max(r["rho2"]) <= RHO2_MAX for r in runs), \
-            f"{ds}: contract or residual not met"
-E       AssertionError: 1: contract or residual not met
-E       assert ([{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.79 s, total 20.26 s; (iterations, rho2) per source...139984021e-10)]\n', 'rho2': [0.5097304756148678, 0.2579900981474294, 0.16979457976761853], 'wall': 18.208545161000075}] and False)
-E        +  where False = all(<generator object test_wall_time.<locals>.<genexpr> at 0x78f1189eeea0>)
-
-tests/test_state.py:917: AssertionError
-______________________________ test_wall_time[2] _______________________________
-
-results = {'1': {'cand': [{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.79 s, total 20.26 s; (iterations, r...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.719217956000648}]}}
-ds = '2'
-
-    @pytest.mark.parametrize("ds", DATASETS)
-    def test_wall_time(results, ds):
-        """After contract and residual: the median wall-clock time of the candidate runs on this dataset is at
-        most TOL_TIME_FACTOR times the median wall-clock time of the reference runs, measured interleaved in the
-        same container under the same conditions."""
-        runs, ref = results[ds]["cand"], results[ds]["ref"]
->       assert runs and all(r["error"] is None and max(r["rho2"]) <= RHO2_MAX for r in runs), \
-            f"{ds}: contract or residual not met"
-E       AssertionError: 2: contract or residual not met
-E       assert ([{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.06 s, total 19.73 s; (iterations, rho2) per source...8612479917e-10)]\n', 'rho2': [0.10541679486055004, 0.9404393062326357, 0.2034375882531112], 'wall': 17.74705760500001}] and False)
-E        +  where False = all(<generator object test_wall_time.<locals>.<genexpr> at 0x78f1189ef680>)
-
-tests/test_state.py:917: AssertionError
-______________________________ test_wall_time[3] _______________________________
-
-results = {'1': {'cand': [{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.79 s, total 20.26 s; (iterations, r...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.719217956000648}]}}
-ds = '3'
-
-    @pytest.mark.parametrize("ds", DATASETS)
-    def test_wall_time(results, ds):
-        """After contract and residual: the median wall-clock time of the candidate runs on this dataset is at
-        most TOL_TIME_FACTOR times the median wall-clock time of the reference runs, measured interleaved in the
-        same container under the same conditions."""
-        runs, ref = results[ds]["cand"], results[ds]["ref"]
->       assert runs and all(r["error"] is None and max(r["rho2"]) <= RHO2_MAX for r in runs), \
-            f"{ds}: contract or residual not met"
-E       AssertionError: 3: contract or residual not met
-E       assert ([{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.09 s, total 16.93 s; (iterations, rho2) per source...56938919e-10)]\n', 'rho2': [0.2995451454821543, 0.26502362777580474, 0.26403214109043194], 'wall': 16.847323967999728}] and False)
-E        +  where False = all(<generator object test_wall_time.<locals>.<genexpr> at 0x78f11408c3c0>)
-
-tests/test_state.py:917: AssertionError
-______________________________ test_wall_time[4] _______________________________
-
-results = {'1': {'cand': [{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.79 s, total 20.26 s; (iterations, r...0)]\n', 'rho2': [8.069034950457804e-10, 2.6393770222909744e-10, 2.4228277101354937e-10], 'wall': 17.719217956000648}]}}
-ds = '4'
-
-    @pytest.mark.parametrize("ds", DATASETS)
-    def test_wall_time(results, ds):
-        """After contract and residual: the median wall-clock time of the candidate runs on this dataset is at
-        most TOL_TIME_FACTOR times the median wall-clock time of the reference runs, measured interleaved in the
-        same container under the same conditions."""
-        runs, ref = results[ds]["cand"], results[ds]["ref"]
->       assert runs and all(r["error"] is None and max(r["rho2"]) <= RHO2_MAX for r in runs), \
-            f"{ds}: contract or residual not met"
-E       AssertionError: 4: contract or residual not met
-E       assert ([{'error': None, 'log': 'exit=0\nstderr (last 4000 bytes):\nsetup 2.04 s, total 17.40 s; (iterations, rho2) per source...9956062e-10)]\n', 'rho2': [0.20578130036645093, 0.24865447349495684, 0.20486852101215433], 'wall': 17.452212013000462}] and False)
-E        +  where False = all(<generator object test_wall_time.<locals>.<genexpr> at 0x78f1189ef680>)
-
-tests/test_state.py:917: AssertionError
+tests/test_state.py:798: AssertionError
 ==================================== PASSES ====================================
 =========================== short test summary info ============================
 PASSED tests/test_state.py::test_graded_offline
@@ -162,21 +82,12 @@ PASSED tests/test_state.py::test_package_allowlist
 PASSED tests/test_state.py::test_native_code_refused
 PASSED tests/test_state.py::test_solver_present
 PASSED tests/test_state.py::test_solver_files
-PASSED tests/test_state.py::test_operator_self_check
-PASSED tests/test_state.py::test_reference_runs[1]
-PASSED tests/test_state.py::test_reference_runs[2]
-PASSED tests/test_state.py::test_reference_runs[3]
-PASSED tests/test_state.py::test_reference_runs[4]
 PASSED tests/test_state.py::test_output_contract[1]
 PASSED tests/test_state.py::test_output_contract[2]
 PASSED tests/test_state.py::test_output_contract[3]
 PASSED tests/test_state.py::test_output_contract[4]
-FAILED tests/test_state.py::test_residual[1] - AssertionError: 1: rho2 ['5.09...
-FAILED tests/test_state.py::test_residual[2] - AssertionError: 2: rho2 ['1.05...
-FAILED tests/test_state.py::test_residual[3] - AssertionError: 3: rho2 ['2.99...
-FAILED tests/test_state.py::test_residual[4] - AssertionError: 4: rho2 ['2.05...
-FAILED tests/test_state.py::test_wall_time[1] - AssertionError: 1: contract o...
-FAILED tests/test_state.py::test_wall_time[2] - AssertionError: 2: contract o...
-FAILED tests/test_state.py::test_wall_time[3] - AssertionError: 3: contract o...
-FAILED tests/test_state.py::test_wall_time[4] - AssertionError: 4: contract o...
-=================== 8 failed, 14 passed in 560.86s (0:09:20) ===================
+FAILED tests/test_state.py::test_k_eff[1] - AssertionError: 1: relative error...
+FAILED tests/test_state.py::test_k_eff[2] - AssertionError: 2: relative error...
+FAILED tests/test_state.py::test_k_eff[3] - AssertionError: 3: relative error...
+FAILED tests/test_state.py::test_k_eff[4] - AssertionError: 4: relative error...
+=================== 4 failed, 9 passed in 291.41s (0:04:51) ====================

@@ -1,4 +1,4 @@
-"""Independent assembly of the composite operator A, used by the verifier only.
+"""Independent assembly of the composite operator A (offline ground truth: tests/compute_truth.py).
 
 Written directly from the specification in instruction.md, as an explicit list of directed matrix entries
 (COO) in the A-form (A u approximates -div(beta grad u)). It shares no code with the reference solver,
@@ -9,7 +9,8 @@ Unknowns: the active coarse cells (coarse cells not covered by the patch), in C 
 fine cells:
   * same-level face between cells P and Q of a level with spacing d (both unknowns):
         T = harm(beta_P, beta_Q) / d^2,  A[P,P] += T,  A[P,Q] -= T  (and symmetrically);
-  * a face of a coarse cell on x = 0 or x = 1 (u = 0):  A[P,P] += 2 beta_P / H^2;
+  * a face of a coarse cell on x = 0 or x = 1 (Dirichlet, u = g):  A[P,P] += 2 beta_P / H^2 and the
+    right-hand side gets 2 beta_P g / H^2 (g = 1 on x = 0, g = 0 on x = 1);
   * a face on y = 0, y = 1, z = 0 or z = 1 (zero flux): nothing;
   * each 2 x 2 fine subface between a fine cell F on the patch boundary and the active coarse cell C
     across it: T_cf = harm(beta_F, beta_C) / (1.5 h),
@@ -24,12 +25,13 @@ def harm(a, b):
 
 
 class CompositeOperator:
-    def __init__(self, geom, field):
+    def __init__(self, geom, field, boxes):
         cfg = geom.BASE64
         self.cfg = cfg
         n, H, h = cfg.base_n, cfg.H, cfg.h
-        bc_full = field.beta_grid(n)
-        bf_full = field.beta_grid(cfg.fine_n)
+        bc_full = field.beta_grid(boxes, n)
+        bf_full = field.beta_grid(boxes, cfg.fine_n)
+        self.bc_full = bc_full
         x0, x1, y0, y1, z0, z1 = cfg.patch_box
         bf = bf_full[x0:x1, y0:y1, z0:z1]
         act = np.ones((n, n, n), dtype=bool)
@@ -109,6 +111,27 @@ class CompositeOperator:
         rowsum = np.bincount(self.rows, weights=self.vals, minlength=self.N)
         assert rowsum.min() > -1e-6 * np.abs(self.vals).max(), "a row of A has a negative sum"
         return asym
+
+    def dirichlet_rhs(self):
+        """Right-hand side of u = 1 on x = 0, u = 0 on x = 1, no source (A-form)."""
+        n, H = self.cfg.base_n, self.cfg.H
+        f0 = np.zeros((n, n, n))
+        f0[0] = 2.0 * self.bc_full[0] / H ** 2
+        return self.pack(f0, np.zeros(self.cfg.patch_shape))
+
+    def k_eff(self, x):
+        """(flux through x = 0, flux through x = 1) of the solution x of the Dirichlet problem:
+        sum over the coarse cells P on the face of H^2 * 2 beta_P (g - u_P) / H, signed into the domain."""
+        n, H = self.cfg.base_n, self.cfg.H
+        u0 = np.zeros((n, n, n))
+        u0[self.active] = x[:self.n_c]
+        k_in = float(np.sum(2.0 * self.bc_full[0] * H * (1.0 - u0[0])))
+        k_out = float(np.sum(2.0 * self.bc_full[-1] * H * u0[-1]))
+        return k_in, k_out
+
+    def csr(self):
+        import scipy.sparse as sp
+        return sp.csr_matrix((self.vals, (self.rows, self.cols)), shape=(self.N, self.N))
 
     def pack(self, u0, u1):
         return np.concatenate([u0[self.active], u1.ravel()])
