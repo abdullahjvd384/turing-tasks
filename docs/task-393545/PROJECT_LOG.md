@@ -90,3 +90,8 @@ TB-Science task; the Similarity judge compares the objective and gates, not the 
   ("The deliverable must meet every listed bound on each of the four additional datasets; there is no intermediate
   result between solved and unsolved.", "result" for its "outcome"); make_upload.py accepts it (uncommitted edit in a
   shared file: commit it with the other sessions' make_upload changes).
+- v2.2 AR (2026-10-23, 4.7): only Evaluation framing FAIL again, on variant 11 ("no intermediate result between solved
+  and unsolved" = all-or-nothing framing); Output contract PASS. Variant 12 = that judge's rewrite, VERBATIM: "The
+  deliverable must meet every listed bound on each of the four additional datasets; meeting only some bounds does not
+  satisfy the task." Accepted by make_upload.py (uncommitted shared-file edit). Lesson: the framing judge rejects any
+  "solved/unsolved" wording; the check-10 judge rejected requirement-only sentences that never mention the task.

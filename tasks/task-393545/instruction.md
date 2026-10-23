@@ -18,6 +18,6 @@ The program must handle four additional datasets, each a fields file of eight fi
 
 Use only Python 3.11's standard library and `numpy==1.26.4`. Packages installed during development will not be available in these runs.
 
-For every field, the relative error $ |\hat{k}/k_{\mathrm{eff}} - 1| $, where $ \hat{k} $ is the output and $ k_{\mathrm{eff}} $ the value of the discrete solution defined above, must not exceed $ 10^{-6} $. The deliverable must meet every listed bound on each of the four additional datasets; there is no intermediate result between solved and unsolved.
+For every field, the relative error $ |\hat{k}/k_{\mathrm{eff}} - 1| $, where $ \hat{k} $ is the output and $ k_{\mathrm{eff}} $ the value of the discrete solution defined above, must not exceed $ 10^{-6} $. The deliverable must meet every listed bound on each of the four additional datasets; meeting only some bounds does not satisfy the task.
 
 You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.
