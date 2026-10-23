@@ -1,0 +1,46 @@
+schema_version = "1.4"
+
+# The deliverable is the solver directory; the verifier runs /root/solver/amr_poisson3d.py on additional
+# problems files, alternately with the reference solver.
+artifacts = ["/root/solver"]
+
+[task]
+name = "turing/amr-mixed-boundary-composite-conduction-solver"
+description = "Complete the missing conservative coarse-fine coupling of a two-level block-structured AMR finite-volume discretisation of steady conduction in a 3D high-contrast composite (1.14 million unknowns, Dirichlet and zero-flux faces) and make the numpy solver fast: every source of four additional problems files must reach a composite residual of 1e-8 against an independently assembled operator, within 1.4 times the wall-clock time of a reference solver run alternately in the same container."
+version = "1.0.0"
+keywords = ["adaptive-mesh-refinement", "finite-volume", "multigrid", "high-contrast-coefficients", "flux-conservation", "numpy-performance", "elliptic-pde"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "applied-mathematics"
+subcategory = "numerical PDE solvers: conservative composite-grid AMR discretisation and operator-dependent multigrid for high-contrast elliptic problems"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "Adapted from the public Terminal-Bench-Science task amr-poisson-optimize (same problem class: finish the coarse-fine coupling of a two-level AMR Poisson solver and make it fast). Changed: geometry and size (base 64, 1.14 million unknowns instead of base 96, 3.49 million), mixed boundary conditions (zero-flux on four faces), a new inclusion field, a different source family, a single CPU with a kernel-enforced no-native-code rule, and a verifier written from scratch with a reference-free residual."
+
+[verifier]
+# 4 additional datasets x (3 reference + up to 3 solver runs); one 600 s solver timeout per dataset at most
+timeout_sec = 4800
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly (a
+# [verifier.environment] section does not inherit the top-level [environment] values) and equal the agent's:
+# 1 CPU (so the reference and the solver are timed under the same single-core budget), 4096 MB.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 1
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 1
+memory_mb = 4096
+storage_mb = 10240
