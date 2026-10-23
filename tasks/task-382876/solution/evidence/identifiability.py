@@ -57,10 +57,8 @@ def part1(out):
     x = np.linspace(0, 21, 420001)[1:-1]
     ok = True
     for name, spec in G.SPECS.items():
-        ex = spec["exposure"]
-        arr, dep = ex.get("arrival", []), ex.get("departure", [])
-        vals = [(arr[k] if k < len(arr) else 1.0) * (dep[s - 1 - k] if s - 1 - k < len(dep) else 1.0)
-                for s in range(1, 22) for k in range(s)]
+        # relative risk of every day of every possible visit (stays 1-21 days, day k of a stay of s)
+        vals = [float(G.exposure_factor(spec, k, s - 1 - k)) for s in range(1, 22) for k in range(s)]
         ratio = min(vals) / max(vals)
         F = G.family(spec["incubation"]).cdf(x)
         f = np.gradient(F, x)

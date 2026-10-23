@@ -9,7 +9,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 TM, TQ = 0.20, 0.45
 LABEL = {
-    "oracle": "reference (BIC-selected visit-position factors, lognormal-mixture sieve)",
+    "oracle": "reference (arrival-day and departure-day factors, free or both 1 by BIC; lognormal-mixture sieve)",
     "sieve_coarse": "variant: coarser sieve, half-day lattice, 7-day knots, BIC selection",
     "hist_density": "variant: smoothed-histogram incubation density, BIC selection",
     "flat_risk": "relative risk ignored (risk follows the force of infection only)",

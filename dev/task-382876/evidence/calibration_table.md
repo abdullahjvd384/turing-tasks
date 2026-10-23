@@ -2,7 +2,7 @@ Tolerances 0.20 (median) / 0.45 (q95) days. Rule: the smallest multiple of 0.05 
 
 | Estimator | Fits | Worst median error | Worst q95 error | Line lists passed | All six passed, same replicate |
 |---|---|---|---|---|---|
-| reference (BIC-selected visit-position factors, lognormal-mixture sieve) | 60 | -0.16 | -0.35 | 100% | **100%** (10/10) |
+| reference (arrival-day and departure-day factors, free or both 1 by BIC; lognormal-mixture sieve) | 60 | -0.16 | -0.35 | 100% | **100%** (10/10) |
 | variant: coarser sieve, half-day lattice, 7-day knots, BIC selection | 60 | -0.18 | -0.41 | 100% | **100%** (10/10) |
 | variant: smoothed-histogram incubation density, BIC selection | 60 | -0.19 | -0.38 | 100% | **100%** (10/10) |
 | relative risk ignored (risk follows the force of infection only) | 24 | +0.95 | +0.95 | 33% | **0%** (0/4) |

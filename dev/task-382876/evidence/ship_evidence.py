@@ -13,7 +13,7 @@ TASK = HERE.parents[2] / "tasks" / "task-382876"
 DEST = TASK / "solution" / "evidence"
 FILES = ["calibration_table.md", "calibration_runs.jsonl", "calibration_traps.jsonl", "control_results.json",
          "runs.md", "blind_trials.md", "isolation_check.py",
-         "identifiability.py", "edge_check.py"]
+         "identifiability.py", "edge_check.py", "agent_programs_v110.md"]
 # run logs shipped under a record name: {source under this directory: shipped name}
 LOGS = {"logs/isolation_check.log": "isolation_check.txt", "logs/identifiability.log": "identifiability.txt",
         "logs/identifiability_edge.log": "identifiability_edge.txt",
@@ -35,6 +35,7 @@ solution for reviewers; agents never see `solution/`.
 
 | File | What it records |
 |---|---|
+| `agent_programs_v110.txt` | Saved blind-trial programs re-graded on version 1.1.0 by the real verifier |
 | `calibration_table.txt` | Per-estimator error summaries and pass rates at the stated tolerances, and the tolerance rule |
 | `calibration_runs.jsonl` | One row per (hidden parameter set, replicate): the reference's and the positive variants' estimates and that replicate's truth |
 | `calibration_traps.jsonl` | The same for the trap controls (the mistakes the task is built to catch) |

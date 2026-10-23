@@ -5,6 +5,7 @@ solution for reviewers; agents never see `solution/`.
 
 | File | What it records |
 |---|---|
+| `agent_programs_v110.txt` | Saved blind-trial programs re-graded on version 1.1.0 by the real verifier |
 | `calibration_table.txt` | Per-estimator error summaries and pass rates at the stated tolerances, and the tolerance rule |
 | `calibration_runs.jsonl` | One row per (hidden parameter set, replicate): the reference's and the positive variants' estimates and that replicate's truth |
 | `calibration_traps.jsonl` | The same for the trap controls (the mistakes the task is built to catch) |

@@ -386,8 +386,9 @@ def main(task_id, write=True, src=None):
     # ("solved") and its unit ("each of the six additional datasets"), "only if" makes it two-valued, and it has no
     # "otherwise" dichotomy (framing) and no restatement (check 1):
     #   "The task is solved only if every listed bound holds on each of the six additional datasets."
-    v9 = re.search(r"\bThe task is solved only if\b[^.:;]{0,120}\b(each|every|all)\b[^.:;]{0,60}\bdatasets?\.",
-                   flat, re.I)
+    # The unit noun follows the task's own term for a dataset ("line lists" on #382876).
+    v9 = re.search(r"\bThe task is solved only if\b[^.:;]{0,120}\b(each|every|all)\b[^.:;]{0,60}"
+                   r"\b(datasets?|line lists?)\.", flat, re.I)
     padding = re.search(r"\b(only some\b[^.;]{0,80}\b(is|are) insufficient|not solved otherwise|"
                         r"unsolved rather than partly solved|leaves the requirement unmet)\b", flat, re.I)
     if toml.get("metadata", {}).get("reward_type") == "binary" and (not v9 or padding):

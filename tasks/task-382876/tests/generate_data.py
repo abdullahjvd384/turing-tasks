@@ -11,10 +11,10 @@ Each line list holds the cases exported from one outbreak city X:
   * departures stop after day TB (a travel ban): a visitor whose stay would end after TB is never
     exported, whatever happens to them;
   * while in X a visitor is infected at rate lam(t) * kappa(day), where lam is the city's force of
-    infection (log lam has a growth rate made of logistic steps) and kappa is a relative risk that
-    depends only on the day's position in the visit (arrival day, second day, ..., day before
-    departure, departure day; the dataset's "exposure" factors, 1 elsewhere), the same for all
-    visitors; the risk is small, so the probability of infection is proportional to the integral
+    infection (log lam has a growth rate made of logistic steps) and kappa is the relative risk of
+    the day: the dataset's "exposure" factor for the arrival day, its factor for the departure day
+    (both on a one-day visit, whose only day is both), 1 on every other day of the visit (a missing
+    factor is 1), the same for all visitors; the risk is small, so the probability of infection is proportional to the integral
     of lam * kappa over the stay, and the infection time has density proportional to lam * kappa;
   * every infected visitor has an incubation period drawn independently from the dataset's
     incubation distribution (a closed-form family conditioned on at most 21 days, so its quantiles
@@ -133,20 +133,19 @@ def log_curve(t, curve):
 
 
 def exposure_factor(spec, since_arrival, to_departure):
-    """Relative risk of a day by its position in the visit: factors for the first days counted
-    from arrival (index 0 = arrival day) and the last days counted back from departure (index 0 =
-    departure day); 1 elsewhere. A day can get both (short stays)."""
+    """Relative risk of a day of the visit: the arrival-day factor on the arrival day
+    (since_arrival == 0), the departure-day factor on the departure day (to_departure == 0), their
+    product on a one-day visit, 1 on every other day."""
+    ex = spec["exposure"]
     f = np.ones(np.broadcast(since_arrival, to_departure).shape)
-    for i, c in enumerate(spec["exposure"].get("arrival", [])):
-        f = f * np.where(since_arrival == i, c, 1.0)
-    for i, c in enumerate(spec["exposure"].get("departure", [])):
-        f = f * np.where(to_departure == i, c, 1.0)
+    f = f * np.where(since_arrival == 0, ex.get("arrival", 1.0), 1.0)
+    f = f * np.where(to_departure == 0, ex.get("departure", 1.0), 1.0)
     return f
 
 
 def max_factor(spec):
     ex = spec["exposure"]
-    return max(ex.get("arrival", [1.0]) + [1.0]) * max(ex.get("departure", [1.0]) + [1.0])
+    return max(ex.get("arrival", 1.0), 1.0) * max(ex.get("departure", 1.0), 1.0)
 
 
 def simulate(spec, seed):
@@ -219,45 +218,45 @@ SPECS = {
     "outbreak_1": dict(seed=382876301, n=1500, T=50, TB=40, stay_probs=LONG,
                        force=dict(r0=0.22),
                        arrivals=dict(r0=0.0, steps=[dict(t=26.0, r=-0.15, w=3.0)]),
-                       exposure=dict(departure=[6.0]),
+                       exposure=dict(departure=6.0),
                        incubation=dict(kind="weibull", params=dict(shape=2.4, scale=6.3))),
     "outbreak_2": dict(seed=382876302, n=1900, T=54, TB=42, stay_probs=MID,
                        force=dict(r0=0.28, steps=[dict(t=30.0, r=0.08, w=3.0)]),
                        arrivals=dict(r0=0.0, steps=[dict(t=18.0, r=0.10, w=3.0)]),
-                       exposure=dict(arrival=[4.0]),
+                       exposure=dict(arrival=4.0),
                        incubation=dict(kind="lognormal_mixture",
                                        params=dict(components=[(0.88, 4.2, 0.33), (0.12, 9.0, 0.28)]))),
     "outbreak_3": dict(seed=382876303, n=1200, T=48, TB=38, stay_probs=LONG,
                        force=dict(r0=0.15),
                        arrivals=dict(r0=0.0),
-                       exposure=dict(arrival=[3.0], departure=[3.0]),
+                       exposure=dict(arrival=3.0, departure=3.0),
                        incubation=dict(kind="gamma", params=dict(shape=4.5, scale=1.15))),
     # ---- hidden line lists (verifier only)
     "hidden_1": dict(seed=382876401, n=12000, T=52, TB=41, stay_probs=LONG,
                      force=dict(r0=0.25, steps=[dict(t=32.0, r=0.05, w=3.0)]),
                      arrivals=dict(r0=0.0, steps=[dict(t=26.0, r=-0.15, w=3.0)]),
-                     exposure=dict(departure=[8.0]),
+                     exposure=dict(departure=8.0),
                      incubation=dict(kind="lognormal_mixture",
                                      params=dict(components=[(0.82, 4.3, 0.30), (0.18, 9.5, 0.25)]))),
     "hidden_2": dict(seed=382876402, n=12000, T=55, TB=43, stay_probs=LONG,
                      force=dict(r0=0.18),
                      arrivals=dict(r0=0.0, steps=[dict(t=20.0, r=0.12, w=3.0), dict(t=34.0, r=-0.20, w=3.0)]),
-                     exposure=dict(arrival=[0.4], departure=[6.0]),
+                     exposure=dict(arrival=0.4, departure=6.0),
                      incubation=dict(kind="weibull", params=dict(shape=2.2, scale=6.2))),
     "hidden_3": dict(seed=382876403, n=10000, T=52, TB=40, stay_probs=LONG,
                      force=dict(r0=0.30, steps=[dict(t=28.0, r=0.10, w=3.0)]),
                      arrivals=dict(r0=0.0),
-                     exposure=dict(arrival=[3.0], departure=[3.0]),
+                     exposure=dict(arrival=3.0, departure=3.0),
                      incubation=dict(kind="gengamma", params=dict(a=2.2, c=1.6, scale=3.1))),
     "hidden_4": dict(seed=382876404, n=12000, T=50, TB=40, stay_probs=LONG,
                      force=dict(r0=0.20),
                      arrivals=dict(r0=0.0, steps=[dict(t=24.0, r=-0.12, w=3.0)]),
-                     exposure=dict(arrival=[0.5], departure=[6.0]),
+                     exposure=dict(arrival=0.5, departure=6.0),
                      incubation=dict(kind="loglogistic", params=dict(median=5.6, shape=5.0))),
     "hidden_5": dict(seed=382876405, n=10000, T=58, TB=44, stay_probs=LONG,
                      force=dict(r0=0.22, steps=[dict(t=33.0, r=-0.05, w=3.0)]),
                      arrivals=dict(r0=0.0, steps=[dict(t=15.0, r=0.08, w=3.0)]),
-                     exposure=dict(arrival=[2.5], departure=[2.0]),
+                     exposure=dict(arrival=2.5, departure=2.0),
                      incubation=dict(kind="gamma_mixture",
                                      params=dict(components=[(0.8, 6.0, 0.75), (0.2, 7.0, 1.6)]))),
     "hidden_6": dict(seed=382876406, n=10000, T=50, TB=40, stay_probs=LONG,

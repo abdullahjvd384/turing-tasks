@@ -2,20 +2,20 @@
 
 usage: python3 estimate.py --data-dir <DIR> --output <FILE>
 
-Penalised maximum likelihood of the onset day given the stay, with the structure of the
-within-visit relative risk chosen from the data.
+Penalised maximum likelihood of the onset day given the stay, with the arrival-day and departure-day
+relative risks either estimated or set to 1, whichever the data support.
 
 Model
   * a listed case was infected in city X during its stay [arrival, departure + 1); the stay was
     chosen independently of the epidemic, so given the stay the infection time has density
-    proportional to lam(t) * kappa(position of the day in the visit), where lam is the city's
-    force of infection and kappa the relative risk of the visit day (NOT the infection curve of the
+    proportional to lam(t) * kappa(day), where lam is the city's force of infection and kappa the
+    relative risk of the day: one unknown factor on the arrival day, one on the departure day (their
+    product on a one-day visit), 1 on every other day of the visit (NOT the infection curve of the
     listed cases, which also reflects how many visitors were present);
   * log lam is piecewise linear with knots every KNOT_STEP days (second-difference penalty);
-  * kappa: free log relative-risk factors for selected visit positions (light ridge penalty).
-    Candidate structures: none; arrival day and departure day; the first two and the last two
-    days. Each is fitted in full and the smallest BIC (unpenalised log-likelihood + log(n) per
-    factor) is kept, i.e. the structure is diagnosed from the data, not assumed;
+  * kappa: free log relative-risk factors for the arrival day and the departure day (light ridge
+    penalty). Two candidates are fitted in full, both factors free or both equal to 1, and the
+    smaller BIC (unpenalised log-likelihood + log(n) per factor) is kept;
   * incubation periods have density f, a mixture of SIEVE_K lognormal components at fixed
     log-locations, each truncated to the stated 21-day maximum, with free weights (third-difference
     penalty on the log-weights, so the unpenalised shape is lognormal-like);
@@ -27,8 +27,8 @@ Likelihood of the listed cases (days are [d, d + 1) intervals; w = lam * kappa):
 The visitor numbers, the stay-length distribution and the travel-ban selection cancel. Integrals
 use the midpoint rule on a 1/M-day lattice; every CDF argument falls on the grid x_j = (j + 0.5)/M,
 so F is evaluated once per call. Identical (arrival, departure, onset) cases share one term.
-Analytic gradients, L-BFGS-B, started from a lognormal fit; the candidate structures run in
-parallel on Linux.
+Analytic gradients, L-BFGS-B, started from a lognormal fit; the second candidate is warm-started
+from the first.
 """
 import argparse
 import json
@@ -45,10 +45,9 @@ SIEVE_LO, SIEVE_HI = np.log(0.5), np.log(24.0)
 PEN_F = 3.0                 # penalty on third differences of the component log-weights
 SUPPORT = 21.0              # stated maximum incubation period (days)
 PEN_K = 0.5                 # ridge penalty on the log relative-risk factors (shrinks them toward 1)
-SPAN = 2                    # position indicators: the first SPAN and the last SPAN days of a visit
-# Position structures compared by BIC (rows of LineList.pos_all: arrival day, 2nd day, departure day,
-# day before departure): none, travel days only, first two and last two days of the visit.
-CANDIDATES = ((), (0, 2), (0, 1, 2, 3))
+# Structures compared by BIC (rows of LineList.pos_all: arrival day, departure day): both factors
+# equal to 1, both free.
+CANDIDATES = ((), (0, 1))
 selected = None             # the structure BIC chose in the last fit (diagnostic only)
 
 
@@ -74,11 +73,10 @@ class LineList:
         self.jT = np.where(self.mask & (jT >= 0), jT, self.G)
         day = self.g // M                                  # calendar day of each lattice cell
         since, until = day - a[:, None], b0[:, None] - day  # position counted from arrival / departure
-        # position indicators: day k after arrival (rows 0..SPAN-1) and day k before departure
-        # (rows SPAN..2*SPAN-1); k = 0 is the arrival / departure day itself
-        self.pos_all = np.stack([np.where(self.mask, since == k, False) for k in range(SPAN)]
-                                + [np.where(self.mask, until == k, False) for k in range(SPAN)]
-                                ).astype(float)
+        # indicators of the arrival day (row 0) and the departure day (row 1); a one-day visit's
+        # only day is both
+        self.pos_all = np.stack([np.where(self.mask, since == 0, False),
+                                 np.where(self.mask, until == 0, False)]).astype(float)
 
 
 def neg_loglik(d, h, Fv, theta, pos):
@@ -210,8 +208,8 @@ def fit_structure(d, last_departure, rows, init=None):
 
 
 def fit(d, last_departure):
-    """Fit every candidate position structure (each warm-started from the previous, smaller one)
-    and keep the one with the smallest BIC. Returns (median, q95)."""
+    """Fit both candidates (the second warm-started from the first) and keep the one with the
+    smaller BIC. Returns (median, q95)."""
     global selected
     results, state = [], None
     for rows in CANDIDATES:

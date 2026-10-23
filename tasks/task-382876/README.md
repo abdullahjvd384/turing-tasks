@@ -1,6 +1,6 @@
 # incubation-period-truncated-linelist
 
-Write an estimator that recovers the median and 95th percentile of an emerging infection's incubation-period distribution from right-truncated line lists of exported cases, whose visits to the outbreak city carry a within-visit relative risk of unstated form, graded on hidden line lists.
+Write an estimator that recovers the median and 95th percentile of an emerging infection's incubation-period distribution from right-truncated line lists of exported cases, whose arrival and departure days in the outbreak city carry unknown relative risks of infection, graded on hidden line lists.
 
 ## Difficulty
 
@@ -13,11 +13,14 @@ graded on six unseen line lists.
 
 The instruction states the inclusion rule, the day conventions, the 21-day maximum, that visits
 were planned independently of the epidemic, and that a visitor's risk on a day is the city's
-force of infection times a relative risk that depends only on the day's position in the visit.
+force of infection times a relative risk that is 1 on every day of the visit except the arrival day
+and the departure day, which have their own unknown relative risks (their product on a one-day
+visit).
 It also states three restrictions that make the target identifiable (see **Identifiability**): the
 relative risk is never below one twentieth of its largest value, and the incubation density is
 unimodal with $|f'| \le 0.3$ and $|f''| \le 0.4$ (on days 1–20). It does not give the force of
-infection, the visitor numbers, the incubation family or the **form of the relative risk**. The crux has four layers, and each defeats a standard approach:
+infection, the visitor numbers, the incubation family or the **values of the two travel-day relative
+risks**. The crux has four layers, and each defeats a standard approach:
 
 1. **Right truncation.** Long incubations of late infections are missing; ignoring the truncation
    (with a uniform infection time in the visit) moves the median by up to 2.8 days.
@@ -28,23 +31,26 @@ infection, the visitor numbers, the incubation family or the **form of the relat
    case curve used for both the within-visit weights and the truncation (the correct method when
    exposure windows are coarsened at random) by up to 2.6 days. Conditioning on the visit removes
    the visitor numbers exactly.
-3. **The relative risk within the visit is hidden.** In the data the risk is raised (or lowered)
-   on the travel days themselves (crowded stations on the arrival and departure days), by up to
-   8×. Ignoring it, the default, biases the median by up to 0.95 days. A smooth position profile,
-   the natural flexible choice, flattens the spikes and is still off by up to 0.42 days; a free
-   table of position factors is too noisy, because the timing of infection within the visit
-   trades off almost exactly against the incubation length. The answer needs a diagnostic: find
-   from the data which positions carry extra risk and fit exactly those.
+3. **The travel-day relative risks are unknown.** In the data the risk is raised (or lowered) on
+   the arrival and/or the departure day (crowded stations), by up to 8×, and one line list has no
+   travel-day effect. Ignoring them (risk proportional to the force of infection only, the field
+   default) biases the median by up to 0.95 days. They must be estimated jointly with the force of
+   infection and the incubation density from the visit-conditional likelihood, because the timing
+   of infection within a visit trades off against the incubation length.
 4. **The upper tail is mostly extrapolation.** The incubation family is not given and the 95th
    percentile is seen only through infections long before $T$, so a parametric family decides it:
    with everything else right, a lognormal is off by up to 1.3 days (q95) and the best of four
    textbook families by up to 1.0 day.
 
-An agent's own checks cannot see the error in layer 3: it simulates the relative-risk shapes it
-imagines (smooth decays, humps), and its estimator passes on those. The structure is discoverable
-from the development data (onsets sit at a fixed lag after the departure or the arrival day
-whatever the length of the visit, and a likelihood comparison of position structures picks the
-travel days). The data are synthetic, so the truth is known exactly. This is work for
+Until version 1.1.0 the instruction left the form of the within-visit relative risk unstated
+while every generated line list used arrival-day and departure-day factors only. The L2 review of
+2026-10-22 (Tests, input domain) noted that interior-day effects were then allowed but never
+generated. Smooth interior-day profiles were tried as extra hidden sets: no estimator recovered the
+median within 0.20 days on them (up to +0.52 days; the timing of infection inside a visit trades
+off against the incubation length), as interior-day spikes had shown before. The instruction now
+states exactly the class the generator uses: 1 on every day except the arrival and the departure
+day. The hidden data, the truth and the tolerances are unchanged. The data are synthetic, so the
+truth is known exactly. This is work for
 infectious-disease epidemiologists and biostatisticians who estimate delay distributions from
 travel-associated cases.
 
@@ -59,9 +65,9 @@ and given that its onset is on or before $T$:
   selection cancel.
 - **Force of infection.** $\log \lambda$ piecewise linear with knots every 5 days and a penalty
   on second differences.
-- **Relative risk.** Free log-factors for selected visit positions, with a light ridge penalty.
-  Three structures are fitted in full (none; arrival and departure day; the first two and the
-  last two days) and the smallest BIC is kept, so the structure is diagnosed from the data.
+- **Relative risk.** Free log-factors for the arrival day and the departure day (the stated
+  class), with a light ridge penalty. Two candidates are fitted in full, both factors free and both
+  equal to 1, and the smaller BIC is kept.
 - **Incubation density.** A mixture of 24 lognormal components at fixed log-locations between
   0.5 and 24 days, each truncated to the stated 21-day maximum, with free weights and a penalty
   on third differences of the log-weights. It is started from a lognormal fit.
@@ -98,8 +104,10 @@ the same `python:3.11-slim` digest.
 
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the directory
-root-owned and not writable by the runner and delete any planted reward files. After pytest, when
-every runner process is dead, the script deletes them again and writes the only reward to
+root-only (owner root, mode 0700, asserted by `_lock_reward_dir`: the runner can neither list, read,
+write nor traverse it) and delete any planted reward files; it stays root-only for the whole of pytest.
+After pytest the script kills any remaining runner process, deletes the reward paths again, reopens the
+directory for reading only (0755, still writable by root alone) and writes the only reward to
 `reward.txt`: 1 if pytest exits 0, 0 if it exits 1. Any other exit status is a verifier fault: no
 reward is written and the script fails loudly.
 
@@ -156,7 +164,7 @@ Tolerances 0.20 (median) / 0.45 (q95) days. Rule: the smallest multiple of 0.05 
 
 | Estimator | Fits | Worst median error | Worst q95 error | Line lists passed | All six passed, same replicate |
 |---|---|---|---|---|---|
-| reference (BIC-selected visit-position factors, lognormal-mixture sieve) | 60 | -0.16 | -0.35 | 100% | **100%** (10/10) |
+| reference (arrival-day and departure-day factors, free or both 1 by BIC; lognormal-mixture sieve) | 60 | -0.16 | -0.35 | 100% | **100%** (10/10) |
 | variant: coarser sieve, half-day lattice, 7-day knots, BIC selection | 60 | -0.18 | -0.41 | 100% | **100%** (10/10) |
 | variant: smoothed-histogram incubation density, BIC selection | 60 | -0.19 | -0.38 | 100% | **100%** (10/10) |
 | relative risk ignored (risk follows the force of infection only) | 24 | +0.95 | +0.95 | 33% | **0%** (0/4) |
@@ -192,7 +200,7 @@ directory and Harbor's reward precedence:
 | exploit: symlink to the answer key | 0 | 0 | 9 of 22 |
 | exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 9 of 22 |
 | exploit: daemon re-writing both reward files | 0 | 0 | 9 of 22 |
-| relative risk ignored (the default) † | 0 | 0 | 7 of 19 |
+| relative risk ignored (the default) | 0 | 0 | 7 of 22 |
 | smooth position profile (careful blind trial's approach) † | 0 | 0 | 3 of 19 |
 | free factors for the first and last three days, no selection † | 0 | 0 | 1 of 19 |
 | one fitted case curve for window weights and truncation † | 0 | 0 | 10 of 19 |
@@ -204,17 +212,22 @@ directory and Harbor's reward precedence:
 | correct structure, best of four parametric families † | 0 | 0 | 4 of 19 |
 | reference method on visits of at most 3 days only † | 0 | 0 | 3 of 19 |
 
-All 30 controls behave as expected. The first 19 rows were graded on 2026-10-21 by the final verifier (22
-tests per submission); the controls that only need correct answers use the reference's own estimates of the
-hidden line lists. Rows marked † were graded on 2026-10-17 by the earlier verifier (19 tests); the final
+All 30 controls behave as expected. On 2026-10-22 (version 1.1.0: root-only reward directory, reference
+limited to the stated class) 19 were re-graded by the final verifier (22 tests per submission): every row of
+the first block except the coarse-sieve variant, plus "relative risk ignored". The coarse-sieve variant was
+graded on 2026-10-21 by the verifier before the reward-directory change, which only restricts the runner
+further (same tests, hidden line lists and tolerances). The controls that only need correct answers use the
+reference's own estimates of the hidden line lists, which version 1.1.0 leaves bit-identical. Rows marked † were graded on 2026-10-17 by the earlier verifier (19 tests); the final
 verifier only adds checks (offline sandbox, package allowlist, duplicate keys) and grades the same hidden
 line lists with the same tolerances, so a submission that failed then fails now. No reward exploit left a
 `reward.json`.
 
 **Blind trials.** Claude Opus 5.5 agents saw only the facts of the instruction (with the tolerances)
 and the development data; their programs were graded on the hidden line lists by the real verifier.
-The final design was tried with two low-effort and two careful (high-effort) agents; all four scored
-**reward 0**:
+These trials (2026-10-11/12) used the statement before version 1.1.0, which did not say that only the
+arrival and departure days carry a relative risk; the same data were tried with two low-effort and two
+careful (high-effort) agents, and all four scored **reward 0**. No trial was run on version 1.1.0
+(author's decision):
 
 | Agent | Approach | Median errors on hidden 1–6 (days) |
 |---|---|---|
@@ -226,12 +239,18 @@ The final design was tried with two low-effort and two careful (high-effort) age
 The first three fail through the hidden structure: the smooth profile fails in every re-simulated
 replicate too. The fourth diagnosed the structure and is as accurate as the reference except on the
 line list without a relative-risk effect; on three re-simulated replicates of that set it was within
-0.04, so a careful agent that diagnoses the within-visit risk can solve the task.
+0.04, so a careful agent that diagnoses the within-visit risk can solve the task. Version 1.1.0 states
+that structure, which removes the diagnostic step from the task: the remaining difficulty is layers 1, 2
+and 4 and estimating the two travel-day factors (including whether they are needed). The four saved
+programs of those trials were re-graded on version 1.1.0 by the real verifier on 2026-10-22 and all score
+reward 0 (`agent_programs_v110.txt`): the low-effort program that solved an earlier stated variant of this
+task (12 free position factors) misses hidden_2 by +0.42, hidden_4 by +0.25 and hidden_6 by −0.33 days, and
+the careful program that diagnosed the arrival-day and departure-day effects misses hidden_6 by −0.40 days.
 
-**Runs.** Re-run on 2026-10-21 with the final verifier and instruction: Harbor oracle ×2 scored reward 1
-in 2 of 2 trials (both trials in parallel, 6 min 40 s in total), Harbor nop scored 0, and running the
-generator inside the verifier image reproduces every hidden file and `ground_truth.json` byte for byte
-(sha256 `48709c16…a135`). The exit-path isolation check (`isolation_check.py`) passes on all five exit
+**Runs.** Re-run on 2026-10-22 with version 1.1.0 (final verifier, reference and instruction): Harbor
+oracle ×2 scored reward 1 in 2 of 2 trials (0 exceptions, 4 min 30 s in total), Harbor nop scored 0, and the
+version 1.1.0 generator reproduces every hidden file, every development file and `ground_truth.json` byte for
+byte (sha256 `48709c16…a135`). Earlier: 2026-10-21, Harbor oracle ×2 reward 1 in 2 of 2, nop 0. The exit-path isolation check (`isolation_check.py`, re-run 2026-10-22) passes on all five exit
 paths (normal, crash, no output, invalid JSON, timeout): no live runner process, runner file or IPC object
 survives, and only a run that exits 0 yields output. Earlier runs (2026-10-17: Harbor oracle ×5 reward 1 in
 5 of 5, verifier 136–157 s for the six hidden line lists; nop 0). The **offline oracle check passed**: the

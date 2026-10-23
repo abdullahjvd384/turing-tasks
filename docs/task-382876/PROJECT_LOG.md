@@ -487,3 +487,61 @@ failing attempts show "No check summary available" (no test report produced = in
 failure: a task defect would show failed tests). Our side re-checked: zip has LF scripts, same file modes as the
 previous accepted zip; Harbor on the EXACT unzipped upload: oracle 1.0 (0 exceptions, 5 min 42 s), nop 0.0
 (`logs/harbor_zip.log`). Action: rerun Oracle Check, no task change.
+
+## 15. L2 review 485244 (2026-10-22, rejected, score 2) — v1.1.0: stated relative-risk class narrowed
+
+**What the reviewer meant.** Two QD failures. (1) Tests, Check 2, input domain: the instruction left the within-visit
+relative-risk function free ("determined solely by the day's position ... its form is unknown"), but every
+generated set varies only the arrival-day and/or departure-day factor and the reference represents only the
+first two / last two days, so the verifier never tests a conforming interior-day effect (a solver hard-coding
+unit risk on interior days could score 1). (2) Output contract check 10: variant 3 ("Every additional line list
+must satisfy every listed bound; satisfying only some bounds is insufficient.") does not name the binary result.
+The two earlier reviews' findings (459298 isolation/reset/script validation; 476213 duplicate keys, similarity
+timeout) are not repeated: still fixed (make_upload `--check` clean on them; controls below).
+
+**Option tried and rejected: keep the free class and add interior-day effects to the hidden data.** Prototype
+(`dev/task-382876/evidence/v5/`: `gen5.py` smooth since/until log-linear profiles, `est5.py` reference + smooth
+profile candidates, `try_interior.py`, `try1.log`, `dbg.py`). Ramp x3 over the first week (I1): old reference
++0.52 / +0.26, extended reference +0.52 / +0.09; on I1 rep 0 the true-profile fit (-0.02) and the day-0/1-dip fit
+(+0.52) differ by 2.3 BIC units, so the data cannot separate them. Mid-visit peak (I3): +0.28 on rep 1 for both.
+Decline (I2): harmless (-0.09, -0.02). Same conclusion as the interior spikes of §10: interior-day effects trade off
+against the incubation length and are not estimable within 0.20 d at 10-12k cases.
+
+**Fix chosen by the author (2026-10-22): state exactly the generated class.**
+- instruction.md (Claude's minimal factual edits, to disclose): (a) relative-risk sentences -> "multiplied by a
+  relative risk for that day. The relative risk is 1 on every day of the visit except the arrival day and the
+  departure day, which each have their own unknown relative risk, possibly equal to 1; on a one-day visit, the
+  day's relative risk is the product of the two. These two values are shared by all visitors in a given line list.
+  The relative risk is never less than one twentieth of its largest value."; (b) "relative-risk functions" ->
+  "arrival-day and departure-day relative risks"; (c) binary sentence -> variant 9 "The task is solved only if every
+  listed bound holds on each of the six additional line lists." (make_upload's v9 regex now accepts "line lists").
+- Generator: exposure factors are scalars (`arrival`, `departure`), `exposure_factor`/`max_factor` rewritten;
+  regenerates all 9 data files and `ground_truth.json` byte for byte (sha256 48709c16...a135).
+- Reference: candidates none / arrival+departure factors (the first-two/last-two structure dropped). Estimates
+  bit-identical on the 6 hidden files and on all 60 calibration fits (`logs/recheck_ref_v110.jsonl`; BIC never chose
+  the dropped structure), so calibration and tolerances 0.20 / 0.45 stand (worst 0.162 / 0.355).
+- Verifier: root-only reward dir ported from #393490 (test.sh chmod 0700 + runner kill + 0755 reopen;
+  `_lock_reward_dir` asserts 0700/root). Test docstring names the class.
+- task.toml: description, keyword `travel-day-risk`, version 1.1.0. README: Difficulty layer 3, reference, reward
+  path, history paragraph, blind-trial caveat (trials ran on the pre-1.1.0 statement).
+- Identifiability Part 1 re-run with the new floor code: ALL CHECKS PASS (same numbers).
+
+**Known residual risks (told to the author):** (1) the form is now stated, so the hidden-structure crux is gone;
+if the platform re-runs pass5 on resubmission, models are more likely to solve it. (2) hidden_6 (no travel-day
+effect): fitting both factors free gives median -0.332 (tol 0.20); the reference passes through BIC choosing
+"none" (the waived profile rule; `v5/travel_only.py`). (3) No hidden set has a departure-day factor below 1.
+
+### 15.1 Difficulty check of v1.1.0 without model trials (2026-10-22) and final zip
+Author: platform re-runs everything on resubmission (pass5 included). Saved blind-trial programs re-graded unchanged by
+the v1.1.0 verifier (`v5/grade_agents.sh`, `logs/agents_v110_*.log`, shipped `agent_programs_v110.txt`): all four
+reward 0. v4quick (solved the stated v4) misses hidden_2 +0.415, hidden_4 +0.254, hidden_6 -0.325; careful_v4
+(diagnosed travel-day effects) misses hidden_6 -0.397 (same as on v1.0); careful_v3 and quick_v5 fail several sets.
+Remaining opening: a model that fits both factors AND tests whether they are needed (as the reference's BIC does).
+Instruction edit (author-approved): "possibly equal to 1" removed (hinted at that step; "unknown" already includes 1).
+Zip rebuilt: `uploads/task-382876.zip` (47 files), `--waive-profile`; `--check` shows only the waived profile item.
+**Instruction edits by Claude in v1.1.0 to disclose:** (a) relative-risk sentences (final text: "multiplied by a
+relative risk for that day. The relative risk is 1 on every day of the visit except the arrival day and the departure
+day, which each have their own unknown relative risk; on a one-day visit, the day's relative risk is the product of the
+two. These two values are shared by all visitors in a given line list. The relative risk is never less than one
+twentieth of its largest value."); (b) "relative-risk functions" -> "arrival-day and departure-day relative risks";
+(c) binary sentence variant 9. After upload: `python tools/make_upload.py --mark-uploaded 382876`.
