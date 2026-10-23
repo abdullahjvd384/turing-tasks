@@ -95,3 +95,4 @@ TB-Science task; the Similarity judge compares the objective and gates, not the 
   deliverable must meet every listed bound on each of the four additional datasets; meeting only some bounds does not
   satisfy the task." Accepted by make_upload.py (uncommitted shared-file edit). Lesson: the framing judge rejects any
   "solved/unsolved" wording; the check-10 judge rejected requirement-only sentences that never mention the task.
+- **v2.2 AR (2026-10-23): ALL CHECKS PASS** (variant 12 passed Evaluation framing and Output contract check 10). Platform copy registered with --mark-uploaded.
