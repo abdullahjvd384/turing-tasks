@@ -1,0 +1,25 @@
+# True State Dependence of Employment from a Misreported Monthly Panel
+
+The three development datasets are located in `/root/data/dataset_1`, `/root/data/dataset_2`, and `/root/data/dataset_3`. Each is a labour-force panel of one population in which every person is observed in 37 consecutive months, numbered 0 to 36. No ground truth is provided.
+
+Each dataset contains `panel.csv` (for example, `/root/data/dataset_1/panel.csv`), with columns `person`, `month`, `reported`, `verified`, and `outreach`, one row per person and month, sorted by person and month. `reported` is the employment status from the interview (1 for employed, 0 otherwise). `verified` is the true employment status from administrative records (1 or 0) in a random subset of person-months, selected independently of everything else, and -1 in all other person-months. `outreach` is 1 if an employment-service outreach programme contacted the person in that month and 0 otherwise.
+
+Let $ s_t $ be a person's true employment status in month $ t $ (1 for employed, 0 otherwise) and $ x_t $ the value of `outreach`. Given $ \alpha $, $ W(t) $, $ x_t $ and the true statuses of all earlier months, $ s_t = 1 $ with probability $ F(\alpha + W(t) + \beta x_t + \gamma s_{t-1}) $, where $ F(z) = 1 / (1 + e^{-z}) $ and $ \beta $ and $ \gamma $ are the same for every person in a dataset. The person effect $ \alpha $ is constant over time and drawn independently across persons from a law that is unspecified, may differ between datasets and puts all its mass in $ [-6, 6] $. $ W(t) $ is an unobserved stationary process of each person with mean 0 and $ |W(t)| \le 3 $. It is piecewise constant: in every month it keeps its previous value with probability at least 0.92, whatever its past. Its form is unspecified and may differ between datasets. The processes $ W $ of different persons are independent, and each is independent of $ \alpha $ and of the outreach; its path is not influenced by the employment statuses. Outreach is assigned at random, independently for every person and month, with a probability that is the same for every person-month in a dataset. These rules have applied for a long time before month 0, so $ s_0 $ and $ W(0) $ are drawn from their joint stationary law given $ \alpha $.
+
+`reported` differs from $ s_t $ by interview error: an employed person is reported not employed with probability $ e_1 $, and a person who is not employed is reported employed with probability $ e_0 $, independently across months given the true statuses. Both probabilities are unknown, at most 0.05, and the same for every person in a dataset. `verified`, where it is not -1, always equals $ s_t $.
+
+Write `/root/estimator/estimate.py`; helper files may be placed in `/root/estimator/`, and the whole directory is collected. Run it using `python3 /root/estimator/estimate.py --data-dir <DIR> --output <FILE>`. The output must be a JSON object with exactly two keys, `gamma` and `delta`, whose values are numbers. `gamma` estimates $ \gamma $, and `delta`, a number in $ [-1, 1] $, estimates the average partial effect
+
+$$
+\Delta = E\left[ F(\alpha + W + \gamma) - F(\alpha + W) \right],
+$$
+
+where $ \alpha $ is drawn from the law of the person effects and, independently, $ W $ from the stationary law of $ W(t) $.
+
+The program must handle five additional datasets from the same family, with different parameters, the same format and the same rules. Each additional dataset contains between 3,800 and 4,200 persons, at most 1.05 times as many as the largest development dataset. Each run, one per additional dataset, must finish within 1200 seconds wall-clock using at most 2 CPUs, 4096 MB of memory and 10240 MB of disk storage. Runs have no network access, use an unprivileged user, and start with an empty working directory and Numba cache. In every run, `socket()` fails with the permission error `EACCES` (`PermissionError` in Python) for every address family other than the local `AF_UNIX` and `AF_NETLINK`, and so do `io_uring_setup()` and every 32-bit system call (`i386`). The program must not rely on processes or files persisting between runs: after each run, all of its processes are stopped and every file it created, in the working directory, in `/tmp` or anywhere else, is deleted before the next run. The program must exit with status 0 on each run. `/root/estimator/` and the supplied `--data-dir` are read-only during each run; temporary files can be written to the working directory, which is also `$HOME`, or `/tmp`.
+
+Use only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0`. Packages installed during development will not be available in these runs.
+
+The absolute error of `gamma` must not exceed 0.16, and the absolute error of `delta` must not exceed 0.030. The task is solved only if every listed bound holds on each of the five additional datasets.
+
+You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.

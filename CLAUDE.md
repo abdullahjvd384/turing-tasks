@@ -8,7 +8,19 @@ every check the platform's auto reviewers and the human reviewers run.
 never accepted by the platform, even after heavy hardening. Never port, copy or adapt their designs, generators,
 estimators, READMEs or instructions for a new task, and never cite them as an example of what works. The review rules
 learned from their failures (below) still apply to every task. For verifier code, copy from `tasks/task-393474`
-(passed every platform check) or `tasks/task-393490`, not from these three.
+(passed every platform check) or `tasks/task-393492`, not from these three.
+
+## Evidence budget (audit of 2026-10-24, author's request: stop wasting time) — read `docs/EVIDENCE_BUDGET.md`
+
+The 71 approved official tasks ship a ~36-line README (Difficulty / Reference solution / Verification) and a few
+scripts + JSON; only 8 ship control files and 2 ship Harbor/trial records. Our Turing rubric (Data Quality v0.9)
+removed the README dimensions but still requires an evidence record (controls with verifier output and reward,
+calibration, >= 3 exploits), and our rejections add the crux/independent/isolation/identifiability items. So:
+**README short (official style, ~40-90 lines); science controls computed once outside the verifier and graded in
+the verifier image by replay; live verifier runs only for the oracle and the cheap probes; no local Harbor runs,
+no trials; minimal control set (nop, constant, permuted, exploits, isolation probes, one per crux, generic
+smoother at two widths, independent comparator).** Author's decision (same day): skip fresh-seed replicates and per-file profile scans by default
+(risk noted in the doc).
 
 ## Repo convention
 
