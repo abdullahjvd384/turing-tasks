@@ -712,16 +712,16 @@ def main(task_id, write=True, src=None):
     # directory is set to 0755, not root-only, both in test.sh and test_state.py ... fails the stated pre-execution
     # reward-directory requirement". Make /logs/verifier root-only (0700) before any submitted code runs and keep it
     # so during pytest; reopen it read-only (0755) only after pytest, once no runner process is left, so Harbor can
-    # collect the reward (reference: tasks/task-393492/tests/test.sh and _lock_reward_dir).
+    # collect the reward (reference: tasks/task-393534/tests/test.sh and _lock_reward_dir).
     if "subprocess" in test_code and test_sh:
         pre = test_sh.split("pytest ", 1)[0]
         if not re.search(r"chmod 0?700 /logs/verifier", pre):
             fail("tests/test.sh must make /logs/verifier root-only (chmod 0700) before pytest runs submitted code; "
-                 "0755 failed Reference-Object Anti-Cheat on #393490 (copy tasks/task-393492/tests/test.sh)")
+                 "0755 failed Reference-Object Anti-Cheat on #393490 (copy tasks/task-393534/tests/test.sh)")
         lock = re.search(r"def _lock_reward_dir\(\):(.*?)\n\ndef ", test_code, re.S)
         if not lock or "0o700" not in lock.group(1):
             fail("tests/test_state.py _lock_reward_dir must chmod /logs/verifier to 0o700 (root-only) and assert it "
-                 "before any submitted code runs (copy tasks/task-393492/tests/test_state.py)")
+                 "before any submitted code runs (copy tasks/task-393534/tests/test_state.py)")
 
     if PROBLEMS or not write:
         return

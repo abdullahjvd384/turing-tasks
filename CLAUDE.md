@@ -8,7 +8,7 @@ every check the platform's auto reviewers and the human reviewers run.
 never accepted by the platform, even after heavy hardening. Never port, copy or adapt their designs, generators,
 estimators, READMEs or instructions for a new task, and never cite them as an example of what works. The review rules
 learned from their failures (below) still apply to every task. For verifier code, copy from `tasks/task-393474`
-(passed every platform check) or `tasks/task-393492`, not from these three.
+(passed every platform check) or `tasks/task-393534`, not from these three.
 
 ## Evidence budget (audit of 2026-10-24, author's request: stop wasting time) — read `docs/EVIDENCE_BUDGET.md`
 
@@ -330,7 +330,7 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   test.sh and test_state.py ... fails the stated pre-execution reward-directory requirement"). `test.sh`:
   `chmod 0700 /logs/verifier` before pytest; after pytest kill every runner process, delete the reward paths,
   `chmod 0755` (Harbor must still read the reward from the host side), then write the reward. `_lock_reward_dir`:
-  `os.chmod(logs, 0o700)` and assert owner root + mode 0700. Reference: `tasks/task-393492/tests/`. `make_upload.py`
+  `os.chmod(logs, 0o700)` and assert owner root + mode 0700. Reference: `tasks/task-393534/tests/`. `make_upload.py`
   refuses otherwise; EVERY task except #393490 is flagged (2026-10-21): port before its next upload.
 - **The README must state the tolerances the uploaded tests apply** (#393490 Task Data Validation AR 2026-10-22,
   Correctness/Coverage "Threshold rationale" FAIL 4.7: the Verification bullets still said 0.06/0.08 from v1 while
