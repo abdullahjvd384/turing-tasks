@@ -146,6 +146,7 @@ only runs when both models failed.
 
 ## Script-validation rules learned on 2026-10-16 (#381775 qualityChecks run #83484: apply to EVERY task)
 
+**No file under `environment/` may be named like grader truth** (run #140159 on #393490, 2026-10-23: `environment/data/dataset_1/target.json` failed; renamed `query.json`): avoid target / truth / answer / expected / label / gold / solution / reference / ground in agent-input file names; `make_upload.py` refuses them.
 The static validator matches text literally (`docs/REVIEW_CHECKS.md` section 0; enforced by
 `tools/make_upload.py`): `solution/` holds only `solve.sh` and code/data files (evidence as `.txt`,
 never `.md`); each Dockerfile `pip install` is its own `RUN` line of `name==x.y.z` pins (no
@@ -295,6 +296,14 @@ other task for the same defect immediately** (#381730 was rejected for defects a
      failure", "pass or fail", "partial credit" (self-tested: all six earlier variants refused, this one OK).
      **Lesson: when two judges conflict, read the rubric item the failing judge cites and copy its own example's
      form; never iterate on a judge's ad-hoc rewrite.** Every other task is flagged until it carries the sentence.
+  7. **Variant 6 then FAILED Evaluation framing on #393490** (Task Data Validation AR 2026-10-21, 4.7, check 10 PASS:
+     "'The task is solved only if ..., and it is not solved otherwise' presents the all-datasets requirement as a
+     pass/fail rule"), although the identical sentence had passed both judges on #393474 the same day: the judges are
+     not deterministic at this boundary. The trigger is the verdict dichotomy ("solved ... not solved otherwise").
+     **Use (variant 7, preferred):** "Solving this task requires every listed bound to hold on each of the six
+     additional datasets; satisfying only some bounds, or satisfying them on only some of the datasets, is
+     insufficient." It keeps the rubric's unit and the no-partial-credit clause as a REQUIREMENT, with no
+     "otherwise". Variant 7 then passed both judges twice on #393490 but FAILED check 10 on #393492 (2026-10-22).
   8. **#393540 REJECTED at L2 review 485068 (2026-10-22, score 2) on check 10 alone**, with variant 3 ("Every
      additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient."), a sentence
      that had PASSED check 10 in its own AR the day before. **The L2 review re-runs the QD judges on the uploaded
@@ -316,9 +325,34 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   `uploads/submitted/`. Every `--check` re-applies the CURRENT rules to each stored copy and ends with a
   **PLATFORM COPY AT RISK** block (exit 1). When it appears: fix the folder the same day, rebuild, and ask the platform
   for a rework before the L2 review grades the old copy. Register the copies of every task now on the platform.
+- **Reward directory must be ROOT-ONLY while submitted code can run** (#393490 Task Data Validation AR 2026-10-21,
+  Reference-Object Anti-Cheat Isolation FAIL 4.7: "the reward directory is set to 0755, not root-only, both in
+  test.sh and test_state.py ... fails the stated pre-execution reward-directory requirement"). `test.sh`:
+  `chmod 0700 /logs/verifier` before pytest; after pytest kill every runner process, delete the reward paths,
+  `chmod 0755` (Harbor must still read the reward from the host side), then write the reward. `_lock_reward_dir`:
+  `os.chmod(logs, 0o700)` and assert owner root + mode 0700. Reference: `tasks/task-393492/tests/`. `make_upload.py`
+  refuses otherwise; EVERY task except #393490 is flagged (2026-10-21): port before its next upload.
+- **The README must state the tolerances the uploaded tests apply** (#393490 Task Data Validation AR 2026-10-22,
+  Correctness/Coverage "Threshold rationale" FAIL 4.7: the Verification bullets still said 0.06/0.08 from v1 while
+  the tests used 0.08/0.10; only the calibration paragraph had been updated). On every recalibration or version bump,
+  grep the README, the test docstrings and the evidence for the OLD numbers. `make_upload.py` now refuses a README code
+  span `... <= x` whose x is not a `TOL_*` constant, a README that never states a constant, and placeholders
+  (`*_RULE`, `*_SENTENCE`, ...) in any shipped `.py`/`.sh`/`task.toml`, not only in README/instruction (the same
+  release had an unfilled `TOLERANCE_RULE` in the test module docstring).
 - **Before every upload, re-read the instruction against EVERY dimension, not only the one that failed**:
   a rewrite for one check can break another (framing fix -> output-contract fail). Run `--check <id>` after
   each edit; it encodes both.
+
+## Task Data Validation AR of #393490 (2026-10-25, FAIL 4.3: apply to EVERY task)
+
+- **Writing quality check 7: a `$$` display block needs a blank line before and after it** ("the $$ block lacks the
+  required blank lines around it"). `make_upload.py` refuses otherwise.
+- **Input-domain coverage (Correctness check 2): state every invariant that holds in ALL datasets and that a solver
+  could hard-code** ("instruction does not require q_start_nm < q_end_nm, but all graded instances have that ordering,
+  and the oracle assumes upward passage"). Before upload, list each input field and each property constant across the
+  generated datasets (orderings, fixed constants such as frame interval or kT, which entry is larger) and either vary
+  it in the hidden data with an oracle that handles it, or state it as a fact in the instruction. Not lintable: check
+  it by reading the generator next to the instruction.
 
 ## Lesson from #392739 (2026-10-18, GPT-6 solved it): test strong GENERIC estimators, not only textbook mistakes
 
@@ -419,6 +453,11 @@ Apply on every design, and every time a blind trial or pass5 shows an agent pass
   whose sync process was the top CPU consumer while runs wrote logs. Before concluding anything, read the
   control's full output (`logs/control_<name>.log`: "timed out after 600 s"), check the Windows load, and
   re-run alone; compare with the Harbor verifier time (the platform's speed). Don't run two tasks' controls at once.
+- **WSL `CreateVm/ERROR_TIMEOUT` (Docker Desktop "problem with WSL")** = the VM cannot start in time: free RAM below
+  ~1 GB (VS Code + several Claude sessions hold ~7 GB of the 8 GB) and/or a saturated CPU. Fix: stop CPU-heavy jobs
+  (by PID), `wsl --shutdown`, keep `.wslconfig` memory at 2GB (3GB fails under this pressure), restart Docker Desktop and
+  wait for `docker info`. In a 2 GB VM run at most two verifier streams at once, and no Harbor run beside them
+  (2026-10-22, #393490: three streams + Harbor hung WSL with WSAETIMEDOUT).
 - Windows Python writes files with cp1252 by default → use `encoding="utf-8"` / `PYTHONUTF8=1`.
 - `run_controls.py` mounts each control read-only into the real verifier image; results go to
   `dev/task-<id>/evidence/control_results.json`.

@@ -1,0 +1,45 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/force-clamp-diffusion-mfpt-extrapolation"
+description = "Write an estimator that predicts, from exposure-averaged and noisy single-molecule force-clamp traces recorded at three forces, the log10 mean first-passage time of the molecule's extension at two forces outside the recorded range, when the free-energy profile and the position-dependent diffusivity of the one-dimensional diffusion have unspecified form; graded on hidden datasets."
+version = "1.0.1"
+keywords = ["inverse-problems", "fokker-planck", "smoluchowski-diffusion", "mean-first-passage-time", "feynman-kac", "hidden-markov-model", "motion-blur", "position-dependent-diffusivity", "force-spectroscopy", "applied-mathematics"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "applied-mathematics"
+subcategory = "inverse problems for diffusion processes: free-energy and diffusivity profiles from exposure-averaged noisy trajectories and first-passage extrapolation"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 1800 s per estimator call, plus the probes and margin
+timeout_sec = 12600
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240

@@ -155,6 +155,10 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
    32-bit system call (`i386`)." `make_upload.py` refuses snake_case / ALLCAPS / call() / --flag / /path /
    $VAR / file names / camelCase outside backticks or math, and a socket rule without `socket()`.
 
+**A1.7 addendum (#393490 Task Data Validation AR, 2026-10-25, FAIL):** a `$$` display block needs a blank line
+before its opening `$$` and after its closing `$$` ("the $$ block lacks the required blank lines around it");
+`tools/make_upload.py` refuses otherwise.
+
 ### A2. Scoring transparency
 1. **Every gating metric named** (decisive): every verifier assertion that affects reward is named
    in the instruction.
@@ -361,6 +365,11 @@ Hard gates: instruction and verifier present.
    hidden files (and make the oracle exact for every allowed value) or fix it in the instruction (e.g.
    "a two-hour fluid service"); the oracle must handle every value the instruction allows (no lattice
    snapping of a stated continuous quantity).
+0b. **Invariants of the generated data (#393490 Task Data Validation AR, 2026-10-25, FAIL):** "instruction.md does
+   not require q_start_nm < q_end_nm, but all graded instances have that ordering, and the oracle assumes upward
+   passage ... a solver hard-coding upward passage can score 1 without handling a conforming reversed query." For
+   every input field, list the properties shared by all generated datasets (orderings, constants such as the frame
+   interval or kT, which entry is larger) and either state each as a fact or vary it in the hidden data.
 1. **Independent source** of the reference values (not the oracle). **Decisive; failed on
    #381730 v5 (review #437439)**: "prose alone does not establish their source". Since
    `authoring/` is not uploaded, **ship the generator in `tests/`** (e.g. `tests/generate_data.py`;

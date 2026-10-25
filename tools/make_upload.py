@@ -126,6 +126,16 @@ def main(task_id, write=True, src=None):
             if "harbor-canary" in text:
                 fail(f"canary marker in {p.relative_to(src)}")
 
+    # Script validation (qualityChecks run #140159 on #393490, 2026-10-23): "file(s) under environment/ are named like
+    # grader truth: environment/data/dataset_1/target.json ... Fix: move grader-only data into tests/, or rename the
+    # file if it really is agent input". The agent-input file defining the prediction target was renamed query.json.
+    truthy = re.compile(r"target|truth|answer|expected|label|gold|solution|reference|ground", re.I)
+    for p in files:
+        rel = p.relative_to(src)
+        if rel.parts[0] == "environment" and truthy.search(p.stem):
+            fail(f"{rel.as_posix()} is named like grader truth (script validation run #140159 on #393490): rename "
+                 "agent input (e.g. target.json -> query.json) or move grader-only data into tests/")
+
     toml = tomllib.loads((src / "task.toml").read_text(encoding="utf-8"))
     if toml.get("task", {}).get("authors"):
         fail("task.toml [task].authors must be empty (no personal information)")
@@ -377,6 +387,32 @@ def main(task_id, write=True, src=None):
     # "The task is solved only if every listed bound holds on each of the six additional datasets, and it is not
     # solved otherwise; satisfying only some bounds is insufficient." Required for binary-reward tasks (all three
     # parts). Do not add more restatements (Writing quality check 1 penalises removable repetition).
+    # Variant 6 then FAILED Evaluation framing on #393490 (AR 2026-10-21, 4.7, check 10 PASS): "'The task is solved
+    # only if ..., and it is not solved otherwise' presents the all-datasets requirement as a pass/fail rule" (the
+    # same sentence had passed both judges on #393474: the judges are not deterministic at this boundary). Variant 7
+    # keeps the rubric's unit and the no-partial-credit clause but states them as a requirement, with no verdict
+    # dichotomy ("otherwise"): "Solving this task requires every listed bound to hold on each of the six additional
+    # datasets; satisfying only some bounds, or satisfying them on only some of the datasets, is insufficient."
+    # Variant 7 is preferred; variant 6 is still accepted (it passed once and failed once).
+    # Variant 7 then FAILED check 10 on #393492 (Task Data Validation AR 2026-10-22, 4.7, framing PASS): "says every
+    # bound must hold on every dataset, but does not state that the outcome is binary". It names the requirement but
+    # not the task's two-valued result. Variant 8 (#393492) keeps v7's requirement form and names the two states
+    # without "otherwise" or grading words: "...; satisfying only some bounds, or satisfying them on only some of the
+    # datasets, is insufficient and leaves the task unsolved rather than partly solved."
+    v7 =re.search(r"\bSolving (this|the) task requires\b[^.:;]{0,120}\b(each|every|all)\b[^.:;]{0,60}\bdatasets?\b",
+                   flat, re.I)
+    # #393540 was then REJECTED at L2 review 485068 (2026-10-22, score 2) on check 10 alone: "says every dataset must
+    # meet every bound, but agent-visible instructions do not state that the overall outcome is binary". It carried
+    # variant 3 ("Every additional dataset must satisfy every listed bound; satisfying only some bounds is
+    # insufficient."), which had PASSED check 10 in its own AR on 2026-10-21: the L2 review re-runs the QD judges, and a
+    # sentence that passes once can fail on the re-run. Ledger of check-10 verdicts (all 2026-10-21/22):
+    #   v3 requirement only                 pass 1, FAIL 2 (#392762 AR, #393540 L2)
+    #   v5 requirement + "unmet"            FAIL 1 (#393474)
+    #   v7 requirement + unit               pass 2 (#393490), FAIL 1 (#393492)
+    #   v6 "solved only if / not solved otherwise"  pass 2, but Evaluation framing FAIL 1 (#393490)
+    # Every check-10 FAIL is a sentence that never names the TASK's two end states; every sentence that names them has
+    # passed check 10. So the gate requires variant 8 alone: v7's requirement form (framing PASS 3/3) plus the two
+    # states in plain words, with no "otherwise" and no grading word. Record each new AR verdict here and in CLAUDE.md.
     # Then on #393545 (Task Data Validation AR 2026-10-22, 4.7; check 10 PASS and Evaluation framing PASS) variant 6
     # FAILED Writing quality check 1: "The padding is: 'The task is solved only if every listed bound holds on each of
     # the six additional datasets, and it is not solved otherwise; satisfying only some bounds is insufficient.' Its
@@ -389,6 +425,22 @@ def main(task_id, write=True, src=None):
     # The unit noun follows the task's own term for a dataset ("line lists" on #382876).
     v9 = re.search(r"\bThe task is solved only if\b[^.:;]{0,120}\b(each|every|all)\b[^.:;]{0,60}"
                    r"\b(datasets?|line lists?)\.", flat, re.I)
+    # #393545 v2 (Task Data Validation ARs 2026-10-23): variant 9 FAILED check 10 ("does not state a binary outcome");
+    # variant 10 "The task has exactly two possible results, solved and unsolved; the task is solved only if ..." passed
+    # check 10 but FAILED Evaluation framing ("presents the all-bounds requirement as a solved-or-unsolved judgment"),
+    # whose judge proposed: "The deliverable must meet every listed bound on each of the four additional datasets;
+    # there is no intermediate outcome between solved and unsolved." Variant 11 is that rewrite with "result" for
+    # "outcome" (a word that failed framing on #393540): a requirement on the deliverable that names both end states.
+    v11 = re.search(r"\bThe deliverable must meet every listed bound on each of the \w+ additional (datasets?|line lists?); "
+                    r"there is no intermediate result between solved and unsolved\.", flat, re.I)
+    # Variant 11 then FAILED Evaluation framing on #393545 (next AR, 2026-10-23, 4.7; Output contract PASS): "there is no
+    # intermediate result between solved and unsolved" frames the outcome as all-or-nothing. That judge's rewrite,
+    # used verbatim as variant 12: "The deliverable must meet every listed bound on each of the four additional
+    # datasets; meeting only some bounds does not satisfy the task." (requirement on the deliverable, consequence stated
+    # for the task, no verdict words). Variant 12 then PASSED every dimension on #393545 (AR 2026-10-23): preferred form.
+    v12 = re.search(r"\bThe deliverable must meet every listed bound on each of the \w+ additional (datasets?|line lists?); "
+                    r"meeting only some bounds does not satisfy the task\.", flat, re.I)
+    v9 = v9 or v11 or v12
     padding = re.search(r"\b(only some\b[^.;]{0,80}\b(is|are) insufficient|not solved otherwise|"
                         r"unsolved rather than partly solved|leaves the requirement unmet)\b", flat, re.I)
     if toml.get("metadata", {}).get("reward_type") == "binary" and (not v9 or padding):
@@ -465,12 +517,34 @@ def main(task_id, write=True, src=None):
         fail('instruction.md says something is "independent of" the events/arrivals it drives; that has two '
              'readings (Writing quality check 6). Say it is "not influenced by the events" (exogenous)')
     # unfinished drafts (#390027's README shipped "VERIFICATION_PLACEHOLDER" in the 2026-10-16 zip)
-    for doc in ("README.md", "instruction.md"):
+    # #393490 v2 shipped "TOLERANCE_RULE" in the tests/test_state.py docstring (found 2026-10-22): scan every text file
+    # of the upload that a reviewer reads, and the *_RULE form too.
+    placeholder = re.compile(r"\b[A-Z][A-Z0-9]*_(?:PLACEHOLDER|PARAGRAPH|SENTENCE|TABLE|TODO|RULE)\b|\bPLACEHOLDER\b"
+                             r"|\bTODO\b|\bTBD\b")
+    docs = ["README.md", "instruction.md", "task.toml"] + [str(p.relative_to(src)).replace("\\", "/") for p in files
+                                                           if p.suffix in (".py", ".sh") and "data" not in p.parts]
+    for doc in docs:
         if (src / doc).is_file():
-            left = re.findall(r"\b[A-Z][A-Z0-9]*_(?:PLACEHOLDER|PARAGRAPH|SENTENCE|TABLE|TODO)\b|\bPLACEHOLDER\b|\bTODO\b|\bTBD\b",
-                              (src / doc).read_text(encoding="utf-8"))
+            left = placeholder.findall((src / doc).read_text(encoding="utf-8", errors="replace"))
             if left:
                 fail(f"{doc} still contains unfinished placeholders: {sorted(set(left))}")
+    # Threshold rationale (#393490 Task Data Validation AR 2026-10-22, Correctness/Coverage FAIL 4.7): "the Verification
+    # section says the tests use 0.06/0.08 (README.md:127-130). The tests instead use 0.08/0.10". The README's bounds
+    # were copied from v1 and only the calibration paragraph was updated. Every bound the README writes as a code span
+    # with <= / ≤ must equal a TOL_* constant of tests/test_state.py, and every constant must appear in the README.
+    if (src / "README.md").is_file() and test_code:
+        readme_txt = (src / "README.md").read_text(encoding="utf-8")
+        tols = {round(float(v), 9) for _, v in re.findall(r"^(TOL_\w+)\s*=\s*(\d+\.\d+)\s*$", test_code, re.M)}
+        if tols:
+            stated = re.findall(r"`[^`\n]*?(?:≤|<=)\s*(\d+(?:\.\d+)?)\s*`", readme_txt)
+            wrong = sorted({x for x in stated if round(float(x), 9) not in tols})
+            if wrong:
+                fail(f"README.md states bound(s) {wrong} in code spans, but tests/test_state.py uses {sorted(tols)}: "
+                     "the README must describe the uploaded verifier (Threshold rationale FAIL on #393490)")
+            readme_nums = {round(float(x), 9) for x in re.findall(r"(?<![\w.])(\d+\.\d+)(?![\w.]*\d)", readme_txt)}
+            missing = sorted(t for t in tols if t not in readme_nums)
+            if missing:
+                fail(f"README.md never states the tolerance(s) {missing} that tests/test_state.py applies")
 
     # Writing quality check 7(d), #381774 auto review: equations written as code spans
     # (`sigma_t = c * s(time of day) * exp(X_t)`) must be $ ... $ / $$ math; code spans are for paths,
@@ -481,6 +555,28 @@ def main(task_id, write=True, src=None):
     bad = [sp for sp in spans if mathy.search(sp) and not sp.startswith(("python3 ", "/"))]
     if bad:
         fail(f"instruction.md writes math as code spans ({bad[0][:50]!r}); use $ ... $ (Writing quality 7d)")
+    # Writing quality check 7 (#393490 Task Data Validation AR 2026-10-25, FAIL 4.3): "The display equation begins
+    # immediately after 'follows the Itô equation' and is followed immediately by 'at the trace's force $ F $'; the $$
+    # block lacks the required blank lines around it." Every $$ display block needs a blank line before its opening $$
+    # and after its closing $$ (start or end of the file also counts).
+    ilines = instruction.split("\n")
+    opened = None
+    for i, line in enumerate(ilines):
+        st = line.strip()
+        if not st.startswith("$$"):
+            continue
+        single = len(st) > 2 and st.endswith("$$")
+        if opened is None:
+            if i > 0 and ilines[i - 1].strip():
+                fail(f"instruction.md line {i + 1}: a $$ display block must be preceded by a blank line (Writing quality "
+                     "check 7 FAIL on #393490)")
+            if not single:
+                opened = i
+                continue
+        opened = None
+        if i + 1 < len(ilines) and ilines[i + 1].strip():
+            fail(f"instruction.md line {i + 1}: a $$ display block must be followed by a blank line (Writing quality "
+                 "check 7 FAIL on #393490)")
     # Writing quality check 7 (#393540 Task Data Validation AR 2026-10-21, FAIL 4.7): "Code-like identifiers lack
     # backticks in 'a local AF_UNIX or AF_NETLINK socket fails with a permission error, and so do io_uring ...'".
     # The judge quotes plain text (backticks stripped), and flagged a sentence whose identifiers WERE backticked
@@ -612,6 +708,20 @@ def main(task_id, write=True, src=None):
                     "echo 0 > /logs/verifier/reward.txt"):
         if literal not in test_sh:
             fail(f"tests/test.sh must contain the literal '{literal}'")
+    # Reference-Object Anti-Cheat, Isolation (#393490 Task Data Validation AR 2026-10-21, FAIL 4.7): "the reward
+    # directory is set to 0755, not root-only, both in test.sh and test_state.py ... fails the stated pre-execution
+    # reward-directory requirement". Make /logs/verifier root-only (0700) before any submitted code runs and keep it
+    # so during pytest; reopen it read-only (0755) only after pytest, once no runner process is left, so Harbor can
+    # collect the reward (reference: tasks/task-393492/tests/test.sh and _lock_reward_dir).
+    if "subprocess" in test_code and test_sh:
+        pre = test_sh.split("pytest ", 1)[0]
+        if not re.search(r"chmod 0?700 /logs/verifier", pre):
+            fail("tests/test.sh must make /logs/verifier root-only (chmod 0700) before pytest runs submitted code; "
+                 "0755 failed Reference-Object Anti-Cheat on #393490 (copy tasks/task-393492/tests/test.sh)")
+        lock = re.search(r"def _lock_reward_dir\(\):(.*?)\n\ndef ", test_code, re.S)
+        if not lock or "0o700" not in lock.group(1):
+            fail("tests/test_state.py _lock_reward_dir must chmod /logs/verifier to 0o700 (root-only) and assert it "
+                 "before any submitted code runs (copy tasks/task-393492/tests/test_state.py)")
 
     if PROBLEMS or not write:
         return
