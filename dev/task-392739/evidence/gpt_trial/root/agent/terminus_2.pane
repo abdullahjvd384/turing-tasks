@@ -1,925 +1,0 @@
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# asciinema rec --stdin /logs/agent/recording.cast
-[?2004l[0;32masciinema: recording asciicast to /logs/agent/recording.cast[0m
-[0;32masciinema: press <ctrl-d> or type "exit" when you're done[0m
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# clear
-[?2004l[H[J[3J[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# ls -la /root/estimator /root/data/dataset_{1,2,3}; for d in /root/data/dataset_{1,2,3}; do echo $d; wc -l $d/*.csv; head -4 $d/days.csv; head -4 $d/outages.csv; head -4 $d/contacts.csv; done
-[?2004l/root/data/dataset_1:
-total 284
-drwxr-xr-x 2 root root     77 Oct 17 15:03 .
-drwxr-xr-x 5 root root     73 Oct 17 15:03 ..
--rw-r--r-- 1 root root 281019 Jan  1  1970 contacts.csv
--rw-r--r-- 1 root root    520 Jan  1  1970 days.csv
--rw-r--r-- 1 root root    474 Jan  1  1970 outages.csv
-
-/root/data/dataset_2:
-total 252
-drwxr-xr-x 2 root root     77 Oct 17 15:03 .
-drwxr-xr-x 5 root root     73 Oct 17 15:03 ..
--rw-r--r-- 1 root root 248649 Jan  1  1970 contacts.csv
--rw-r--r-- 1 root root    520 Jan  1  1970 days.csv
--rw-r--r-- 1 root root    718 Jan  1  1970 outages.csv
-
-/root/data/dataset_3:
-total 256
-drwxr-xr-x 2 root root     77 Oct 17 15:03 .
-drwxr-xr-x 5 root root     73 Oct 17 15:03 ..
--rw-r--r-- 1 root root 253786 Jan  1  1970 contacts.csv
--rw-r--r-- 1 root root    520 Jan  1  1970 days.csv
--rw-r--r-- 1 root root    790 Jan  1  1970 outages.csv
-
-/root/estimator:
-total 0
-drwxr-xr-x 2 root root 10 Oct 17 15:03 .
-drwx------ 1 root root 49 Oct 17 15:13 ..
-/root/data/dataset_1
- 20962 /root/data/dataset_1/contacts.csv
-    21 /root/data/dataset_1/days.csv
-    22 /root/data/dataset_1/outages.csv
- 21005 total
-day,open,close
-0,34200.000,57600.000
-1,120600.000,144000.000
-2,207000.000,230400.000
-start,end
-37547.030,38330.879
-45345.050,46518.472
-55634.863,56386.198
-time,channel
-34241.732,2
-34252.316,2
-34256.227,2
-/root/data/dataset_2
- 18597 /root/data/dataset_2/contacts.csv
-    21 /root/data/dataset_2/days.csv
-    32 /root/data/dataset_2/outages.csv
- 18650 total
-day,open,close
-0,34200.000,57600.000
-1,120600.000,144000.000
-2,207000.000,230400.000
-start,end
-136484.160,137318.891
-213449.812,214767.551
-221649.851,224027.875
-time,channel
-34237.712,0
-34281.165,2
-34350.078,2
-/root/data/dataset_3
- 18930 /root/data/dataset_3/contacts.csv
-    21 /root/data/dataset_3/days.csv
-    35 /root/data/dataset_3/outages.csv
- 18986 total
-day,open,close
-0,34200.000,57600.000
-1,120600.000,144000.000
-2,207000.000,230400.000
-start,end
-34948.544,37327.696
-55233.247,56898.050
-133247.138,135084.427
-time,channel
-34246.958,2
-34260.034,0
-34265.828,0
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 -c 'import numpy,scipy,numba,pandas; print(numpy.__version__,scipy.__version__,numba.__version__,pandas.__version__)'
-[?2004l1.26.4 1.13.1 0.60.0 2.2.2
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> import numpy as np,pandas as pd
-[?2004l[?2004h> for k in (1,2,3):
-[?2004l[?2004h>  d=f'/root/data/dataset_{k}/'; x=pd.read_csv(d+'contacts.csv'); o=pd.read_csv(d+'outages.csv'); days=pd.read_csv(d+'days.csv')
-[?2004l[?2004h>  print('\nDATA',k,'counts',x.channel.value_counts().sort_index().to_dict(),'outages',len(o),'outage seconds',round((o.end-o.start).sum()),'duration quartiles',np.round(np.percentile(o.end-o.start,[0,25,50,75,100])))
-[?2004l[?2004h>  for j in range(3):
-[?2004l[?2004h>   t=x.time.to_numpy(); c=x.channel.to_numpy(); inds=np.flatnonzero(c==j); dt=np.diff(t[inds]); print('channel',j,'median gaps',round(np.median(dt),1),'gaps < 2,10,60 secs',*[round(np.mean(dt<v),3) for v in (2,10,60)])
-[?2004l[?2004h>  print('daily counts',x.assign(day=((x.time-34200)//86400).astype(int)).groupby('day').size().to_list())
-[?2004l[?2004h> PY
-[?2004l
-DATA 1 counts {0: 7611, 1: 6368, 2: 6982} outages 21 outage seconds 28649 duration quartiles [ 635.  751. 1480. 1840. 2370.]
-channel 0 median gaps 19.6 gaps < 2,10,60 secs 0.151 0.365 0.748
-channel 1 median gaps 23.2 gaps < 2,10,60 secs 0.114 0.329 0.708
-channel 2 median gaps 23.6 gaps < 2,10,60 secs 0.11 0.33 0.724
-daily counts [817, 1144, 1110, 984, 1036, 1025, 1091, 775, 931, 1401, 810, 1156, 887, 815, 1243, 1344, 1014, 1332, 924, 1122]
-
-DATA 2 counts {0: 6203, 1: 5711, 2: 6682} outages 31 outage seconds 42727 duration quartiles [ 678.  957. 1415. 1722. 2378.]
-channel 0 median gaps 24.1 gaps < 2,10,60 secs 0.119 0.329 0.702
-channel 1 median gaps 16.7 gaps < 2,10,60 secs 0.204 0.41 0.728
-channel 2 median gaps 17.0 gaps < 2,10,60 secs 0.142 0.389 0.744
-daily counts [1053, 797, 1058, 813, 1075, 850, 768, 1112, 810, 922, 1052, 550, 951, 1119, 1049, 963, 814, 1041, 1021, 778]
-
-DATA 3 counts {0: 6424, 1: 5585, 2: 6920} outages 34 outage seconds 52394 duration quartiles [ 744. 1101. 1579. 1806. 2383.]
-channel 0 median gaps 17.6 gaps < 2,10,60 secs 0.198 0.399 0.737
-channel 1 median gaps 36.4 gaps < 2,10,60 secs 0.06 0.215 0.642
-channel 2 median gaps 19.7 gaps < 2,10,60 secs 0.128 0.365 0.745
-daily counts [684, 942, 1198, 490, 759, 931, 833, 987, 914, 530, 1029, 1698, 1031, 1054, 601, 851, 1350, 882, 1191, 974]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# cat > /root/estimator/estimate.py <<'PY'
-[?2004l[?2004h> import argparse, json, time
-[?2004l[?2004h> import numpy as np
-[?2004l[?2004h> import pandas as pd
-[?2004l[?2004h> from scipy.ndimage import gaussian_filter1d
-[?2004l[?2004h> from scipy.optimize import minimize
-[?2004l[?2004h> from numba import njit
-[?2004l[?2004h> 
-[?2004l[?2004h> @njit
-[?2004l[?2004h> def kernel(s,c,g):
-[?2004l[?2004h>     z=(1.+s/c)**(-g)
-[?2004l[?2004h>     norm=1.-(1.+600./c)**(-g)
-[?2004l[?2004h>     return (g/c)*(1.+s/c)**(-1.-g)/norm
-[?2004l[?2004h> 
-[?2004l[?2004h> @njit
-[?2004l[?2004h> def cumkernel(s,c,g):
-[?2004l[?2004h>     if s<=0.: return 0.
-[?2004l[?2004h>     if s>=600.: return 1.
-[?2004l[?2004h>     return (1.-(1.+s/c)**(-g))/(1.-(1.+600./c)**(-g))
-[?2004l[?2004h> 
-[?2004l[?2004h> @njit
-[?2004l[?2004h> def evaluate(t, ch, dayid, safe_idx, base, A, cc, gg, winstart, winend, win_day, getposterior):
-[?2004l[?2004h>     total=0.
-[?2004l[?2004h>     posts=np.zeros(len(safe_idx))
-[?2004l[?2004h>     for k in range(len(safe_idx)):
-[?2004l[?2004h>         n=safe_idx[k]; i=ch[n]
-[?2004l[?2004h>         intens=base[k]; trig=0.
-[?2004l[?2004h>         p=n-1
-[?2004l[?2004h>         while p>=0 and t[n]-t[p]<600.:
-[?2004l[?2004h>             if dayid[p]!=dayid[n]: break
-[?2004l[?2004h>             j=ch[p]
-[?2004l[?2004h>             v=A[i,j]*kernel(t[n]-t[p],cc[j],gg[j])
-[?2004l[?2004h>             intens+=v; trig+=v
-[?2004l[?2004h>             p-=1
-[?2004l[?2004h>         total+=np.log(max(intens,1.e-15))
-[?2004l[?2004h>         if getposterior: posts[k]=base[k]/max(intens,1.e-15)
-[?2004l[?2004h>     if not getposterior:
-[?2004l[?2004h>         for w in range(len(winstart)):
-[?2004l[?2004h>             lo=winstart[w]; hi=winend[w]; d=win_day[w]
-[?2004l[?2004h>             # only nearby events can contribute; binary search within global sorted times
-[?2004l[?2004h>             left=np.searchsorted(t,lo-600.)
-[?2004l[?2004h>             right=np.searchsorted(t,hi)
-[?2004l[?2004h>             for n in range(left,right):
-[?2004l[?2004h>                 if dayid[n]!=d: continue
-[?2004l[?2004h>                 a=max(0.,lo-t[n]); b=min(600.,hi-t[n])
-[?2004l[?2004h>                 if b>a:
-[?2004l[?2004h>                     j=ch[n]
-[?2004l[?2004h>                     total-=np.sum(A[:,j])*(cumkernel(b,cc[j],gg[j])-cumkernel(a,cc[j],gg[j]))
-[?2004l[?2004h>     return -total,posts
-[?2004l[?2004h> 
-[?2004l[?2004h> def windows(days,outages):
-[?2004l[?2004h>     begins=[]; ends=[]; ids=[]
-[?2004l[?2004h>     for d,r in days.iterrows():
-[?2004l[?2004h>         breaks=[(r.open,r.open)]+[(x.start,x.end) for _,x in outages.iterrows() if x.start>=r.open and x.start<r.close]+[(r.close,r.close)]
-[?2004l[?2004h>         for v in range(len(breaks)-1):
-[?2004l[?2004h>             a=breaks[v][1]+600.; b=breaks[v+1][0]
-[?2004l[?2004h>             if b>a: begins.append(a); ends.append(b); ids.append(d)
-[?2004l[?2004h>     return np.array(begins),np.array(ends),np.array(ids,dtype=np.int32)
-[?2004l[?2004h> 
-[?2004l[?2004h> def baseline_fit(t, ch, dayid, safeidx, weight, days, ws, we, wd, binwidth=120., smooth=4.5):
-[?2004l[?2004h>     length=days.close.iloc[0]-days.open.iloc[0]
-[?2004l[?2004h>     nb=int(np.ceil(length/binwidth))
-[?2004l[?2004h>     expo=np.zeros((len(days),nb)); count=np.zeros((len(days),nb,3))
-[?2004l[?2004h>     for a,b,d in zip(ws,we,wd):
-[?2004l[?2004h>         left=max(0,int((a-days.open.iloc[d])//binwidth)); right=min(nb-1,int((b-days.open.iloc[d])//binwidth))
-[?2004l[?2004h>         for k in range(left,right+1):
-[?2004l[?2004h>             expo[d,k]+=max(0.,min(b,days.open.iloc[d]+(k+1)*binwidth)-max(a,days.open.iloc[d]+k*binwidth))
-[?2004l[?2004h>     for n,p in zip(safeidx,weight):
-[?2004l[?2004h>         d=dayid[n]; k=min(nb-1,max(0,int((t[n]-days.open.iloc[d])//binwidth)))
-[?2004l[?2004h>         count[d,k,ch[n]]+=p
-[?2004l[?2004h>     # shape with local shared level fit. Normalize level to a mean close to unity.
-[?2004l[?2004h>     shape=gaussian_filter1d(count.sum(axis=0),5.,axis=0,mode='nearest')/(gaussian_filter1d(expo.sum(axis=0),5.,mode='nearest')[:,None]+1.e-8)
-[?2004l[?2004h>     shape=np.maximum(shape,0.0001)
-[?2004l[?2004h>     level=np.ones((len(days),nb))
-[?2004l[?2004h>     for rep in range(7):
-[?2004l[?2004h>         rate=np.sum(shape,axis=1)
-[?2004l[?2004h>         # ridge denominator keeps estimates near 1 when contact exposure is small
-[?2004l[?2004h>         observed=count.sum(axis=2)
-[?2004l[?2004h>         expected=expo*rate[None,:]
-[?2004l[?2004h>         prior=2.0
-[?2004l[?2004h>         level=(gaussian_filter1d(observed,smooth,axis=1,mode='nearest')+prior)/(gaussian_filter1d(expected,smooth,axis=1,mode='nearest')+prior)
-[?2004l[?2004h>         level=np.maximum(.15,np.minimum(level,5.))
-[?2004l[?2004h>         denom=gaussian_filter1d((expo*level).sum(axis=0),5.,mode='nearest')
-[?2004l[?2004h>         shape=gaussian_filter1d((count/level[:,:,None]).sum(axis=0),5.,axis=0,mode='nearest')/(denom[:,None]+1.e-8)
-[?2004l[?2004h>         shape=np.maximum(shape,0.0001)
-[?2004l[?2004h>     inds=np.minimum(nb-1,np.maximum(0,((t[safeidx]-days.open.to_numpy()[dayid[safeidx]])/binwidth).astype(int)))
-[?2004l[?2004h>     # linearly interpolate baseline bins rather than discontinuities
-[?2004l[?2004h>     rel=(t[safeidx]-days.open.to_numpy()[dayid[safeidx]])/binwidth-.5
-[?2004l[?2004h>     k0=np.clip(np.floor(rel).astype(int),0,nb-1); k1=np.clip(k0+1,0,nb-1)
-[?2004l[?2004h>     f=np.clip(rel-k0,0,1)
-[?2004l[?2004h>     vals=level[dayid[safeidx],k0]*(1-f)+level[dayid[safeidx],k1]*f
-[?2004l[?2004h>     vals*=shape[k0,ch[safeidx]]*(1-f)+shape[k1,ch[safeidx]]*f
-[?2004l[?2004h>     return np.maximum(vals,1.e-5),shape,level
-[?2004l[?2004h> 
-[?2004l[?2004h> def run(datadir):
-[?2004l[?2004h>     days=pd.read_csv(datadir+'/days.csv'); outs=pd.read_csv(datadir+'/outages.csv'); contacts=pd.read_csv(datadir+'/contacts.csv')
-[?2004l[?2004h>     t=contacts.time.to_numpy(dtype=np.float64); ch=contacts.channel.to_numpy(dtype=np.int32)
-[?2004l[?2004h>     dayid=np.searchsorted(days.open.to_numpy(),t,side='right').astype(np.int32)-1
-[?2004l[?2004h>     ws,we,wd=windows(days,outs)
-[?2004l[?2004h>     safe=np.zeros(len(t),dtype=bool)
-[?2004l[?2004h>     for a,b in zip(ws,we): safe|=(t>=a)&(t<b)
-[?2004l[?2004h>     idx=np.flatnonzero(safe).astype(np.int32)
-[?2004l[?2004h>     base,shape,level=baseline_fit(t,ch,dayid,idx,np.ones(len(idx)),days,ws,we,wd)
-[?2004l[?2004h>     A=np.array([[.13,.05,.05],[.05,.14,.05],[.05,.05,.13]])
-[?2004l[?2004h>     cc=np.full(3,4.0); gg=np.full(3,.65)
-[?2004l[?2004h>     start=time.time()
-[?2004l[?2004h>     for outer in range(5):
-[?2004l[?2004h>         def objective(x):
-[?2004l[?2004h>             mat=x[:9].reshape((3,3)); c=x[9:12]; g=x[12:15]
-[?2004l[?2004h>             val,_=evaluate(t,ch,dayid,idx,base,mat,c,g,ws,we,wd,False)
-[?2004l[?2004h>             return val
-[?2004l[?2004h>         x=np.r_[A.ravel(),cc,gg]
-[?2004l[?2004h>         res=minimize(objective,x,method='L-BFGS-B',bounds=[(0.,.85)]*9+[(1.,10.)]*3+[(.4,.9)]*3,options={'maxiter':75,'ftol':2.e-9,'maxls':15})
-[?2004l[?2004h>         A=res.x[:9].reshape((3,3)); cc=res.x[9:12]; gg=res.x[12:15]
-[?2004l[?2004h>         _,weight=evaluate(t,ch,dayid,idx,base,A,cc,gg,ws,we,wd,True)
-[?2004l[?2004h>         base,shape,level=baseline_fit(t,ch,dayid,idx,weight,days,ws,we,wd)
-[?2004l[?2004h>         print('iter',outer,'A',np.round(A,3).tolist(),'c',np.round(cc,2).tolist(),'g',np.round(gg,2).tolist(),'frac',np.round([np.mean(1-weight[ch[idx]==i]) for i in range(3)],3).tolist(),'time',round(time.time()-start,1),flush=True)
-[?2004l[?2004h>     # The clean windows exclude all missing parents. Their triggered probabilities represent
-[?2004l[?2004h>     # recorded-event shares; adjust the day/time weighting using observed safe events.
-[?2004l[?2004h>     _,weight=evaluate(t,ch,dayid,idx,base,A,cc,gg,ws,we,wd,True)
-[?2004l[?2004h>     fraction=[float(np.clip(np.mean(1-weight[ch[idx]==i]),0,1)) for i in range(3)]
-[?2004l[?2004h>     return {'branching_matrix':A.tolist(),'endogenous_fraction':fraction}
-[?2004l[?2004h> 
-[?2004l[?2004h> if __name__=='__main__':
-[?2004l[?2004h>     parser=argparse.ArgumentParser(); parser.add_argument('--data-dir',required=True); parser.add_argument('--output',required=True)
-[?2004l[?2004h>     args=parser.parse_args()
-[?2004l[?2004h>     answer=run(args.data_dir)
-[?2004l[?2004h>     with open(args.output,'w') as fh: json.dump(answer,fh)
-[?2004l[?2004h> PY
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /root/data/dataset_1 --output /tmp/out1.json
-[?2004liter 0 A [[0.395, 0.108, 0.082], [0.107, 0.35, 0.075], [0.074, 0.168, 0.317]] c [2.64, 3.61, 3.84] g [0.4, 0.42, 0.45] frac [0.557, 0.56, 0.553] time 15.2
-iter 1 A [[0.434, 0.137, 0.113], [0.126, 0.392, 0.102], [0.091, 0.194, 0.369]] c [3.31, 4.58, 5.0] g [0.4, 0.4, 0.4] frac [0.649, 0.655, 0.647] time 31.9
-iter 2 A [[0.456, 0.146, 0.122], [0.138, 0.406, 0.112], [0.102, 0.206, 0.384]] c [3.86, 4.93, 5.36] g [0.4, 0.4, 0.4] frac [0.687, 0.692, 0.685] time 40.2
-iter 3 A [[0.465, 0.152, 0.128], [0.143, 0.414, 0.118], [0.107, 0.212, 0.394]] c [4.11, 5.28, 5.81] g [0.4, 0.4, 0.4] frac [0.707, 0.713, 0.706] time 50.8
-iter 4 A [[0.468, 0.157, 0.135], [0.144, 0.419, 0.123], [0.107, 0.216, 0.403]] c [4.16, 5.53, 6.28] g [0.4, 0.4, 0.4] frac [0.719, 0.726, 0.719] time 62.3
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# sed -i 's/(count\/level\[:,:,None\]).sum(axis=0)/count.sum(axis=0)/' /root/estimator/estimate.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for k in 1 2 3; do echo ===== DATASET $k =====; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /root/data/dataset_$k --output /tmp/out$k.json; done
-[?2004l===== DATASET 1 =====
-iter 0 A [[0.191, 0.018, 0.003], [0.029, 0.168, 0.01], [0.012, 0.061, 0.151]] c [2.0, 2.81, 2.97] g [0.9, 0.9, 0.9] frac [0.208, 0.214, 0.22] time 15.2
-iter 1 A [[0.241, 0.043, 0.026], [0.049, 0.221, 0.031], [0.028, 0.092, 0.204]] c [2.84, 4.05, 4.26] g [0.9, 0.9, 0.9] frac [0.301, 0.313, 0.319] time 33.5
-iter 2 A [[0.269, 0.058, 0.041], [0.061, 0.251, 0.043], [0.038, 0.11, 0.233]] c [3.43, 4.94, 5.26] g [0.9, 0.9, 0.9] frac [0.355, 0.371, 0.376] time 57.2
-iter 3 A [[0.288, 0.068, 0.051], [0.07, 0.268, 0.052], [0.045, 0.122, 0.252]] c [3.81, 5.52, 5.95] g [0.87, 0.9, 0.9] frac [0.391, 0.409, 0.413] time 76.8
-iter 4 A [[0.306, 0.074, 0.055], [0.077, 0.282, 0.057], [0.051, 0.131, 0.262]] c [3.9, 5.6, 6.01] g [0.8, 0.85, 0.88] frac [0.418, 0.437, 0.439] time 85.6
-===== DATASET 2 =====
-iter 0 A [[0.134, 0.108, 0.0], [0.024, 0.272, 0.005], [0.0, 0.074, 0.212]] c [2.09, 1.63, 3.02] g [0.9, 0.9, 0.9] frac [0.235, 0.304, 0.276] time 26.4
-iter 1 A [[0.189, 0.144, 0.0], [0.049, 0.332, 0.032], [0.0, 0.107, 0.294]] c [3.33, 2.32, 4.46] g [0.9, 0.9, 0.9] frac [0.324, 0.422, 0.386] time 39.8
-iter 2 A [[0.215, 0.164, 0.001], [0.062, 0.362, 0.048], [0.0, 0.124, 0.34]] c [3.96, 2.62, 5.62] g [0.9, 0.86, 0.9] frac [0.369, 0.486, 0.446] time 62.4
-iter 3 A [[0.23, 0.178, 0.005], [0.07, 0.389, 0.055], [0.004, 0.139, 0.362]] c [3.87, 2.22, 5.58] g [0.81, 0.68, 0.85] frac [0.402, 0.529, 0.485] time 74.8
-iter 4 A [[0.243, 0.188, 0.008], [0.075, 0.409, 0.061], [0.007, 0.148, 0.38]] c [3.81, 1.94, 5.51] g [0.73, 0.57, 0.78] frac [0.428, 0.561, 0.514] time 90.0
-===== DATASET 3 =====
-iter 0 A [[0.243, 0.0, 0.021], [0.0, 0.051, 0.005], [0.054, 0.014, 0.149]] c [1.23, 6.19, 2.3] g [0.9, 0.9, 0.9] frac [0.265, 0.058, 0.211] time 17.8
-iter 1 A [[0.294, 0.0, 0.056], [0.0, 0.064, 0.012], [0.071, 0.048, 0.201]] c [1.66, 5.82, 3.45] g [0.9, 0.9, 0.9] frac [0.353, 0.079, 0.307] time 36.4
-iter 2 A [[0.319, 0.0, 0.074], [0.001, 0.057, 0.019], [0.081, 0.057, 0.235]] c [1.66, 3.38, 4.31] g [0.8, 0.9, 0.9] frac [0.397, 0.081, 0.358] time 71.7
-iter 3 A [[0.34, 0.002, 0.082], [0.001, 0.063, 0.02], [0.089, 0.069, 0.251]] c [1.4, 3.38, 4.76] g [0.64, 0.75, 0.9] frac [0.427, 0.088, 0.391] time 123.0
-iter 4 A [[0.354, 0.004, 0.087], [0.001, 0.069, 0.021], [0.094, 0.078, 0.262]] c [1.23, 3.39, 4.75] g [0.55, 0.65, 0.85] frac [0.45, 0.096, 0.414] time 139.4
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# sed -i 's/for outer in range(5):/for outer in range(12):/' /root/estimator/estimate.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /root/data/dataset_1 --output /tmp/out1.json
-[?2004liter 0 A [[0.191, 0.018, 0.003], [0.029, 0.168, 0.01], [0.012, 0.061, 0.151]] c [2.0, 2.81, 2.97] g [0.9, 0.9, 0.9] frac [0.208, 0.214, 0.22] time 15.3
-iter 1 A [[0.241, 0.043, 0.026], [0.049, 0.221, 0.031], [0.028, 0.092, 0.204]] c [2.84, 4.05, 4.26] g [0.9, 0.9, 0.9] frac [0.301, 0.313, 0.319] time 33.7
-iter 2 A [[0.269, 0.058, 0.041], [0.061, 0.251, 0.043], [0.038, 0.11, 0.233]] c [3.43, 4.94, 5.26] g [0.9, 0.9, 0.9] frac [0.355, 0.371, 0.376] time 57.3
-iter 3 A [[0.288, 0.068, 0.051], [0.07, 0.268, 0.052], [0.045, 0.122, 0.252]] c [3.81, 5.52, 5.95] g [0.87, 0.9, 0.9] frac [0.391, 0.409, 0.413] time 77.0
-iter 4 A [[0.306, 0.074, 0.055], [0.077, 0.282, 0.057], [0.051, 0.131, 0.262]] c [3.9, 5.6, 6.01] g [0.8, 0.85, 0.88] frac [0.418, 0.437, 0.439] time 85.7
-iter 5 A [[0.33, 0.075, 0.058], [0.085, 0.288, 0.063], [0.057, 0.134, 0.274]] c [2.54, 6.03, 6.99] g [0.51, 0.88, 0.9] frac [0.444, 0.458, 0.459] time 106.2
-iter 6 A [[0.347, 0.079, 0.06], [0.09, 0.297, 0.064], [0.062, 0.14, 0.278]] c [2.23, 5.96, 7.0] g [0.42, 0.82, 0.9] frac [0.467, 0.476, 0.475] time 126.5
-iter 7 A [[0.359, 0.084, 0.063], [0.095, 0.305, 0.066], [0.066, 0.146, 0.282]] c [2.26, 5.97, 7.02] g [0.4, 0.79, 0.89] frac [0.485, 0.491, 0.488] time 140.5
-iter 8 A [[0.366, 0.089, 0.067], [0.097, 0.313, 0.068], [0.067, 0.15, 0.287]] c [2.32, 5.98, 7.04] g [0.4, 0.75, 0.86] frac [0.499, 0.504, 0.499] time 147.2
-iter 9 A [[0.371, 0.093, 0.07], [0.099, 0.319, 0.071], [0.069, 0.153, 0.292]] c [2.38, 5.97, 7.06] g [0.4, 0.72, 0.83] frac [0.51, 0.515, 0.508] time 154.7
-iter 10 A [[0.377, 0.094, 0.072], [0.101, 0.323, 0.073], [0.071, 0.155, 0.297]] c [2.49, 5.93, 7.07] g [0.4, 0.71, 0.81] frac [0.52, 0.524, 0.517] time 173.9
-iter 11 A [[0.379, 0.098, 0.075], [0.102, 0.329, 0.074], [0.072, 0.158, 0.3]] c [2.5, 5.93, 7.08] g [0.4, 0.68, 0.79] frac [0.527, 0.532, 0.524] time 183.4
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> p='/root/estimator/estimate.py'
-[?2004l[?2004h> s=open(p).read(); pos=s.index('\ndef windows(')
-[?2004l[?2004h> new='''
-[?2004l[?2004h> @njit
-[?2004l[?2004h> def density_and_derivatives(s,c,g):
-[?2004l[?2004h>     h=np.log1p(s/c); H=np.log1p(600./c)
-[?2004l[?2004h>     q=np.exp(-g*h); Q=np.exp(-g*H); N=1.-Q
-[?2004l[?2004h>     v=(g/c)*np.exp(-(1.+g)*h)/N
-[?2004l[?2004h>     Nc=-g*600.*Q/(c*(c+600.))
-[?2004l[?2004h>     Ng=H*Q
-[?2004l[?2004h>     vc=v*(-1./c+(1.+g)*s/(c*(c+s))-Nc/N)
-[?2004l[?2004h>     vg=v*(1./g-h-Ng/N)
-[?2004l[?2004h>     return v,vc,vg
-[?2004l[?2004h> 
-[?2004l[?2004h> @njit
-[?2004l[?2004h> def distribution_and_derivatives(s,c,g):
-[?2004l[?2004h>     if s<=0.: return 0.,0.,0.
-[?2004l[?2004h>     if s>=600.: return 1.,0.,0.
-[?2004l[?2004h>     h=np.log1p(s/c); H=np.log1p(600./c)
-[?2004l[?2004h>     q=np.exp(-g*h); Q=np.exp(-g*H); N=1.-Q
-[?2004l[?2004h>     Nc=-g*600.*Q/(c*(c+600.)); Ng=H*Q
-[?2004l[?2004h>     qc=q*g*s/(c*(c+s))
-[?2004l[?2004h>     F=(1.-q)/N
-[?2004l[?2004h>     Fc=-qc/N-F*Nc/N
-[?2004l[?2004h>     Fg=q*h/N-F*Ng/N
-[?2004l[?2004h>     return F,Fc,Fg
-[?2004l[?2004h> 
-[?2004l[?2004h> @njit
-[?2004l[?2004h> def objective_gradient(t,ch,dayid,safe_idx,base,A,cc,gg,winstart,winend,win_day):
-[?2004l[?2004h>     total=0.
-[?2004l[?2004h>     grad=np.zeros(15)
-[?2004l[?2004h>     for k in range(len(safe_idx)):
-[?2004l[?2004h>         n=safe_idx[k]; i=ch[n]; intens=base[k]
-[?2004l[?2004h>         sums=np.zeros(3); derivc=np.zeros(3); derivg=np.zeros(3)
-[?2004l[?2004h>         p=n-1
-[?2004l[?2004h>         while p>=0 and t[n]-t[p]<600.:
-[?2004l[?2004h>             if dayid[p]!=dayid[n]: break
-[?2004l[?2004h>             j=ch[p]
-[?2004l[?2004h>             v,vc,vg=density_and_derivatives(t[n]-t[p],cc[j],gg[j])
-[?2004l[?2004h>             sums[j]+=v; derivc[j]+=vc; derivg[j]+=vg
-[?2004l[?2004h>             p-=1
-[?2004l[?2004h>         for j in range(3): intens+=A[i,j]*sums[j]
-[?2004l[?2004h>         total-=np.log(max(intens,1.e-15))
-[?2004l[?2004h>         for j in range(3):
-[?2004l[?2004h>             grad[i*3+j]-=sums[j]/intens
-[?2004l[?2004h>             grad[9+j]-=A[i,j]*derivc[j]/intens
-[?2004l[?2004h>             grad[12+j]-=A[i,j]*derivg[j]/intens
-[?2004l[?2004h>     for w in range(len(winstart)):
-[?2004l[?2004h>         lo=winstart[w]; hi=winend[w]; d=win_day[w]
-[?2004l[?2004h>         left=np.searchsorted(t,lo-600.); right=np.searchsorted(t,hi)
-[?2004l[?2004h>         for n in range(left,right):
-[?2004l[?2004h>             if dayid[n]!=d: continue
-[?2004l[?2004h>             a=max(0.,lo-t[n]); b=min(600.,hi-t[n])
-[?2004l[?2004h>             if b>a:
-[?2004l[?2004h>                 j=ch[n]; Fb,Fbc,Fbg=distribution_and_derivatives(b,cc[j],gg[j])
-[?2004l[?2004h>                 Fa,Fac,Fag=distribution_and_derivatives(a,cc[j],gg[j])
-[?2004l[?2004h>                 mass=Fb-Fa; dc=Fbc-Fac; dg=Fbg-Fag
-[?2004l[?2004h>                 colsum=A[0,j]+A[1,j]+A[2,j]
-[?2004l[?2004h>                 total+=colsum*mass
-[?2004l[?2004h>                 for i in range(3): grad[3*i+j]+=mass
-[?2004l[?2004h>                 grad[9+j]+=colsum*dc; grad[12+j]+=colsum*dg
-[?2004l[?2004h>     return total,grad
-[?2004l[?2004h> '''
-[?2004l[?2004h> s=s[:pos]+new+s[pos:]
-[?2004l[?2004h> s=s.replace('val,_=evaluate(t,ch,dayid,idx,base,mat,c,g,ws,we,wd,False)','val,grad=objective_gradient(t,ch,dayid,idx,base,mat,c,g,ws,we,wd)').replace('return val\n        x=', 'return val,grad\n        x=').replace("method='L-BFGS-B',bounds=", "method='L-BFGS-B',jac=True,bounds=")
-[?2004l[?2004h> open(p,'w').write(s)
-[?2004l[?2004h> PY
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 - <<'PY'
-[?2004l[?2004h> import sys,numpy as np
-[?2004l[?2004h> from scipy.optimize import approx_fprime
-[?2004l[?2004h> sys.path.insert(0,'/root/estimator'); from estimate import objective_gradient
-[?2004l[?2004h> rng=np.random.default_rng(42); t=np.sort(rng.uniform(0,1500,80)); ch=rng.integers(0,3,80).astype(np.int32); day=np.zeros(80,np.int32); idx=np.flatnonzero((t>650)&(t<1450)).astype(np.int32); base=np.full(len(idx),.06); x=np.r_[np.full(9,.2),[3.,5.,7.],[.5,.7,.8]]
-[?2004l[?2004h> def f(x): return objective_gradient(t,ch,day,idx,base,x[:9].reshape(3,3),x[9:12],x[12:15],np.array([650.]),np.array([1450.]),np.array([0],np.int32))
-[?2004l[?2004h> val,grad=f(x); numeric=approx_fprime(x,lambda x:f(x)[0],1.e-6); print('gradient errors:',np.round(grad-numeric,7)); print('largest',np.max(np.abs(grad-numeric)))
-[?2004l[?2004h> PY
-[?2004lgradient errors: [-6.0e-07 -9.0e-07 -2.0e-06 -1.0e-06 -1.1e-06 -2.6e-06 -1.1e-06 -2.8e-06
- -1.3e-06 -1.0e-07 -0.0e+00  0.0e+00 -6.0e-07 -3.0e-07 -2.0e-07]
-largest 2.7806632765248196e-06
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for k in 1 2 3; do echo ===== DATASET $k =====; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /root/data/dataset_$k --output /tmp/out$k.json; done
-[?2004l===== DATASET 1 =====
-iter 0 A [[0.191, 0.018, 0.003], [0.029, 0.167, 0.01], [0.012, 0.06, 0.153]] c [2.0, 2.74, 3.07] g [0.9, 0.9, 0.9] frac [0.208, 0.213, 0.22] time 3.5
-iter 1 A [[0.241, 0.043, 0.027], [0.049, 0.22, 0.031], [0.028, 0.092, 0.204]] c [2.84, 4.02, 4.29] g [0.9, 0.9, 0.9] frac [0.301, 0.312, 0.319] time 5.0
-iter 2 A [[0.269, 0.059, 0.041], [0.061, 0.25, 0.043], [0.038, 0.11, 0.233]] c [3.42, 4.95, 5.21] g [0.9, 0.9, 0.9] frac [0.354, 0.371, 0.376] time 6.4
-iter 3 A [[0.292, 0.067, 0.05], [0.07, 0.268, 0.052], [0.046, 0.121, 0.252]] c [3.19, 5.48, 6.0] g [0.75, 0.9, 0.9] frac [0.393, 0.41, 0.414] time 8.4
-iter 4 A [[0.315, 0.071, 0.055], [0.079, 0.278, 0.059], [0.052, 0.128, 0.266]] c [2.78, 5.78, 6.6] g [0.6, 0.9, 0.9] frac [0.423, 0.437, 0.441] time 10.8
-iter 5 A [[0.334, 0.076, 0.057], [0.085, 0.29, 0.061], [0.058, 0.136, 0.271]] c [2.44, 5.72, 6.65] g [0.49, 0.83, 0.9] frac [0.449, 0.459, 0.46] time 12.2
-iter 6 A [[0.35, 0.08, 0.061], [0.091, 0.298, 0.064], [0.062, 0.141, 0.278]] c [2.21, 5.66, 7.06] g [0.41, 0.79, 0.9] frac [0.471, 0.477, 0.476] time 14.9
-iter 7 A [[0.361, 0.085, 0.064], [0.095, 0.307, 0.066], [0.066, 0.146, 0.282]] c [2.27, 5.68, 7.08] g [0.4, 0.75, 0.89] frac [0.488, 0.492, 0.488] time 15.8
-iter 8 A [[0.367, 0.09, 0.067], [0.096, 0.317, 0.068], [0.068, 0.152, 0.286]] c [2.35, 4.81, 7.46] g [0.4, 0.62, 0.9] frac [0.501, 0.506, 0.5] time 17.9
-iter 9 A [[0.372, 0.094, 0.07], [0.098, 0.324, 0.07], [0.069, 0.156, 0.29]] c [2.41, 4.82, 7.47] g [0.4, 0.6, 0.88] frac [0.512, 0.518, 0.509] time 18.9
-iter 10 A [[0.376, 0.097, 0.071], [0.1, 0.33, 0.071], [0.071, 0.159, 0.293]] c [2.48, 4.81, 7.47] g [0.4, 0.58, 0.86] frac [0.521, 0.528, 0.517] time 20.2
-iter 11 A [[0.379, 0.102, 0.073], [0.101, 0.338, 0.072], [0.071, 0.164, 0.296]] c [2.5, 4.07, 7.33] g [0.4, 0.48, 0.84] frac [0.529, 0.538, 0.525] time 22.6
-===== DATASET 2 =====
-iter 0 A [[0.134, 0.108, 0.0], [0.024, 0.272, 0.005], [0.0, 0.074, 0.213]] c [2.08, 1.63, 3.02] g [0.9, 0.9, 0.9] frac [0.235, 0.304, 0.276] time 3.3
-iter 1 A [[0.188, 0.145, 0.0], [0.048, 0.333, 0.032], [0.0, 0.107, 0.295]] c [3.24, 2.33, 4.53] g [0.9, 0.9, 0.9] frac [0.323, 0.422, 0.386] time 5.0
-iter 2 A [[0.215, 0.164, 0.001], [0.062, 0.362, 0.048], [0.0, 0.124, 0.34]] c [3.98, 2.62, 5.59] g [0.9, 0.86, 0.9] frac [0.369, 0.486, 0.446] time 7.1
-iter 3 A [[0.229, 0.178, 0.006], [0.069, 0.389, 0.056], [0.004, 0.138, 0.364]] c [4.16, 2.17, 6.26] g [0.86, 0.67, 0.9] frac [0.401, 0.529, 0.486] time 9.6
-iter 4 A [[0.242, 0.189, 0.008], [0.075, 0.41, 0.061], [0.008, 0.149, 0.379]] c [4.09, 1.88, 6.68] g [0.78, 0.55, 0.9] frac [0.427, 0.561, 0.514] time 12.1
-iter 5 A [[0.252, 0.197, 0.011], [0.079, 0.426, 0.064], [0.011, 0.156, 0.392]] c [4.05, 1.7, 6.65] g [0.72, 0.48, 0.86] frac [0.448, 0.586, 0.536] time 13.4
-iter 6 A [[0.264, 0.203, 0.012], [0.084, 0.437, 0.068], [0.013, 0.162, 0.404]] c [3.29, 1.6, 6.28] g [0.57, 0.43, 0.78] frac [0.467, 0.606, 0.554] time 15.7
-iter 7 A [[0.273, 0.208, 0.014], [0.088, 0.446, 0.07], [0.015, 0.166, 0.413]] c [3.27, 1.52, 6.27] g [0.54, 0.4, 0.75] frac [0.482, 0.623, 0.57] time 16.9
-iter 8 A [[0.285, 0.209, 0.015], [0.093, 0.449, 0.074], [0.016, 0.168, 0.425]] c [2.69, 1.54, 5.64] g [0.42, 0.4, 0.66] frac [0.497, 0.636, 0.584] time 18.5
-iter 9 A [[0.293, 0.211, 0.017], [0.097, 0.452, 0.077], [0.018, 0.169, 0.435]] c [2.87, 1.56, 4.96] g [0.42, 0.4, 0.56] frac [0.509, 0.646, 0.597] time 20.1
-iter 10 A [[0.3, 0.212, 0.019], [0.1, 0.454, 0.08], [0.02, 0.17, 0.444]] c [2.87, 1.58, 4.96] g [0.4, 0.4, 0.54] frac [0.519, 0.655, 0.608] time 20.9
-iter 11 A [[0.303, 0.214, 0.022], [0.101, 0.457, 0.082], [0.02, 0.17, 0.453]] c [2.89, 1.6, 4.36] g [0.4, 0.4, 0.47] frac [0.526, 0.661, 0.619] time 22.9
-===== DATASET 3 =====
-iter 0 A [[0.242, 0.0, 0.021], [0.0, 0.032, 0.008], [0.054, 0.024, 0.146]] c [1.23, 1.58, 2.21] g [0.9, 0.9, 0.9] frac [0.265, 0.041, 0.216] time 3.9
-iter 1 A [[0.294, 0.0, 0.056], [0.0, 0.04, 0.014], [0.072, 0.041, 0.205]] c [1.66, 1.9, 3.5] g [0.9, 0.86, 0.9] frac [0.353, 0.057, 0.306] time 5.8
-iter 2 A [[0.321, 0.0, 0.073], [0.0, 0.057, 0.015], [0.08, 0.06, 0.231]] c [1.63, 2.27, 4.24] g [0.78, 0.61, 0.9] frac [0.398, 0.076, 0.357] time 7.6
-iter 3 A [[0.34, 0.001, 0.082], [0.001, 0.062, 0.019], [0.089, 0.07, 0.251]] c [1.38, 2.38, 4.77] g [0.64, 0.57, 0.9] frac [0.428, 0.086, 0.391] time 10.3
-iter 4 A [[0.356, 0.004, 0.086], [0.001, 0.071, 0.02], [0.094, 0.082, 0.261]] c [1.23, 2.39, 4.76] g [0.54, 0.46, 0.86] frac [0.451, 0.097, 0.415] time 11.6
-iter 5 A [[0.367, 0.006, 0.091], [0.002, 0.078, 0.022], [0.098, 0.089, 0.271]] c [1.14, 2.4, 4.75] g [0.49, 0.4, 0.81] frac [0.469, 0.106, 0.435] time 12.8
-iter 6 A [[0.376, 0.008, 0.095], [0.003, 0.08, 0.024], [0.101, 0.093, 0.281]] c [1.07, 2.41, 4.74] g [0.44, 0.4, 0.76] frac [0.484, 0.113, 0.451] time 13.9
-iter 7 A [[0.383, 0.01, 0.099], [0.003, 0.088, 0.025], [0.103, 0.1, 0.287]] c [1.02, 2.96, 4.43] g [0.42, 0.4, 0.7] frac [0.496, 0.121, 0.465] time 15.6
-iter 8 A [[0.387, 0.012, 0.103], [0.003, 0.091, 0.027], [0.104, 0.103, 0.297]] c [1.0, 3.15, 3.79] g [0.4, 0.4, 0.58] frac [0.506, 0.127, 0.478] time 17.2
-iter 9 A [[0.389, 0.014, 0.108], [0.004, 0.093, 0.029], [0.105, 0.105, 0.306]] c [1.01, 3.15, 3.79] g [0.4, 0.4, 0.55] frac [0.515, 0.132, 0.49] time 18.1
-iter 10 A [[0.391, 0.015, 0.112], [0.004, 0.096, 0.03], [0.105, 0.108, 0.314]] c [1.01, 3.44, 3.29] g [0.4, 0.4, 0.46] frac [0.522, 0.138, 0.5] time 19.6
-iter 11 A [[0.392, 0.016, 0.116], [0.004, 0.098, 0.032], [0.106, 0.11, 0.322]] c [1.02, 3.44, 3.29] g [0.4, 0.4, 0.44] frac [0.528, 0.142, 0.51] time 20.5
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# sed -i 's/for outer in range(12):/for outer in range(30):/' /root/estimator/estimate.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for k in 1 2 3; do echo ===== DATASET $k =====; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /root/data/dataset_$k --output /tmp/out$k.json | tail -12; done
-[?2004l===== DATASET 1 =====
-iter 18 A [[0.392, 0.113, 0.082], [0.108, 0.361, 0.081], [0.077, 0.176, 0.315]] c [2.72, 3.83, 7.04] g [0.4, 0.4, 0.72] frac [0.56, 0.578, 0.561] time 30.7
-iter 19 A [[0.393, 0.114, 0.084], [0.108, 0.362, 0.082], [0.077, 0.177, 0.318]] c [2.72, 3.83, 7.04] g [0.4, 0.4, 0.71] frac [0.562, 0.581, 0.564] time 31.3
-iter 20 A [[0.394, 0.114, 0.085], [0.109, 0.362, 0.083], [0.077, 0.177, 0.32]] c [2.73, 3.84, 7.03] g [0.4, 0.4, 0.7] frac [0.564, 0.583, 0.567] time 32.0
-iter 21 A [[0.395, 0.115, 0.085], [0.11, 0.364, 0.083], [0.078, 0.178, 0.321]] c [2.78, 3.92, 6.95] g [0.4, 0.4, 0.69] frac [0.567, 0.586, 0.57] time 33.0
-iter 22 A [[0.396, 0.116, 0.086], [0.11, 0.365, 0.084], [0.078, 0.179, 0.323]] c [2.77, 3.92, 6.95] g [0.4, 0.4, 0.68] frac [0.568, 0.588, 0.572] time 33.7
-iter 23 A [[0.396, 0.116, 0.086], [0.11, 0.365, 0.085], [0.078, 0.179, 0.324]] c [2.77, 3.92, 6.94] g [0.4, 0.4, 0.67] frac [0.57, 0.589, 0.574] time 34.4
-iter 24 A [[0.396, 0.116, 0.088], [0.11, 0.365, 0.087], [0.077, 0.177, 0.331]] c [2.76, 3.91, 5.27] g [0.4, 0.4, 0.52] frac [0.571, 0.591, 0.578] time 36.9
-iter 25 A [[0.396, 0.116, 0.09], [0.11, 0.365, 0.088], [0.077, 0.178, 0.334]] c [2.76, 3.91, 5.28] g [0.4, 0.4, 0.51] frac [0.573, 0.593, 0.581] time 37.5
-iter 26 A [[0.396, 0.116, 0.09], [0.11, 0.365, 0.089], [0.078, 0.178, 0.336]] c [2.76, 3.91, 5.28] g [0.4, 0.4, 0.5] frac [0.574, 0.594, 0.584] time 38.2
-iter 27 A [[0.396, 0.117, 0.091], [0.11, 0.366, 0.089], [0.078, 0.178, 0.338]] c [2.76, 3.91, 5.28] g [0.4, 0.4, 0.5] frac [0.575, 0.595, 0.586] time 38.8
-iter 28 A [[0.397, 0.117, 0.092], [0.111, 0.366, 0.09], [0.078, 0.179, 0.339]] c [2.76, 3.92, 5.27] g [0.4, 0.4, 0.49] frac [0.576, 0.596, 0.589] time 39.5
-iter 29 A [[0.397, 0.117, 0.092], [0.111, 0.366, 0.09], [0.078, 0.179, 0.341]] c [2.77, 3.92, 5.27] g [0.4, 0.4, 0.49] frac [0.577, 0.597, 0.59] time 40.2
-===== DATASET 2 =====
-iter 18 A [[0.317, 0.219, 0.029], [0.108, 0.464, 0.091], [0.028, 0.176, 0.482]] c [3.18, 1.66, 4.19] g [0.4, 0.4, 0.4] frac [0.553, 0.686, 0.659] time 29.5
-iter 19 A [[0.319, 0.219, 0.029], [0.108, 0.464, 0.092], [0.028, 0.176, 0.484]] c [3.23, 1.66, 4.25] g [0.4, 0.4, 0.4] frac [0.555, 0.687, 0.662] time 30.5
-iter 20 A [[0.319, 0.219, 0.03], [0.109, 0.464, 0.092], [0.029, 0.176, 0.485]] c [3.23, 1.66, 4.25] g [0.4, 0.4, 0.4] frac [0.556, 0.689, 0.664] time 30.9
-iter 21 A [[0.32, 0.22, 0.03], [0.109, 0.465, 0.092], [0.029, 0.177, 0.486]] c [3.24, 1.67, 4.25] g [0.4, 0.4, 0.4] frac [0.558, 0.69, 0.665] time 31.6
-iter 22 A [[0.32, 0.22, 0.03], [0.109, 0.465, 0.092], [0.03, 0.177, 0.487]] c [3.24, 1.67, 4.26] g [0.4, 0.4, 0.4] frac [0.558, 0.691, 0.667] time 32.0
-iter 23 A [[0.32, 0.22, 0.03], [0.109, 0.465, 0.093], [0.03, 0.177, 0.487]] c [3.24, 1.67, 4.26] g [0.4, 0.4, 0.4] frac [0.559, 0.691, 0.668] time 32.4
-iter 24 A [[0.322, 0.22, 0.031], [0.11, 0.465, 0.093], [0.03, 0.177, 0.489]] c [3.3, 1.67, 4.33] g [0.4, 0.4, 0.4] frac [0.56, 0.692, 0.669] time 33.3
-iter 25 A [[0.322, 0.22, 0.031], [0.11, 0.465, 0.093], [0.031, 0.177, 0.489]] c [3.3, 1.67, 4.33] g [0.4, 0.4, 0.4] frac [0.561, 0.693, 0.67] time 33.7
-iter 26 A [[0.322, 0.22, 0.031], [0.11, 0.465, 0.093], [0.031, 0.177, 0.49]] c [3.3, 1.67, 4.33] g [0.4, 0.4, 0.4] frac [0.561, 0.693, 0.67] time 34.1
-iter 27 A [[0.322, 0.22, 0.031], [0.11, 0.465, 0.094], [0.031, 0.177, 0.49]] c [3.3, 1.67, 4.33] g [0.4, 0.4, 0.4] frac [0.562, 0.693, 0.671] time 34.5
-iter 28 A [[0.322, 0.22, 0.031], [0.11, 0.465, 0.094], [0.031, 0.177, 0.49]] c [3.3, 1.67, 4.33] g [0.4, 0.4, 0.4] frac [0.562, 0.694, 0.671] time 34.8
-iter 29 A [[0.323, 0.22, 0.031], [0.11, 0.465, 0.094], [0.031, 0.177, 0.49]] c [3.3, 1.67, 4.33] g [0.4, 0.4, 0.4] frac [0.562, 0.694, 0.672] time 35.2
-===== DATASET 3 =====
-iter 18 A [[0.397, 0.024, 0.124], [0.005, 0.114, 0.036], [0.109, 0.129, 0.339]] c [1.05, 4.61, 3.24] g [0.4, 0.4, 0.4] frac [0.549, 0.164, 0.546] time 28.0
-iter 19 A [[0.397, 0.024, 0.125], [0.005, 0.115, 0.037], [0.109, 0.13, 0.341]] c [1.05, 4.65, 3.32] g [0.4, 0.4, 0.4] frac [0.55, 0.166, 0.548] time 29.1
-iter 20 A [[0.397, 0.025, 0.126], [0.005, 0.115, 0.038], [0.11, 0.131, 0.342]] c [1.05, 4.65, 3.32] g [0.4, 0.4, 0.4] frac [0.551, 0.168, 0.55] time 29.6
-iter 21 A [[0.398, 0.025, 0.126], [0.005, 0.116, 0.038], [0.11, 0.132, 0.343]] c [1.06, 4.65, 3.32] g [0.4, 0.4, 0.4] frac [0.552, 0.169, 0.552] time 30.3
-iter 22 A [[0.398, 0.025, 0.126], [0.006, 0.116, 0.038], [0.11, 0.132, 0.343]] c [1.06, 4.66, 3.32] g [0.4, 0.4, 0.4] frac [0.553, 0.17, 0.553] time 30.8
-iter 23 A [[0.398, 0.025, 0.127], [0.006, 0.117, 0.039], [0.11, 0.132, 0.345]] c [1.06, 4.74, 3.41] g [0.4, 0.4, 0.4] frac [0.554, 0.171, 0.555] time 31.8
-iter 24 A [[0.398, 0.026, 0.127], [0.006, 0.118, 0.039], [0.11, 0.133, 0.346]] c [1.06, 4.75, 3.41] g [0.4, 0.4, 0.4] frac [0.555, 0.172, 0.556] time 32.3
-iter 25 A [[0.398, 0.026, 0.128], [0.006, 0.118, 0.039], [0.11, 0.133, 0.346]] c [1.06, 4.75, 3.41] g [0.4, 0.4, 0.4] frac [0.555, 0.172, 0.557] time 32.8
-iter 26 A [[0.398, 0.026, 0.128], [0.006, 0.118, 0.039], [0.11, 0.134, 0.346]] c [1.06, 4.75, 3.41] g [0.4, 0.4, 0.4] frac [0.556, 0.173, 0.558] time 33.2
-iter 27 A [[0.398, 0.027, 0.128], [0.005, 0.122, 0.039], [0.11, 0.137, 0.346]] c [1.06, 5.3, 3.47] g [0.4, 0.4, 0.4] frac [0.557, 0.175, 0.56] time 34.4
-iter 28 A [[0.399, 0.028, 0.127], [0.006, 0.123, 0.038], [0.11, 0.139, 0.345]] c [1.06, 5.32, 3.39] g [0.4, 0.4, 0.4] frac [0.557, 0.176, 0.561] time 35.4
-iter 29 A [[0.399, 0.028, 0.127], [0.006, 0.124, 0.039], [0.11, 0.139, 0.346]] c [1.06, 5.32, 3.39] g [0.4, 0.4, 0.4] frac [0.557, 0.177, 0.561] time 35.9
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# cp /root/estimator/estimate.py /tmp/estimate_base.py; for sm in 2 3 7; do sed "s/smooth=4.5/smooth=$sm/" /tmp/estimate_base.py > /root/estimator/estimate.py; for k in 1 2 3; do echo SMOOTH=$sm DATA=$k; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /root/data/dataset_$k --output /tmp/out_${sm}_${k}.json | tail -1; done; done
-[?2004lSMOOTH=2 DATA=1
-iter 29 A [[0.363, 0.083, 0.062], [0.094, 0.301, 0.063], [0.065, 0.142, 0.274]] c [2.3, 5.82, 6.82] g [0.4, 0.79, 0.9] frac [0.488, 0.483, 0.475] time 30.8
-SMOOTH=2 DATA=2
-iter 29 A [[0.269, 0.208, 0.013], [0.089, 0.45, 0.075], [0.014, 0.167, 0.433]] c [3.01, 1.54, 4.79] g [0.51, 0.4, 0.55] frac [0.477, 0.634, 0.589] time 40.5
-SMOOTH=2 DATA=3
-iter 29 A [[0.379, 0.005, 0.095], [0.0, 0.056, 0.015], [0.102, 0.077, 0.279]] c [1.04, 2.59, 4.66] g [0.43, 0.6, 0.76] frac [0.483, 0.074, 0.437] time 35.0
-SMOOTH=3 DATA=1
-iter 29 A [[0.381, 0.107, 0.074], [0.103, 0.351, 0.073], [0.072, 0.17, 0.298]] c [2.54, 3.71, 7.22] g [0.4, 0.41, 0.82] frac [0.536, 0.554, 0.533] time 38.7
-SMOOTH=3 DATA=2
-iter 29 A [[0.304, 0.216, 0.024], [0.102, 0.46, 0.087], [0.024, 0.173, 0.475]] c [2.91, 1.62, 4.05] g [0.4, 0.4, 0.4] frac [0.532, 0.672, 0.646] time 37.1
-SMOOTH=3 DATA=3
-iter 29 A [[0.391, 0.013, 0.118], [0.003, 0.083, 0.029], [0.107, 0.104, 0.332]] c [1.02, 2.85, 3.12] g [0.4, 0.4, 0.4] frac [0.527, 0.121, 0.516] time 37.7
-SMOOTH=7 DATA=1
-iter 29 A [[0.413, 0.126, 0.104], [0.118, 0.379, 0.101], [0.085, 0.188, 0.364]] c [3.04, 4.26, 4.88] g [0.4, 0.4, 0.4] frac [0.611, 0.631, 0.63] time 38.1
-SMOOTH=7 DATA=2
-iter 29 A [[0.339, 0.224, 0.038], [0.118, 0.47, 0.099], [0.038, 0.18, 0.502]] c [3.67, 1.72, 4.6] g [0.4, 0.4, 0.4] frac [0.589, 0.712, 0.693] time 31.3
-SMOOTH=7 DATA=3
-iter 29 A [[0.407, 0.057, 0.138], [0.01, 0.191, 0.052], [0.114, 0.184, 0.362]] c [1.11, 10.0, 3.8] g [0.4, 0.4, 0.4] frac [0.602, 0.265, 0.617] time 37.4
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> import numpy as np,pandas as pd
-[?2004l[?2004h> for dataset in (1,2,3):
-[?2004l[?2004h>  p=f'/root/data/dataset_{dataset}/'; x=pd.read_csv(p+'contacts.csv'); days=pd.read_csv(p+'days.csv'); out=pd.read_csv(p+'outages.csv'); B=60; nb=390
-[?2004l[?2004h>  counts=np.zeros((20,nb,3)); valid=np.ones((20,nb),bool)
-[?2004l[?2004h>  for d,r in days.iterrows():
-[?2004l[?2004h>   sub=x[(x.time>=r.open)&(x.time<r.close)]; k=((sub.time-r.open)//B).astype(int).to_numpy(); np.add.at(counts,(d,k,sub.channel.to_numpy()),1)
-[?2004l[?2004h>   for _,o in out.iterrows():
-[?2004l[?2004h>    if r.open<=o.start<r.close:
-[?2004l[?2004h>     a=max(0,int((o.start-r.open)//B)); b=min(nb,int(np.ceil((o.end-r.open)/B))); valid[d,a:b]=False
-[?2004l[?2004h>  mean=np.sum(counts*valid[:,:,None],axis=0)/(valid.sum(axis=0)[:,None]+1.e-9); mean=np.maximum(.1,mean)
-[?2004l[?2004h>  residual=(counts-mean[None,:,:])
-[?2004l[?2004h>  print('DATA',dataset,'minute counts',np.round(mean.mean(axis=0),2))
-[?2004l[?2004h>  for lag in (1,2,3,5,8,12,20,30,60):
-[?2004l[?2004h>   v=valid[:,:nb-lag]&valid[:,lag:]; a=residual[:,:nb-lag]; b=residual[:,lag:]
-[?2004l[?2004h>   cv=np.einsum('dki,dkj,dk->ij',a,b,v)/(v.sum()+1.e-9)
-[?2004l[?2004h>   print(lag,'cross covariance',round((cv.sum()-np.trace(cv))/6,3),'auto',round(np.trace(cv)/3,3),'total',round(cv.sum(),3))
-[?2004l[?2004h> PY
-[?2004lDATA 1 minute counts [1.04 0.87 0.96]
-1 cross covariance 0.37 auto 0.461 total 3.602
-2 cross covariance 0.307 auto 0.324 total 2.812
-3 cross covariance 0.286 auto 0.288 total 2.579
-5 cross covariance 0.232 auto 0.243 total 2.122
-8 cross covariance 0.197 auto 0.197 total 1.774
-12 cross covariance 0.13 auto 0.14 total 1.204
-20 cross covariance 0.1 auto 0.116 total 0.948
-30 cross covariance 0.059 auto 0.068 total 0.557
-60 cross covariance 0.001 auto 0.001 total 0.009
-DATA 2 minute counts [0.86 0.8  0.93]
-1 cross covariance 0.472 auto 0.561 total 4.514
-2 cross covariance 0.392 auto 0.416 total 3.603
-3 cross covariance 0.379 auto 0.396 total 3.461
-5 cross covariance 0.334 auto 0.36 total 3.084
-8 cross covariance 0.235 auto 0.247 total 2.152
-12 cross covariance 0.16 auto 0.161 total 1.441
-20 cross covariance 0.063 auto 0.084 total 0.631
-30 cross covariance 0.01 auto 0.017 total 0.113
-60 cross covariance 0.021 auto 0.032 total 0.226
-DATA 3 minute counts [0.92 0.8  1.  ]
-1 cross covariance 0.421 auto 0.511 total 4.06
-2 cross covariance 0.402 auto 0.401 total 3.613
-3 cross covariance 0.374 auto 0.375 total 3.368
-5 cross covariance 0.34 auto 0.362 total 3.124
-8 cross covariance 0.294 auto 0.331 total 2.758
-12 cross covariance 0.246 auto 0.254 total 2.24
-20 cross covariance 0.188 auto 0.194 total 1.708
-30 cross covariance 0.111 auto 0.139 total 1.085
-60 cross covariance -0.01 auto 0.005 total -0.046
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# cat > /tmp/simulate.py <<'PY'
-[?2004l[?2004h> import os,sys
-[?2004l[?2004h> import numpy as np,pandas as pd
-[?2004l[?2004h> from scipy.ndimage import gaussian_filter1d
-[?2004l[?2004h> rng=np.random.default_rng(int(sys.argv[1])); scenario=int(sys.argv[1]); tau=float(sys.argv[2]); source=int(sys.argv[3]); out=sys.argv[4]; os.makedirs(out,exist_ok=True)
-[?2004l[?2004h> root=f'/root/data/dataset_{source}/'; days=pd.read_csv(root+'days.csv'); outs=pd.read_csv(root+'outages.csv')
-[?2004l[?2004h> if source==1: A=np.array([[.32,.10,.06],[.10,.31,.07],[.07,.13,.29]])
-[?2004l[?2004h> elif source==2: A=np.array([[.28,.18,.03],[.10,.40,.08],[.03,.16,.41]])
-[?2004l[?2004h> else: A=np.array([[.36,.02,.11],[.01,.10,.03],[.10,.12,.30]])
-[?2004l[?2004h> c=np.array([3.,5.,7.]); g=np.array([.6,.7,.55]); speed=10.; events=[]; labels=[]; inherited=[]
-[?2004l[?2004h> for d,r in days.iterrows():
-[?2004l[?2004h>  ngrid=int(np.ceil((r.close-r.open)/speed)); grid=np.arange(ngrid)*speed; tod=grid/(r.close-r.open)
-[?2004l[?2004h>  rates=np.array([.025,.021,.024])* (1.+.22*np.cos(2*np.pi*(tod-.35)))[:,None]
-[?2004l[?2004h>  # Gaussian demand with exponential correlation, tau in seconds
-[?2004l[?2004h>  z=np.zeros(ngrid); decay=np.exp(-speed/tau)
-[?2004l[?2004h>  for q in range(1,ngrid): z[q]=decay*z[q-1]+np.sqrt(1-decay*decay)*rng.normal()
-[?2004l[?2004h>  # lognormal demand, 0.45 standard deviation
-[?2004l[?2004h>  levels=np.exp(.44*z-.44**2/2)
-[?2004l[?2004h>  dayevents=[]; channels=[]; ischild=[]
-[?2004l[?2004h>  for j in range(3):
-[?2004l[?2004h>   counts=rng.poisson(speed*rates[:,j]*levels)
-[?2004l[?2004h>   tt=np.repeat(grid,counts)+rng.uniform(0,speed,counts.sum())
-[?2004l[?2004h>   dayevents.extend(tt.tolist()); channels.extend([j]*len(tt)); ischild.extend([False]*len(tt))
-[?2004l[?2004h>  head=0
-[?2004l[?2004h>  while head<len(dayevents):
-[?2004l[?2004h>   j=channels[head]; parent=dayevents[head]
-[?2004l[?2004h>   for i in range(3):
-[?2004l[?2004h>    n=rng.poisson(A[i,j]); u=rng.random(n)
-[?2004l[?2004h>    delay=c[j]*((1-u*(1-(1+600/c[j])**(-g[j])))**(-1/g[j])-1)
-[?2004l[?2004h>    for dt in delay:
-[?2004l[?2004h>     if parent+dt<r.close-r.open:
-[?2004l[?2004h>      dayevents.append(parent+dt); channels.append(i); ischild.append(True)
-[?2004l[?2004h>   head+=1
-[?2004l[?2004h>  events.extend(np.array(dayevents)+r.open); labels.extend(channels); inherited.extend(ischild)
-[?2004l[?2004h> events=np.array(events); labels=np.array(labels); inherited=np.array(inherited); good=np.ones(len(events),bool)
-[?2004l[?2004h> for _,row in outs.iterrows(): good &= ~((events>=row.start)&(events<row.end))
-[?2004l[?2004h> order=np.argsort(events[good]); pd.DataFrame({'time':np.round(events[good][order],3),'channel':labels[good][order]}).to_csv(out+'/contacts.csv',index=False)
-[?2004l[?2004h> days.to_csv(out+'/days.csv',index=False); outs.to_csv(out+'/outages.csv',index=False)
-[?2004l[?2004h> print('scenario',scenario,'tau',tau,'counts',good.sum(),'true A',A.tolist(),'true frac',[round(inherited[good & (labels==i)].mean(),3) for i in range(3)])
-[?2004l[?2004h> PY
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 /tmp/simulate.py 111 900 1 /tmp/sim1
-[?2004lscenario 111 tau 900.0 counts 61543 true A [[0.32, 0.1, 0.06], [0.1, 0.31, 0.07], [0.07, 0.13, 0.29]] true frac [0.467, 0.489, 0.486]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for sm in 2 3 4.5 7; do sed "s/smooth=7/smooth=$sm/" /root/estimator/estimate.py > /tmp/e$sm.py; echo SMOOTH=$sm; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/e$sm.py --data-dir /tmp/sim1 --output /tmp/simout$sm.json | tail -1; done
-[?2004lSMOOTH=2
-iter 29 A [[0.281, 0.102, 0.047], [0.08, 0.291, 0.064], [0.061, 0.112, 0.245]] c [3.76, 5.89, 9.18] g [0.89, 0.9, 0.9] frac [0.418, 0.451, 0.411] time 178.7
-SMOOTH=3
-C-c
-sed 's/\[.025,.021,.024\]/[.009,.008,.009]/' /tmp/simulate.py > /tmp/simulate_small.py; python3 /tmp/simulate_small.py 112 900 1 /tmp/simsmall; for sm in 2 3 4.5 7; do echo SMOOTH=$sm; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/e$sm.py --data-dir /tmp/simsmall --output /tmp/smallout$sm.json | tail -1; done
-^Cps -eo pid,etime,cmd | grep -E 'estimate.py|/tmp/e[0-9]|simulate' | grep -v grep
-Traceback (most recent call last):
-  File "/usr/local/lib/python3.11/site-packages/numba/core/serialize.py", line 30, in _numba_unpickle
-    def _numba_unpickle(address, bytedata, hashed):
-    
-KeyboardInterrupt
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/tmp/e3.py", line 186, in <module>
-    answer=run(args.data_dir)
-           ^^^^^^^^^^^^^^^^^^
-  File "/tmp/e3.py", line 172, in run
-    res=minimize(objective,x,method='L-BFGS-B',jac=True,bounds=[(0.,.85)]*9+[(1.,10.)]*3+[(.4,.9)]*3,options={'maxiter':75,'ftol':2.e-9,'maxls':15})
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.11/site-packages/scipy/optimize/_minimize.py", line 713, in minimize
-    res = _minimize_lbfgsb(fun, x0, args, jac, bounds,
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.11/site-packages/scipy/optimize/_lbfgsb_py.py", line 407, in _minimize_lbfgsb
-    f, g = func_and_grad(x)
-           ^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.11/site-packages/scipy/optimize/_differentiable_functions.py", line 296, in fun_and_grad
-    self._update_fun()
-  File "/usr/local/lib/python3.11/site-packages/scipy/optimize/_differentiable_functions.py", line 262, in _update_fun
-    self._update_fun_impl()
-  File "/usr/local/lib/python3.11/site-packages/scipy/optimize/_differentiable_functions.py", line 163, in update_fun
-    self.f = fun_wrapped(self.x)
-             ^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.11/site-packages/scipy/optimize/_differentiable_functions.py", line 145, in fun_wrapped
-    fx = fun(np.copy(x), *args)
-         ^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.11/site-packages/scipy/optimize/_optimize.py", line 79, in __call__
-    self._compute_if_needed(x, *args)
-  File "/usr/local/lib/python3.11/site-packages/scipy/optimize/_optimize.py", line 73, in _compute_if_needed
-    fg = self.fun(x, *args)
-         ^^^^^^^^^^^^^^^^^^
-  File "/tmp/e3.py", line 169, in objective
-    val,grad=objective_gradient(t,ch,dayid,idx,base,mat,c,g,ws,we,wd)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-SystemError: CPUDispatcher(<function objective_gradient at 0x7582f081d440>) returned a result with an exception set
-
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# ps -eo pid,etime,cmd | grep -E 'estimate.py|/tmp/e[0-9]|simulate' | grep -v grep
-[?2004lbash: ps: command not found
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# sed 's/\[.025,.021,.024\]/[.009,.008,.009]/' /tmp/simulate.py > /tmp/simulate_small.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 /tmp/simulate_small.py 112 900 1 /tmp/simsmall
-[?2004lscenario 112 tau 900.0 counts 21784 true A [[0.32, 0.1, 0.06], [0.1, 0.31, 0.07], [0.07, 0.13, 0.29]] true frac [0.473, 0.489, 0.483]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for sm in 2 3 4.5 7; do echo SMOOTH=$sm; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/e$sm.py --data-dir /tmp/simsmall --output /tmp/smallout$sm.json | tail -1; done
-[?2004lSMOOTH=2
-iter 29 A [[0.303, 0.089, 0.05], [0.091, 0.282, 0.044], [0.065, 0.126, 0.271]] c [3.93, 5.28, 10.0] g [0.84, 0.9, 0.82] frac [0.438, 0.426, 0.451] time 31.7
-SMOOTH=3
-iter 29 A [[0.337, 0.096, 0.069], [0.104, 0.296, 0.061], [0.075, 0.135, 0.315]] c [2.91, 5.45, 10.0] g [0.56, 0.86, 0.64] frac [0.499, 0.471, 0.513] time 35.5
-SMOOTH=4.5
-python3: can't open file '/tmp/e4.5.py': [Errno 2] No such file or directory
-SMOOTH=7
-python3: can't open file '/tmp/e7.py': [Errno 2] No such file or directory
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for sm in 4.5 7; do sed "s/smooth=7/smooth=$sm/" /root/estimator/estimate.py > /tmp/e$sm.py; echo SMOOTH=$sm; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/e$sm.py --data-dir /tmp/simsmall --output /tmp/smallout$sm.json | tail -1; done
-[?2004lSMOOTH=4.5
-iter 29 A [[0.366, 0.108, 0.088], [0.114, 0.323, 0.077], [0.083, 0.149, 0.352]] c [2.32, 4.39, 9.86] g [0.4, 0.63, 0.51] frac [0.558, 0.526, 0.571] time 37.0
-SMOOTH=7
-iter 29 A [[0.374, 0.122, 0.104], [0.118, 0.355, 0.089], [0.086, 0.166, 0.381]] c [2.44, 3.28, 9.19] g [0.4, 0.41, 0.4] frac [0.596, 0.575, 0.618] time 40.5
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 /tmp/simulate_small.py 113 300 2 /tmp/simfast
-[?2004lscenario 113 tau 300.0 counts 25705 true A [[0.28, 0.18, 0.03], [0.1, 0.4, 0.08], [0.03, 0.16, 0.41]] true frac [0.507, 0.587, 0.59]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 /tmp/simulate_small.py 114 1800 3 /tmp/simslow
-[?2004lscenario 114 tau 1800.0 counts 19194 true A [[0.36, 0.02, 0.11], [0.01, 0.1, 0.03], [0.1, 0.12, 0.3]] true frac [0.48, 0.181, 0.473]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for data in fast slow; do for sm in 2 3 4.5; do echo CASE=$data SMOOTH=$sm; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/e$sm.py --data-dir /tmp/sim$data --output /tmp/${data}_${sm}.json | tail -1; done; done
-[?2004lCASE=fast SMOOTH=2
-iter 29 A [[0.279, 0.176, 0.028], [0.098, 0.382, 0.065], [0.034, 0.15, 0.346]] c [4.6, 6.1, 8.95] g [0.84, 0.9, 0.9] frac [0.502, 0.543, 0.513] time 32.5
-CASE=fast SMOOTH=3
-iter 29 A [[0.312, 0.183, 0.036], [0.113, 0.393, 0.075], [0.043, 0.157, 0.369]] c [3.65, 6.44, 9.87] g [0.58, 0.9, 0.88] frac [0.552, 0.578, 0.55] time 37.9
-CASE=fast SMOOTH=4.5
-iter 29 A [[0.341, 0.189, 0.043], [0.127, 0.402, 0.084], [0.05, 0.163, 0.393]] c [2.83, 6.34, 9.85] g [0.4, 0.86, 0.79] frac [0.595, 0.61, 0.585] time 41.8
-CASE=slow SMOOTH=2
-iter 29 A [[0.335, 0.021, 0.09], [0.003, 0.094, 0.03], [0.082, 0.12, 0.268]] c [4.42, 4.94, 7.74] g [0.9, 0.9, 0.81] frac [0.44, 0.152, 0.415] time 23.3
-CASE=slow SMOOTH=3
-iter 29 A [[0.35, 0.027, 0.109], [0.006, 0.11, 0.04], [0.089, 0.138, 0.305]] c [4.45, 5.16, 7.83] g [0.85, 0.77, 0.66] frac [0.476, 0.191, 0.469] time 26.3
-CASE=slow SMOOTH=4.5
-iter 29 A [[0.378, 0.036, 0.127], [0.008, 0.136, 0.051], [0.098, 0.168, 0.343]] c [3.39, 4.53, 5.69] g [0.6, 0.5, 0.4] frac [0.528, 0.242, 0.532] time 32.9
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# cp /tmp/e3.py /root/estimator/estimate.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> import json,numpy as np
-[?2004l[?2004h> cases=[('small',[[.32,.10,.06],[.10,.31,.07],[.07,.13,.29]],[.473,.489,.483]),('fast',[[.28,.18,.03],[.10,.40,.08],[.03,.16,.41]],[.507,.587,.59]),('slow',[[.36,.02,.11],[.01,.10,.03],[.10,.12,.30]],[.48,.181,.473])]
-[?2004l[?2004h> for name,A,f in cases:
-[?2004l[?2004h>  p='/tmp/smallout3.json' if name=='small' else f'/tmp/{name}_3.json'; x=json.load(open(p)); M=np.array(x['branching_matrix']); print(name,'matrix max error',round(np.max(np.abs(M-A)),3),'radius estimated/true',round(max(abs(np.linalg.eigvals(M))),3),round(max(abs(np.linalg.eigvals(A))),3),'fraction errors',np.round(np.array(x['endogenous_fraction'])-f,3))
-[?2004l[?2004h> PY
-[?2004lsmall matrix max error 0.025 radius estimated/true 0.493 0.483 fraction errors [ 0.027 -0.018  0.03 ]
-fast matrix max error 0.041 radius estimated/true 0.565 0.567 fraction errors [ 0.045 -0.009 -0.04 ]
-slow matrix max error 0.018 radius estimated/true 0.438 0.446 fraction errors [-0.003  0.01  -0.004]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /root/data/dataset_3 --output /tmp/finalcheck.json | tail -2
-[?2004liter 28 A [[0.391, 0.013, 0.118], [0.003, 0.083, 0.029], [0.107, 0.104, 0.331]] c [1.02, 2.85, 3.12] g [0.4, 0.4, 0.4] frac [0.526, 0.121, 0.515] time 36.7
-iter 29 A [[0.391, 0.013, 0.118], [0.003, 0.083, 0.029], [0.107, 0.104, 0.332]] c [1.02, 2.85, 3.12] g [0.4, 0.4, 0.4] frac [0.527, 0.121, 0.516] time 37.2
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 -m json.tool /tmp/finalcheck.json
-[?2004l{
-    "branching_matrix": [
-        [
-            0.3909637441754772,
-            0.01282248291547711,
-            0.11817391370182903
-        ],
-        [
-            0.002578200076320843,
-            0.08276405983859199,
-            0.02878584581238572
-        ],
-        [
-            0.10662360877133023,
-            0.10439759912976306,
-            0.33162047186276533
-        ]
-    ],
-    "endogenous_fraction": [
-        0.5269390172930276,
-        0.12093311595224274,
-        0.5162267953037802
-    ]
-}
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# sed 's/\.44/\.75/g' /tmp/simulate_small.py > /tmp/simulate_high.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 /tmp/simulate_high.py 115 320 2 /tmp/simhigh
-[?2004lscenario 115 tau 320.0 counts 24565 true A [[0.28, 0.18, 0.03], [0.1, 0.4, 0.08], [0.03, 0.16, 0.41]] true frac [0.508, 0.583, 0.573]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for sm in 2 3 4.5; do echo HIGH SMOOTH=$sm; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/e$sm.py --data-dir /tmp/simhigh --output /tmp/high_$sm.json | tail -1; done
-[?2004lHIGH SMOOTH=2
-iter 29 A [[0.322, 0.234, 0.058], [0.144, 0.441, 0.101], [0.055, 0.18, 0.488]] c [3.18, 6.08, 10.0] g [0.57, 0.76, 0.66] frac [0.634, 0.693, 0.695] time 43.8
-HIGH SMOOTH=3
-iter 29 A [[0.354, 0.243, 0.068], [0.161, 0.454, 0.11], [0.066, 0.188, 0.513]] c [2.65, 5.71, 10.0] g [0.41, 0.69, 0.6] frac [0.687, 0.734, 0.736] time 44.7
-HIGH SMOOTH=4.5
-iter 29 A [[0.364, 0.251, 0.076], [0.167, 0.466, 0.117], [0.07, 0.195, 0.528]] c [2.75, 5.21, 10.0] g [0.4, 0.61, 0.56] frac [0.713, 0.758, 0.761] time 46.4
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for sm in 1.5 2 3; do sed -e "s/smooth=3\./smooth=$sm/" -e 's/prior=2.0/prior=0.2/' /root/estimator/estimate.py > /tmp/p${sm}.py; echo HIGH PRIOR=.2 SMOOTH=$sm; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/p${sm}.py --data-dir /tmp/simhigh --output /tmp/hp${sm}.json | tail -1; done
-[?2004lHIGH PRIOR=.2 SMOOTH=1.5
-iter 29 A [[0.281, 0.217, 0.037], [0.122, 0.415, 0.083], [0.041, 0.166, 0.433]] c [4.36, 6.61, 10.0] g [0.9, 0.9, 0.81] frac [0.55, 0.625, 0.616] time 34.7
-HIGH PRIOR=.2 SMOOTH=2
-iter 29 A [[0.281, 0.217, 0.037], [0.122, 0.415, 0.083], [0.041, 0.166, 0.433]] c [4.36, 6.61, 10.0] g [0.9, 0.9, 0.81] frac [0.55, 0.625, 0.616] time 34.8
-HIGH PRIOR=.2 SMOOTH=3
-iter 29 A [[0.281, 0.217, 0.037], [0.122, 0.415, 0.083], [0.041, 0.166, 0.433]] c [4.36, 6.61, 10.0] g [0.9, 0.9, 0.81] frac [0.55, 0.625, 0.616] time 34.5
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# grep -n 'binwidth=\|prior=' /root/estimator/estimate.py /tmp/p1.5.py /tmp/p2.py /tmp/p3.py
-[?2004l/root/estimator/estimate.py:119:def baseline_fit(t, ch, dayid, safeidx, weight, days, ws, we, wd, binwidth=120., smooth=3):
-/root/estimator/estimate.py:139:        prior=2.0
-/tmp/p1.5.py:119:def baseline_fit(t, ch, dayid, safeidx, weight, days, ws, we, wd, binwidth=120., smooth=3):
-/tmp/p1.5.py:139:        prior=0.2
-/tmp/p2.py:119:def baseline_fit(t, ch, dayid, safeidx, weight, days, ws, we, wd, binwidth=120., smooth=3):
-/tmp/p2.py:139:        prior=0.2
-/tmp/p3.py:119:def baseline_fit(t, ch, dayid, safeidx, weight, days, ws, we, wd, binwidth=120., smooth=3):
-/tmp/p3.py:139:        prior=0.2
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for sm in 1.5 2 3; do sed -e "s/smooth=3)/smooth=$sm)/" -e 's/prior=2.0/prior=0.2/' /root/estimator/estimate.py > /tmp/q${sm}.py; done
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# grep -n 'binwidth=\|prior=' /tmp/q1.5.py /tmp/q2.py /tmp/q3.py
-[?2004l/tmp/q1.5.py:119:def baseline_fit(t, ch, dayid, safeidx, weight, days, ws, we, wd, binwidth=120., smooth=1.5):
-/tmp/q1.5.py:139:        prior=0.2
-/tmp/q2.py:119:def baseline_fit(t, ch, dayid, safeidx, weight, days, ws, we, wd, binwidth=120., smooth=2):
-/tmp/q2.py:139:        prior=0.2
-/tmp/q3.py:119:def baseline_fit(t, ch, dayid, safeidx, weight, days, ws, we, wd, binwidth=120., smooth=3):
-/tmp/q3.py:139:        prior=0.2
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for sm in 1.5 2 3; do echo HIGH SMOOTH=$sm; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/q${sm}.py --data-dir /tmp/simhigh --output /tmp/hq${sm}.json | tail -1; done
-[?2004lHIGH SMOOTH=1.5
-iter 29 A [[0.243, 0.186, 0.005], [0.099, 0.371, 0.049], [0.024, 0.135, 0.344]] c [3.4, 5.36, 8.17] g [0.9, 0.9, 0.9] frac [0.443, 0.522, 0.484] time 30.2
-HIGH SMOOTH=2
-iter 29 A [[0.259, 0.2, 0.018], [0.109, 0.392, 0.063], [0.031, 0.15, 0.38]] c [3.79, 5.92, 9.32] g [0.9, 0.9, 0.9] frac [0.488, 0.567, 0.539] time 31.8
-HIGH SMOOTH=3
-iter 29 A [[0.281, 0.217, 0.037], [0.122, 0.415, 0.083], [0.041, 0.166, 0.433]] c [4.36, 6.61, 10.0] g [0.9, 0.9, 0.81] frac [0.55, 0.625, 0.616] time 34.7
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for case in small fast slow; do echo CASE=$case; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/q2.py --data-dir /tmp/sim$case --output /tmp/q2_$case.json | tail -1; done
-[?2004lCASE=small
-iter 29 A [[0.273, 0.075, 0.025], [0.078, 0.256, 0.024], [0.054, 0.108, 0.212]] c [3.63, 4.47, 7.6] g [0.9, 0.9, 0.9] frac [0.37, 0.364, 0.364] time 22.7
-CASE=fast
-iter 29 A [[0.252, 0.16, 0.016], [0.084, 0.359, 0.049], [0.026, 0.134, 0.309]] c [4.18, 5.48, 7.55] g [0.9, 0.9, 0.9] frac [0.443, 0.488, 0.454] time 26.7
-CASE=slow
-iter 29 A [[0.309, 0.014, 0.062], [0.0, 0.075, 0.015], [0.068, 0.096, 0.211]] c [3.87, 3.8, 6.06] g [0.9, 0.9, 0.9] frac [0.381, 0.102, 0.331] time 17.6
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> import json,numpy as np
-[?2004l[?2004h> for name,A,f in [('small',[[.32,.10,.06],[.10,.31,.07],[.07,.13,.29]],[.473,.489,.483]),('fast',[[.28,.18,.03],[.10,.40,.08],[.03,.16,.41]],[.507,.587,.59]),('slow',[[.36,.02,.11],[.01,.10,.03],[.10,.12,.30]],[.48,.181,.473]),('high',[[.28,.18,.03],[.10,.40,.08],[.03,.16,.41]],[.508,.583,.573])]:
-[?2004l[?2004h>  x=json.load(open('/tmp/hq2.json' if name=='high' else '/tmp/q2_'+name+'.json')); M=np.array(x['branching_matrix']); print(name,'max A error',round(np.max(np.abs(M-A)),3),'rho error',round(max(abs(np.linalg.eigvals(M)))-max(abs(np.linalg.eigvals(A))),3),'fraction errors',np.round(np.array(x['endogenous_fraction'])-f,3))
-[?2004l[?2004h> PY
-[?2004lsmall max A error 0.078 rho error -0.116 fraction errors [-0.103 -0.125 -0.119]
-fast max A error 0.101 rho error -0.096 fraction errors [-0.064 -0.099 -0.136]
-slow max A error 0.089 rho error -0.103 fraction errors [-0.099 -0.079 -0.142]
-high max A error 0.03 rho error -0.025 fraction errors [-0.02  -0.016 -0.034]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# sed -e 's/smooth=3)/smooth=2.5)/' -e 's/prior=2.0/prior=0.8/' /root/estimator/estimate.py > /tmp/middle.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for case in small fast slow high; do echo CASE=$case; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /tmp/middle.py --data-dir /tmp/sim$case --output /tmp/mid_$case.json | tail -1; done
-[?2004lCASE=small
-iter 29 A [[0.289, 0.084, 0.04], [0.086, 0.273, 0.037], [0.061, 0.12, 0.249]] c [3.99, 5.0, 9.78] g [0.9, 0.9, 0.9] frac [0.41, 0.404, 0.42] time 27.2
-CASE=fast
-iter 29 A [[0.268, 0.172, 0.025], [0.093, 0.376, 0.06], [0.032, 0.146, 0.336]] c [4.68, 5.96, 8.61] g [0.9, 0.9, 0.9] frac [0.484, 0.527, 0.497] time 28.7
-CASE=slow
-iter 29 A [[0.325, 0.018, 0.077], [0.001, 0.087, 0.023], [0.077, 0.111, 0.242]] c [4.22, 4.53, 7.42] g [0.9, 0.9, 0.9] frac [0.415, 0.131, 0.378] time 19.7
-CASE=high
-iter 29 A [[0.287, 0.222, 0.044], [0.126, 0.421, 0.088], [0.044, 0.169, 0.45]] c [4.4, 6.72, 10.0] g [0.88, 0.89, 0.76] frac [0.569, 0.641, 0.638] time 36.5
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> import numpy as np,pandas as pd
-[?2004l[?2004h> for name in ['small','fast','slow','high','dev1','dev2','dev3']:
-[?2004l[?2004h>  p=('/tmp/sim'+name if not name.startswith('dev') else '/root/data/dataset_'+name[-1]); x=pd.read_csv(p+'/contacts.csv'); days=pd.read_csv(p+'/days.csv'); out=pd.read_csv(p+'/outages.csv'); B=60; nb=390
-[?2004l[?2004h>  cnt=np.zeros((20,nb,3)); valid=np.ones((20,nb),bool)
-[?2004l[?2004h>  for d,r in days.iterrows():
-[?2004l[?2004h>   z=x[(x.time>=r.open)&(x.time<r.close)]; np.add.at(cnt,(d,((z.time-r.open)//B).astype(int).to_numpy(),z.channel.to_numpy()),1)
-[?2004l[?2004h>   for _,o in out.iterrows():
-[?2004l[?2004h>    if r.open<=o.start<r.close:valid[d,max(0,int((o.start-r.open)//B)):min(nb,int(np.ceil((o.end-r.open)/B)))]=False
-[?2004l[?2004h>  mean=np.sum(cnt*valid[:,:,None],axis=0)/(valid.sum(axis=0)[:,None]+1.e-9)
-[?2004l[?2004h>  residual=cnt-mean[None,:,:]
-[?2004l[?2004h>  print(name,'mean/min',round(cnt.sum()/valid.sum(),2),end='; cov(lag mins) ')
-[?2004l[?2004h>  for lag in (1,2,3,5,8,12,20,30):
-[?2004l[?2004h>   v=valid[:,:-lag]&valid[:,lag:]; cv=np.einsum('dki,dkj,dk->ij',residual[:,:-lag],residual[:,lag:],v)/(v.sum()+1.e-9)
-[?2004l[?2004h>   cross=(cv.sum()-np.trace(cv))/6; print(lag,round(cross,3),end='; ')
-[?2004l[?2004h>  print()
-[?2004l[?2004h> PY
-[?2004lsmall mean/min 2.98; cov(lag mins) 1 0.228; 2 0.181; 3 0.179; 5 0.138; 8 0.121; 12 0.076; 20 0.037; 30 0.043; 
-fast mean/min 3.64; cov(lag mins) 1 0.356; 2 0.24; 3 0.182; 5 0.124; 8 0.08; 12 0.027; 20 0.029; 30 -0.001; 
-slow mean/min 2.78; cov(lag mins) 1 0.186; 2 0.164; 3 0.157; 5 0.135; 8 0.12; 12 0.124; 20 0.1; 30 0.061; 
-high mean/min 3.48; cov(lag mins) 1 0.746; 2 0.52; 3 0.419; 5 0.286; 8 0.155; 12 0.067; 20 -0.046; 30 0.017; 
-dev1 mean/min 2.87; cov(lag mins) 1 0.37; 2 0.307; 3 0.286; 5 0.232; 8 0.197; 12 0.13; 20 0.1; 30 0.059; 
-dev2 mean/min 2.63; cov(lag mins) 1 0.472; 2 0.392; 3 0.379; 5 0.334; 8 0.235; 12 0.16; 20 0.063; 30 0.01; 
-dev3 mean/min 2.75; cov(lag mins) 1 0.421; 2 0.402; 3 0.374; 5 0.34; 8 0.294; 12 0.246; 20 0.188; 30 0.111; 
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 /tmp/simulate_high.py 116 1200 1 /tmp/simhighslow
-[?2004lscenario 116 tau 1200.0 counts 21875 true A [[0.32, 0.1, 0.06], [0.1, 0.31, 0.07], [0.07, 0.13, 0.29]] true frac [0.459, 0.48, 0.485]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for variant in /root/estimator/estimate.py /tmp/q2.py /tmp/q3.py; do echo VARIANT=$variant; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 $variant --data-dir /tmp/simhighslow --output /tmp/hs_$(basename $variant).json | tail -1; done
-[?2004lVARIANT=/root/estimator/estimate.py
-iter 29 A [[0.421, 0.168, 0.14], [0.162, 0.402, 0.162], [0.119, 0.222, 0.477]] c [3.24, 4.7, 10.0] g [0.4, 0.4, 0.4] frac [0.72, 0.764, 0.788] time 51.8
-VARIANT=/tmp/q2.py
-iter 29 A [[0.278, 0.084, 0.031], [0.091, 0.266, 0.053], [0.062, 0.128, 0.27]] c [3.81, 5.3, 8.27] g [0.9, 0.9, 0.9] frac [0.387, 0.426, 0.443] time 28.0
-VARIANT=/tmp/q3.py
-iter 29 A [[0.298, 0.099, 0.048], [0.103, 0.29, 0.073], [0.072, 0.146, 0.308]] c [4.31, 6.18, 10.0] g [0.9, 0.9, 0.9] frac [0.437, 0.486, 0.506] time 29.8
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> import numpy as np,pandas as pd
-[?2004l[?2004h> for name in ['small','fast','slow','high','highslow','dev1','dev2','dev3']:
-[?2004l[?2004h>  p=('/tmp/sim'+name if not name.startswith('dev') else '/root/data/dataset_'+name[-1]); x=pd.read_csv(p+'/contacts.csv'); days=pd.read_csv(p+'/days.csv'); out=pd.read_csv(p+'/outages.csv'); B=60; nb=390
-[?2004l[?2004h>  cnt=np.zeros((20,nb,3)); valid=np.ones((20,nb),bool)
-[?2004l[?2004h>  for d,r in days.iterrows():
-[?2004l[?2004h>   z=x[(x.time>=r.open)&(x.time<r.close)]; np.add.at(cnt,(d,((z.time-r.open)//B).astype(int).to_numpy(),z.channel.to_numpy()),1)
-[?2004l[?2004h>   for _,o in out.iterrows():
-[?2004l[?2004h>    if r.open<=o.start<r.close:valid[d,max(0,int((o.start-r.open)//B)):min(nb,int(np.ceil((o.end-r.open)/B)))]=False
-[?2004l[?2004h>  mean=np.sum(cnt*valid[:,:,None],axis=0)/(valid.sum(axis=0)[:,None]+1.e-9); residual=cnt-mean[None,:,:]
-[?2004l[?2004h>  vals=[]
-[?2004l[?2004h>  for lag in (2,5,10,15,20,30):
-[?2004l[?2004h>   v=valid[:,:-lag]&valid[:,lag:]; cv=np.einsum('dki,dkj,dk->ij',residual[:,:-lag],residual[:,lag:],v)/(v.sum()+1.e-9); vals.append(round((cv.sum()-np.trace(cv))/6,3))
-[?2004l[?2004h>  print(name,'mean',np.round(mean.mean(axis=0),2),'cross covariance',vals)
-[?2004l[?2004h> PY
-[?2004lsmall mean [1.01 0.95 1.03] cross covariance [0.181, 0.138, 0.085, 0.056, 0.037, 0.043]
-fast mean [1.12 1.2  1.31] cross covariance [0.24, 0.124, 0.038, 0.043, 0.029, -0.001]
-slow mean [1.07 0.61 1.08] cross covariance [0.164, 0.135, 0.125, 0.104, 0.1, 0.061]
-high mean [1.09 1.13 1.27] cross covariance [0.52, 0.286, 0.103, 0.053, -0.046, 0.017]
-highslow mean [1.01 0.93 1.05] cross covariance [0.721, 0.588, 0.413, 0.322, 0.24, 0.13]
-dev1 mean [1.04 0.87 0.96] cross covariance [0.307, 0.232, 0.173, 0.138, 0.1, 0.059]
-dev2 mean [0.86 0.79 0.93] cross covariance [0.392, 0.334, 0.235, 0.149, 0.063, 0.01]
-dev3 mean [0.92 0.8  0.99] cross covariance [0.402, 0.34, 0.287, 0.222, 0.188, 0.111]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> p='/root/estimator/estimate.py'; s=open(p).read(); s=s.replace('import argparse, json, time\n','import argparse, json, time, os\nos.environ.setdefault("OPENBLAS_NUM_THREADS", "1")\nos.environ.setdefault("OMP_NUM_THREADS", "2")\n')
-[?2004l[?2004h> s=s.replace('binwidth=120., smooth=3):','binwidth=120., smooth=3., prior=2.):').replace('        prior=2.0\n        level=', '        level=')
-[?2004l[?2004h> pos=s.index('\ndef run(datadir):')
-[?2004l[?2004h> add='''
-[?2004l[?2004h> def demand_diagnostic(t,ch,days,outages):
-[?2004l[?2004h>     # Covariance at 2 and 15 minutes of different channels, after removal
-[?2004l[?2004h>     # of the common time-of-day mean. Exclude outage-overlapping bins.
-[?2004l[?2004h>     nb=390; B=60.
-[?2004l[?2004h>     counts=np.zeros((len(days),nb,3)); valid=np.ones((len(days),nb),dtype=np.bool_)
-[?2004l[?2004h>     opens=days.open.to_numpy()
-[?2004l[?2004h>     dayid=np.searchsorted(opens,t,side='right')-1
-[?2004l[?2004h>     bins=np.clip(((t-opens[dayid])/B).astype(np.int32),0,nb-1)
-[?2004l[?2004h>     np.add.at(counts,(dayid,bins,ch),1.)
-[?2004l[?2004h>     for _,o in outages.iterrows():
-[?2004l[?2004h>         d=np.searchsorted(opens,o.start,side='right')-1
-[?2004l[?2004h>         if d>=0 and o.start<days.close.iloc[d]:
-[?2004l[?2004h>             a=max(0,int((o.start-opens[d])//B)); b=min(nb,int(np.ceil((o.end-opens[d])/B)))
-[?2004l[?2004h>             valid[d,a:b]=False
-[?2004l[?2004h>     means=(counts*valid[:,:,None]).sum(axis=0)/np.maximum(valid.sum(axis=0)[:,None],1)
-[?2004l[?2004h>     residual=counts-means[None,:,:]
-[?2004l[?2004h>     values=[]
-[?2004l[?2004h>     for lag in (2,15):
-[?2004l[?2004h>         v=valid[:,:-lag]&valid[:,lag:]
-[?2004l[?2004h>         cov=np.einsum('dki,dkj,dk->ij',residual[:,:-lag],residual[:,lag:],v)/(v.sum()+1.e-8)
-[?2004l[?2004h>         values.append((cov.sum()-np.trace(cov))/6.)
-[?2004l[?2004h>     # Normalize for different contact volumes.
-[?2004l[?2004h>     perchannel=counts[valid].mean(axis=0)
-[?2004l[?2004h>     scale=np.mean(perchannel)**2
-[?2004l[?2004h>     c2,c15=np.array(values)/max(scale,.05)
-[?2004l[?2004h>     prior=float(np.clip(2.-6.*(c2-.20),.2,2.))
-[?2004l[?2004h>     smooth=2. if c2>.47 and c15<.15 else 3.
-[?2004l[?2004h>     return prior,smooth,(float(c2),float(c15))
-[?2004l[?2004h> '''
-[?2004l[?2004h> s=s[:pos]+add+s[pos:]
-[?2004l[?2004h> s=s.replace('    ws,we,wd=windows(days,outs)','    ws,we,wd=windows(days,outs)\n    prior,smooth,cov=demand_diagnostic(t,ch,days,outs)\n    print("demand diagnostic",cov,"prior",prior,"smooth",smooth,flush=True)')
-[?2004l[?2004h> s=s.replace('baseline_fit(t,ch,dayid,idx,np.ones(len(idx)),days,ws,we,wd)','baseline_fit(t,ch,dayid,idx,np.ones(len(idx)),days,ws,we,wd,smooth=smooth,prior=prior)').replace('baseline_fit(t,ch,dayid,idx,weight,days,ws,we,wd)','baseline_fit(t,ch,dayid,idx,weight,days,ws,we,wd,smooth=smooth,prior=prior)')
-[?2004l[?2004h> open(p,'w').write(s)
-[?2004l[?2004h> PY
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for case in small fast slow high highslow; do echo CASE=$case; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /tmp/sim$case --output /tmp/ad_$case.json | grep -E 'demand diagnostic|iter 29'; done
-[?2004lCASE=small
-demand diagnostic (0.18406335182330139, 0.05669486686859453) prior 2.0 smooth 3.0
-iter 29 A [[0.337, 0.096, 0.069], [0.104, 0.296, 0.061], [0.075, 0.135, 0.315]] c [2.91, 5.45, 10.0] g [0.56, 0.86, 0.64] frac [0.499, 0.471, 0.513] time 35.5
-CASE=fast
-demand diagnostic (0.1638789573530257, 0.029241627112411288) prior 2.0 smooth 3.0
-iter 29 A [[0.312, 0.183, 0.036], [0.113, 0.393, 0.075], [0.043, 0.157, 0.369]] c [3.65, 6.44, 9.87] g [0.58, 0.9, 0.88] frac [0.552, 0.578, 0.55] time 37.7
-CASE=slow
-demand diagnostic (0.19248645509645274, 0.12175830761935942) prior 2.0 smooth 3.0
-iter 29 A [[0.35, 0.027, 0.109], [0.006, 0.11, 0.04], [0.089, 0.138, 0.305]] c [4.45, 5.16, 7.83] g [0.85, 0.77, 0.66] frac [0.476, 0.191, 0.469] time 26.2
-CASE=high
-demand diagnostic (0.38932865569983705, 0.039943598966578835) prior 0.8640280658009778 smooth 3.0
-iter 29 A [[0.309, 0.23, 0.053], [0.137, 0.433, 0.097], [0.051, 0.176, 0.476]] c [3.76, 6.64, 10.0] g [0.69, 0.84, 0.69] frac [0.61, 0.674, 0.676] time 41.7
-CASE=highslow
-demand diagnostic (0.7272913482661646, 0.3247218145236573) prior 0.2 smooth 3.0
-iter 29 A [[0.298, 0.099, 0.048], [0.103, 0.29, 0.073], [0.072, 0.146, 0.308]] c [4.31, 6.18, 10.0] g [0.9, 0.9, 0.9] frac [0.437, 0.486, 0.506] time 29.7
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# sed -i -e 's/2\.-6\.\*(c2-\.20)/2.-9.*(c2-.20)/' -e 's/c2>\.47 and c15<\.15/c2>.35 and c15<.12/' /root/estimator/estimate.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for case in high highslow; do echo CASE=$case; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /tmp/sim$case --output /tmp/rev_$case.json | grep -E 'demand diagnostic|iter 29'; done
-[?2004lCASE=high
-demand diagnostic (0.38932865569983705, 0.039943598966578835) prior 0.2960420987014667 smooth 2.0
-iter 29 A [[0.262, 0.202, 0.02], [0.11, 0.395, 0.065], [0.032, 0.152, 0.386]] c [3.85, 6.0, 9.5] g [0.9, 0.9, 0.9] frac [0.496, 0.574, 0.548] time 31.9
-CASE=highslow
-demand diagnostic (0.7272913482661646, 0.3247218145236573) prior 0.2 smooth 3.0
-iter 29 A [[0.298, 0.099, 0.048], [0.103, 0.29, 0.073], [0.072, 0.146, 0.308]] c [4.31, 6.18, 10.0] g [0.9, 0.9, 0.9] frac [0.437, 0.486, 0.506] time 30.4
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for k in 1 2 3; do echo DEVELOPMENT=$k; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /root/data/dataset_$k --output /tmp/rev_dev$k.json | grep -E 'demand diagnostic|iter 29'; done
-[?2004lDEVELOPMENT=1
-demand diagnostic (0.33648929093442737, 0.15161824376643526) prior 0.7715963815901539 smooth 3.0
-iter 29 A [[0.328, 0.074, 0.057], [0.082, 0.283, 0.059], [0.056, 0.131, 0.268]] c [2.53, 6.05, 6.59] g [0.52, 0.9, 0.9] frac [0.44, 0.446, 0.45] time 26.1
-DEVELOPMENT=2
-demand diagnostic (0.5130266053662964, 0.19528614811725611) prior 0.2 smooth 3.0
-iter 29 A [[0.212, 0.172, 0.0], [0.068, 0.39, 0.057], [0.002, 0.136, 0.358]] c [3.99, 2.11, 6.1] g [0.9, 0.66, 0.9] frac [0.373, 0.53, 0.477] time 22.2
-DEVELOPMENT=3
-demand diagnostic (0.48379996816503246, 0.26731815218149046) prior 0.2 smooth 3.0
-iter 29 A [[0.336, 0.0, 0.079], [0.0, 0.037, 0.005], [0.087, 0.053, 0.249]] c [1.41, 2.39, 4.69] g [0.65, 0.9, 0.9] frac [0.42, 0.043, 0.374] time 23.7
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> p='/root/estimator/estimate.py'; s=open(p).read(); s=s.replace('def run(datadir):','def run(datadir, override=False):').replace('    print("demand diagnostic",cov,"prior",prior,"smooth",smooth,flush=True)','    if override:\n        prior=2.; smooth=3.\n    print("demand diagnostic",cov,"prior",prior,"smooth",smooth,flush=True)')
-[?2004l[?2004h> s=s.replace("    return {'branching_matrix':A.tolist(),'endogenous_fraction':fraction}","    return {'branching_matrix':A.tolist(),'endogenous_fraction':fraction}, prior")
-[?2004l[?2004h> s=s.replace('    answer=run(args.data_dir)\n    with open(args.output', '''    answer,prior=run(args.data_dir)
-[?2004l[?2004h>     if prior<1.5:
-[?2004l[?2004h>         other,_=run(args.data_dir,override=True)
-[?2004l[?2004h>         for key in ('branching_matrix','endogenous_fraction'):
-[?2004l[?2004h>             answer[key]=(0.8*np.asarray(answer[key])+0.2*np.asarray(other[key])).tolist()
-[?2004l[?2004h>     with open(args.output''')
-[?2004l[?2004h> open(p,'w').write(s)
-[?2004l[?2004h> PY
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# for case in high highslow; do echo CASE=$case; OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /tmp/sim$case --output /tmp/bl_$case.json | grep -E 'demand diagnostic|iter 29'; done
-[?2004lCASE=high
-demand diagnostic (0.38932865569983705, 0.039943598966578835) prior 0.2960420987014667 smooth 2.0
-iter 29 A [[0.262, 0.202, 0.02], [0.11, 0.395, 0.065], [0.032, 0.152, 0.386]] c [3.85, 6.0, 9.5] g [0.9, 0.9, 0.9] frac [0.496, 0.574, 0.548] time 32.0
-demand diagnostic (0.38932865569983705, 0.039943598966578835) prior 2.0 smooth 3.0
-iter 29 A [[0.354, 0.243, 0.068], [0.161, 0.454, 0.11], [0.066, 0.188, 0.513]] c [2.65, 5.71, 10.0] g [0.41, 0.69, 0.6] frac [0.687, 0.734, 0.736] time 43.7
-CASE=highslow
-demand diagnostic (0.7272913482661646, 0.3247218145236573) prior 0.2 smooth 3.0
-iter 29 A [[0.298, 0.099, 0.048], [0.103, 0.29, 0.073], [0.072, 0.146, 0.308]] c [4.31, 6.18, 10.0] g [0.9, 0.9, 0.9] frac [0.437, 0.486, 0.506] time 29.9
-demand diagnostic (0.7272913482661646, 0.3247218145236573) prior 2.0 smooth 3.0
-iter 29 A [[0.421, 0.168, 0.14], [0.162, 0.402, 0.162], [0.119, 0.222, 0.477]] c [3.24, 4.7, 10.0] g [0.4, 0.4, 0.4] frac [0.72, 0.764, 0.788] time 50.7
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> import json,numpy as np
-[?2004l[?2004h> for name,A,f in [('high',[[.28,.18,.03],[.10,.40,.08],[.03,.16,.41]],[.508,.583,.573]),('highslow',[[.32,.10,.06],[.10,.31,.07],[.07,.13,.29]],[.459,.48,.485])]:
-[?2004l[?2004h>  x=json.load(open('/tmp/bl_'+name+'.json')); M=np.array(x['branching_matrix']); print(name,'max matrix error',np.max(np.abs(M-A)),'spectral radius error',max(abs(np.linalg.eigvals(M)))-max(abs(np.linalg.eigvals(A))),'fraction errors',np.array(x['endogenous_fraction'])-f)
-[?2004l[?2004h> PY
-[?2004lhigh max matrix error 0.030363255365181974 spectral radius error 0.016791745916148404 fraction errors [0.02601406 0.02316848 0.01262637]
-highslow max matrix error 0.05139951632492373 spectral radius error 0.04945305879892825 fraction errors [0.03515132 0.06171524 0.07765961]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 -m py_compile /root/estimator/estimate.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# sed -i 's/0.8\*np.asarray(answer\[key\])+0.2\*np.asarray(other\[key\])/0.9*np.asarray(answer[key])+0.1*np.asarray(other[key])/' /root/estimator/estimate.py
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /root/data/dataset_2 --output /tmp/final.json | tail -3
-[?2004liter 27 A [[0.304, 0.215, 0.024], [0.102, 0.459, 0.087], [0.023, 0.173, 0.474]] c [2.9, 1.61, 4.05] g [0.4, 0.4, 0.4] frac [0.53, 0.671, 0.644] time 34.1
-iter 28 A [[0.304, 0.215, 0.024], [0.102, 0.459, 0.087], [0.023, 0.173, 0.475]] c [2.9, 1.61, 4.05] g [0.4, 0.4, 0.4] frac [0.531, 0.671, 0.645] time 34.4
-iter 29 A [[0.304, 0.216, 0.024], [0.102, 0.46, 0.087], [0.024, 0.173, 0.475]] c [2.91, 1.62, 4.05] g [0.4, 0.4, 0.4] frac [0.532, 0.672, 0.646] time 35.1
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> import json,numpy as np
-[?2004l[?2004h> p='/tmp/final.json'; x=json.load(open(p)); A=np.asarray(x['branching_matrix']); f=np.asarray(x['endogenous_fraction']); print('keys:',sorted(x),'shape:',A.shape,'nonnegative:',bool(np.all(A>=0)),'fractions valid:',bool(np.all((f>=0)&(f<=1))),'radius:',max(abs(np.linalg.eigvals(A))))
-[?2004l[?2004h> PY
-[?2004lkeys: ['branching_matrix', 'endogenous_fraction'] shape: (3, 3) nonnegative: True fractions valid: True radius: 0.5050487843614773
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> s=open('/tmp/simulate_small.py').read(); s=s.replace('[[.32,.10,.06],[.10,.31,.07],[.07,.13,.29]]','[[.48,.12,.09],[.12,.44,.10],[.09,.15,.42]]').replace('[.009,.008,.009]','[.006,.006,.006]'); open('/tmp/simulate_strong.py','w').write(s)
-[?2004l[?2004h> PY
-[?2004l[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 /tmp/simulate_strong.py 117 900 1 /tmp/simstrong
-[?2004lscenario 117 tau 900.0 counts 23070 true A [[0.48, 0.12, 0.09], [0.12, 0.44, 0.1], [0.09, 0.15, 0.42]] true frac [0.67, 0.671, 0.663]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=2 python3 /root/estimator/estimate.py --data-dir /tmp/simstrong --output /tmp/strong.json | grep -E 'demand diagnostic|iter 29'
-[?2004ldemand diagnostic (0.21814231204627035, 0.08124870602353676) prior 1.836719191583567 smooth 3.0
-iter 29 A [[0.47, 0.115, 0.074], [0.112, 0.425, 0.09], [0.092, 0.147, 0.396]] c [3.67, 6.58, 8.44] g [0.74, 0.89, 0.73] frac [0.648, 0.631, 0.639] time 37.0
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# python3 - <<'PY'
-[?2004l[?2004h> import json,numpy as np
-[?2004l[?2004h> x=json.load(open('/tmp/strong.json')); a=np.array([[.48,.12,.09],[.12,.44,.10],[.09,.15,.42]]); b=np.array(x['branching_matrix']); f=np.array([.670,.671,.663]); print('max matrix error',np.max(np.abs(a-b))); print('spectral-radius error',abs(max(abs(np.linalg.eigvals(a)))-max(abs(np.linalg.eigvals(b))))); print('fraction errors',np.abs(np.array(x['endogenous_fraction'])-f))
-[?2004l[?2004h> PY
-[?2004lmax matrix error 0.024202678017300194
-spectral-radius error 0.02999335934140046
-fraction errors [0.02152507 0.03978971 0.02408301]
-[?2004hroot@e8a9a469-dcaf-45fa-bcac-b705bc66acb9:~# 

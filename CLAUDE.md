@@ -362,7 +362,7 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   Any latent-level crux whose time scale is well separated from the excitation (guaranteed by a stated
   correlation bound) is beatable this way.
 - **Every task in this family must include GPT's smoother as a negative control** (copy in
-  `dev/task-392739/evidence/gpt_experiment/`), run at several smoothing widths; the design is accepted
+  `dev/task-393474/evidence/smoother_core.py`, file and column names adapted), run at several smoothing widths; the design is accepted
   only if it fails at every width while the reference passes. Never ship a design that only defeats
   block / per-channel / fixed-effect baselines.
 
