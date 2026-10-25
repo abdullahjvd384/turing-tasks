@@ -151,3 +151,28 @@ roster models. Diagnosis and the rules that came out of it:
    tail, wider heterogeneity), not the tolerance.
 6. **Make the independent comparator flexible enough for every generating form** (peaked laws need dense knots;
    a k-point mixing law needs at least k mixture components) or it fails calibration for its own reasons.
+
+## When Opus [low] solved a fully stated inverse problem (#393490 v1 -> v2, 2026-10-25; added by Claude Code)
+
+v1 of #393490 (force-clamp diffusion, exposure-averaged noisy frames, MFPT at unrecorded forces) was solved by
+claude-opus-5-5 [low] at its first attempt. Its first plan, two steps into the trajectory, was the exact method
+(Feynman-Kac exposure kernel inside an HMM); the rest was engineering. Rules drawn from it:
+
+1. **A stated observation mechanism is a solved mechanism.** If the instruction describes how the data were produced
+   (here: frame averaging, the noise level, the start), a strong agent writes the exact likelihood for it. "Exotic"
+   (Feynman-Kac, Fourier inversion) is not "hard": the construction is in the literature and tractable.
+2. **Hidden smooth functions are absorbed by sieves**, whatever their shape (second confirmation after #393492).
+3. **Hairline passes are not difficulty.** Opus passed by 1e-5 on one check; a fair recalibration cannot turn that
+   into a failure, and tightening tolerances only to catch it would be an oracle-only tolerance.
+4. **Add latent structure that leaves the static data unchanged and whose effect on the scored quantity changes REGIME
+   across the extrapolation range.** v2 adds diffusivity-only dynamic disorder (a hidden two-state switch of the
+   diffusivity): the equilibrium histograms are identical, so no static check sees it, and the first-passage time
+   crosses over from the quenched to the annealed regime as the query forces move away from the recorded ones. Any
+   one-substate model, even calibrated exactly on the recorded times, misses both queries by construction; the
+   previous winner's method becomes a failing control. Test such a candidate at population level first (exact
+   functionals, no fitting: `dev/task-393490/v2/screen_v2.py`), then with the winner's own program on generated data.
+5. **Prefer structures whose correct treatment needs state augmentation of the natural exact method** (here
+   (substate, cell) instead of cell, plus the coupled first-passage system), not a new observation formula: the
+   natural method cannot represent the data, while the augmented one stays tractable for the reference.
+6. **Keep the run-time budget honest:** the augmented reference doubled the kernel cost; a coarse-to-fine schedule
+   (24 then 48 cells) kept it near 600 s against an 1800 s limit.

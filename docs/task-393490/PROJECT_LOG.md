@@ -226,3 +226,87 @@ Similarity, Genuine solution, Anti-cheat, Security, Environment).
   LF). Normalised to LF; the image was rebuilt and the image checks re-run on the LF files: regeneration byte for byte
   and all five isolation paths pass (`solution/evidence/image_checks.txt`). Line endings do not change any program's
   behaviour, so the oracle and control records stand. Zip rebuilt: no file in it contains a carriage return.
+
+## 11. v1.0.1 was SOLVED by claude-opus-5-5 [low] (platform pass@1, 2026-10-25) -> v2.0.0 hardening
+
+Evidence: the platform's trial folder (root-folder.zip, extracted to the session scratchpad, read only): verifier 21/21,
+reward 1, 2780 s for the six runs. Its program (`estimate.py` + `grad.py`, 160 lines) is our reference method: a 60-cell
+Smoluchowski chain, the exact Feynman-Kac exposure kernel by expm(Q + i w X) and Fourier inversion, the analytic
+gradient by expm_frechet, L-BFGS, and the continuum MFPT integral on the fitted G, D. Its trajectory: the FIRST plan
+(step 2) was "exact-ish HMM likelihood on a grid (Fourier-based exposure-averaged emission)"; everything after was
+engineering (thread oversubscription, analytic gradient, grid size, smoothing). It passed narrowly: errors +0.038 /
++0.019, +0.035 / +0.029, -0.004 / +0.000, +0.007 / +0.010, +0.039 / +0.030 (0.02999 against 0.030), -0.007 / +0.005;
+the +0.02-0.03 offsets are the continuum-formula discretisation bias of section 3.
+
+Diagnosis (HARDENING_PRINCIPLES rules 1-2): every structure was stated (exposure, noise level, equilibrium start),
+and once stated the exact likelihood is a known, tractable construction; the only hidden objects were the forms of two
+smooth functions, which splines absorb. The agent's own simulator of the stated model was a faithful copy of the
+truth, so every self-check it ran was valid.
+
+v2 design: keep the v1 physics and add **diffusivity-only dynamic disorder** (Zwanzig, "rate processes with dynamical
+disorder", 1990): the diffusivity is a(t) D(q), a(t) an unrecorded stationary two-state Markov jump process with values
+1 and lam, not influenced by q or the force. Stated at the existence level with quantitative restrictions (lam in
+[1, 10], mean holding times 50-5000 ms, stationary start); lam, the rates and their effect are hidden.
+- The equilibrium density of q is the same in both substates, so the disorder is invisible in every histogram; it
+  shows only in the temporal structure (bursts of fast and slow motion).
+- The first-passage time crosses over from the quenched regime (switching slower than crossing: <T(a)>) at fast
+  crossing to the annealed regime (switching faster: T(<a>)) at slow crossing. The recorded forces sit in the middle,
+  the two queries on either side, so every one-substate model, even calibrated exactly on the recorded first-passage
+  times, mispredicts both queries by construction (population screen `dev/task-393490/v2/screen_v2.py`: +0.07 to +0.20
+  at the low query, -0.06 to -0.14 at the high query; the quenched average +0.20 to +0.36).
+- The previous winner's method (v1 reference = Opus's method) becomes a failing control (`v1_method`).
+- Truth: coupled backward equations of the switching diffusion, Scharfetter-Gummel finite volumes on 4000 and 8000
+  cells, Richardson-extrapolated (lam = 1 reproduces the closed form to 1e-8; checked at every generation); Monte
+  Carlo first-passage check (`dev/task-393490/v2/fpt_switch_check.py`): hidden_1 -0.018 / -0.008 at dt = 0.001 /
+  0.0005 ms (Euler bias of the fast substate, lam D = 12), hidden_3 -0.001 / -0.006 (MC SE 0.007-0.008). Final data use
+  4000 sub-steps per frame (dt = 0.00025 ms).
+- Reference v2: two-substate HMM on (substate, cell), both exposure kernels exact (D and lam D), substate held within a
+  frame and switched between frames by the exact 2x2 matrix (a switch inside a frame, probability frame/holding time
+  < 0.5 %, is attributed to the frame's end), exact gradient (checked: worst relative error 1.2e-5 incl. lam, k12,
+  k21), answer = MFPT of the fitted augmented chain. Local test on a hidden_1-like set: +0.008 / -0.017 in 606 s.
+- Comparator v2: the same likelihood structure with its own model class (RBF G, piecewise-linear log D, SG chain,
+  56 cells), gradient checked (2.5e-6).
+- First crux test (hidden_1 specification, locally simulated with 500 sub-steps; truth 2.964 / 1.845): v2 reference
+  +0.008 / -0.017 (606 s); the v1 method (`reference_v1.py`, one substate) -0.022 / -0.293; **Opus's own v1-passing
+  program** (from the platform trial, run unchanged with `python -I` from its isolated folder) +0.017 / -0.243, after
+  hitting its own 1200 s budget. Both fail the high-force query by 8-10x the 0.030 bound: at fast crossing the
+  disorder is quenched, which no one-substate diffusivity can represent.
+
+## 12. v2 calibration (2026-10-25, data generated in the verifier image with 4000 sub-steps per frame)
+
+- Image checks (`solution/evidence/image_checks.txt`): regeneration byte for byte (hidden, truth, development data) and
+  the five exit-path isolation audits pass on the v2 data.
+- Reference errors (hidden_1..6, log10_mfpt_1 / _2): +0.021/+0.009, +0.003/+0.003, +0.002/-0.008, -0.010/-0.015,
+  -0.036/-0.042, -0.007/+0.003. Comparator: +0.014/+0.015, -0.006/+0.007, +0.001/-0.015, -0.002/-0.024,
+  -0.041/-0.033, -0.015/+0.008. The two methods agree within 0.009 on every quantity (hidden_5 is the hardest set for
+  both: same sign, a property of that realisation; not weak identification).
+- Tolerance rule (one rule, both constants): smallest multiple of 0.01 >= 1.2 x the worst |error| of the two correct
+  methods. log10_mfpt_1: 1.2 x 0.04101 (comparator, hidden_5) = 0.04921 -> 0.05; log10_mfpt_2: 1.2 x 0.04234
+  (reference, hidden_5) = 0.05080 -> 0.06 (v1: 0.05 / 0.03; the second bound widens because the disorder adds
+  estimation noise).
+- Controls at these bounds (failed checks of 12, worst multiple of the bound): v1_method 7 (5.7x; all six datasets
+  fail log10_mfpt_2 by 0.20-0.34), quenched 8 (7.7x), annealed 7 (5.7x), no_exposure 6 (4.6x), Bell 12 (8.7x), DHS 11,
+  histogram + constant D 10 (6.4x), Markov-state model 8 (0.25 nm) / 9 (0.5 nm) (5.2x / 5.0x); reference 0 (0.72x),
+  comparator 0 (0.82x).
+- Speed: stream jobs ran four or five at a time on four cores: reference fits 24-35 min each under that load
+  (606 s alone); comparator fits 50-130 min (offline only). Live verifier timing: section 13.
+- Instruction edits for v2 (all AI-drafted, disclose): the dynamic-disorder sentences (existence, two-state Markov
+  form, 1 <= lam <= 10, holding times 50-5000 ms, independent of q and force, separate per trace, stationary start),
+  D <= 2 (was 4), the stationary substate in the definition of T(F), and the second bound 0.060 (was 0.030).
+
+## 13. v2 in the verifier image (final tests/, data and answers; 2026-10-25 19:33-20:39)
+
+- Oracle LIVE: reward 1, 0 of 21 checks failed, 3956 s for the probes and six runs (about 660 s per run against the
+  1800 s limit; the first runs shared the CPU with two comparator fits); errors +0.021/+0.009, +0.003/+0.003,
+  +0.002/-0.008, -0.010/-0.015, -0.036/-0.042, -0.007/+0.003 (the same as the local fits to 0.001; `runs.txt`).
+- The tolerance constants were set to 0.050 / 0.060 before the oracle run, from the calibration of the four comparator
+  datasets then finished; the last two comparator fits did not change them (section 12).
+- Replayed science controls: comparator 1 (0/21); v1_method 0 (7/21), quenched 0 (8/21), annealed 0 (7/21),
+  no_exposure 0 (6/21), bell 0 (12/21), dhs 0 (11/21), histogram_constant_D 0 (10/21), msm_025 0 (8/21),
+  msm_050 0 (9/21). Answer, contract and exploit controls all 0: nop (19/21), fixed_answer (6/21), permuted_answer
+  (9/21), read_truth, symlink_truth, write_reward, reward_daemon (12/21 each), extra_key, string_numbers,
+  duplicate_key, infinite_value, crash_after_output, needs_network, unlisted_package, direct_dependency (18/21 each).
+  Isolation probes lingering_process, state_carry, empty_workdir all 1. Every control as expected (29 of 29;
+  `solution/evidence/control_results.json`).
+- Not run: trials (no blind or model trials; credits exhausted). The pass5 evidence is the verifier-graded controls,
+  above all `v1_method`, the method Opus used to solve v1, and Opus's own program on a v2-like set (section 11).

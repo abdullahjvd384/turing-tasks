@@ -16,11 +16,11 @@ Methods
                         nearest-neighbour rate matrix on the bins (free energy and diffusivity splines) fitted to the
                         lag-one transition counts jointly over the three forces (Hummer 2005, observed positions
                         taken as the state: no noise or exposure model); MFPT integral at the queries
-  no_exposure           the reference HMM (flexible G and D, given noise) with the observation taken at the frame's
-                        end instead of the frame average
-  endpoint_average      the reference HMM with the frame average approximated by the mean of the frame's two
-                        endpoint positions
-  constant_D            the reference HMM with the exact exposure kernel but one constant diffusivity
+  v1_method             the method that solved version 1 (reference_v1.py: no dynamic disorder), unchanged
+  no_exposure           the reference two-substate HMM with the observation at the frame's end, not its average
+  disorder_averages     the reference fit (solution/estimate.py's estimate()), recorded as "reference", with the
+                        first-passage time also computed by the quenched average ("quenched") and by the annealed
+                        average ("annealed") instead of the switching chain
 """
 import hashlib
 import json
@@ -37,6 +37,7 @@ from scipy.optimize import least_squares, minimize, minimize_scalar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
 import estimate as R  # noqa: E402  (solution/estimate.py: the reference model and the MFPT integral)
 
 L = R.L
@@ -220,24 +221,60 @@ def msm(grouped, setup, query, width):
 
 
 # ----------------------------------------------------------------------------- HMM variants of the reference
-def hmm_variant(grouped, setup, query, mode, knot_D):
-    """The reference model and fitting schedule with one change: the emission ("instant": the frame's end position;
-    "endpoint": the mean of its two endpoint positions) or one constant diffusivity (knot_D=None, exact kernel)."""
+def v1_method(grouped, setup, query):
+    """The method that solved version 1 of this task: reference_v1.py (one substate: no dynamic disorder; exact
+    exposure kernel, 48-cell chain, chain first-passage time), unchanged."""
+    import reference_v1 as V1
+    V1.set_num_threads(V1.NTHREADS)
     kT, dt, s = setup["kT_pN_nm"], setup["frame_interval_ms"], float(setup["noise_sd_nm"])
+    coarse = V1.Model(grouped, kT, dt, M=24, mode="exact")
+    th = V1.fit(coarse, V1.initial_theta(coarse, grouped, kT, s), 400, 1e-9)
+    model = V1.Model(grouped, kT, dt, M=48, mode="exact")
+    th = V1.fit(model, th, 400, 1e-10)
+    return [float(np.log10(V1.chain_mfpt(model, th, F, query["q_start_nm"], query["q_end_nm"])))
+            for F in query["forces_pN"]]
+
+
+def _single_mfpt(model, th, F, qs, qe, scale):
+    """First-passage time of the fitted chain with one fixed diffusivity factor (no switching)."""
+    (Q,), _, _ = model.chain(th, F, scale=(scale,))
+    ne = int(np.sum(model.x < qe))
+    T = np.linalg.solve(Q[:ne, :ne], -np.ones(ne))
+    return float(np.interp(qs, model.x[:ne], T))
+
+
+def disorder_averages(grouped, setup, query):
+    """The reference fit (two substates, exact kernel), but the first-passage time computed by the two textbook
+    averages instead of the switching chain: quenched (substate frozen for the whole passage: p1 T(1) + p2 T(lam))
+    and annealed (switching infinitely fast: one chain with the mean factor p1 + p2 lam)."""
     R.set_num_threads(R.NTHREADS)
-    coarse = R.Model(grouped, kT, dt, M=24, mode=mode, knot_D=knot_D)
-    th = R.fit(coarse, R.initial_theta(coarse, grouped, kT, s), 400, 1e-9)
-    m = R.Model(grouped, kT, dt, M=48, mode=mode, knot_D=knot_D)
-    th = R.fit(m, th, 400, 1e-10)
-    return [float(np.log10(R.chain_mfpt(m, th, F, query["q_start_nm"], query["q_end_nm"]))) for F in query["forces_pN"]]
+    model, th = R.estimate(grouped, setup)
+    lam_, k12, k21 = np.exp(th[-4]), np.exp(th[-3]), np.exp(th[-2])
+    p1 = k21 / (k12 + k21)
+    qs, qe = query["q_start_nm"], query["q_end_nm"]
+    out = {}
+    out["quenched"] = [float(np.log10(p1 * _single_mfpt(model, th, F, qs, qe, 1.0) +
+                                      (1 - p1) * _single_mfpt(model, th, F, qs, qe, lam_))) for F in query["forces_pN"]]
+    out["annealed"] = [float(np.log10(_single_mfpt(model, th, F, qs, qe, p1 + (1 - p1) * lam_)))
+                       for F in query["forces_pN"]]
+    out["reference"] = [float(np.log10(R.chain_mfpt(model, th, F, qs, qe))) for F in query["forces_pN"]]
+    return out
+
+
+def no_exposure(grouped, setup, query):
+    """The reference model (two substates) with the observation taken at the frame's end instead of the frame
+    average (the textbook noisy-diffusion HMM emission)."""
+    R.set_num_threads(R.NTHREADS)
+    model, th = R.estimate(grouped, setup, mode="instant")
+    return [float(np.log10(R.chain_mfpt(model, th, F, query["q_start_nm"], query["q_end_nm"])))
+            for F in query["forces_pN"]]
 
 
 METHODS = {
     "bell": bell, "dhs": dhs, "histogram_constant_D": histogram_constant_D,
     "msm_025": lambda g, s, q: msm(g, s, q, 0.25), "msm_050": lambda g, s, q: msm(g, s, q, 0.5),
-    "no_exposure": lambda g, s, q: hmm_variant(g, s, q, "instant", 1.5),
-    "endpoint_average": lambda g, s, q: hmm_variant(g, s, q, "endpoint", 1.5),
-    "constant_D": lambda g, s, q: hmm_variant(g, s, q, "exact", None),
+    "v1_method": v1_method, "no_exposure": no_exposure,
+    "disorder_averages": disorder_averages,          # writes the records "reference", "quenched", "annealed"
 }
 
 
@@ -247,13 +284,15 @@ def main():
     digest = sha(d, hidden)                      # taken before the fit
     t0 = time.time()
     grouped, setup, query = load(d, hidden)
-    vals = METHODS[method](grouped, setup, query)
-    rec = {"method": method, "dataset": os.path.basename(os.path.normpath(d)), "sha256": digest,
-           "answer": {"log10_mfpt_1": vals[0], "log10_mfpt_2": vals[1]}, "seconds": round(time.time() - t0, 1)}
+    res = METHODS[method](grouped, setup, query)
+    named = res if isinstance(res, dict) else {method: res}
     out = os.environ.get("FITS_OUT", os.path.join(HERE, "fits.jsonl"))
-    with open(out, "a") as fh:
-        fh.write(json.dumps(rec) + "\n")
-    print(json.dumps(rec), flush=True)
+    for name, vals in named.items():
+        rec = {"method": name, "dataset": os.path.basename(os.path.normpath(d)), "sha256": digest,
+               "answer": {"log10_mfpt_1": vals[0], "log10_mfpt_2": vals[1]}, "seconds": round(time.time() - t0, 1)}
+        with open(out, "a") as fh:
+            fh.write(json.dumps(rec) + "\n")
+        print(json.dumps(rec), flush=True)
 
 
 if __name__ == "__main__":

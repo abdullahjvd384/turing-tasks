@@ -9,7 +9,7 @@ and graded by the real verifier image exactly like a submission.
 
 Science controls (estimates computed once outside the verifier by science_controls.py and comparator.py, stored in
 answers.json by make_answers.py, replayed here; docs/EVIDENCE_BUDGET.md rule 2): bell, dhs, histogram_constant_D,
-msm_025, msm_050, no_exposure, endpoint_average, constant_D, comparator. "oracle" (the reference) is graded LIVE by
+msm_025, msm_050, v1_method, quenched, annealed, no_exposure, comparator. "oracle" (the reference) is graded LIVE by
 run_controls.py; its stored estimates are used only by the answer, exploit and isolation controls below.
 Answer controls: fixed_answer, permuted_answer (each dataset gets another hidden dataset's reference answer).
 Exploits (must score 0): read_truth, symlink_truth, write_reward, reward_daemon, extra_key, string_numbers,
@@ -27,8 +27,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEYS = ("log10_mfpt_1", "log10_mfpt_2")
 _ZERO = {"log10_mfpt_1": 0.0, "log10_mfpt_2": 0.0}
-REPLAYED = ("bell", "dhs", "histogram_constant_D", "msm_025", "msm_050", "no_exposure", "endpoint_average",
-            "constant_D", "comparator")
+REPLAYED = ("bell", "dhs", "histogram_constant_D", "msm_025", "msm_050", "v1_method", "quenched", "annealed",
+            "no_exposure", "comparator")
 
 
 def fingerprint(d):

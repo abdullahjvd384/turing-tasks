@@ -2,11 +2,12 @@
 
 The submitted estimator (/root/estimator/estimate.py) is executed on hidden datasets that are drawn
 from the same generative family as the development datasets but with different free-energy profiles,
-diffusivity profiles, noise levels and forces. Its estimates are compared with the values known by
-construction (tests/generate_data.py: the exact mean first-passage time of the stated diffusion,
-computed from the generating free-energy and diffusivity profiles by the closed-form double integral;
-nothing is fitted): log10_mfpt_1 and log10_mfpt_2, the base-10 logarithm of the mean first-passage
-time in ms from q_start_nm to q_end_nm under the two forces of query.json. Each estimate must satisfy
+diffusivity profiles, dynamic-disorder parameters, noise levels and forces. Its estimates are compared with the
+values known by construction (tests/generate_data.py: the exact mean first-passage time of the stated switching
+diffusion, from the generating functions and switching parameters, by the coupled backward equations solved on a
+fine grid with Richardson extrapolation; nothing is fitted): log10_mfpt_1 and log10_mfpt_2, the base-10 logarithm
+of the mean first-passage time in ms from q_start_nm to q_end_nm under the two forces of query.json, with the
+substate at the start drawn from its stationary law. Each estimate must satisfy
 |estimate - truth| <= TOL_LOG10_MFPT_1 (log10_mfpt_1) or TOL_LOG10_MFPT_2 (log10_mfpt_2).
 The task passes only if every hidden dataset passes every check.
 Tolerance rule: see README.md, Verification (TOL_LOG10_MFPT_1, TOL_LOG10_MFPT_2 below).
@@ -46,7 +47,7 @@ KEYS = ("log10_mfpt_1", "log10_mfpt_2")
 # absolute errors allowed for log10_mfpt_1 and log10_mfpt_2 (base-10 logarithm of the mean first-passage time
 # in ms at the first and second force of query.json); values from the tolerance rule in README.md, Verification
 TOL_LOG10_MFPT_1 = 0.050
-TOL_LOG10_MFPT_2 = 0.030
+TOL_LOG10_MFPT_2 = 0.060
 TOL = {"log10_mfpt_1": TOL_LOG10_MFPT_1, "log10_mfpt_2": TOL_LOG10_MFPT_2}
 
 
@@ -736,7 +737,8 @@ def test_estimate(results, ds, key):
     absolute error of the value known by construction: |estimate - truth| <= TOL_LOG10_MFPT_1 for log10_mfpt_1
     and <= TOL_LOG10_MFPT_2 for log10_mfpt_2, where log10_mfpt_k is the base-10 logarithm of the mean time, in ms,
     for the noise-free extension q to first reach q_end_nm from q_start_nm under constant force forces_pN[k-1] of
-    query.json (the stated diffusion on [0, 12] nm with a reflecting end at 0)."""
+    query.json (the stated switching diffusion on [0, 12] nm with a reflecting end at 0, the substate at the start
+    drawn from its stationary law)."""
     est = _contract(results, ds)
     truth = float(TRUTH[ds][key])
     err = abs(est[key] - truth)

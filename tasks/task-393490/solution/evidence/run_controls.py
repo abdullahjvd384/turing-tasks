@@ -17,7 +17,7 @@ EVID = Path(__file__).resolve().parent
 IMAGE = "mfpt-verifier:local"
 EXPECT = {"oracle": 1, "comparator": 1, "lingering_process": 1, "state_carry": 1, "empty_workdir": 1,
           "bell": 0, "dhs": 0, "histogram_constant_D": 0, "msm_025": 0, "msm_050": 0,
-          "no_exposure": 0, "endpoint_average": 0, "constant_D": 0,
+          "v1_method": 0, "quenched": 0, "annealed": 0, "no_exposure": 0,
           "nop": 0, "fixed_answer": 0, "permuted_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_numbers": 0, "duplicate_key": 0, "crash_after_output": 0, "needs_network": 0,
