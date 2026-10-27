@@ -21,15 +21,10 @@ for name in ("fits_hidden.jsonl", "fits_dev.jsonl"):
 import glob
 for p in sorted(glob.glob(os.path.join(HERE, "fits_comparator_*.jsonl"))):
     records += [json.loads(l) for l in open(p) if l.strip()]
-# the live oracle: run_controls.py stores the RESULT lines (estimate, truth, relative error per quantile) in
-# control_results_a.json under "estimates"
-res = json.load(open(os.path.join(EV, "control_results_a.json")))["oracle"]
-est = {ds: {k: v[0] for k, v in d.items()} for ds, d in res["estimates"].items()}
-for ds, ans in sorted(est.items()):
-    with open(os.path.join(TASK, "tests", "data", ds, "hidden_arrivals.csv"), "rb") as fh:
-        digest = hashlib.sha256(fh.read()).hexdigest()
-    records.append({"method": "reference", "dataset": ds, "sha256": digest, "answer": ans, "seconds": None,
-                    "source": "live verifier run (controls_a.log)"})
+# the reference (v3): records computed outside the verifier by run_method.py (fits_v3.jsonl), one per hidden dataset
+for p in [os.path.join(HERE, "fits_v5.jsonl")]:
+    if os.path.exists(p):
+        records += [r for r in (json.loads(l) for l in open(p) if l.strip()) if r["dataset"].startswith("hidden_")]
 with open(os.path.join(EV, "fits.jsonl"), "w", newline="\n") as fh:
     for r in records:
         fh.write(json.dumps(r) + "\n")

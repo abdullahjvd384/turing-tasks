@@ -126,3 +126,46 @@ Verification: the patched reference on hidden_3 (record `dev/task-394683/evidenc
 oracle re-run on all six hidden datasets in the verifier image (`logs/stream_a2.log`, `control_results_a.json`),
 calibration table and README regenerated, zip rebuilt. Docker/WSL note: the first diagnostic (four fits at once)
 starved the WSL VM (CreateVm/ERROR_TIMEOUT); rule added to CLAUDE.md (at most two heavy local processes, pre-check).
+
+### 7b. Deeper root cause found (same day): inaccurate Laplace inversion, not only the optimiser
+
+Checks after the restarted-Nelder-Mead patch: (i) a fully converged three-state Nelder-Mead on hidden_3 kept
+"improving" the log-likelihood to 1,800 units beyond the two-state optimum on a two-state dataset, which no correct
+likelihood allows; (ii) the inverted density matrices integrated to 1.019 (fast start state) at the two-state
+optimum and to 1.03-1.04 at the suspicious three-state point, with large negative oscillations floored away
+(A = 18.4, N = 11, M = 8 Euler nodes; the first upload's 12/9 setting has the same defect). The optimiser was moving into
+the region where the inversion overshoots most. With A = 22, N = 24, M = 14 every row integrates to one within 1e-5
+(`dev/task-394683/proto` session record); (iii) the finite-difference gradient of the likelihood is consistent across
+step sizes 1e-7 to 1e-3, and L-BFGS-B with DEFAULT options converges in 288 evaluations / 78 s to the two-state
+optimum at the generating parameters (hidden_3 errors -0.2 / -0.2 / -0.4 %; Powell reaches the same point), so the
+earlier stall came from the custom options, not from the likelihood.
+
+Reference v3 (`solution/estimate.py`): 39-node inversion; the likelihood returns 1e30 when any density matrix's
+integrated mass deviates from one by more than 0.05 (numerical sanity guard); L-BFGS-B (default options, bounded)
+from three moment-based two-state starts, then the three-state stage from the best two-state optimum; no time
+budget needed. Nelder-Mead and the restart scheme removed.
+
+### 7c. Final reference (v5) and the convergence evidence
+
+Ledger of the rebuilds on the two hardest hidden datasets (hidden_2 and hidden_6 are three-state truths, hidden_3 a
+two-state truth with a rarely occupied slow state), log-likelihood of the fit against the log-likelihood at the
+generating parameters (lower is better; a fit at or below the truth's value is converged):
+- v1 (Nelder-Mead capped, 20-node inversion): platform oracle check FAIL (hidden_3 t90 -2.4 %).
+- v2 (restarted Nelder-Mead): hidden_3 three-state stage cut by the budget; the restarts kept finding "improvements"
+  of hundreds of units, which turned out to be the inversion's overshoot (section 7b).
+- v3 (39-node inversion, L-BFGS-B bounded): line search stalled at the start (18 evaluations).
+- v3b (log-velocities, unbounded L-BFGS-B, default stopping): hidden_3 -0.5/-0.2/+0.1 %; hidden_6 single
+  three-state start merged two states: -3.0/+3.0/+3.7 % (local optimum, 4,000 units above the truth).
+- v4 (three three-state starts, 2 processes, 27 nodes): hidden_6 converged (67168.7 against 67169.2 at the truth;
+  -0.04/+0.28/+0.41 %); hidden_2 stopped early (46768 against 46247; t10 +4.0 %).
+- v5 (tight stopping tolerances ftol 1e-13 / gtol 1e-7, two direct three-state starts plus the three two-state-derived
+  ones, Powell polish of the best candidate of each stage): hidden_2 46242.2 against 46246.8
+  (+0.05/-0.11/-0.17 %), hidden_3 44975.2 (-0.22/-0.32/-0.51 %). v5 is the shipped reference; its records on all six
+  hidden datasets are in `dev/task-394683/evidence/fits_v5.jsonl` and `solution/evidence/calibration_table.txt`.
+Timing: on this 4-core laptop under full load 2,620-3,480 s per dataset, and 5,017 s on hidden_6 (its three-state Powell
+polish alone took 2,145 s; two worker processes per run, two runs at once). The platform's oracle check ran the v1
+reference 2.5x faster than this laptop, which would put hidden_6 near 2,000 s: too close to the 1800 s cap. The per-run
+limit was therefore raised to 3600 s everywhere it is stated (instruction.md limit sentence, `CALL_TIMEOUT_SEC`,
+`[verifier] timeout_sec` 6 x 3600 + 1800 = 23400, README Verification); the instruction edit is a one-number factual
+change (disclosed). Final v5 relative errors on the six hidden datasets (fits_v5.jsonl): worst |error| 0.0051
+(hidden_3 t90); every one of the 18 quantiles is within 0.0051 against the 0.02 tolerance (3.9x margin).

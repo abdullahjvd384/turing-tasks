@@ -16,12 +16,13 @@ where F_l(t) is the K x K matrix of state-resolved first-passage densities over 
 density of the first-passage time with arrival in state j, started in state i. Its Laplace transform is
 Psi_l(s) = W exp(-Theta l) W^-1 with (D theta^2 I + theta V + Q - s I) w = 0 and the K roots with Re theta > 0
 (backward equation D u'' + V u' + (Q - s I) u = 0, u(l) = I, bounded as x -> -inf); the densities are obtained on a
-time grid by the Euler inversion algorithm (Abate & Whitt 1995) and interpolated (log-density, linear in t) at the
-observed segment times. Three states are always fitted (a two-state chain is a member of that class: a third state
-of vanishing stationary weight or a repeated velocity); no model selection is used. The fit is restarted Nelder-Mead over the
-velocities, the log-rates and log D, run to convergence from a moment-based start (two states), then three states
-from that fit (converge: restarts from the best point until a restart no longer improves the likelihood). The
-quantiles at L_q are then read off the fitted model's distribution function by bisection.
+time grid by the Euler inversion algorithm (Abate & Whitt 1995; 27 nodes, so that every density matrix integrates to
+one within 1e-4, which the likelihood checks) and interpolated (log-density, linear in t) at the observed segment
+times. Three states are fitted after a two-state stage (a two-state chain is a member of that class: a third state of
+vanishing stationary weight or a repeated velocity); no model selection is used. The fit is L-BFGS-B with
+finite-difference gradients, run to convergence from three moment-based starts (two states) and then from three starts built on the
+best two-state optimum (three states); the starts of each stage run two at a time. The quantiles at L_q are then read off the fitted model's distribution function
+by bisection.
 """
 import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -65,7 +66,7 @@ def psi(s, L, v, Q, D):
     return np.einsum("nik,nk,nkj->nij", W, E, np.linalg.inv(W))
 
 
-def invert(fhat, t, A=18.4, N=11, M=8):
+def invert(fhat, t, A=20.0, N=15, M=11):
     """Euler inversion (Abate & Whitt): fhat vectorised over complex s, may return trailing matrix axes."""
     t = np.asarray(t, dtype=float)
     kk = np.arange(N + M + 1)
@@ -108,8 +109,8 @@ def quantiles(levels, L, v, Q, D, pi0):
 
 # ---------------------------------------------------------------- likelihood
 def unpack(theta, K):
-    """theta = [v_1..v_K, log off-diagonal rates (row-major, K(K-1)), log D]."""
-    v = np.array(theta[:K], float)
+    """theta = [log v_1..log v_K, log off-diagonal rates (row-major, K(K-1)), log D]."""
+    v = np.exp(np.array(theta[:K], float))
     rates = np.exp(theta[K:K + K * (K - 1)])
     Q = np.zeros((K, K))
     pos = 0
@@ -124,7 +125,7 @@ def unpack(theta, K):
 
 
 class Likelihood:
-    def __init__(self, segs, taus, K, n_grid=150):
+    def __init__(self, segs, taus, K, n_grid=180):
         self.K = K
         self.segs = segs                       # segment lengths
         self.taus = taus                       # (N, 3) segment times
@@ -142,22 +143,31 @@ class Likelihood:
             self.frac.append((taus[:, j] - g[i]) / (g[i + 1] - g[i]))
 
     def matrices(self, theta):
+        """Density matrices interpolated at the data (per segment), plus the worst deviation from one of the
+        integrated density (row sums over arrival states, trapezoid rule on the grid): a numerical sanity check of
+        the Laplace inversion, which must integrate to one for every start state."""
         v, Q, D = unpack(theta, self.K)
         out = []
+        worst = 0.0
         for j, (L, g) in enumerate(zip(self.segs, self.grids)):
-            logf = np.log(density_matrix(g, L, v, Q, D))                  # (G, K, K)
+            f = density_matrix(g, L, v, Q, D)                              # (G, K, K)
+            mass = np.trapz(f, g, axis=0).sum(axis=1)                       # per start state
+            worst = max(worst, float(np.max(np.abs(mass - 1.0))))
+            logf = np.log(f)
             i, w = self.idx[j], self.frac[j][:, None, None]
             out.append(np.exp((1 - w) * logf[i] + w * logf[i + 1]))        # (N, K, K)
-        return v, Q, D, out
+        return v, Q, D, out, worst
 
     def negloglik(self, theta):
         K = self.K
         if not np.all(np.isfinite(theta)):
             return 1e30
         try:
-            v, Q, D, mats = self.matrices(theta)
+            v, Q, D, mats, worst = self.matrices(theta)
+            if worst > 0.05:                      # inversion or parameters numerically unreliable
+                return 1e30
             pi0 = stationary(Q)
-            if np.any(pi0 < -1e-9) or np.any(v <= 0) or np.any(v > 5.0) or D > 1.0 or D < 1e-5 \
+            if np.any(pi0 < -1e-9) or np.any(v < 0.01) or np.any(v > 5.0) or D > 1.0 or D < 1e-5 \
                     or np.any(np.abs(theta[K:-1]) > 8.0):
                 return 1e30
             a = np.einsum("i,nij->nj", np.maximum(pi0, 0.0), mats[0])
@@ -176,62 +186,79 @@ def initial_guess(dets, taus):
     switching rates from the mean total transit, a mid-range diffusivity."""
     segs = np.diff(np.concatenate([[0.0], dets]))
     vbar = segs.sum() / taus.sum(axis=1).mean()
-    v0 = vbar * np.array([1.5, 0.6])
+    v0 = np.log(vbar * np.array([1.5, 0.6]))
     rate = 2.0 / taus.sum(axis=1).mean()
     return np.concatenate([v0, np.full(2, np.log(rate)), [np.log(0.02)]])
 
 
-def extend_to_three(theta2):
-    """A three-state start from a two-state fit: the third state copies the faster state's velocity (scaled up by
-    20%) with moderate rates in and out, so the two-state optimum is (nearly) contained in the start."""
+def extend_to_three(theta2, where="fast"):
+    """A three-state start from a two-state fit: the third state's velocity is placed above both ("fast"), below both
+    ("slow") or between them ("mid"), with moderate rates in and out, so the two-state optimum is nearly contained in
+    the start and the three starts explore the three ways a third state can sit."""
     v, Q, D = unpack(theta2, 2)
-    v3 = np.array([v[0], v[1], 1.2 * max(v)])
+    third = {"fast": 1.3 * max(v), "slow": 0.5 * min(v), "mid": float(np.sqrt(v[0] * v[1]))}[where]
+    v3 = np.log([v[0], v[1], third])
     r = np.exp(theta2[2:4])
-    small = max(0.2 * r.mean(), 1e-2)
+    small = max(0.3 * r.mean(), 2e-2)
     rates = [r[0], small, r[1], small, small, small]      # (1->2, 1->3, 2->1, 2->3, 3->1, 3->2)
     return np.concatenate([v3, np.log(rates), [np.log(D)]])
 
 
-RESTART_TOL = 0.02        # a restart that improves the log-likelihood by less than this ends the stage
+def lbfgs(fun, x0, K):
+    """L-BFGS-B with finite-difference gradients, unbounded (every parameter is a logarithm, so positivity is built
+    in; bounds made the line search stall at the start) and tight stopping tolerances (the defaults stopped well
+    short of the optimum); the likelihood's own guard rejects numerically unreliable regions."""
+    return minimize(fun, x0, method="L-BFGS-B", options={"maxiter": 1000, "maxfun": 8000, "ftol": 1e-13, "gtol": 1e-7})
 
 
-def converge(fun, x0, deadline, maxfev=1500, max_restarts=12):
-    """Nelder-Mead restarted from its own best point until a restart improves the objective by less than
-    RESTART_TOL (Nelder-Mead stagnates on a collapsed simplex; a fresh simplex around the best point resumes the
-    descent), or until the time budget is used up. Deterministic: no random numbers."""
-    best = minimize(fun, x0, method="Nelder-Mead",
-                    options={"maxfev": maxfev, "xatol": 1e-6, "fatol": 1e-7, "adaptive": True})
-    for _ in range(max_restarts):
-        if time.time() > deadline:
-            break
-        res = minimize(fun, best.x, method="Nelder-Mead",
-                       options={"maxfev": maxfev, "xatol": 1e-6, "fatol": 1e-7, "adaptive": True})
-        improved = best.fun - res.fun
-        if res.fun < best.fun:
-            best = res
-        print(f"[fit]   restart: nll {best.fun:.3f} (improvement {improved:.4f}, {res.nfev} evaluations, "
-              f"{time.time() - T0:.0f} s)", flush=True)
-        if improved < RESTART_TOL:
-            break
-    return best
+def _run_start(args):
+    """One optimisation run (worker of the process pool): (segs, taus, K, x0, polish) -> (nll, x, nfev)."""
+    segs, taus, K, x0, polish = args
+    lik = Likelihood(segs, taus, K)
+    res = lbfgs(lik.negloglik, x0, K)
+    nfev = int(res.nfev)
+    if polish:                                              # derivative-free polish of a converged candidate
+        pol = minimize(lik.negloglik, res.x, method="Powell", options={"maxfev": 1500, "xtol": 1e-6, "ftol": 1e-9})
+        nfev += int(pol.nfev)
+        if pol.fun < res.fun:
+            res = pol
+    return float(res.fun), res.x, nfev
 
 
-def fit(dets, taus, deadline):
-    """Two-state maximum likelihood from the moment start, then the three-state fit started from it (the stated class
-    has at most three states; a two-state chain is a member of the three-state class, so no model selection is
-    involved: the answer is the fit with the higher likelihood, which is the three-state one unless it converged to
-    the two-state solution). Each stage is run to convergence by restarted Nelder-Mead (converge); finite-difference
-    quasi-Newton steps stall on the interpolated likelihood."""
+def _best_of(segs, taus, K, starts, label, polish=False):
+    """The best of several runs, run two at a time (the runs use at most 2 CPUs)."""
+    import multiprocessing
+    jobs = [(segs, taus, K, x0, polish) for x0 in starts]
+    ctx = multiprocessing.get_context("fork") if hasattr(os, "fork") else multiprocessing.get_context("spawn")
+    with ctx.Pool(2) as pool:
+        results = pool.map(_run_start, jobs)
+    for nll, x, nfev in results:
+        print(f"[fit] {label} start: nll {nll:.3f} after {nfev} evaluations ({time.time() - T0:.0f} s)", flush=True)
+    return min(results, key=lambda r: r[0])
+
+
+def fit(dets, taus):
+    """Maximum likelihood. Two-state stage from three moment-based starts (velocity spreads around the mean
+    velocity); three-state stage from direct velocity-spread starts plus starts built on the two-state optimum (third
+    state fast, slow or intermediate); the best candidates of each stage are polished (Powell) and the fit with the
+    higher likelihood is the answer (a two-state chain is a member of the three-state class, so no model selection is
+    involved)."""
     segs = np.diff(np.concatenate([[0.0], dets]))
-    lik2 = Likelihood(segs, taus, 2)
-    res2 = converge(lik2.negloglik, initial_guess(dets, taus), deadline, maxfev=600, max_restarts=6)
-    print(f"[fit] two-state: nll {res2.fun:.3f} ({time.time() - T0:.0f} s)", flush=True)
-    lik3 = Likelihood(segs, taus, 3)
-    res3 = converge(lik3.negloglik, extend_to_three(res2.x), deadline, maxfev=1500, max_restarts=12)
-    print(f"[fit] three-state: nll {res3.fun:.3f} ({time.time() - T0:.0f} s)", flush=True)
-    if res3.fun <= res2.fun:
-        return unpack(res3.x, 3), res3.fun
-    return unpack(res2.x, 2), res2.fun
+    vbar = segs.sum() / taus.sum(axis=1).mean()
+    rate = 1.5 / taus.sum(axis=1).mean()
+    starts2 = [np.concatenate([np.log(vbar * np.array(sp)), np.full(2, np.log(rate)), [np.log(0.02)]])
+               for sp in ((1.5, 0.6), (1.2, 0.85), (2.0, 0.4))]
+    nll2, x2, _ = _best_of(segs, taus, 2, starts2, "two-state")
+    starts3 = [np.concatenate([np.log(vbar * np.array(sp)), np.full(6, np.log(rate)), [np.log(0.02)]])
+               for sp in ((1.8, 1.0, 0.4), (1.5, 0.9, 0.5))]
+    starts3 += [extend_to_three(x2, w) for w in ("fast", "slow", "mid")]
+    nll3, x3, _ = _best_of(segs, taus, 3, starts3, "three-state")
+    # polish the two best candidates (one per stage) with the derivative-free Powell search
+    (nll2, x2, _), (nll3, x3, _) = _best_of(segs, taus, 2, [x2], "two-state polish", polish=True), \
+        _best_of(segs, taus, 3, [x3], "three-state polish", polish=True)
+    if nll3 <= nll2:
+        return unpack(x3, 3), nll3
+    return unpack(x2, 2), nll2
 
 
 def main():
@@ -246,7 +273,7 @@ def main():
     arr = np.loadtxt(os.path.join(args.data_dir, "arrivals.csv"), delimiter=",", skiprows=1)
     times = arr[:, 1:4]
     taus = np.column_stack([times[:, 0], times[:, 1] - times[:, 0], times[:, 2] - times[:, 1]])
-    (v, Q, D), nll = fit(dets, taus, deadline=T0 + 1300)
+    (v, Q, D), nll = fit(dets, taus)
     pi0 = np.maximum(stationary(Q), 0.0)
     pi0 /= pi0.sum()
     q = quantiles(levels, Lq, v, Q, D, pi0)

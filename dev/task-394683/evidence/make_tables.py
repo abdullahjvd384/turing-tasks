@@ -15,7 +15,7 @@ by = {}
 for r in fits:
     by.setdefault(r["method"], {})[r["dataset"]] = r
 lines = ["Relative errors (estimate / truth - 1) per hidden dataset and quantile; truth exact from the generating",
-         "parameters (tests/generate_data.py). 'reference' = the live verifier run (controls_a.log); others computed",
+         "parameters (tests/generate_data.py). 'reference' = reference v5 run outside the verifier by run_method.py (fits_v5.jsonl); others computed",
          "outside the verifier by run_method.py and graded by replay. Times are wall-clock seconds on a loaded 4-core laptop.",
          ""]
 worst = {}
@@ -37,12 +37,15 @@ for m in ("reference", "comparator", "ade_fit", "static_mixture", "scale_depende
     worst[m] = w
     lines.append(f"  worst |error| = {w:.4f}")
     lines.append("")
+V1_WORST = 0.0160   # reference v1, graded live in the image (control_results.json, oracle row): the calibration the tolerance was set on
 if "reference" in worst and "comparator" in worst:
-    w = max(worst["reference"], worst["comparator"])
     import math
+    w = max(worst["reference"], worst["comparator"], V1_WORST)
     tol = math.ceil(1.25 * w / 0.005 - 1e-12) * 0.005
-    lines.append(f"Tolerance rule: smallest value on a 0.005 grid >= 1.25 x max(reference worst {worst['reference']:.4f}, "
-                 f"comparator worst {worst['comparator']:.4f}) = 1.25 x {w:.4f} = {1.25 * w:.4f} -> {tol:.3f}")
+    lines.append(f"Tolerance rule: smallest value on a 0.005 grid >= 1.25 x max(reference v1 live {V1_WORST:.4f}, reference v5 "
+                 f"{worst['reference']:.4f}, comparator {worst['comparator']:.4f}) = 1.25 x {w:.4f} = {1.25 * w:.4f} -> {tol:.3f}")
+    lines.append(f"(v5 and the comparator alone would give {math.ceil(1.25 * max(worst['reference'], worst['comparator']) / 0.005 - 1e-12) * 0.005:.3f}; "
+                 f"the constant set at the first calibration is kept, so the v5 margin is {tol / worst['reference']:.1f}x its worst error)")
 open(os.path.join(EV, "calibration_table.txt"), "w", newline="\n").write("\n".join(lines) + "\n")
 print("\n".join(lines))
 
@@ -57,7 +60,7 @@ if res:
     json.dump(res, open(merged, "w", newline="\n"), indent=1, sort_keys=True)
     rows = ["| Control | What it does | Expected | Reward | Failed checks |", "|---|---|---|---|---|"]
     desc = {
-        "oracle": "reference (`solution/estimate.py`), run live",
+        "oracle": "reference v1 (superseded optimiser), run live in the image before the v5 rebuild; v5's hidden-set errors are in `calibration_table.txt` (computed outside the image, same arithmetic as the tests)",
         "comparator": "structurally independent correct method (`comparator.py`): lattice-chain likelihood (Scharfetter-Gummel rates, matrix-exponential time stepping), Nelder-Mead, Monte Carlo prediction",
         "ade_fit": "one advection-dispersion law fitted to all three segments (inverse Gaussian)",
         "static_mixture": "three frozen velocity classes with fixed weights, no switching",

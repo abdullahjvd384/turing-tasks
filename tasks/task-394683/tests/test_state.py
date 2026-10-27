@@ -38,7 +38,7 @@ ENTRY = "predict.py"
 DATA_ROOT = Path(os.environ.get("TRANSIT_DATA_ROOT", "/tests/data"))
 TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
 DATASETS = sorted(TRUTH)
-CALL_TIMEOUT_SEC = 1800
+CALL_TIMEOUT_SEC = 3600
 KEYS = ("t10", "t50", "t90")
 TOL_REL = 0.02                   # relative error bound on each quantile, stated in the instruction
 

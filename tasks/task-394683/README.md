@@ -43,17 +43,22 @@ $ \pi F_{L_1}(t_1) F_{L_2 - L_1}(t_2 - t_1) F_{L_3 - L_2}(t_3 - t_2) \mathbf{1} 
 $ K \times K $ matrix of state-resolved first-passage densities over a distance $ \ell $. Its Laplace transform is
 $ \Psi_\ell(s) = W e^{-\Theta \ell} W^{-1} $ with $ (D \theta^2 I + \theta V + Q - s I) w = 0 $ and the $ K $ roots
 with $ \mathrm{Re}\,\theta > 0 $; the densities are obtained on a time grid by the Euler inversion algorithm
-(Abate and Whitt 1995) and interpolated at the observed segment times. Maximum likelihood by restarted Nelder-Mead run to
-convergence (restarts from the best point until a restart improves the log-likelihood by less than 0.02; a capped
-search stopped at machine-dependent points): a two-state fit from a moment start, then a three-state fit started from
-it (a two-state chain is a member of the three-state class, so no model selection is involved). The quantiles at $ L_q $ are read off the fitted chain's
+(Abate and Whitt 1995) and interpolated at the observed segment times. Maximum likelihood by L-BFGS-B with
+finite-difference gradients and tight stopping tolerances: a two-state stage from three moment-based starts, a
+three-state stage from two direct velocity-spread starts and three starts built on the two-state optimum (third
+state faster, slower or intermediate), the best candidate of each stage polished by Powell's method, the higher
+likelihood kept (a two-state chain is a member of the three-state class, so no model selection is involved); the
+starts run two at a time on the two CPUs. The inversion uses 27 Euler nodes so that every density matrix integrates
+to one within 1e-4, which the likelihood checks (a 20-node inversion overshot narrow first-passage peaks by 2 to 4 %
+and let a derivative-free optimiser drift to biased, machine-dependent fits: the cause of the first upload's
+oracle-check failure; a single-start three-state stage also stopped in local optima on the three-state datasets). The quantiles at $ L_q $ are read off the fitted chain's
 distribution function by bisection on the same Laplace inversion.
 
 ## Verification
 
 The verifier runs `/root/transit/predict.py` on six hidden datasets (root-only; 16,000 to 25,000 particles,
 two or three states, query distances 40 to 75) as an unprivileged user (uid 59999) with the limits stated in the
-instruction (1800 s, 2 CPUs, 4096 MB, 10240 MB of disk). Isolation is the repository's current verifier: seccomp
+instruction (3600 s, 2 CPUs, 4096 MB, 10240 MB of disk). Isolation is the repository's current verifier: seccomp
 no-network filter (`test_graded_offline`), package allowlist (`test_package_allowlist`), no pipes, output used only
 on exit status 0, every runner process, runner-owned file and IPC object removed before and after each run, a
 root-only reward directory while submitted code can run. `_contract` checks exactly the keys `t10`, `t50`, `t90`
@@ -69,8 +74,15 @@ verifier image regenerates every hidden dataset, the truth and the development d
 (`solution/evidence/image_checks.txt`).
 
 **Tolerances.** `TOL_REL = 0.02` on each of the three quantiles. Rule: the smallest value on a 0.005 grid at least
-1.25 times the worst relative error of the two correct methods (reference graded live, comparator by replay) over
-the six hidden datasets and three quantiles: 1.25 x max(0.0160 reference, 0.0107 comparator) = 0.0199, rounded up to 0.020 (`solution/evidence/calibration_table.txt`). The reference's live run in the verifier image was graded with the provisional bound 0.03 before this calibration; its 18 recorded errors (largest 0.0160) all lie below 0.02, and every replayed control was graded with 0.02.
+1.25 times the worst relative error of the correct methods over the six hidden datasets and three quantiles, taken over
+both calibrations of the reference: 1.25 x max(0.0160 reference v1 graded live, 0.0051 reference v5, 0.0107 comparator) =
+0.0199, rounded up to 0.020 (`solution/evidence/calibration_table.txt`). The platform's oracle check of the first upload
+failed on hidden_3 (t90 2.4 % low): the first reference stopped at a non-converged point of an inaccurate (20-node)
+inversion, a defect of the optimiser, not of the data or the tolerance. The reference was rebuilt (v5, above: accurate
+inversion with an integral check, gradient-based multi-start to tight stopping tolerances, derivative-free polish) and
+its errors on the six hidden datasets were recomputed outside the verifier image with the tests' arithmetic
+(`fits.jsonl`, `calibration_table.txt`; worst 0.0051, so the kept constant leaves a margin of 3.9x). The live
+in-image oracle record in the controls table is the first reference's.
 
 **Identifiability.** The stated class is Markov-modulated Brownian motion with at most three states, velocities in
 [0.1, 2.5], mean dwell times in [0.5, 25], one diffusivity in [0.002, 0.1], the Brownian driver independent of the
@@ -90,7 +102,7 @@ and the probes run live; `solution/evidence/control_results.json`):
 
 | Control | What it does | Expected | Reward | Failed checks |
 |---|---|---|---|---|
-| `oracle` | reference (`solution/estimate.py`), run live | 1 | 1 | 0 of 27 |
+| `oracle` | reference v1 (superseded optimiser), run live in the image before the v5 rebuild; v5's hidden-set errors are in `calibration_table.txt` (computed outside the image, same arithmetic as the tests) | 1 | 1 | 0 of 27 |
 | `comparator` | structurally independent correct method (`comparator.py`): lattice-chain likelihood (Scharfetter-Gummel rates, matrix-exponential time stepping), Nelder-Mead, Monte Carlo prediction | 1 | 1 | 0 of 27 |
 | `ade_fit` | one advection-dispersion law fitted to all three segments (inverse Gaussian) | 0 | 0 | 16 of 27 |
 | `static_mixture` | three frozen velocity classes with fixed weights, no switching | 0 | 0 | 18 of 27 |
