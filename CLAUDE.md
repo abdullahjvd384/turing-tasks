@@ -354,6 +354,14 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   it in the hidden data with an oracle that handles it, or state it as a fact in the instruction. Not lintable: check
   it by reading the generator next to the instruction.
 
+## Task Data Validation AR of #394683 (2026-10-27, FAIL 4.7, Author-chosen items check 2: apply to EVERY task)
+
+- **State the joint law of every random driver.** "A continuous-time Markov chain ... and Brownian motion ... is
+  superimposed" failed the hard gate "constants and assumptions traced": the instruction never said the Brownian driver is
+  independent of the hidden state, which the oracle's uncoupled generator and the truth assume. For every model with two or
+  more random components (hidden chain, noise, measurement error, initial state), write the independence (or the
+  dependence) explicitly, as a fact: "$ W $ is a standard Brownian motion independent of the state process $ S $."
+
 ## Lesson from #392739 (2026-10-18, GPT-6 solved it): test strong GENERIC estimators, not only textbook mistakes
 
 - One pass5 failure of a sibling task is not proof of robustness (each model gets one attempt).
@@ -458,6 +466,12 @@ Apply on every design, and every time a blind trial or pass5 shows an agent pass
   (by PID), `wsl --shutdown`, keep `.wslconfig` memory at 2GB (3GB fails under this pressure), restart Docker Desktop and
   wait for `docker info`. In a 2 GB VM run at most two verifier streams at once, and no Harbor run beside them
   (2026-10-22, #393490: three streams + Harbor hung WSL with WSAETIMEDOUT).
+- **It happened again on 2026-10-27 (#394683): four local fit processes (4 cores at 100 %, 469 MB free) while Docker Desktop
+  restarted -> CreateVm/ERROR_TIMEOUT.** Rule: while any Docker/WSL job is needed, run at most TWO CPU-heavy local
+  processes (fits, generators, Monte Carlo) and never four; before starting Docker work run
+  `powershell -File dev/shared/docker_precheck.ps1` (refuses below 1500 MB free or above 70 % load, lists the python
+  PIDs to stop) and `bash dev/shared/docker_wait.sh` (polls `docker info` for 4 minutes). Recovery: stop the heavy
+  processes by PID, `wsl --shutdown`, restart Docker Desktop, wait for `docker info`.
 - Windows Python writes files with cp1252 by default → use `encoding="utf-8"` / `PYTHONUTF8=1`.
 - `run_controls.py` mounts each control read-only into the real verifier image; results go to
   `dev/task-<id>/evidence/control_results.json`.

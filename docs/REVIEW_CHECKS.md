@@ -174,6 +174,10 @@ before its opening `$$` and after its closing `$$` ("the $$ block lacks the requ
 1. **Required inputs named** (paths, interface, file names).
 2. **Oracle-constant trace** (hard gate): every task-defining constant / convention the verifier
    uses is disclosed (hidden-case counts and grading cutoffs are exempt).
+   **Joint law of several random drivers (failed #394683, Task Data Validation AR 2026-10-27, 4.7):** a model stated
+   driver by driver ("a Markov chain ... and Brownian motion is superimposed") leaves their dependence open; the
+   reviewer traces the oracle's uncoupled generator as an unstated assumption. State every independence the generator
+   and the oracle use ("$ W $ is a standard Brownian motion independent of the state process $ S $").
 3. **Auxiliary data resolved** (hard gate): every datum the computation needs is supplied or named.
 4. **Bespoke prohibitions stated**: no network, package limits, unprivileged user, read-only dirs,
    where temp files may go.
