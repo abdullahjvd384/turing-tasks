@@ -169,3 +169,23 @@ limit was therefore raised to 3600 s everywhere it is stated (instruction.md lim
 `[verifier] timeout_sec` 6 x 3600 + 1800 = 23400, README Verification); the instruction edit is a one-number factual
 change (disclosed). Final v5 relative errors on the six hidden datasets (fits_v5.jsonl): worst |error| 0.0051
 (hidden_3 t90); every one of the 18 quantiles is within 0.0051 against the 0.02 tolerance (3.9x margin).
+
+### 8. Task Data Validation AR of v1.0.1 (2026-10-27): input-domain coverage (tests Correctness check 2) FAIL
+
+Finding: "the instruction permits a three-state chain with zero direct transition rates, but every graded three-state
+generator has all off-diagonal rates positive (generate_data.py:39-49), and the oracle parameterisation assumes positive
+rates via exponentiation; a solver hard-coding complete connectivity can score 1 without handling a conforming sparse
+chain." Every other dimension PASS (framing, output contract, execution contract, anti-cheat, threshold rationale).
+
+Root cause: an invariant of all generated datasets (complete connectivity, smallest off-diagonal rate 0.05) that the
+instruction never stated, exactly the #393490 rule (CLAUDE.md, 2026-10-25). Fix chosen: state it as a fact rather than
+add a sparse-chain dataset (a new dataset would need the reference re-run, 50-85 min per dataset here, plus the comparator
+and the controls). Edits:
+- instruction.md: one clause added to the chain sentence: "every direct transition rate between two distinct states being
+  at least 0.04 per time unit" (generated range [0.05, 0.80], margin 1.25x; the floor reveals nothing about the form and
+  the reference's log-rate parametrisation handles any positive rate). **Disclosed AI-assisted factual edit.**
+- README Identifiability paragraph: the floor and the generated minimum; `solution/evidence/facts.txt` has the new row
+  (`dev/task-394683/evidence/make_facts.py`).
+Other invariants re-checked against the generator: velocities distinct and ordered (irrelevant, states unrecorded and
+unlabeled), K in {2, 3} (a one-state chain is nested in the stated class and in the reference's three-state fit), levels
+fixed and stated, L1 < L2 < L3 and 5 L3 <= Lq stated, particle counts stated.

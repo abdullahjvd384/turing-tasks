@@ -85,7 +85,8 @@ its errors on the six hidden datasets were recomputed outside the verifier image
 in-image oracle record in the controls table is the first reference's.
 
 **Identifiability.** The stated class is Markov-modulated Brownian motion with at most three states, velocities in
-[0.1, 2.5], mean dwell times in [0.5, 25], one diffusivity in [0.002, 0.1], the Brownian driver independent of the
+[0.1, 2.5], mean dwell times in [0.5, 25], every direct transition rate between two distinct states at least 0.04 (so
+the chain is irreducible with complete connectivity; generated minimum 0.05), one diffusivity in [0.002, 0.1], the Brownian driver independent of the
 chain, the chain started from its stationary law (all stated; generated ranges with margin in `solution/evidence/facts.txt`: velocities 0.15 to 1.6, dwell times
 0.83 to 12.5, D 0.008 to 0.05). The joint law of the three arrival times determines the parameters up to a relabelling
 of the states: the Laplace transform $ \pi \Psi_{L_1}(s_1) \Psi_{L_2 - L_1}(s_2) \Psi_{L_3 - L_2}(s_3) \mathbf{1} $ is

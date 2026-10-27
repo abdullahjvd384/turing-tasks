@@ -12,7 +12,7 @@ import generate_data as G  # noqa: E402
 
 rows = ["Generated datasets against the stated class (instruction.md). K = number of internal states.",
         "name       K  velocities            mean dwell times        D      pi (stationary)         L1,L2,L3        Lq   Lq/L3  N      transit Lq/vbar  vbar"]
-agg = {"v": [], "dwell": [], "D": [], "L3": [], "Lq": [], "ratio": [], "N": [], "K": []}
+agg = {"v": [], "dwell": [], "D": [], "L3": [], "Lq": [], "ratio": [], "N": [], "K": [], "rate": []}
 for name, seed, v, Q, D, dets, Lq, n in G.SPECS:
     v = np.array(v); Q = np.array(Q)
     pi = G.stationary(Q)
@@ -22,10 +22,12 @@ for name, seed, v, Q, D, dets, Lq, n in G.SPECS:
                 f"{str(dets):15s} {Lq:<5g} {Lq / dets[2]:5.1f}  {n:<6d} {Lq / vbar:7.1f}         {vbar:.3f}")
     agg["v"] += list(v); agg["dwell"] += list(dwell); agg["D"].append(D); agg["L3"].append(dets[2]); agg["Lq"].append(Lq)
     agg["ratio"].append(Lq / dets[2]); agg["N"].append(n); agg["K"].append(len(v))
+    agg["rate"] += [Q[i][j] for i in range(len(v)) for j in range(len(v)) if i != j]
 rows += ["",
          "Stated range                                  generated range",
          f"velocities in [0.1, 2.5]                      [{min(agg['v']):.2f}, {max(agg['v']):.2f}]",
          f"mean dwell time in [0.5, 25]                  [{min(agg['dwell']):.2f}, {max(agg['dwell']):.2f}]",
+         f"direct transition rate >= 0.04 (every pair)   [{min(agg['rate']):.2f}, {max(agg['rate']):.2f}]",
          f"diffusivity in [0.002, 0.1]                   [{min(agg['D']):g}, {max(agg['D']):g}]",
          f"at most three states                          K in {sorted(set(agg['K']))}",
          f"L3 <= 10                                      [{min(agg['L3']):g}, {max(agg['L3']):g}]",
