@@ -1,19 +1,13 @@
-# Claude Code — Build One Research-Level TB-Science Task (ID: <TASK_ID>, domain: <DOMAIN>)
-
-Template distilled from the full journey of task #394683 (2026-10-27): design -> implementation -> evidence ->
-upload -> Task Data Validation AR fixes -> platform oracle-check failure -> reference rebuilt to proven convergence.
-Fill in `<TASK_ID>`, `<DOMAIN>` (e.g. applied-mathematics, statistics, operations-research) and
-`<PUBLIC_DIR>` before use. Paste the whole text as the first message of a new session.
-
----
+# Claude Code — Build One Research-Level TB-Science Statistics Task (ID: 392739)
 
 ## Mission
 
 You are working inside the Turing TB-Science repository at `C:\Users\abdul\OneDrive\Desktop\Turing-tasks`. Design and
-implement **one original, research-level <DOMAIN> task** under platform ID **`<TASK_ID>`** by synthesising the strongest
+implement **one original, research-level Statistics task** under platform ID **`392739`** by synthesising the strongest
 scientific and computational ideas of three or four public reference tasks in
 
-`<PUBLIC_DIR>` (https://github.com/harbor-framework/terminal-bench-science/tree/main/tasks/...)
+`tasks/mathematical-sciences/statistics/` of the public repository:
+https://github.com/harbor-framework/terminal-bench-science/tree/main/tasks/mathematical-sciences/statistics
 
 Produce one complete, correct, verified and hard task, not a report or several prototypes. Target solvers are Claude Opus
 5.5 (low) and GPT-6 (max); design for both to fail, but never claim they will without evaluation evidence.
@@ -25,7 +19,7 @@ on this laptop; plan them early and let them run while you write evidence).
 
 1. Read `CLAUDE.md` completely, then `docs/REVIEW_CHECKS.md`, `docs/EVIDENCE_BUDGET.md`, `docs/HARDENING_PRINCIPLES.md`
    and `docs/task-394683/PROJECT_LOG.md` (the most recent full journey, sections 1-8: every validator message and fix).
-2. Run `python tools/make_upload.py --check all` at the start; note which tasks are flagged but touch only `<TASK_ID>`.
+2. Run `python tools/make_upload.py --check all` at the start; note which tasks are flagged but touch only `392739`.
 3. Copy verifier code from `tasks/task-393474/tests/` or `tasks/task-394683/tests/` (both passed every platform
    check). **Never** copy from #382828, #382838 or #392871 (rejected tasks).
 4. **Never adapt a public task's problem** (Similarity hard gate): synthesise, don't port.
@@ -35,17 +29,28 @@ on this laptop; plan them early and let them run while you write evidence).
    tests; you may make minimal factual edits only when asked, and you must list every edit (exact before/after) in the
    PROJECT_LOG for the AI-assistance disclosure. The author will tell you in this session whether you may draft the first
    version; if you do, every sentence is a disclosed AI-assisted edit.
-7. Commit hygiene: stage only `tasks/task-<TASK_ID>`, `dev/task-<TASK_ID>`, `docs/task-<TASK_ID>`,
-   `uploads/task-<TASK_ID>.zip` (and `CLAUDE.md`/`docs/*.md` only for new rules). Commit and push when the zip is built
+7. Commit hygiene: stage only `tasks/task-392739`, `dev/task-392739`, `docs/task-392739`,
+   `uploads/task-392739.zip` (and `CLAUDE.md`/`docs/*.md` only for new rules). Commit and push when the zip is built
    (the author asked for this in the last session); never `git add -A`.
 8. Machine limits: at most TWO CPU-heavy local processes at any time while Docker/WSL is needed; stop processes by PID
    only; run `powershell -File dev/shared/docker_precheck.ps1` and `bash dev/shared/docker_wait.sh` before Docker work.
    Set `OPENBLAS_NUM_THREADS=1` in every fit process; use `PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1`.
 
+## 0b. Use task ID 392739 safely
+
+`tasks/task-392739/`, `dev/task-392739/`, `docs/task-392739/` and `uploads/task-392739.zip` do not exist in the working
+tree, but the Git history holds two earlier designs under this ID that were deleted on purpose (commit 7e5e583 removed
+the overcomplete-ICA task "overcomplete-mixing-identification-unknown-nongaussianity"; commit d0ac437 removed an earlier
+Hawkes-family design). Build the new task from scratch: do not restore, reuse or adapt any of that content (`git show`,
+`git checkout` of those paths are forbidden), do not reuse their crux families (`solved-crux-families` memory), and treat
+the memory file `tb-science-task-392739.md` as outdated (rewrite it for the new design at the end). If any of those paths
+turns out to exist when you start, stop and report before overwriting anything. Never reset the repository, delete
+unrelated files or revert existing modifications; other sessions share this repo.
+
 ## 1. Inspect the reference tasks (35 min)
 
-Pick three or four public tasks in `<PUBLIC_DIR>` worth studying (read instructions, solutions, tests; not titles). For
-each, note in `docs/task-<TASK_ID>/PROJECT_LOG.md` §1: the mathematical problem, the core mechanism, the abstract design
+Pick three or four public tasks in the public `tasks/mathematical-sciences/statistics/` directory worth studying (read instructions, solutions, tests; not titles). For
+each, note in `docs/task-392739/PROJECT_LOG.md` §1: the mathematical problem, the core mechanism, the abstract design
 pattern, how correctness is verified, and the weakness a new design must avoid. Keep it short.
 
 ## 2. Synthesise one new problem (35 min, at most three candidates)
@@ -56,7 +61,7 @@ truth (analytic / Laplace-domain / closed form, independent of the oracle) + an 
 reach (far field, counterfactual, long horizon) + a joint law that only the correct treatment uses.** Difficulty must
 come from the science, never from ambiguity, workload, obscure facts, numerical instability or software failures.
 
-Check feasibility on a prototype in `dev/task-<TASK_ID>/proto/` before building: exact truth vs an independent Monte
+Check feasibility on a prototype in `dev/task-392739/proto/` before building: exact truth vs an independent Monte
 Carlo of the generating model (agreement well inside the intended tolerance), and a first fit on one dataset.
 
 ## 3. Harden by design (apply `docs/HARDENING_PRINCIPLES.md`)
@@ -73,9 +78,9 @@ Carlo of the generating model (agreement well inside the intended tolerance), an
 
 ## 4. Implement (2 h) — repo conventions exactly
 
-`tasks/task-<TASK_ID>/` holds exactly `environment/ tests/ solution/ task.toml instruction.md README.md`; everything else
-in `dev/task-<TASK_ID>/` (proto/, evidence/). Use `docs/TASK_TOML_TEMPLATE.toml` (schema 1.4, `turing/<slug>`, fixed
-domain/category, `reward_type = "binary"`, explicit `[verifier.environment]` cpus/memory_mb/storage_mb/build_timeout_sec,
+`tasks/task-392739/` holds exactly `environment/ tests/ solution/ task.toml instruction.md README.md`; everything else
+in `dev/task-392739/` (proto/, evidence/). Use `docs/TASK_TOML_TEMPLATE.toml` (schema 1.4, `turing/<slug>`, `domain = "mathematical-sciences"`,
+`category = "statistics"`, free-text `subcategory`, `reward_type = "binary"`, explicit `[verifier.environment]` cpus/memory_mb/storage_mb/build_timeout_sec,
 verifier `timeout_sec = 6 x per-run limit + 1800`, agent timeout 18000).
 
 Deliverable pattern: a program (e.g. `/root/<name>/predict.py --data-dir ... --out ...`) run by the verifier on six
@@ -105,20 +110,20 @@ run had passed. Root causes and the rules that now apply to every reference:
    the best likelihood; nested lower-order fits replace model selection.
 4. **Prove convergence on every hidden dataset, not one.** For each hidden dataset record the fitted log-likelihood
    against the log-likelihood at the generating parameters (the fit must be at or below the truth's value) and the
-   relative errors of every scored quantity (`dev/task-<TASK_ID>/evidence/fits_v*.jsonl`). Keep a convergence ledger in
+   relative errors of every scored quantity (`dev/task-392739/evidence/fits_v*.jsonl`). Keep a convergence ledger in
    the PROJECT_LOG (what changed, what it fixed, numbers).
 5. **Time the reference honestly.** Measure each dataset's wall-clock on this laptop under the load you actually ran;
    the platform was about 2.5x faster than this laptop under load. Set the per-run limit with margin on the slowest
    dataset (if the slowest local run is above 0.6 x limit x 2.5, raise the limit everywhere it is stated: instruction
    sentence, `CALL_TIMEOUT_SEC`, `[verifier] timeout_sec`, README) rather than hoping.
 6. **Run the final reference code on all six hidden datasets before building the zip**, two datasets at a time
-   (`chain_*.sh` pattern, logs in `dev/task-<TASK_ID>/evidence/logs/`), and ship those records. If time forbids a live
+   (`chain_*.sh` pattern, logs in `dev/task-392739/evidence/logs/`), and ship those records. If time forbids a live
    in-image oracle run of the final version, say so in the README (errors computed outside the image with the tests'
    arithmetic) and never describe a superseded reference as the shipped one.
 
 ## 5. Evidence (minimal set, `docs/EVIDENCE_BUDGET.md`)
 
-Scripts in `dev/task-<TASK_ID>/evidence/` (copy from `dev/task-394683/evidence/`): `run_method.py` (computes any
+Scripts in `dev/task-392739/evidence/` (copy from `dev/task-394683/evidence/`): `run_method.py` (computes any
 method's answers outside the verifier), `science_controls.py`, `comparator.py`, `build_answers.py`, `make_tables.py`
 (calibration_table.txt + README controls table from a `CONTROLS_TABLE` placeholder), `make_facts.py` (generated ranges
 against the stated class), `run_controls.py` (replay grading in the verifier image), `isolation_check.py`,
@@ -164,12 +169,12 @@ ranges and generated margins, Controls table, "Not run (author's decision): blin
 
 ## 8. Final gate and delivery
 
-1. `python tools/make_upload.py --check <TASK_ID>` must print `OK (passes every check)` and no `ZIP STALE`.
-2. `python tools/make_upload.py <TASK_ID>` builds `uploads/task-<TASK_ID>.zip`; never upload an older zip.
+1. `python tools/make_upload.py --check 392739` must print `OK (passes every check)` and no `ZIP STALE`.
+2. `python tools/make_upload.py 392739` builds `uploads/task-392739.zip`; never upload an older zip.
 3. Go through `docs/REVIEW_CHECKS.md` item by item; map every must/only/without/limit/reset sentence of the instruction
    to its enforcing line in `tests/`.
-4. Commit (task paths only, message `"<TASK_ID>: new task <slug> (<category>), v1.0.0"`, Co-Authored-By line) and push.
-5. Tell the author: upload the zip, then run `python tools/make_upload.py --mark-uploaded <TASK_ID>` immediately, and
+4. Commit (task paths only, message `"392739: new task <slug> (<category>), v1.0.0"`, Co-Authored-By line) and push.
+5. Tell the author: upload the zip, then run `python tools/make_upload.py --mark-uploaded 392739` immediately, and
    list every AI-assisted edit of `instruction.md` for the disclosure form.
 6. Write/update the memory file for the task (status, crux, tolerances, "no trials").
 
