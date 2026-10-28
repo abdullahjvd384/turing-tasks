@@ -1,0 +1,26 @@
+Stream A (reference prototype), 2026-10-28. Script: ref_sem.py (stochastic EM, latent undetected infections by
+block independence-MH with Ogata-thinning proposals, exact concave complete-data M-step, level HMM jump+AR(1) on a log
+grid with FFBS). Logs: logs/*.log, diag*.log, bench_results.jsonl.
+
+Diagnostics (b11 parameters, seed 5):
+  full observation, level fixed: rho 0.475 (true 0.50; the deterministic EM converges to 0.476 after 1000 iterations)
+  full observation, flexible level: last iterate 0.475
+  35 % detected, constant level, level fixed: iterates 0.48-0.54, last 0.479 (latent 7019 vs true 7202)
+Benchmark (hidden level as in bench: monthly time scale):
+  b11 200 it (start 0.5 x naive): 0.628 (+0.128); b12: 0.798 (+0.148)   [batch stopped after these two]
+  b11 400 it, start rho0 0.35: 0.369 (-0.131), iterates 0.25-0.53
+  b11 400 it, start rho0 0.85: 0.510 (+0.010), iterates 0.36-0.84
+Slower level (mean dwell 120 d, otherwise b11): start 0.35: 0.509 (+0.009, last-100 range 0.47-0.61);
+  start 0.85: 0.453 (-0.047, last-100 range 0.33-0.51)
+Runtime: 0.65-1.3 s per iteration on this laptop (two fits in parallel).
+
+Flagged-importation design (ref_sem_flag.py; logs logs_flag/, results flag_results.jsonl), both starts per outbreak:
+  b11 true 0.50: 0.4802 / 0.4787 (err -0.020/-0.021, starts differ 0.0015), 300 it, 378/380 s
+  b12 true 0.65: 0.6469 / 0.6473 (-0.003/-0.003, 0.0004), fast schedule 90 it, 175/184 s
+  b13 true 0.80: 0.8031 / 0.8019 (+0.003/+0.002, 0.0013), 300 it, 511/525 s
+  b14 true 0.55: 0.5264 / 0.5260 (-0.024/-0.024, 0.0004), 300 it, 421/419 s
+  b15 true 0.70: 0.6983 / 0.6995 (-0.002/-0.000, 0.0012), 300 it, 1044/1065 s
+  b16 true 0.45: 0.4631 / 0.4632 (+0.013/+0.013, 0.0001), 300 it, 669/664 s
+  b17, b18: not run (time). Fixed: ZeroDivisionError at start for unflagged cases without an earlier infection
+  within 40 d (b12 first attempt). Fast schedule (run_auto, --auto): burn 30, convergence stop on two 30-iteration
+  rho means within 0.01, one intensity recomputation per iteration; chains are stationary by about iteration 20.
