@@ -77,27 +77,30 @@ To break both, combine:
 5. Re-run both blind trials (low effort and careful high effort) before any upload; see
    [`pass5` gate in CLAUDE.md](../CLAUDE.md).
 
-## When both models solved a task (#393545 v3 -> v4, 2026-10-22)
+## Lessons from #393490 (claude-opus-5-5 [low] solved v1 in 47 minutes, 2026-10-21)
 
-v3 of #393545 (an HSMM with nonparametric bout laws, censored edges and a stated stationary start) was solved by both
-roster models. Diagnosis and the rules that came out of it:
+v1 asked for lifetime quantiles from unlabelled superposed renewal logs with a per-cycle lot frailty and a
+log-dependent (ignorable) stopping rule. Every structure was stated, and the exact likelihood was tractable (a
+forward recursion over the multiset of the sockets' last renewal times). Opus's **first** plan was exactly that
+recursion with a frailty grid and a hazard spline; it then validated it on its own simulator of the stated model
+(errors 1.6 % / 2.5 %) and submitted. Rules drawn from it:
 
-1. **Do not score parameters of the model the instruction describes.** If the target is a parameter of the standard
-   model for the stated structure (here: one bout-length law per state), a careful agent fits that model and wins.
-   Score a **functional the natural model gets systematically wrong even when fitted perfectly**: e.g. a unit-averaged
-   quantity under hidden unit-level heterogeneity, where any pooled law is length-biased (fast units contribute more
-   events). The previous winning solution then becomes a failing control; always run it as one.
-2. **Add a target the natural model cannot produce at all** (between-unit SD of a unit-level mean): identified only
-   through within-unit dependence, it needs a genuine deconvolution of the mixing law, and per-unit estimates are
-   dominated by their own noise.
-3. **Keep per-unit data thin and censored**, so "estimate each unit and average" is biased too.
-4. **Compute the pooled (naive) bias of every candidate target before scoring it.** Under a pure scale factor the
-   pooled time-weighted mean E[D^2]/E[D] equals the unit average exactly, so it added no difficulty and was dropped.
-5. **Check every hidden set's identifiability early with two different correct estimators on the same file.** A
-   large disagreement (hidden_6: +22 % vs +7 % on the SD) means a flat likelihood: change the data (lighter base
-   tail, wider heterogeneity), not the tolerance.
-6. **Make the independent comparator flexible enough for every generating form** (peaked laws need dense knots;
-   a k-point mixing law needs at least k mixture components) or it fails calibration for its own reasons.
+1. **"Advanced" is not "hard" when the exact method is tractable and standard.** A stated model whose exact
+   likelihood an expert can write down in one step is solved, however research-level it sounds.
+2. **Break the simplification the natural exact method depends on**, with structure that is realistic and stated
+   at the existence level only. In v2 every socket keeps an unrecorded driver whose factor multiplies the lifetime
+   of every lamp installed in it, in every cycle: sockets are no longer exchangeable, the multiset state no longer
+   suffices, the exact recursion must carry typed sockets per circuit (50-100x the cost), and the correct scalable
+   method is a different algorithm family (data-augmentation MCMC over socket assignments inside stochastic EM).
+   The shortcut that ignores the drivers is biased by a within-cycle length bias that no cycle-level frailty
+   absorbs (short-life sockets contribute more lamps).
+3. **Test the candidate structure on the passing agent's own program first** (HARDENING checklist step 3): Opus's
+   v1 program on driver probes: -3.1 % / -8.0 % on the first probe, and it ran for over 40 minutes on the others.
+4. **Grade the method that defeated the old version as a negative control** (`v1_reference`, the exact method Opus
+   used). Run the passing agent's own program too when it is fast enough; Opus's v1 program needed more than 40
+   minutes of one core per driver dataset, so it was only run on a probe, not graded on the hidden files.
+5. Generator hygiene: write every truth file with an absolute path; a relative `task_dir` silently skipped the
+   development truth and made a correct estimator look 28 % wrong.
 
 ## Lessons from #393492 (both pass5 models solved v1; added by Claude Code on 2026-10-22, author to review)
 
@@ -176,3 +179,32 @@ claude-opus-5-5 [low] at its first attempt. Its first plan, two steps into the t
    natural method cannot represent the data, while the augmented one stays tractable for the reference.
 6. **Keep the run-time budget honest:** the augmented reference doubled the kernel cost; a coarse-to-fine schedule
    (24 then 48 cells) kept it near 600 s against an 1800 s limit.
+
+## When both models solved a linear branching task with known detection (#392739 v1, 2026-10-29; added by Claude Code)
+
+v1 (three-type Hawkes epidemic, tracing-dependent detection, latent undetected infections, flagged importations with a
+hidden level; score R) was solved by both roster models: Opus [low] in 19 minutes with a 47-line program (errors
+0.001-0.020, more precise than our latent-EM reference), GPT [max] in 9 minutes (errors up to 0.044 against 0.065).
+Both derived the exact **first-moment transfer function** of the thinned six-type process and fitted a Poisson
+quasi-likelihood on binned counts, then validated on their own simulations of the stated model. Rules drawn from it:
+
+1. **A linear process with known thinning is a solved process.** When every detection/transmission probability is given,
+   E[observed counts | observed past] is a closed-form linear filter; a Poisson regression with that filter is
+   consistent and needs neither the latent infections nor the tree. A complex reference (data augmentation) does not make
+   the problem complex.
+2. **An exogenous, observed driver hands the agent an instrument.** Flagged importations identified the hidden level and
+   gave an exogenous regressor; nuisance structure attached to them (level form) added nothing.
+3. **Mean-preserving heterogeneity does not bias first-moment filters enough.** Gamma / lognormal / two-point
+   infectiousness with variance 2.5-5 moved both winners' errors by only +0.02..+0.04 (thinning dilutes the
+   endogeneity). Test the winners' own programs before believing a theoretical bias.
+4. **Removing the instrument destroys identification, not just the shortcut.** With unflagged importations driven by a
+   published travel series times a hidden persistent factor, the natural filter was biased +0.05..+0.29, but the exact
+   instrument (travel-only) estimator was off by 0.08-0.17 even without the hidden factor: no fair tolerance exists.
+5. **Non-causal detection did not help either:** backward tracing (directed percolation on the tree, pi_back 0.6) left
+   both winners within 0.032; selection on detected parents and on detected imports largely cancels.
+6. **Kill-fast works:** the candidates above were rejected within an hour by running the winners' programs and one
+   correct estimator on a 5-file bench (`dev/task-392739/proto3/`). Do this before any build.
+7. Next designs in this family must score a quantity the natural first-moment model **cannot produce or gets wrong
+   when fitted perfectly** (#393545 rule 1), e.g. an offspring-dispersion functional identified only through
+   second-order (pair) structure distorted by tracing, or use non-causal detection (backward tracing) for which no
+   linear filter exists; both need two independent correct second-order / latent methods, a multi-hour build.

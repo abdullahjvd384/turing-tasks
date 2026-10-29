@@ -294,3 +294,22 @@ most 1.25 times the largest development dataset); the bound 0.05 -> 0.065 after 
 
 ### 4.4 Not run
 Trials (author's decision), local Harbor runs, profile scans, the reference on extra seeds beyond k = 5 (time).
+
+## 5. Platform result and hardening attempts (2026-10-29)
+
+- Platform: oracle passed; pass5 FAILED for the task's purpose: both models solved v1 (reward 1). Opus [low]: 19 min,
+  47-line first-moment transfer-function Poisson fit, errors +0.001/+0.001/+0.012/-0.020/+0.004. GPT [max]: 9 min,
+  lag-kernel Poisson fits blended 30/70 after its own simulations, errors +0.017/+0.003/+0.012/-0.044/+0.003. Their
+  programs: `dev/task-392739/proto3/models/{opus_v1,gpt_v1}.py` (negative controls for any v2).
+- Candidate A, superspreading (per-infection infectiousness, variance 2.5-5, three families; `proto3/gen_nu.py`, bench
+  `proto3/bench/`): winners' errors opus -0.011/+0.004/+0.006/+0.035/+0.022, gpt -0.000/+0.005/+0.013/+0.040/+0.029.
+  Rejected (no crux).
+- Candidate B, unflagged importations at rate mu V(t) eta(t) with a published travel series V and hidden persistent eta
+  (`proto3/gen_v.py`, `est_v.py`, bench `proto3/benchv/`): natural endogenous filter +0.220/+0.053/+0.143/+0.147/+0.289;
+  exact travel-instrument estimator +0.174/-0.079 (and -0.079 with eta = 1, `benchv0/`): R weakly identified. Rejected.
+- Lessons: docs/HARDENING_PRINCIPLES.md "When both models solved a linear branching task with known detection".
+- Candidate C, forward + backward contact tracing (directed percolation on the infection tree, pi_back 0.6;
+  `proto3/gen_bt.py`, bench `proto3/benchbt/`): winners' errors gpt +0.004/-0.031/-0.017/+0.003/-0.008, opus
+  -0.013/-0.032/-0.017 (first three). The selection on detected parents and on detected imports largely cancels.
+  Rejected. Conclusion: in this family the first-moment transfer-function fit is robust to every mechanism tested;
+  hardening needs a new topic (or a target the first-moment model cannot produce).
