@@ -18,8 +18,8 @@ for ds, est in orc["estimates"].items():
                                      truth_n=tn, truth_f=tf, err_n=n - tn, err_f=f - tf, source="live verifier run")
 d1 = json.loads(open(os.path.join("logs", "ref_d1.log")).read().strip().splitlines()[-1])   # reference on development set 1
 rows[("reference", "dataset_1", 0)] = dict(method="reference", dataset="dataset_1", k=0, branching_ratio=d1["branching_ratio"],
-                                          background_fraction=d1["background_fraction"], truth_n=0.60, truth_f=0.3889,
-                                          err_n=d1["branching_ratio"] - 0.60, err_f=d1["background_fraction"] - 0.3889,
+                                          background_fraction=d1["background_fraction"], truth_n=0.30, truth_f=0.7053,
+                                          err_n=d1["branching_ratio"] - 0.30, err_f=d1["background_fraction"] - 0.7053,
                                           source="local run, logs/ref_d1.log")
 with open(os.path.join(EV, "fits.jsonl"), "w", newline="\n") as fh:
     for k in sorted(rows):

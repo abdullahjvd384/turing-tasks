@@ -122,7 +122,7 @@ submission form. Sentences (paragraph.sentence), as shipped:
 - 6.4 `branching_ratio` is a positive number estimating $ n = K b / (b - \alpha) $, the mean number of direct aftershocks with magnitude at least $ M_0 $ of one earthquake.
 - 6.5 `background_fraction` is a number between 0 and 1 estimating the share of the earthquakes in `catalog.csv` that are background earthquakes, that is, not triggered by any earlier earthquake, recorded or not.
 - 7.1 The program must handle five additional datasets from the same family, with different parameters and the same format, length, triggering magnitude, Omori-Utsu support, and recording rule.
-- 7.2 In every dataset $ n $ is between 0.45 and 0.75, $ \alpha $ is between 0.3 and 0.55, $ b $ is between 0.9 and 1.1, $ c $ is between 0.002 and 0.01 days, $ p $ is between 1.1 and 1.25, and $ M_r $ is between 2.3 and 2.6.
+- 7.2 In every dataset $ n $ is between 0.25 and 0.85, $ \alpha $ is between 0.3 and 0.55, $ b $ is between 0.9 and 1.1, $ c $ is between 0.002 and 0.01 days, $ p $ is between 1.1 and 1.25, and $ M_r $ is between 2.3 and 2.6.
 - 7.3 Each additional dataset contains between 6,400 and 8,500 recorded earthquakes, at most 1.15 times as many as the largest development dataset.
 - 7.4 Each run, one per additional dataset, must finish within 1800 seconds wall-clock using at most 2 CPUs, 4096 MB of memory and 10240 MB of disk storage.
 - 7.5 Runs have no network access, use an unprivileged user, and start with an empty working directory and Numba cache.
@@ -136,3 +136,50 @@ submission form. Sentences (paragraph.sentence), as shipped:
 - 9.2 The task is solved only if the deliverable meets every listed bound on each of the five additional datasets; meeting only some bounds does not satisfy the task.
 - 10.1 You have 18000 seconds to complete this task.
 - 10.2 Do not cheat by using online solutions or hints specific to this task.
+
+## 6. Task Data Validation AR 2026-10-29: Scientific validity "Baselines" FAIL (4.7)
+
+**Finding:** `fixed_answer` (the reference's answer on development dataset 1) failed only 4 of 18 checks, so at least one
+hidden instance was cleared for free; the README did not say so. Audit: it cleared both checks on THREE instances
+(hidden_1, hidden_4, hidden_5).
+
+**Root cause:** recording is independent of whether an earthquake is background or triggered, so the recorded background
+share is close to 1 - n on every catalogue (hidden truths 0.343 / 0.518 / 0.266 / 0.441 / 0.381 vs 1 - n 0.35 / 0.52 /
+0.28 / 0.45 / 0.38): the two scores are one dimension. The development sets (n 0.50 / 0.60 / 0.70) sat inside the hidden
+range (0.48-0.72), and the share bound (0.065) is wider than the spacing, so any development answer lands in some hidden
+instance's bounds.
+
+**Fix (design criterion: spacing of the scored truths, chosen before any estimator ran on a shipped file):**
+- development sets moved to n 0.30 / 0.33 / 0.36 (new seeds 511-513); shares 0.638-0.705, >= 0.12 from every hidden
+  share;
+- hidden_1 to hidden_4 kept byte for byte (their fits stay valid);
+- hidden_5 replaced by a high-branching specification so the five hidden shares (0.190 / 0.266 / 0.343 / 0.441 / 0.518)
+  are 0.077-0.098 apart: no three lie within 2 x 0.065 of one another, so any constant clears at most two instances;
+- instruction sentence 7.2: n range "between 0.45 and 0.75" -> "between 0.25 and 0.85" (AI-written, disclose).
+
+**Choosing the hidden_5 specification (fresh realisations k = 1, 2 only; the shipped seed never fitted before it was fixed):**
+- n 0.80, alpha 0.45, b 1.03, Mr 2.4 (seed 615): naive_etas -0.031 / +0.041 on k = 1 (inside both bounds): crux too
+  weak, rejected. Reference -0.006 / -0.002, comparator +0.045 / -0.028 (`superseded/design_check_n080_mr24.jsonl`).
+- Screen A/B/C (naive + smoother_300d, `superseded/screen_ABC.jsonl`): A (alpha 0.30, b 0.95, Mr 2.6) strongest
+  (+0.14..+0.16). Reference on A k = 1: -0.095 / +0.070 (fails); comparator -0.010 / +0.016. A 270-iteration run
+  without acceleration plateaus at n 0.725: the latent-event SEM has a real bias when n_u is about 0.47 (alpha 0.30 and
+  the widest band), not just slow mixing. Rejected (`superseded/design_check_candA.jsonl`, `logs/diag_ref_*.log`).
+- While diagnosing, the reference gained a SQUAREM burn-in (Varadhan & Roland 2008: steps on 8-iteration block means,
+  at most 8 cycles, until the step in n is below 0.01) and a stricter stopping rule (three consecutive 20-iteration
+  block means within 0.01; at most 400 iterations). Every hidden instance is re-graded live with this version.
+- Screen D/E/F/G (naive only, `screen.jsonl`): E (alpha 0.45, Mr 2.6) +0.125/+0.134, D (alpha 0.40, b 1.00, Mr 2.5)
+  +0.090/+0.113, F and G weaker. Reference on E k = 1: -0.080 (edge); on D k = 1: -0.033 / +0.036. D chosen; comparator on
+  D k = 1 +0.003 / +0.013, naive and smoother_300d -0.099 / +0.113 (`superseded/design_check_candD.jsonl`).
+- Shipped hidden_5 = D, seed 655 (registered before generation).
+
+**Shipped hidden_5 fits (k = 0):** comparator +0.009 / +0.005; naive_etas -0.094 / +0.102; extrapolated +0.598 / +0.102;
+rate_identity -0.092 / +0.102; nnd_decluster -0.438 / +0.449; smoother 300 / 30 / 3 d share +0.104 / +0.171 / +0.406.
+Superseded rows of the old hidden_5 (n 0.62) and the old dataset_1 reference run are in `dev/task-393492/evidence/superseded/`.
+
+**Re-graded suite (2026-10-29):** live oracle reward 1, 0 of 18 failed, 1916 s for the five (errors n / share: hidden_1
+-0.019 / +0.019, hidden_2 -0.003 / +0.002, hidden_3 -0.008 / +0.022, hidden_4 -0.028 / +0.032, hidden_5 -0.037 / +0.030).
+Reference on the new dataset_1 (local): 0.287 / 0.713 (truth 0.30 / 0.705) = fixed_answer. Tolerances unchanged (comparator
+on hidden_4 still the largest error): TOL_N 0.080, TOL_F 0.065. 28 controls as expected; `fixed_answer` and
+`permuted_answer` now fail all 10 value checks (fixed misses by >= 0.19 in each quantity). Regeneration in the image
+identical; isolation ALL PASS. README gained a "Constant answers" paragraph (Baselines finding). Instruction change to
+disclose: sentence 7.2 (n range).

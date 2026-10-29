@@ -16,6 +16,9 @@ augments the data with them:
     given the branching probabilities; c, p numerically on a fine log-lag histogram);
   * branching ratio n = K b / (b - alpha); background share = mean posterior background probability of the recorded
     earthquakes; both averaged over the post-burn-in iterations.
+  * burn-in: SQUAREM steps (Varadhan & Roland 2008) on block means of the parameters, because the imputation-maximisation
+    map converges slowly when much of the triggering runs through unrecorded earthquakes; then 20 iterations of burn-in
+    and averaging in blocks of 20 until three consecutive block means agree within 0.01 (at most 400 iterations).
 
 Usage: python3 estimate.py --data-dir DIR --output FILE
 """
@@ -329,7 +332,28 @@ def block_edges(rt, T, wmax=0.5, per=2):
     return np.asarray(edges)
 
 
-def estimate(rt, rm, T, m0, mr, seed=12345, burn=60, block=20, max_iter=220, verbose=False):
+def to_u(th):
+    mu, K, al, c, p = th
+    return np.array([np.log(mu), np.log(K), al, np.log(c), np.log(p - 1.0)])
+
+
+def from_u(u, b):
+    al = float(np.clip(u[2], 0.0, b - 0.05))
+    return (float(np.exp(u[0])), float(np.exp(u[1])), al, float(np.exp(u[3])), float(1.0 + np.exp(u[4])))
+
+
+def squarem(m0_, m1_, m2_):
+    """SQUAREM step (Varadhan & Roland 2008) from three successive block means of the transformed parameters."""
+    r = m1_ - m0_
+    v = m2_ - 2.0 * m1_ + m0_
+    nv = np.linalg.norm(v)
+    a = -np.linalg.norm(r) / nv if nv > 0 else -1.0
+    a = float(np.clip(a, -8.0, -1.0))
+    return m0_ - 2.0 * a * r + a * a * v
+
+
+def estimate(rt, rm, T, m0, mr, seed=12345, burn=20, block=20, max_iter=400, accel_len=8, accel_cycles=8,
+             verbose=False):
     t_start = time.time()
     b = 1.0 / (LN10 * (rm.mean() - mr))
     q = 10.0 ** (-b * (mr - m0))
@@ -349,6 +373,7 @@ def estimate(rt, rm, T, m0, mr, seed=12345, burn=60, block=20, max_iter=220, ver
     rng = np.random.default_rng(seed)
     trace = []
     means = []
+    accel, cyc, cycles = accel_cycles > 0, [], 0
     for it in range(max_iter):
         mu, K, al, c, p = th
         Z = 1.0 - (1.0 + H / c) ** (1.0 - p)
@@ -373,16 +398,34 @@ def estimate(rt, rm, T, m0, mr, seed=12345, burn=60, block=20, max_iter=220, ver
         th, bgp = mstep(at[o], am[o], th, m0, T, 3)
         n_it = th[1] * b / (b - th[2])
         f_it = float(bgp[isR[o]].mean())
-        trace.append((n_it, f_it))
         if verbose and it % 10 == 0:
             print(f"it {it}: n {n_it:.4f} fbg {f_it:.4f} theta {np.round(th, 5)} latent {ln.sum()} "
-                  f"acc {acc / nblk:.2f} {time.time() - t_start:.0f}s", flush=True)
-        if it + 1 >= burn + block and (it + 1 - burn) % block == 0:
+                  f"acc {acc / nblk:.2f} {'accel' if accel else 'avg'} {time.time() - t_start:.0f}s", flush=True)
+        if accel:
+            # burn-in: the imputation-maximisation map converges slowly when much of the triggering runs through
+            # unrecorded earthquakes; SQUAREM steps on block means of the parameters jump along the slow direction
+            cyc.append(to_u(th))
+            if len(cyc) == 3 * accel_len:
+                bm = [np.mean(cyc[i * accel_len:(i + 1) * accel_len], axis=0) for i in range(3)]
+                th_old = from_u(bm[2], b)
+                th = from_u(squarem(*bm), b)
+                step = abs(th[1] * b / (b - th[2]) - th_old[1] * b / (b - th_old[2]))
+                cycles += 1
+                cyc = []
+                if verbose:
+                    print(f"squarem {cycles}: n {th_old[1] * b / (b - th_old[2]):.4f} -> {th[1] * b / (b - th[2]):.4f}",
+                          flush=True)
+                if step < 0.01 or cycles >= accel_cycles:
+                    accel = False
+            continue
+        trace.append((n_it, f_it))
+        k_avg = len(trace)
+        if k_avg >= burn + block and (k_avg - burn) % block == 0:
             means.append(np.mean(trace[-block:], axis=0))
-            if len(means) >= 2 and np.all(np.abs(means[-1] - means[-2]) < 0.01):
+            if len(means) >= 3 and np.all(np.ptp(np.asarray(means[-3:]), axis=0) < 0.01):
                 break
-    post = np.asarray(trace[burn:])
-    return float(post[:, 0].mean()), float(post[:, 1].mean()), dict(iterations=len(trace), b=b,
+    post = np.asarray(trace[burn:] if len(trace) > burn else trace)
+    return float(post[:, 0].mean()), float(post[:, 1].mean()), dict(iterations=it + 1, squarem_cycles=cycles, b=b,
                                                                     seconds=time.time() - t_start)
 
 

@@ -14,7 +14,7 @@ for name in G.DEV + G.HIDDEN:
 dmax = max(rec[k] for k in G.DEV)
 hmin, hmax = min(rec[k] for k in G.HIDDEN), max(rec[k] for k in G.HIDDEN)
 lines.append(f"hidden recorded {hmin}-{hmax}; largest development {dmax}; ratio {hmax / dmax:.3f}")
-lines.append("stated: n 0.45-0.75, alpha 0.3-0.55, b 0.9-1.1, c 0.002-0.01 d, p 1.1-1.25, Mr 2.3-2.6, recorded 6,400-8,500, at most 1.15 x the largest development dataset")
+lines.append("stated: n 0.25-0.85, alpha 0.3-0.55, b 0.9-1.1, c 0.002-0.01 d, p 1.1-1.25, Mr 2.3-2.6, recorded 6,400-8,500, at most 1.15 x the largest development dataset")
 out = "\n".join(lines) + "\n"
 open(os.path.join(TASK, "solution", "evidence", "facts.txt"), "w", newline="\n").write(out)
 print(out)

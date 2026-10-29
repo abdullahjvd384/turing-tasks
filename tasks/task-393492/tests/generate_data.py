@@ -33,9 +33,9 @@ LN10 = np.log(10.0)
 #   b: Gutenberg-Richter b-value; alpha: productivity exponent; n: branching ratio (sets K); c (days), p: Omori-Utsu;
 #   mr: recording magnitude; rec: expected number of recorded earthquakes (sets mu).
 SPECS = {
-    "dataset_1": dict(seed=501, b=1.00, alpha=0.45, n=0.60, c=0.005, p=1.15, mr=2.4, rec=7000),
-    "dataset_2": dict(seed=502, b=0.95, alpha=0.35, n=0.50, c=0.003, p=1.20, mr=2.5, rec=6500),
-    "dataset_3": dict(seed=503, b=1.05, alpha=0.50, n=0.70, c=0.008, p=1.12, mr=2.3, rec=7500),
+    "dataset_1": dict(seed=511, b=1.00, alpha=0.45, n=0.30, c=0.005, p=1.15, mr=2.4, rec=7000),
+    "dataset_2": dict(seed=512, b=0.95, alpha=0.35, n=0.33, c=0.003, p=1.20, mr=2.5, rec=6500),
+    "dataset_3": dict(seed=513, b=1.05, alpha=0.50, n=0.36, c=0.008, p=1.12, mr=2.3, rec=7500),
     # productive small earthquakes, wide unrecorded band
     "hidden_1": dict(seed=601, b=1.00, alpha=0.50, n=0.65, c=0.004, p=1.18, mr=2.45, rec=7500),
     # weakly magnitude-dependent productivity, low branching
@@ -44,8 +44,8 @@ SPECS = {
     "hidden_3": dict(seed=603, b=1.08, alpha=0.55, n=0.72, c=0.003, p=1.10, mr=2.35, rec=8000),
     # widest unrecorded band
     "hidden_4": dict(seed=604, b=0.98, alpha=0.40, n=0.55, c=0.008, p=1.15, mr=2.6, rec=6500),
-    # short Omori-Utsu c, moderate everything else
-    "hidden_5": dict(seed=605, b=1.03, alpha=0.45, n=0.62, c=0.002, p=1.22, mr=2.4, rec=7000),
+    # branching near the upper end
+    "hidden_5": dict(seed=655, b=1.00, alpha=0.40, n=0.80, c=0.004, p=1.20, mr=2.5, rec=7000),
 }
 DEV = ("dataset_1", "dataset_2", "dataset_3")
 HIDDEN = ("hidden_1", "hidden_2", "hidden_3", "hidden_4", "hidden_5")
