@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tasks" / "task-392739" / "tests"))
-import generate_data as G  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import generate_data_v1 as G  # noqa: E402
 
 
 def travel(rng, days):
@@ -76,6 +76,10 @@ def simulate(spec):
 
 BENCH = {f"v{k}": dict(G.SPECS[f"hidden_{k}"], seed=950 + k) for k in range(1, 6)}
 import os
+if os.environ.get("ETA_FAST"):                 # hidden factor at the serial-interval time scale (days)
+    FAST = {"v1": ("switch", 4.0, 0.6), "v2": ("ar", 5.0, 0.55), "v3": ("switch", 6.0, 0.65), "v4": ("ar", 3.0, 0.6),
+            "v5": ("switch", 8.0, 0.6)}
+    BENCH = {k: dict(v, level=FAST[k]) for k, v in BENCH.items()}
 if os.environ.get("ETA_SD"):                   # diagnostic: override the hidden factor strength
     BENCH = {k: dict(v, level=(v["level"][0], v["level"][1], float(os.environ["ETA_SD"]))) for k, v in BENCH.items()}
 
@@ -92,6 +96,9 @@ if __name__ == "__main__":
         (d / "cases.csv").write_text("onset,age_group\n" + "".join(f"{t:.4f},{g}\n" for t, g in zip(onset, grp[det])),
                                      newline="\n")
         (d / "travel.csv").write_text("day,volume\n" + "".join(f"{k},{v}\n" for k, v in enumerate(V)), newline="\n")
+        (d / "expected_imports.csv").write_text("day,g0,g1,g2\n" + "".join(
+            f"{k},{spec['mu'][0] * v:.4f},{spec['mu'][1] * v:.4f},{spec['mu'][2] * v:.4f}\n" for k, v in enumerate(V)),
+            newline="\n")
         (d / "surveillance.json").write_text(json.dumps({"days": G.DAYS, "pi_symptom": spec["pi_symptom"],
                                                           "pi_trace": spec["pi_trace"]}) + "\n", newline="\n")
         truth[name] = float(max(abs(np.linalg.eigvals(A))))

@@ -2,8 +2,8 @@
 
 usage: python run_method.py <method> <dataset dir>
   method: reference (solution/estimate.py), comparator (comparator.py), or a method of science_controls.py
-A hidden dataset (hidden_cases.csv, hidden_surveillance.json) is copied under the documented names (cases.csv,
-surveillance.json) to a temporary directory first. Each record holds the SHA-256 of cases.csv, taken before the run, so
+A hidden dataset (hidden_cases.csv, hidden_travel.csv, hidden_surveillance.json) is copied under the documented names
+(cases.csv, travel.csv, surveillance.json) to a temporary directory first. Each record holds the SHA-256 of cases.csv, taken before the run, so
 the stored output can only be replayed on that exact dataset (answers.json, controls.py).
 """
 import hashlib
@@ -18,8 +18,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 method, d = sys.argv[1], sys.argv[2]
 hidden = os.path.exists(os.path.join(d, "hidden_cases.csv"))
-names = {"cases.csv": "hidden_cases.csv" if hidden else "cases.csv",
-         "surveillance.json": "hidden_surveillance.json" if hidden else "surveillance.json"}
+names = {n: (f"hidden_{n}" if hidden else n) for n in ("cases.csv", "travel.csv", "surveillance.json")}
 with open(os.path.join(d, names["cases.csv"]), "rb") as fh:
     digest = hashlib.sha256(fh.read()).hexdigest()                 # taken before the run
 tmp = tempfile.mkdtemp(prefix="run_")

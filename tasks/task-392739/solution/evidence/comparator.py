@@ -1,114 +1,158 @@
-"""Independent comparator: second-order (Whittle) estimator of the reproduction number.
+"""Independent comparator (task 392739, v2): time-domain state-space quasi-likelihood (Kalman filter).
 
-usage: python comparator.py --data-dir DIR --output FILE.json   ->  {"reproduction_number": rho}
+Structurally different from the reference (a frequency-domain Whittle likelihood with a free importation-noise
+spectrum): this method works in the time domain with an explicit dynamic model of every component.
 
-Structurally different from the reference (a likelihood with the undetected infections imputed as latent events):
-this method never reconstructs individual infections. It fits the cross-spectra of daily counts of
-  * detected importations of each age group (imported = 1) and
-  * other detected cases of each age group (imported = 0)
-by a Whittle (frequency-domain Gaussian) likelihood, with the exact second-order structure of the full process:
-infections of (age group, detected) form a six-type linear Hawkes process with branching matrix
-B = kron(D, A), D[child status, infector status] = [[1 - ps, 1 - pt], [ps, pt]], ps = pi_symptom,
-pt = pi_trace + (1 - pi_trace) ps; importations (rate L(t) mu, detected with probability ps) are a Cox process.
-With H = (I - B g^(v))^-1, g^ the transform of the gamma serial interval (shape 3, mean 6 days), offspring
-innovations of rates Lam_O and importation spectrum S_II = diag(nu) + S_L(v) nu nu^T:
-  S_OI = (H - I) S_II,   S_OO = H diag(Lam_O) H^* + (H - I) S_II (H - I)^*,
-of which the detected rows and columns are observed. The level spectrum S_L >= 0 is free (piecewise constant on 8
-log-spaced bands over the whole frequency range); the detected importations' own spectrum identifies it, so no form
-or time scale of the level is assumed. Counts in 1-day bins (bin averaging corrected by sinc^2); one L-BFGS start.
+The gamma serial interval (shape 3, rate r = 0.5 per day) is the impulse response of three exponential stages, so the
+expected offspring rate of the six-type process is linear in a state Z (three stage filters per type) driven by the
+arrivals. Daily steps. State s = (Z: 18, eta: 1); eta is a latent AR(1) on the daily scale (mean 1), the importation
+factor; importations of group i on day k arrive at rate mu_i V_k eta_k (undetected share 1 - pi_symptom). Arrivals of a
+day: detected ones are the observed counts y_k (3 detected types), undetected ones are latent with Poisson variance.
+Gaussian quasi-likelihood of y_k given the past (Kalman filter, Poisson observation variance at the predicted mean).
+Parameters: log A (9), log mu (3), logit phi, log sigma of eta: 14, L-BFGS from two starts.
+
+usage: python comparator.py --data-dir D --output F
 """
 import argparse
 import json
+import os
 
-import numpy as np
-import pandas as pd
-from scipy.optimize import minimize
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+import numpy as np                       # noqa: E402
+import pandas as pd                      # noqa: E402
+from numba import njit                   # noqa: E402
+from scipy.linalg import expm            # noqa: E402
+from scipy.optimize import minimize      # noqa: E402
 
 K = 3
-SERIAL_SHAPE, SERIAL_MEAN = 3.0, 6.0
+R_STAGE = 0.5          # shape 3 / mean 6 days
 
 
-class WhittleFlag:
-    def __init__(self, tim, grp, imp, T, ps, ptr, dt=1.0, nband=8):
-        self.T, self.dt = T, dt
-        n = int(round(T / dt))
-        Y = np.zeros((n, 2 * K))
-        b = np.minimum((tim / dt).astype(int), n - 1)
-        np.add.at(Y, (b, grp + K * (1 - imp)), 1)              # columns: detected imports, other detected cases
-        d = np.fft.rfft(Y - Y.mean(0), axis=0)[1:]
-        w = 2 * np.pi * np.arange(1, len(d) + 1) / n
-        v = w / dt
-        self.I = np.einsum("fi,fj->fij", d, d.conj()) / n
-        self.gh = (1 + 1j * v * SERIAL_MEAN / SERIAL_SHAPE) ** (-SERIAL_SHAPE)
-        self.sinc2 = np.sinc(w / (2 * np.pi)) ** 2
-        pt = ptr + (1 - ptr) * ps
-        self.D = np.array([[1 - ps, 1 - pt], [ps, pt]])
-        self.ps = ps
-        edges = np.geomspace(v[0] * 0.999, v[-1] * 1.001, nband + 1)
-        self.band = np.clip(np.searchsorted(edges, v, side="right") - 1, 0, nband - 1)
-        self.nband = nband
-        self.rate = Y.mean(0) / dt
-        self.sel = np.r_[K:2 * K, 3 * K:4 * K]                # detected rows of [importations; offspring]
-
-    def unpack(self, x):
-        return np.exp(x[:K * K]).reshape(K, K), np.exp(x[K * K:K * K + K]), np.exp(x[K * K + K:])
-
-    def spectrum(self, x):
-        A, mu, sl = self.unpack(x)
-        B = np.kron(self.D, A)
-        if max(abs(np.linalg.eigvals(B))) >= 0.995:
-            return None
-        K2 = 2 * K
-        nu = np.concatenate([mu * (1 - self.ps), mu * self.ps])
-        lam_o = np.linalg.solve(np.eye(K2) - B, nu) - nu
-        H = np.linalg.inv(np.eye(K2)[None] - B[None] * self.gh[:, None, None])
-        Hm = H - np.eye(K2)[None]
-        S = sl[self.band]
-        SII = np.diag(nu)[None] + S[:, None, None] * np.outer(nu, nu)[None]
-        SOI = Hm @ SII
-        SOO = np.einsum("fik,k,fjk->fij", H, lam_o, H.conj()) + Hm @ SII @ np.conj(np.transpose(Hm, (0, 2, 1)))
-        F = np.concatenate([np.concatenate([SII, np.conj(np.transpose(SOI, (0, 2, 1)))], axis=2),
-                            np.concatenate([SOI, SOO], axis=2)], axis=1)[:, self.sel][:, :, self.sel]
-        lam = np.concatenate([nu, lam_o])[self.sel]
-        white = np.diag(lam)
-        return (F - white[None]) * self.dt * self.sinc2[:, None, None] + white[None] * self.dt, lam
-
-    def nll(self, x):
-        r = self.spectrum(x)
-        if r is None:
-            return 1e15
-        f, lam = r
-        try:
-            Ci = np.linalg.inv(f)
-            _, ld = np.linalg.slogdet(f)
-        except np.linalg.LinAlgError:
-            return 1e15
-        val = np.sum(ld.real) + np.sum(np.einsum("fij,fji->f", Ci, self.I).real)
-        # mean detected rates (the zero frequency is not in the periodogram): Poisson-scale Gaussian penalty
-        return val + 0.5 * self.T * np.sum((lam - self.rate) ** 2 / np.maximum(self.rate, 1e-9))
-
-    def fit(self):
-        mu0 = np.maximum(self.rate[:K] / self.ps, 1e-3)
-        x0 = np.concatenate([np.log(np.full(K * K, 0.15)), np.log(mu0), np.full(self.nband, np.log(0.05))])
-        r = minimize(self.nll, x0, method="L-BFGS-B",
-                     options={"maxiter": 4000, "maxfun": 80000, "ftol": 1e-10, "gtol": 1e-6})
-        return self.unpack(r.x)[0]
+def stage_maps(h=1.0):
+    M = np.array([[-R_STAGE, 0, 0], [R_STAGE, -R_STAGE, 0], [0, R_STAGE, -R_STAGE]])
+    Phi = expm(M * h)
+    # an arrival uniformly placed in the step: average of expm(M s) e1 over s in [0, h]
+    ss = np.linspace(0, h, 201)
+    Gam = np.mean([expm(M * s)[:, 0] for s in ss], axis=0)
+    return Phi, Gam
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--data-dir", required=True)
-    ap.add_argument("--output", required=True)
-    args = ap.parse_args()
-    cases = pd.read_csv(f"{args.data_dir}/cases.csv")
-    with open(f"{args.data_dir}/surveillance.json") as fh:
-        surv = json.load(fh)
-    W = WhittleFlag(cases["onset"].to_numpy(float), cases["age_group"].to_numpy(int), cases["imported"].to_numpy(int),
-                    float(surv["days"]), float(surv["pi_symptom"]), float(surv["pi_trace"]))
-    A = W.fit()
-    with open(args.output, "w") as fh:
-        json.dump({"reproduction_number": float(max(abs(np.linalg.eigvals(A))))}, fh)
+@njit(cache=False)
+def kf_nll(Y, Vd, A, mu, phi, sig, ps, pt, Phi, Gam):
+    n = Y.shape[0]
+    D = np.array([[1 - ps, 1 - pt], [ps, pt]])
+    B = np.zeros((6, 6))
+    for a in range(2):
+        for b in range(2):
+            for i in range(3):
+                for j in range(3):
+                    B[a * 3 + i, b * 3 + j] = D[a, b] * A[i, j]
+    ns = 19
+    # lambda = c_k * eta + R_STAGE * B @ z3 ; z3 of type t sits at index 3 t + 2
+    Lz = np.zeros((6, ns))
+    for a in range(6):
+        for t in range(6):
+            Lz[a, 3 * t + 2] = R_STAGE * B[a, t]
+    m = np.zeros(ns)
+    m[18] = 1.0
+    P = np.zeros((ns, ns))
+    P[18, 18] = sig * sig / max(1 - phi * phi, 1e-6)
+    # rough start: stationary mean of the stage filters at the average importation rate
+    lam0 = np.zeros(6)
+    for i in range(3):
+        lam0[i] = (1 - ps) * mu[i]
+        lam0[3 + i] = ps * mu[i]
+    tot = np.linalg.solve(np.eye(6) - B, lam0)
+    for t in range(6):
+        for q in range(3):
+            m[3 * t + q] = tot[t] / R_STAGE
+            P[3 * t + q, 3 * t + q] = tot[t] / R_STAGE
+    nll = 0.0
+    Fm = np.zeros((ns, ns))
+    for k in range(n):
+        c = np.zeros(6)
+        for i in range(3):
+            c[i] = (1 - ps) * mu[i] * Vd[k]
+            c[3 + i] = ps * mu[i] * Vd[k]
+        L = Lz.copy()
+        for a in range(6):
+            L[a, 18] = c[a]
+        lam = L @ m
+        for a in range(6):
+            if lam[a] < 1e-9:
+                lam[a] = 1e-9
+        Ld = L[3:6]
+        yhat = lam[3:6]
+        S = Ld @ P @ Ld.T
+        for i in range(3):
+            S[i, i] += yhat[i]
+        Si = np.linalg.inv(S)
+        r = Y[k] - yhat
+        sign, ld = np.linalg.slogdet(S)
+        nll += 0.5 * (ld + r @ Si @ r)
+        Kg = P @ Ld.T @ Si
+        m = m + Kg @ r
+        P = P - Kg @ S @ Kg.T
+        # propagate: Z' = Phi Z + Gam * (y_detected + undetected arrivals), eta' = 1 + phi (eta - 1) + e
+        lu = L[0:3] @ m
+        Fm[:, :] = 0.0
+        for t in range(6):
+            for q in range(3):
+                for qq in range(3):
+                    Fm[3 * t + q, 3 * t + qq] = Phi[q, qq]
+        Fm[18, 18] = phi
+        for i in range(3):                       # undetected arrivals of type i (state-dependent mean)
+            for q in range(3):
+                for s_ in range(ns):
+                    Fm[3 * i + q, s_] += Gam[q] * L[i, s_]
+        mn = Fm @ m
+        mn[18] += 1 - phi
+        for i in range(3):                       # detected arrivals: observed counts
+            for q in range(3):
+                mn[3 * (3 + i) + q] += Gam[q] * Y[k, i]
+        Pn = Fm @ P @ Fm.T
+        for i in range(3):
+            v = max(lu[i], 1e-9)
+            for q in range(3):
+                for qq in range(3):
+                    Pn[3 * i + q, 3 * i + qq] += Gam[q] * Gam[qq] * v
+        Pn[18, 18] += sig * sig
+        m, P = mn, 0.5 * (Pn + Pn.T)
+    return nll
+
+
+def fit(d):
+    c = pd.read_csv(f"{d}/cases.csv")
+    V = pd.read_csv(f"{d}/travel.csv")["volume"].to_numpy(float)
+    s = json.load(open(f"{d}/surveillance.json"))
+    ps = s["pi_symptom"]
+    pt = s["pi_trace"] + (1 - s["pi_trace"]) * ps
+    n = len(V)
+    Y = np.zeros((n, K))
+    np.add.at(Y, (np.minimum(c.onset.to_numpy().astype(int), n - 1), c.age_group.to_numpy(int)), 1)
+    Phi, Gam = stage_maps()
+
+    def f(x):
+        A = np.exp(x[:9]).reshape(3, 3)
+        if max(abs(np.linalg.eigvals(np.kron(np.array([[1 - ps, 1 - pt], [ps, pt]]), A)))) >= 0.995:
+            return 1e12
+        v = kf_nll(Y, V, A, np.exp(x[9:12]), 1 / (1 + np.exp(-x[12])), np.exp(x[13]), ps, pt, Phi, Gam)
+        return v if np.isfinite(v) else 1e12
+
+    best = None
+    rate = Y.mean(0)
+    for a0 in (0.08, 0.2):
+        x0 = np.concatenate([np.full(9, np.log(a0)), np.log(np.maximum(rate, 1e-3) / ps * 0.4), [1.0, np.log(0.3)]])
+        r = minimize(f, x0, method="L-BFGS-B", options={"maxiter": 2000, "ftol": 1e-12, "gtol": 1e-7})
+        if best is None or r.fun < best.fun:
+            best = r
+    return float(max(abs(np.linalg.eigvals(np.exp(best.x[:9]).reshape(3, 3)))))
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data-dir", required=True)
+    ap.add_argument("--output", required=True)
+    a = ap.parse_args()
+    json.dump({"reproduction_number": fit(a.data_dir)}, open(a.output, "w"))

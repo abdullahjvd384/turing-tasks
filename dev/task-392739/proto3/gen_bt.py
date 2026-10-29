@@ -13,8 +13,8 @@ from pathlib import Path
 import numpy as np
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tasks" / "task-392739" / "tests"))
-import generate_data as G  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import generate_data_v1 as G  # noqa: E402
 
 
 def simulate(spec, pb):

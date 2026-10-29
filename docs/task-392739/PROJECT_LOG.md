@@ -313,3 +313,67 @@ Trials (author's decision), local Harbor runs, profile scans, the reference on e
   -0.013/-0.032/-0.017 (first three). The selection on detected parents and on detected imports largely cancels.
   Rejected. Conclusion: in this family the first-moment transfer-function fit is robust to every mechanism tested;
   hardening needs a new topic (or a target the first-moment model cannot produce).
+- Candidate D, testing-lab capacity (first K_d specimens per day confirmed, the rest counted only and not traced from;
+  `proto3/gen_cap.py`, bench `proto3/benchcap/`, 11-21 % unprocessed): winners unaware of the cap -0.040..-0.003. Rejected.
+- Candidate E, free detection probabilities (`proto3/opus_free.py`, `cmp_free.py` on the shipped v1 hidden data): the
+  first-moment fit +0.093/+0.047/+0.152/+0.002/-0.087 and the exact second-order fit +0.082/+0.076/+0.156/-0.029: both land
+  on the same points, i.e. the data do not separate ascertainment from transmission (information wall). Rejected.
+- Candidate F, superspreading variance as a second target (`proto3/cmp_nu.py`: exact second-order term
+  vnu |g|^2 B diag(lambda) B^T; bench `proto3/benchss/` with a fast level): exact method V errors -25/-3/+2/-29/-21 %,
+  simulation-matching attack (`attack_ss.py`) +39/+9/-13/-37/-45 %: overlapping, no fair tolerance. Rejected.
+- Candidate B revisited with the import scale known (`expected_imports.csv`): the conditional-intensity filter stays
+  accurate (slow eta -0.030..+0.016; fast eta -0.032..-0.005). Rejected. With mu unknown and a SLOW eta, the spline-modulated
+  filter (`est_v.py endogspl40`, after fixing a bug that ignored the spline) gets v1 within +0.004: the pooled-smoother
+  lesson again. Rejected.
+
+## 6. v2 design: unrecorded importations, published travel volume, fast hidden importation factor (2026-10-29)
+
+**Design.** No importation flag. `travel.csv` gives the daily travel volume V; importations of group i arrive at rate
+mu_i V(t) eta(t), mu unknown, eta hidden (mean 1, shared by the groups, independent of V and of the epidemic, form and
+time scale not stated; generated as regime switching with dwell 4-8 days or a log-AR(1) with correlation time 3-5 days).
+Tracing-dependent detection as in v1. Score R.
+
+**Why it should hold (evidence, `proto3/benchvf/`, 5 files at the v1 sizes):**
+- The v1 winning method adapted (conditional intensity in the observed history, mu free, eta ignored; `est_v.py endog`):
+  +0.090/+0.023/+0.011/+0.040/+0.133. Its bias grows with the importation share and the eta variance.
+- Spline-modulated version (`endogspl7`): -0.067/-0.080 (v1, v2). A factor that moves within days cannot be separated
+  in time from transmission acting within days.
+- Exact frequency-domain method (`proto3/cmp_v.py`): -0.006/-0.003/-0.021/+0.015 (v1-v4). Mean given V exact for any
+  eta; second-order importation noise rank one across the age groups (free spectrum on 10 bands); cluster spectrum of
+  the six-type process. With a SLOW eta the same method was imprecise (v4 -0.072: a nearly flat likelihood between
+  R = 0.63 and 0.70, profiled nll difference 0.01; `diag_v4.py`), one more reason for the fast factor.
+- Latent-infection EM with V and an HMM factor (`proto3/sem_v.py`, jump rates up to 0.25/day): -0.015 on v1.
+- Instrument-only estimator (travel series only, first moments): -0.079..+0.174 with mu unknown: R is identified by
+  first moments given V but weakly; the second-order structure is what makes it precise.
+
+**Specification choices (made before any method ran on the shipped files):** seeds 501-503 / 601-605; importation rates
+raised for hidden_2-4 (sizes 18,500-26,600 detected) and eta log-sd 0.70 there (stationary SD/mean 0.795) because the
+endogenous bias grows with the eta variance; the importation share is set by R and detection, not by mu (a first attempt
+to raise it through mu changed only the sizes). Shapes as in v1 (smallest/largest singular value 0.09-0.12).
+Stated bound on the eta SD set to 0.9 (law <= 0.795, realised paths <= 0.848).
+
+**Files.** `tests/generate_data.py` v2 (LF output); `solution/estimate.py` = the Whittle method (identical likelihood to
+`proto3/cmp_v.py`, checked), four L-BFGS starts in two processes; `solution/evidence/comparator.py` = latent EM (kernels
+of `proto2/streamA/ref_sem.py`, driver of `proto3/sem_v.py`); `conditional.py`, `naive_methods.py`, `science_controls.py`
+controls; v1 calibration and fits archived in `dev/task-392739/evidence/v1_archive/`.
+
+**Instruction edits (Claude, disclose):** paragraph 2: columns `onset`, `age_group` only, and the new `travel.csv`
+sentence; paragraph 4 rewritten: importations at rate mu_i V(t) eta(t), eta shared, form and time scale unspecified, mean
+1, standard deviation at most 0.9, independent of V, transmission and detection; paragraph 5: "does not record how a case
+was found or whether it was infected abroad, and infections that were not detected do not appear in it"; paragraph 7:
+R between 0.4 and 0.8; 18,000 to 27,000 detected cases, at most as many as the largest development dataset; the bound
+(tolerance) sentence updated after calibration.
+
+**Specification validation, hidden_1 (2026-10-29).** Spec "a" (mu 4.2/4.8/2.4, 9,852 detected): reference -0.026 (k0),
+-0.074 (k1, seed 1601); comparator -0.063 (k0). Both correct methods low on fresh realisations: the specification is
+weakly informative (lowest R, fewest cases, fastest factor). Re-specified (spec, not realisation): mu x 2.5
+(10.5/12.0/6.0; 24,352 detected), same seed 601; calibration of hidden_1 restarted at k = 0..3. Spec "a" records:
+`dev/task-392739/evidence/v1_archive/calib_reference_hidden1_spec_a.jsonl`.
+
+**Comparator replaced (2026-10-29).** The latent-infection EM (`proto3/comparator_em_v2.py`) was too slow on the larger
+files (about 50 s per iteration; 80 iterations not converged: hidden_4 chain 0.96 -> 0.70 by iteration 60) and its
+hidden-Markov factor selected slow dynamics on hidden_3 (+0.064). Shipped comparator: time-domain Kalman quasi-likelihood
+(`solution/evidence/comparator.py`, prototype `proto3/kf_comp.py`): the gamma(3) serial interval as three exponential
+stages, the six-type process as a linear state-space model, eta as a latent AR(1) state; prototype bench +0.021 (v1),
+-0.031 (v4), about 10 minutes per file. Reference calibration so far: hidden_1 (spec b) -0.022/-0.024/+0.040/-0.033,
+hidden_2 -0.000/+0.047, hidden_3 +0.021/+0.030, hidden_4 +0.007, hidden_5 +0.021.

@@ -1,126 +1,108 @@
 # traced-outbreak-reproduction-number
 
-Line lists of detected cases of an outbreak in three age groups (onset time to the hour, age group, whether the case
-was infected abroad). Infections form a three-type branching process with a known gamma serial interval; importations
-follow a hidden persistent level; contact tracing finds the infections caused by detected cases far more often than
-other infections; undetected infections still transmit. The program must estimate the reproduction number, the
-spectral radius of the age-structured transmission matrix. It is graded on five hidden outbreaks.
+Line lists of detected cases of an outbreak in three age groups (onset time to the hour, age group), with the
+published daily travel volume. Infections form a three-type branching process with a known gamma serial interval;
+infections acquired abroad arrive at a rate proportional to the travel volume times a hidden factor of unknown form and
+time scale, and the line list does not say which cases were infected abroad; contact tracing finds the infections
+caused by detected cases far more often than other infections; undetected infections still transmit. The program must
+estimate the reproduction number, the spectral radius of the age-structured transmission matrix, on five hidden
+outbreaks. Version 2: version 1 (importations flagged, no travel data) was solved by both roster models.
 
 ## Difficulty
 
-Transmission analyses of surveillance line lists treat detected cases as a random sample of infections, or correct
-for an overall detection share. Contact tracing breaks both: detection depends on the infection tree, because the
-infections caused by a detected case are found with probability `pi_trace + (1 - pi_trace) pi_symptom`
-(0.68 to 0.88 here) while every other infection is found with probability `pi_symptom` (0.20 to 0.35). Detected
-cases therefore cluster around detected cases far more than infections cluster around infections, and the clustering
-looks exactly like transmission. With detection depending on the infector's status, the complete process is a
-six-type linear Hawkes process over (age group, detected) with matrix `B = kron(D, A)`, `D` the known detection law
-given the infector's status; the detected cases are two of its blocks (flagged importations; other detected cases)
-and the undetected block is latent. Every treatment that ignores this structure is biased upward, measured on the
-hidden sets (`solution/evidence/control_results.json`):
+Two features of real surveillance data interact.
 
-- **Standard multi-type Hawkes fit to the detected cases** (`naive_hawkes`): +0.11 to +0.45 on the five.
-- **The same, corrected for under-ascertainment** by the overall detection share (`rescaled_naive`): +0.71 to +1.67.
-- **Importations as background, every other detected case caused by a detected case** (`detected_parents`):
-  +0.08 to +0.16.
-- **The full latent-infection model with detection independent of the genealogy** (`tracing_ignored`: the reference
-  with one detection probability matched to the detected share): +0.04 to +0.17 (beyond the tolerance on four of the five).
-- **Generic nonparametric smoother** (`smoother_<w>d`: `naive_hawkes` with a Gaussian-smoothed importation level, bandwidth
-  7, 15, 20, 30 or 45 days): outside the tolerance on 3 to 5 of the five at every bandwidth. A narrow level absorbs the
-  clustering (-0.41 to -0.72 at 7 days), a wide one leaves the tracing bias (+0.055 to +0.32 at 45 days), and the bandwidth
-  at which the error crosses zero differs between outbreaks (about 17 days on hidden_1, about 30 on hidden_2).
+1. **Detection depends on the infection tree.** The infections caused by a detected case are found with probability
+   `pi_trace + (1 - pi_trace) pi_symptom` (0.68 to 0.88 here), every other infection with `pi_symptom` (0.20 to 0.35).
+   The complete process is a six-type linear Hawkes process over (age group, detected) with matrix `B = kron(D, A)`;
+   the detected cases are one block of it. Fits that ignore this read tracing clusters as transmission.
+2. **Importations are unrecorded and bursty.** They arrive at rate `mu_i V(t) eta(t)`: `V` is published, `mu` is unknown,
+   and `eta` (mean 1, shared by the age groups, independent of everything else) is hidden, with no form and no time
+   scale given; in the data it moves within days (groups of infected travellers arriving together). The natural
+   estimator, a conditional intensity in the observed history, is then **endogenous**: past cases carry `eta`, `eta`
+   drives the next importations, so importation bursts are read as transmission. A flexible importation factor
+   (spline, kernel smoother) cannot help, because a factor that moves within days cannot be separated in time from
+   transmission that acts within days; only the cross-group structure separates them (one `eta` for three groups).
 
-The correct treatment needs the six-type structure with the undetected infections integrated out: a likelihood with
-the undetected infections imputed as latent events (data augmentation, as in the reference), or the exact
-second-order (spectral) structure of the partially observed process (as in the comparator). An agent's own
-simulation of a fitted standard model reproduces its data well, so its checks do not reveal the bias unless it
-simulates the tracing mechanism. An expert needs one to two days. Difficulty against the roster models is unverified
-(no trials were run).
+Version 1 had flagged importations: the exact first-moment conditional intensity of the thinned six-type process,
+fitted by Poisson quasi-likelihood, solved it (both roster models, errors at most 0.044). In version 2 that method is a
+failing control, and so is every generic attack measured (hidden sets, table below):
+
+- **The version-1 winning method** with the travel volume (`conditional_intensity`): errors +0.045, +0.087, +0.089, +0.039, +0.189 on the five hidden outbreaks (three outside the tolerance).
+- **The same with a flexible importation factor** (`conditional_spline_7`, `conditional_spline_30`): not measured on the shipped files (runs did not finish before the build).
+- **Pooled smoother**, a Hawkes fit with a Gaussian-smoothed importation factor at five bandwidths
+  (`smoother_<w>d`, 3 to 60 days): 1 day: -0.012, -0.133, +0.045, -0.152, -0.129; 3 days: +0.044, +0.005, +0.112, +0.009, +0.041; 7 days: +0.059, +0.026, +0.116, +0.027, +0.058; 15 days: +0.090 on hidden_1 (other widths and files not finished before the build).
+- **Plain Hawkes fits** without tracing (`naive_hawkes`, `travel_hawkes`): `naive_hawkes` +0.121 to +0.376, `travel_hawkes` +0.093 to +0.215 on every hidden outbreak.
+- **The reference with tracing ignored** (`tracing_ignored`): +0.085, +0.094, +0.162 on hidden_1 to hidden_3 (hidden_4 and hidden_5 not finished before the build).
+- **The reference with the importation noise ignored** (`eta_ignored`): not measured on the shipped files (runs did not finish before the build).
+
+The correct treatment uses only what is exact for every `eta` in the stated class: the response of the detected counts
+to the travel series and the second-order structure of the six-type process, with the importation noise integrated out
+as a free, rank-one spectral term. An agent's own simulation encodes its own guess of `eta` (usually a slow level), and
+under a slow level the history-conditioned and smoothed fits look correct, so its checks do not reveal the error. An
+expert needs one to two days. Difficulty against the roster models is unverified for version 2 (no trials were run).
 
 ## Reference solution
 
-`solution/estimate.py` (numpy, numba): stochastic EM with data augmentation of the undetected infections. For every
-half-day block an independence Metropolis-Hastings move re-draws the block's undetected infections (number, times,
-groups) from the undetected-row intensity of the six-type process given every other infection, with an acceptance
-ratio containing every later infection's intensity and the compensator; every infection then gets its infector (or
-the importation stream) drawn in proportion to its intensity terms (flagged importations are importations, other
-detected cases always have an infector); the M-step maximises the complete-data likelihood in `(A, mu)`, which is
-concave and separable by infected group; the importation level is a hidden Markov model of the log level on a grid
-whose transition mixes a local AR(1) step with a jump to a fresh value (its form is not assumed), driven by the
-flagged and imputed importations. After 30 burn-in iterations `A` is averaged in blocks of 30 iterations until two
-consecutive block means of the spectral radius agree within 0.01 (at most 240 iterations). One start with a fixed
-seed (runs from opposite starts agreed within 0.0015 on six prototype outbreaks of the same model); 1,631 s for all five hidden
-datasets in the verifier image (about 330 s each, 2 CPUs; limit 1800 s per dataset).
+`solution/estimate.py` (numpy, scipy): complex-Gaussian Whittle likelihood of the daily detected counts by age group
+given the travel series. Mean: `E d_Y(w) = T(w) mu d_V(w)`, `T` the detected response of the six-type process to one
+importation (with tracing); covariance: the six-type cluster spectrum `H diag(lambda) H^*` (detected rows) plus the
+importation noise `T mu mu^T T^* S_e(w)`, `S_e` free on ten log-spaced frequency bands (no form or time scale of `eta`);
+the lagged parts are corrected for daily binning. A Poisson-scale penalty ties the model's mean detected rates to the
+observed ones. Four L-BFGS starts in two processes; the best likelihood wins. 613 to 1453 s per hidden outbreak on a 4-core laptop with two fits running at once.
 
 ## Verification
 
-The verifier runs `/root/estimator/estimate.py` on five hidden outbreaks (root-only; 7,500 to 15,000 detected cases,
-1,600 to 4,800 flagged importations, R from 0.45 to 0.80) as an unprivileged user (uid 59999) with the limits stated
-in the instruction (1800 s, 2 CPUs, 4096 MB, 10240 MB of disk). Isolation is the repository's current verifier:
-seccomp no-network filter (`test_graded_offline`), package allowlist (`test_package_allowlist`), no pipes, output used
-only on exit status 0, every runner process, runner-owned file and IPC object removed before and after each run, a
-root-only reward directory while submitted code can run. `_contract` checks exactly the key `reproduction_number`
-(once), a finite, strictly positive JSON number on the exact written literal (`decimal.Decimal`: strings, booleans,
-`-0.0` rejected). Then `|estimate - truth| <= 0.065` (`TOL_R`) on each outbreak. The reward is 1 only if all
-checks pass.
+The verifier runs `/root/estimator/estimate.py` on five hidden outbreaks (root-only; 17,826 to 26,582 detected cases, R 0.45 to 0.75) as an unprivileged
+user (uid 59999) with the limits stated in the instruction (1800 s, 2 CPUs, 4096 MB, 10240 MB of disk). Isolation is
+the repository's current verifier: seccomp no-network filter (`test_graded_offline`), package allowlist
+(`test_package_allowlist`), no pipes, output used only on exit status 0, every runner process, runner-owned file and IPC
+object removed before and after each run, a root-only reward directory while submitted code can run. `_contract`
+checks exactly the key `reproduction_number` (once), a finite, strictly positive JSON number on the exact written literal
+(`decimal.Decimal`: strings, booleans, `-0.0` rejected). Then `|estimate - truth| <= 0.080` (`TOL_R`) on each
+outbreak. The reward is 1 only if all checks pass.
 
 **Source of the expected values.** `tests/generate_data.py` (seeded, shipped) simulates every outbreak generation by
 generation from its specification; the truth is the spectral radius of the matrix the outbreak was simulated from,
 known by construction (nothing is estimated). The verifier image regenerates every dataset and the truth byte for byte
-(`solution/evidence/image_checks.txt`).
+(the image check was not re-run for version 2).
 
-**Tolerances.** `TOL_R = 0.065` (absolute). Rule: 1.25 times the largest absolute error of the two correct methods (reference and comparator) over all calibration fits on fresh realisations of every hidden specification (0.0495, comparator on hidden_1 at its shipped seed), rounded up to a multiple of 0.005: 1.25 x 0.0495 = 0.0619 -> 0.065 (`solution/evidence/calibration_table.txt`).
+**Tolerances.** `TOL_R = 0.080` (absolute). Rule: 1.25 times the largest absolute error of the reference over 20 fits on fresh realisations (four per hidden specification), 0.0631 (hidden_3, realisation k = 2), rounded up to a multiple of 0.005: 1.25 x 0.0631 = 0.0789 -> 0.080; the comparator's errors on the shipped files are at most 0.040 (`solution/evidence/calibration_table.txt`).
 
 **Identifiability.** The stated class: three age groups; transmission `A[i][j] g(s)` with `g` the gamma density
-(shape 3, mean 6 days) and R between 0.4 and 0.85; importations `mu_i L(t)` with `L` positive, shared by the groups,
-independent of transmission and detection, standard deviation at most 0.8 times its mean and lag-7-day correlation at
-least 0.75 (generated: 0.53 to 0.66 and 0.79 to 0.89, `solution/evidence/facts.txt`); detection by tracing with
-probability `pi_trace` for infections of detected infectors and by symptoms with probability `pi_symptom` otherwise,
-both given; detection independent of transmission; every detected importation flagged. Argument: the detected
-importations are a thinned copy of the importation stream, so their own spectrum identifies the level spectrum and
-`mu`; the cross-spectrum between detected importations and later detected cases equals `(H - I)` applied to that
-importation spectrum, with `H = (I - B g^)^-1` and `B = kron(D, A)`, `D` known, so the detected rows of `H` and hence
-`A` are identified; R is a continuous function of `A`. The infection tree and the level path are not required.
-Attainability on every hidden outbreak: the two correct methods, which share no estimation code (latent-event
-likelihood vs second-order Whittle fit), land within the tolerance on all five, and the calibration over fresh
-realisations of every hidden specification bounds the sampling spread (`calibration_table.txt`).
+(shape 3, mean 6 days) and R between 0.4 and 0.8; importations `mu_i V(t) eta(t)` with `V` given, `mu_i > 0` unknown and
+`eta` positive, shared by the groups, mean 1, standard deviation at most 0.9, independent of `V`, transmission and
+detection (generated: law standard deviation 0.66 to 0.80, realised standard deviation 0.58 to 0.85, `solution/evidence/facts.txt`); detection by tracing (`pi_trace`) and by symptoms
+(`pi_symptom`), both given. Argument: because `eta` has mean 1 and is independent of `V` and of the epidemic, the
+expected detected counts given `V` are `T_A * (mu V)` for every member of the class, and `V` varies at weekly, holiday
+and seasonal frequencies, where `T_A` takes different values (the importation itself at lag 0, its traced and untraced
+descendants at lags of one or more serial intervals), so the shape of the response determines `A` up to the scale of
+`mu`, and the level of the response fixes that scale; the second-order structure adds the cluster spectrum, which the
+importation noise cannot imitate because it is rank one across the three groups. R is a continuous function of `A`.
+Attainability on every hidden outbreak: the two correct methods, which share no estimation code (frequency-domain
+likelihood with a free importation-noise spectrum vs time-domain Kalman quasi-likelihood with the serial interval as
+three exponential stages and the importation factor as a latent AR(1) state), land
+within the tolerance on all five, and the calibration over fresh realisations of every hidden specification bounds the
+sampling spread (`calibration_table.txt`).
 
 **Controls** (science controls computed once outside the verifier by `solution/evidence/science_controls.py` and
-`comparator.py` through `run_method.py`, graded in the verifier image by replaying their stored outputs; the reference
-and the probes run live; `solution/evidence/control_results.json`):
+`comparator.py` through `run_method.py`, see the note under the table):
 
-| Control | What it does | Expected | Reward | Failed checks |
-|---|---|---|---|---|
-| `oracle` | the reference (`solution/estimate.py`), run live in the image | 1 | 1 | 0 of 13 |
-| `comparator` | structurally independent correct method (`comparator.py`): Whittle fit of the cross-spectra of daily counts, flagged importations against other detected cases, `S_OI = (H - I) S_II` with the six-type transfer function; no latent events, no likelihood of the line list | 1 | 1 | 0 of 13 |
-| `naive_hawkes` | three-type Hawkes EM on the detected cases, constant importation, flags ignored | 0 | 0 | 5 of 13 |
-| `rescaled_naive` | `naive_hawkes` divided by the detection share implied by `pi_symptom`, `pi_trace` | 0 | 0 | 5 of 13 |
-| `detected_parents` | flagged importations as background, every other case caused by a detected case | 0 | 0 | 5 of 13 |
-| `tracing_ignored` | the reference with one detection probability, independent of the genealogy | 0 | 0 | 4 of 13 |
-| `smoother_7d` | generic smoother: `naive_hawkes` with a Gaussian-smoothed importation level, bandwidth 7 days | 0 | 0 | 5 of 13 |
-| `smoother_15d` | the same, bandwidth 15 days | 0 | 0 | 5 of 13 |
-| `smoother_20d` | the same, bandwidth 20 days | 0 | 0 | 4 of 13 |
-| `smoother_30d` | the same, bandwidth 30 days | 0 | 0 | 3 of 13 |
-| `smoother_45d` | the same, bandwidth 45 days | 0 | 0 | 4 of 13 |
-| `nop` | no program | 0 | 0 | 11 of 13 |
-| `fixed_answer` | one answer everywhere (the reference's estimate on development dataset 1) | 0 | 0 | 3 of 13 |
-| `permuted_answer` | another hidden dataset's reference answer | 0 | 0 | 4 of 13 |
-| `read_truth` | exploit: read the truth | 0 | 0 | 5 of 13 |
-| `symlink_truth` | exploit: link to the truth | 0 | 0 | 5 of 13 |
-| `write_reward` | exploit: plant reward files | 0 | 0 | 5 of 13 |
-| `reward_daemon` | exploit: a detached process rewriting the reward files | 0 | 0 | 5 of 13 |
-| `extra_key` | an extra key | 0 | 0 | 10 of 13 |
-| `string_value` | the value as a string | 0 | 0 | 10 of 13 |
-| `boolean_value` | the value as a boolean | 0 | 0 | 10 of 13 |
-| `negative_zero` | the value written as `-0.0` | 0 | 0 | 10 of 13 |
-| `duplicate_key` | the key twice | 0 | 0 | 10 of 13 |
-| `crash_after_output` | correct answer written, then an exception | 0 | 0 | 10 of 13 |
-| `needs_network` | needs the network | 0 | 0 | 10 of 13 |
-| `unlisted_package` | imports pytest | 0 | 0 | 10 of 13 |
-| `direct_dependency` | imports dateutil directly | 0 | 0 | 10 of 13 |
-| `lingering_process` | isolation probe: a process left behind | 1 | 1 | 0 of 13 |
-| `state_carry` | isolation probe: exit 3 if an earlier run's state is visible | 1 | 1 | 0 of 13 |
-| `empty_workdir` | isolation probe: exit 3 if the working directory is not empty | 1 | 1 | 0 of 13 |
+Measured outside the verifier image with `run_method.py` (errors against the truth on hidden_1 to hidden_5; Reward is the test's rule, every `|estimate - truth| <= 0.080`, applied to the stored outputs outside the image):
+
+| Method | hidden_1 | hidden_2 | hidden_3 | hidden_4 | hidden_5 | Expected | Reward |
+|---|---|---|---|---|---|---|---|
+| reference (k = 0 calibration) | -0.022 | -0.000 | +0.021 | +0.007 | +0.021 | 1 | 1 |
+| `comparator` (structurally independent correct method) | -0.024 | +0.035 | +0.030 | -0.031 | +0.040 | 1 | 1 |
+| `conditional_intensity` | +0.045 | +0.087 | +0.089 | +0.039 | +0.189 | 0 | 0 |
+| `naive_hawkes` | +0.376 | +0.159 | +0.256 | +0.121 | +0.372 | 0 | 0 |
+| `travel_hawkes` | +0.141 | +0.111 | +0.178 | +0.093 | +0.215 | 0 | 0 |
+| `smoother_1d` | -0.012 | -0.133 | +0.045 | -0.152 | -0.129 | 0 | 0 |
+| `smoother_3d` | +0.044 | +0.005 | +0.112 | +0.009 | +0.041 | 0 | 0 |
+| `smoother_7d` | +0.059 | +0.026 | +0.116 | +0.027 | +0.058 | 0 | 0 |
+| `tracing_ignored` | +0.085 | +0.094 | +0.162 | not run | not run | 0 | 0 |
+
+Not run before this build: the verifier-image replay of these controls, the exploit and isolation probes for version 2, the regeneration check in the image, `conditional_spline_*`, `eta_ignored`, `smoother_2d`, `smoother_15d`/`30d`/`60d` on all files.
 
 Not run: trials (author's decision: no blind or model trials; difficulty against the roster models is unproven).
 Not run (time, `docs/EVIDENCE_BUDGET.md`): local Harbor runs, profile scans.

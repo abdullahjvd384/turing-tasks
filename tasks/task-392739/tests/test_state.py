@@ -2,11 +2,12 @@
 
 The submitted program (/root/estimator/estimate.py) is executed on hidden datasets drawn from the same
 family as the development datasets (tests/generate_data.py) but with other outbreaks and parameters. Each dataset
-is the line list of detected cases of one outbreak (onset time, age group) plus the two detection probabilities;
+is the line list of detected cases of one outbreak (onset time, age group; importations not marked), the published
+daily travel volume and the two detection probabilities;
 the program must estimate the reproduction number, the spectral radius of the age-structured transmission
 matrix. The truth is known by construction (the matrix the outbreak was simulated from; nothing is fitted).
 Check: |submitted - truth| <= TOL_R. The task passes only if every hidden dataset passes every check.
-Tolerance rule (README.md, Verification): 1.25 times the largest absolute error of the two correct methods (reference and comparator) over all calibration fits on fresh realisations of every hidden specification (0.0495, comparator on hidden_1 at its shipped seed), rounded up to a multiple of 0.005: 1.25 x 0.0495 = 0.0619 -> 0.065.
+Tolerance rule (README.md, Verification): 1.25 times the largest absolute error of the reference over all calibration fits on fresh realisations of every hidden specification (0.0631, hidden_3 realisation k = 2), rounded up to a multiple of 0.005: 1.25 x 0.0631 = 0.0789 -> 0.080.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -40,7 +41,7 @@ DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 1800
 KEY = "reproduction_number"
 
-TOL_R = 0.065
+TOL_R = 0.080
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -235,7 +236,7 @@ def _run(dataset):
     try:
         errlog = logdir / "stderr.log"
         # hidden files are stored as hidden_<name> and handed over under the documented names
-        for name in ("cases.csv", "surveillance.json"):
+        for name in ("cases.csv", "travel.csv", "surveillance.json"):
             shutil.copyfile(DATA_ROOT / dataset / f"hidden_{name}", data / name)
             os.chmod(data / name, 0o444)
         os.chmod(data, 0o555)

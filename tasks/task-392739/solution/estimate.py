@@ -1,558 +1,158 @@
-"""Reference solution of task 392739: reproduction number of an outbreak from a traced line list.
+"""Reference solution of task 392739 (v2): reproduction number of a traced outbreak with unrecorded importations.
 
 python3 estimate.py --data-dir <DIR> --output <FILE>
 
 Model (instruction.md): infections form a three-type branching process in continuous time; an infection of age group j
 causes infections of group i at rate A[i][j] g(s) at lag s, g the gamma serial-interval density (shape 3, mean 6 days).
-Importations of group i arrive at rate mu_i L(t), L a hidden persistent level shared by the groups (form not given).
-An infection whose infector was detected is found by tracing with probability pi_trace; an infection not found by
-tracing (every importation included) is detected through symptoms with probability pi_symptom. Undetected infections
-still transmit; detected importations are flagged. Wanted: the spectral radius of A.
+Importations of group i arrive at rate mu_i V(t) eta(t): V the published travel volume, mu unknown, eta a hidden
+positive factor with mean 1, independent of V and of the epidemic, of unknown form and time scale. An infection whose
+infector was detected is found by tracing with probability pi_trace; an infection not found by tracing (every
+importation included) is detected through symptoms with probability pi_symptom. The line list does not say which
+cases were imported. Wanted: the spectral radius of A.
 
-Why the structure matters. With detection depending on the infector's status, the complete process is exactly a
-six-type linear Hawkes process over (age group, detected), with matrix B[(i,d),(j,s)] = D[d,s] A[i,j],
-D = [[1 - pi_symptom, 1 - p_t], [pi_symptom, p_t]], p_t = pi_trace + (1 - pi_trace) pi_symptom; the detected cases are
-two of its blocks (flagged importations: background events; unflagged cases: offspring of an earlier infection) and the
-undetected block is latent. A Hawkes fit to the detected cases alone reads the tracing clusters as transmission
-(detected infectors have detected offspring 2-4 times as often); rescaling by an overall detection share cannot undo a
-bias that depends on the genealogy. The hidden level is a nuisance that the flagged importations identify.
+Why the structure matters.
+  * With detection depending on the infector's status, the complete process is a six-type linear Hawkes process over
+    (age group, detected) with matrix B = kron(D, A), D = [[1 - pi_symptom, 1 - p_t], [pi_symptom, p_t]],
+    p_t = pi_trace + (1 - pi_trace) pi_symptom; the detected cases are one block of it, the rest is latent.
+  * The usual estimator conditions on the observed history (a conditional intensity in the past cases). Here the past
+    cases carry eta, and eta also drives the next importations, so the history is correlated with the unexplained
+    part of the intensity: the clustering of importation bursts is read as transmission (biased upward), and a
+    smooth or flexible importation factor cannot separate a factor that moves within days from transmission that acts
+    within days. Neither the form nor the time scale of eta is known.
+  * What is exact whatever eta is: (1) given V, the expected detected counts are the six-type response to mu V,
+    E d_Y(w) = T(w) mu d_V(w) in the Fourier domain (eta has mean 1 and is independent of V and of the epidemic);
+    (2) the second-order structure of the residual is the six-type cluster spectrum H diag(lambda) H^* (detected rows)
+    plus importation noise T mu mu^T T^* S_e(w), which is rank one across the age groups because the three groups share
+    eta. S_e is left free on ten log-spaced frequency bands (no form, no time scale), so eta is integrated out exactly at
+    second order; the cluster spectrum and the response carry R.
 
-Method: stochastic EM with data augmentation of the undetected infections.
-  1. latent infections: for every half-day block, an independence Metropolis-Hastings move re-draws the block's
-     undetected infections (number, times, groups) from the undetected-row intensity given every other infection
-     (Ogata thinning); the acceptance ratio contains every later infection's intensity and the compensator outside
-     the block, so the move targets the exact conditional law of the six-type process;
-  2. branching: every infection gets its infector (or the importation stream) drawn in proportion to its intensity
-     terms; flagged importations are importations, unflagged detected cases always have an infector;
-  3. M-step: with the augmented data the log-likelihood is concave in (A, mu) and separable by infected group; it is
-     maximised by fixed-point iterations on precomputed per-infection features (a single EM update per sweep
-     converges far too slowly at this event density);
-  4. level: daily importation counts (flagged importations and imputed undetected ones) drive a hidden Markov model of
-     the log level on a 41-point grid whose transition mixes a local AR(1) step with a jump to a fresh value (regime
-     switching and continuous drift are both members); its parameters are re-selected every 10 iterations by the
-     forward likelihood and a level path is drawn by forward-filtering backward-sampling.
-After 30 burn-in iterations, A is averaged over blocks of 30 iterations until two consecutive block means of the
-spectral radius agree within 0.01 (at most 240 iterations); the answer is the spectral radius of the averaged A.
-Seeds are fixed, so a run is deterministic. Numba functions are compiled at run time without an on-disk cache.
+Method: complex-Gaussian Whittle likelihood of the daily detected counts by age group given the travel series (all
+Fourier frequencies; the lagged part of every transfer function is corrected for daily binning by sinc^2), plus a
+Poisson-scale penalty tying the model's mean detected rates to the observed ones. Parameters: log A (9), log mu (3),
+log S_e on 10 bands. Four L-BFGS starts (two uniform matrices, two random) in two processes; the best likelihood wins.
 """
 import os
-os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
-os.environ.setdefault("OMP_NUM_THREADS", "1")
-os.environ.setdefault("MKL_NUM_THREADS", "1")
 
-import argparse            # noqa: E402
-import json                # noqa: E402
-import time                # noqa: E402
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
 
-import numpy as np         # noqa: E402
-from numba import njit     # noqa: E402
+import argparse                                  # noqa: E402
+import json                                      # noqa: E402
+from concurrent.futures import ProcessPoolExecutor  # noqa: E402
 
-SHAPE = 3.0
-MEAN = 6.0
-SCALE = MEAN / SHAPE
-W = 40.0                 # kernel support used for intensities (G(40) ~ 2e-7)
-BW = 0.5                 # block width (days)
-CAP = 48                 # most latent infections in one block
+import numpy as np                               # noqa: E402
+from scipy.optimize import minimize              # noqa: E402
+
 K = 3
-MSTEP_INNER = 300
+SERIAL_SHAPE, SERIAL_MEAN = 3.0, 6.0
+NBAND = 10
 
 
-@njit(cache=False)
-def gk(s):
-    if s <= 0.0:
-        return 0.0
-    x = s / SCALE
-    return x * x * np.exp(-x) / (2.0 * SCALE)
+def load(data_dir):
+    raw = np.loadtxt(os.path.join(data_dir, "cases.csv"), delimiter=",", skiprows=1, ndmin=2)
+    V = np.loadtxt(os.path.join(data_dir, "travel.csv"), delimiter=",", skiprows=1, ndmin=2)[:, 1]
+    with open(os.path.join(data_dir, "surveillance.json")) as fh:
+        s = json.load(fh)
+    return raw[:, 0], raw[:, 1].astype(int), V, s
 
 
-@njit(cache=False)
-def Gk(s):
-    if s <= 0.0:
-        return 0.0
-    x = s / SCALE
-    return 1.0 - np.exp(-x) * (1.0 + x + 0.5 * x * x)
+class Whittle:
+    def __init__(self, tim, grp, V, ps, pt_trace, detect=None, noise=True):
+        n = len(V)
+        self.n = n
+        Y = np.zeros((n, K))
+        np.add.at(Y, (np.minimum(tim.astype(int), n - 1), grp), 1)
+        self.rate = Y.mean(0)
+        self.vbar = V.mean()
+        self.dY = np.fft.rfft(Y - Y.mean(0), axis=0)[1:]
+        self.dV = np.fft.rfft(V - V.mean())[1:]
+        w = 2 * np.pi * np.arange(1, len(self.dY) + 1) / n
+        scale = SERIAL_MEAN / SERIAL_SHAPE
+        self.gh = (1 + 1j * w * scale) ** (-SERIAL_SHAPE)
+        self.s2 = np.sinc(w / (2 * np.pi)) ** 2
+        p_t = pt_trace + (1 - pt_trace) * ps
+        # detect: optional (p_undetected_parent, p_detected_parent) override (science control: tracing ignored)
+        p0, p1 = (ps, p_t) if detect is None else detect
+        self.D = np.array([[1 - p0, 1 - p1], [p0, p1]])
+        self.p_imp = p0
+        edges = np.geomspace(w[0] * 0.999, w[-1] * 1.001, NBAND + 1)
+        self.band = np.clip(np.searchsorted(edges, w, side="right") - 1, 0, NBAND - 1)
+        self.entry = np.concatenate([np.diag(np.full(K, 1 - p0)), np.diag(np.full(K, p0))])
+        self.noise = noise                                   # False: science control eta_ignored
+
+    def unpack(self, x):
+        return np.exp(x[:9]).reshape(K, K), np.exp(x[9:12]), np.exp(x[12:])
+
+    def nll(self, x):
+        A, mu, se = self.unpack(x)
+        B = np.kron(self.D, A)
+        if max(abs(np.linalg.eigvals(B))) >= 0.995:
+            return 1e15
+        I6 = np.eye(2 * K)
+        H = np.linalg.inv(I6[None] - B[None] * self.gh[:, None, None])
+        Hb = I6[None] + (H - I6[None]) * self.s2[:, None, None]
+        Tm = (Hb @ self.entry)[:, K:, :]                     # detected response to one importation of each group
+        nu = np.concatenate([mu * self.vbar * (1 - self.p_imp), mu * self.vbar * self.p_imp])
+        lam = np.linalg.solve(I6 - B, nu)
+        Hd = H[:, K:, :]
+        clus = np.einsum("fik,k,fjk->fij", Hd, lam, Hd.conj())
+        white = np.diag(lam[K:])
+        S = white[None] + (clus - white[None]) * self.s2[:, None, None]
+        tm = Tm @ mu
+        if self.noise:
+            S = S + np.einsum("fi,fj->fij", tm, tm.conj()) * se[self.band][:, None, None]
+        res = self.dY - tm * self.dV[:, None]
+        try:
+            Si = np.linalg.inv(S)
+            _, ld = np.linalg.slogdet(S)
+        except np.linalg.LinAlgError:
+            return 1e15
+        q = np.einsum("fi,fij,fj->f", res.conj(), Si, res).real / self.n
+        pen = 0.5 * self.n * np.sum((lam[K:] - self.rate) ** 2 / np.maximum(self.rate, 1e-9))
+        return float(np.sum(ld.real) + np.sum(q) + pen)
+
+    def start(self, a0):
+        return np.concatenate([np.log(a0), np.log(np.maximum(self.rate, 1e-3) / self.vbar), np.full(NBAND, np.log(0.05))])
 
 
-@njit(cache=False)
-def gmax_on(lo, hi):
-    """max of g on [lo, hi] (g unimodal, mode at 2*SCALE)."""
-    if hi <= 0.0:
-        return 0.0
-    if lo < 0.0:
-        lo = 0.0
-    m = 2.0 * SCALE
-    if lo <= m <= hi:
-        return gk(m)
-    return max(gk(lo), gk(hi))
+def _solve(args):
+    data, a0, detect, noise = args
+    W = Whittle(*data, detect=detect, noise=noise)
+    r = minimize(W.nll, W.start(a0), method="L-BFGS-B",
+                 options={"maxiter": 5000, "maxfun": 200000, "ftol": 1e-13, "gtol": 1e-8})
+    return r.fun, r.x
 
 
-@njit(cache=False)
-def rows_at(x, cs, td, cd, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, skip_b, pt_n, pt_t, pt_c, out):
-    """Intensity of each child age at time x for child status cs (0 undetected / 1 detected), from all events
-    with time < x (detected; latent except block skip_b, whose content is replaced by the pt_* list)."""
-    day = int(x)
-    if day >= Ld.shape[0]:
-        day = Ld.shape[0] - 1
-    lev = Ld[day]
-    bgf = pi0 if cs == 1 else 1.0 - pi0
-    for i in range(K):
-        out[i] = lev * mu[i] * bgf
-    b1 = int(x / BW)
-    b0 = int((x - W) / BW)
-    if b0 < 0:
-        b0 = 0
-    nbk = ln.shape[0]
-    if b1 >= nbk:
-        b1 = nbk - 1
-    for b in range(b0, b1 + 1):
-        for k in range(dstart[b], dstart[b + 1]):
-            s = x - td[k]
-            if s <= 0.0:
-                break
-            if s < W:
-                gv = gk(s) * Dm[cs, 1]
-                j = cd[k]
-                for i in range(K):
-                    out[i] += A[i, j] * gv
-        if b == skip_b:
-            for k in range(pt_n):
-                s = x - pt_t[k]
-                if s > 0.0 and s < W:
-                    gv = gk(s) * Dm[cs, 0]
-                    j = pt_c[k]
-                    for i in range(K):
-                        out[i] += A[i, j] * gv
-        else:
-            for k in range(ln[b]):
-                s = x - lt[b, k]
-                if s > 0.0 and s < W:
-                    gv = gk(s) * Dm[cs, 0]
-                    j = lc[b, k]
-                    for i in range(K):
-                        out[i] += A[i, j] * gv
-
-
-@njit(cache=False)
-def recompute(td, cd, imp, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, lam_d, lam_l):
-    """Detected flagged importation: background term only; detected unflagged: excitation only."""
-    out = np.zeros(K)
-    e0 = np.zeros(1); c0 = np.zeros(1, np.int64)
-    for k in range(td.shape[0]):
-        day = min(int(td[k]), Ld.shape[0] - 1)
-        bg = Ld[day] * mu[cd[k]] * pi0
-        if imp[k] == 1:
-            lam_d[k] = bg
-            continue
-        rows_at(td[k], 1, td, cd, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, -1, 0, e0, c0, out)
-        lam_d[k] = out[cd[k]] - bg
-    for b in range(ln.shape[0]):
-        for k in range(ln[b]):
-            rows_at(lt[b, k], 0, td, cd, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, -1, 0, e0, c0, out)
-            lam_l[b, k] = out[lc[b, k]]
-
-
-@njit(cache=False)
-def comp_latent(t, j, bend, T, colA, pi0):
-    """Compensator of a latent infection (age j) outside the proposal: undetected rows after the block end,
-    detected rows after its own time."""
-    return colA[j] * ((1.0 - pi0) * (Gk(T - t) - Gk(bend - t)) + pi0 * Gk(T - t))
-
-
-@njit(cache=False)
-def sweep_latent(T, td, cd, imp, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, lam_d, lam_l):
-    nbk = ln.shape[0]
-    out = np.zeros(K)
-    pt_t = np.zeros(CAP); pt_c = np.zeros(CAP, np.int64); pt_l = np.zeros(CAP)
-    colA = A.sum(axis=0)
-    acc = 0
-    for b in range(nbk):
-        a = b * BW
-        bend = min(T, a + BW)
-        # ---- proposal: Ogata thinning of the undetected rows on [a, bend), old block content removed
-        npt = 0
-        x = a
-        ok = True
-        lev_max = 0.0
-        for d in range(int(a), min(int(bend) + 1, Ld.shape[0])):
-            lev_max = max(lev_max, Ld[d])
-        while True:
-            # upper bound of the total undetected-row intensity on [x, bend)
-            bound = lev_max * (1.0 - pi0) * mu.sum()
-            b0 = max(0, int((x - W) / BW))
-            for bb in range(b0, b + 1):
-                for k in range(dstart[bb], dstart[bb + 1]):
-                    if td[k] >= bend:
-                        break
-                    bound += Dm[0, 1] * colA[cd[k]] * gmax_on(x - td[k], bend - td[k])
-                if bb != b:
-                    for k in range(ln[bb]):
-                        bound += Dm[0, 0] * colA[lc[bb, k]] * gmax_on(x - lt[bb, k], bend - lt[bb, k])
-            for k in range(npt):
-                bound += Dm[0, 0] * colA[pt_c[k]] * gmax_on(x - pt_t[k], bend - pt_t[k])
-            if bound <= 0.0:
-                break
-            x = x - np.log(np.random.random()) / bound
-            if x >= bend:
-                break
-            rows_at(x, 0, td, cd, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, b, npt, pt_t, pt_c, out)
-            tot = out.sum()
-            if np.random.random() * bound < tot:
-                if npt >= CAP:
-                    ok = False
-                    break
-                u = np.random.random() * tot
-                c = 0
-                acc_ = out[0]
-                while acc_ < u and c < K - 1:
-                    c += 1
-                    acc_ += out[c]
-                pt_t[npt] = x; pt_c[npt] = c; pt_l[npt] = out[c]
-                npt += 1
-        if not ok:
-            continue
-        # ---- acceptance: later events' intensities and the compensator outside the proposal
-        dl = 0.0
-        for k in range(npt):
-            dl -= comp_latent(pt_t[k], pt_c[k], bend, T, colA, pi0)
-        for k in range(ln[b]):
-            dl += comp_latent(lt[b, k], lc[b, k], bend, T, colA, pi0)
-        bl = min(nbk - 1, int((bend + W) / BW))
-        for k in range(dstart[b], dstart[bl + 1]):
-            if imp[k] == 1:
-                continue
-            te = td[k]
-            ce = cd[k]
-            delta = 0.0
-            for m in range(npt):
-                s = te - pt_t[m]
-                if s > 0.0 and s < W:
-                    delta += Dm[1, 0] * A[ce, pt_c[m]] * gk(s)
-            for m in range(ln[b]):
-                s = te - lt[b, m]
-                if s > 0.0 and s < W:
-                    delta -= Dm[1, 0] * A[ce, lc[b, m]] * gk(s)
-            nl = lam_d[k] + delta
-            if nl <= 0.0:
-                dl = -1e300
-                break
-            dl += np.log(nl) - np.log(max(lam_d[k], 1e-300))
-        if dl > -1e299:
-            for bb in range(b + 1, bl + 1):
-                for k in range(ln[bb]):
-                    te = lt[bb, k]
-                    ce = lc[bb, k]
-                    delta = 0.0
-                    for m in range(npt):
-                        s = te - pt_t[m]
-                        if s > 0.0 and s < W:
-                            delta += Dm[0, 0] * A[ce, pt_c[m]] * gk(s)
-                    for m in range(ln[b]):
-                        s = te - lt[b, m]
-                        if s > 0.0 and s < W:
-                            delta -= Dm[0, 0] * A[ce, lc[b, m]] * gk(s)
-                    nl = lam_l[bb, k] + delta
-                    if nl <= 0.0:
-                        dl = -1e300
-                        break
-                    dl += np.log(nl) - np.log(max(lam_l[bb, k], 1e-300))
-        if np.log(np.random.random()) < dl:
-            acc += 1
-            # update caches of later events, then replace the block content
-            for k in range(dstart[b], dstart[bl + 1]):
-                if imp[k] == 1:
-                    continue
-                te = td[k]; ce = cd[k]; delta = 0.0
-                for m in range(npt):
-                    s = te - pt_t[m]
-                    if s > 0.0 and s < W:
-                        delta += Dm[1, 0] * A[ce, pt_c[m]] * gk(s)
-                for m in range(ln[b]):
-                    s = te - lt[b, m]
-                    if s > 0.0 and s < W:
-                        delta -= Dm[1, 0] * A[ce, lc[b, m]] * gk(s)
-                lam_d[k] += delta
-            for bb in range(b + 1, bl + 1):
-                for k in range(ln[bb]):
-                    te = lt[bb, k]; ce = lc[bb, k]; delta = 0.0
-                    for m in range(npt):
-                        s = te - pt_t[m]
-                        if s > 0.0 and s < W:
-                            delta += Dm[0, 0] * A[ce, pt_c[m]] * gk(s)
-                    for m in range(ln[b]):
-                        s = te - lt[b, m]
-                        if s > 0.0 and s < W:
-                            delta -= Dm[0, 0] * A[ce, lc[b, m]] * gk(s)
-                    lam_l[bb, k] += delta
-            for k in range(npt):
-                lt[b, k] = pt_t[k]; lc[b, k] = pt_c[k]; lam_l[b, k] = pt_l[k]
-            ln[b] = npt
-    return acc
-
-
-@njit(cache=False)
-def branch_counts(T, td, cd, imp, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, lam_d, lam_l, N, E, imm):
-    """Sample a parent for every event; offspring counts N[i,j], exposure E[j], immigrants per (age, day)."""
-    N[:, :] = 0.0; E[:] = 0.0; imm[:, :] = 0.0
-    nbk = ln.shape[0]
-    for b in range(nbk):
-        # detected events of the block, then latent ones
-        for kind in range(2):
-            cnt = (dstart[b + 1] - dstart[b]) if kind == 0 else ln[b]
-            for q in range(cnt):
-                if kind == 0:
-                    k = dstart[b] + q; x = td[k]; c = cd[k]; cs = 1; lam = lam_d[k]
-                else:
-                    x = lt[b, q]; c = lc[b, q]; cs = 0; lam = lam_l[b, q]
-                E[c] += Gk(T - x)
-                day = min(int(x), Ld.shape[0] - 1)
-                if kind == 0 and imp[k] == 1:
-                    imm[c, day] += 1.0
-                    continue
-                u = np.random.random() * lam
-                bgv = 0.0 if kind == 0 else Ld[day] * mu[c] * (1.0 - pi0)
-                if u < bgv:
-                    imm[c, day] += 1.0
-                    continue
-                u -= bgv
-                found = False
-                b0 = max(0, int((x - W) / BW))
-                for bb in range(b0, b + 1):
-                    for k2 in range(dstart[bb], dstart[bb + 1]):
-                        s = x - td[k2]
-                        if s <= 0.0:
-                            break
-                        if s < W:
-                            v = Dm[cs, 1] * A[c, cd[k2]] * gk(s)
-                            if u < v:
-                                N[c, cd[k2]] += 1.0; found = True
-                                break
-                            u -= v
-                    if found:
-                        break
-                    for k2 in range(ln[bb]):
-                        s = x - lt[bb, k2]
-                        if s > 0.0 and s < W:
-                            v = Dm[cs, 0] * A[c, lc[bb, k2]] * gk(s)
-                            if u < v:
-                                N[c, lc[bb, k2]] += 1.0; found = True
-                                break
-                            u -= v
-                    if found:
-                        break
-                if not found and kind == 1:   # rounding: attribute to the background
-                    imm[c, day] += 1.0
-
-
-@njit(cache=False)
-def features(T, td, cd, imp, dstart, lt, lc, ln, Dm, Ld, pi0, F, bgw, cc, Ex):
-    """Per event e: background weight bgw (multiplies mu[c_e]) and S[e, j] = sum over sources of age j of
-    D[status_e, status_src] g(t_e - t_src); exposure Ex[j] = sum over events of age j of G(T - t)."""
-    Ex[:] = 0.0
-    e = 0
-    nbk = ln.shape[0]
-    for b in range(nbk):
-        for kind in range(2):
-            cnt = (dstart[b + 1] - dstart[b]) if kind == 0 else ln[b]
-            for q in range(cnt):
-                if kind == 0:
-                    k = dstart[b] + q; x = td[k]; c = cd[k]; cs = 1
-                else:
-                    x = lt[b, q]; c = lc[b, q]; cs = 0
-                Ex[c] += Gk(T - x)
-                day = min(int(x), Ld.shape[0] - 1)
-                cc[e] = c
-                for j in range(K):
-                    F[e, j] = 0.0
-                if kind == 0:
-                    if imp[k] == 1:          # flagged importation: background only
-                        bgw[e] = Ld[day] * pi0
-                        e += 1
-                        continue
-                    bgw[e] = 0.0             # unflagged detected case: offspring only
-                else:
-                    bgw[e] = Ld[day] * (1.0 - pi0)
-                b0 = max(0, int((x - W) / BW))
-                for bb in range(b0, b + 1):
-                    for k2 in range(dstart[bb], dstart[bb + 1]):
-                        s = x - td[k2]
-                        if s <= 0.0:
-                            break
-                        if s < W:
-                            F[e, cd[k2]] += Dm[cs, 1] * gk(s)
-                    for k2 in range(ln[bb]):
-                        s = x - lt[bb, k2]
-                        if s > 0.0 and s < W:
-                            F[e, lc[bb, k2]] += Dm[cs, 0] * gk(s)
-                e += 1
-    return e
-
-
-@njit(cache=False)
-def mstep(ne, F, bgw, cc, Ex, Lsum, A, mu, inner):
-    """Exact complete-data M-step: for each child age i maximise
-    sum_e log(mu_i bgw_e + sum_j A_ij F_ej) - mu_i Lsum - sum_j A_ij Ex_j  (concave) by EM fixed-point updates."""
-    for it in range(inner):
-        numA = np.zeros((K, K)); numm = np.zeros(K)
-        for e in range(ne):
-            i = cc[e]
-            lam = mu[i] * bgw[e]
-            for j in range(K):
-                lam += A[i, j] * F[e, j]
-            if lam <= 0.0:
-                continue
-            numm[i] += mu[i] * bgw[e] / lam
-            for j in range(K):
-                numA[i, j] += A[i, j] * F[e, j] / lam
-        for i in range(K):
-            mu[i] = numm[i] / Lsum
-            for j in range(K):
-                A[i, j] = numA[i, j] / max(Ex[j], 1e-12)
-
-
-# ------------------------------------------------------------------ level HMM (form not assumed)
-QG = 41
-LOGG = np.linspace(-2.5, 2.5, QG)
-
-
-def trans_matrix(p_jump, phi, sig, wmean, wsd):
-    z = LOGG
-    loc = np.exp(-0.5 * ((z[None, :] - phi * z[:, None]) / sig) ** 2)
-    loc /= loc.sum(1, keepdims=True)
-    w = np.exp(-0.5 * ((z - wmean) / wsd) ** 2); w /= w.sum()
-    return (1 - p_jump) * loc + p_jump * w[None, :], w
-
-
-def forward(counts, m, P, w):
-    """Poisson emissions counts[d] ~ Poisson(exp(z) * m). Returns log-likelihood and filtered alphas."""
-    nd = len(counts); lev = np.exp(LOGG)
-    logem = counts[:, None] * np.log(lev[None, :] * m) - lev[None, :] * m
-    alpha = np.zeros((nd, QG)); ll = 0.0
-    a = w.copy()
-    for d in range(nd):
-        if d > 0:
-            a = alpha[d - 1] @ P
-        e = logem[d] - logem[d].max()
-        a = a * np.exp(e)
-        s = a.sum(); ll += np.log(s) + logem[d].max()
-        alpha[d] = a / s
-    return ll, alpha
-
-
-def ffbs(counts, m, P, w, rng):
-    ll, alpha = forward(counts, m, P, w)
-    nd = len(counts); z = np.zeros(nd, np.int64)
-    p = alpha[-1]; z[-1] = rng.choice(QG, p=p / p.sum())
-    for d in range(nd - 2, -1, -1):
-        p = alpha[d] * P[:, z[d + 1]]
-        z[d] = rng.choice(QG, p=p / p.sum())
-    return np.exp(LOGG[z]), ll
-
-
-def fit_level(counts, m, rng, prev):
-    best = None
-    for pj in (0.005, 0.02, 0.06):
-        for phi in (0.97, 0.995):
-            for sig in (0.03, 0.08, 0.2):
-                P, w = trans_matrix(pj, phi, sig, 0.0, 0.7)
-                ll, _ = forward(counts, m, P, w)
-                if best is None or ll > best[0]:
-                    best = (ll, P, w, (pj, phi, sig))
-    return best
-
-
-
-def naive_start(td, cd, T, pi0):
-    """Rough start: EM of a plain K-type Hawkes on the detected cases, shrunk."""
-    n = len(td); mu = np.full(K, n / (K * T)); Ah = np.full((K, K), 0.15)
-    lo = np.searchsorted(td, td - W)
-    C = np.concatenate([np.full(c - lo[c], c) for c in range(n)]); P = np.concatenate([np.arange(lo[c], c) for c in range(n)])
-    s = td[C] - td[P]; x = s / SCALE; gv = x * x * np.exp(-x) / (2 * SCALE)
-    comp = 1 - np.exp(-(T - td) / SCALE) * (1 + (T - td) / SCALE + 0.5 * ((T - td) / SCALE) ** 2)
-    for _ in range(100):
-        lp = Ah[cd[C], cd[P]] * gv; tot = mu[cd].copy(); np.add.at(tot, C, lp)
-        wgt = lp / tot[C]; wb = mu[cd] / tot
-        mu = np.array([wb[cd == i].sum() / T for i in range(K)])
-        num = np.zeros((K, K)); np.add.at(num, (cd[C], cd[P]), wgt)
-        Ah = num / np.array([comp[cd == j].sum() for j in range(K)])[None]
-    return Ah, mu
-
-
-def run_auto(td, cd, imp, T, pi0, pi1, seed=0, log=None, rho0=0.5, pre=20, burn=30, block=30, tol=0.01, cap=240,
-             variant=None):
-    """Stochastic EM (module docstring). variant (science controls only): 'tracing_ignored' detects every
-    infection with one probability, matched each iteration to the detected share the current fit implies
-    (pi_symptom / (1 - rho (1 - pi_symptom) pi_trace)); 'constant_importation' holds the level at 1."""
-    ps, ptr = pi0, pi1
-    rng = np.random.default_rng(seed); np.random.seed(seed)
-    pt = pi1 + (1 - pi1) * pi0
-    Dm = np.array([[1 - pi0, 1 - pt], [pi0, pt]])
-    if variant == "tracing_ignored":
-        pi0 = ps / (1.0 - 0.5 * (1.0 - ps) * ptr)
-        Dm = np.array([[1 - pi0, 1 - pi0], [pi0, pi0]])
-    nbk = int(np.ceil(T / BW)); nd = int(np.ceil(T))
-    dstart = np.searchsorted(td, np.arange(nbk + 1) * BW).astype(np.int64); dstart[-1] = len(td)
-    lt = np.zeros((nbk, CAP)); lc = np.zeros((nbk, CAP), np.int64); ln = np.zeros(nbk, np.int64)
-    lam_d = np.zeros(len(td)); lam_l = np.zeros((nbk, CAP))
-    A0, mu0 = naive_start(td[imp == 0], cd[imp == 0], T, pi0) if (imp == 0).sum() > 10 else naive_start(td, cd, T, pi0)
-    A = A0 * rho0 / max(abs(np.linalg.eigvals(A0)))
-    mu = np.maximum(np.array([((cd == i) & (imp == 1)).sum() for i in range(K)]) / T / pi0, 1e-3)
-    Ld = np.ones(nd)
-    N = np.zeros((K, K)); E = np.zeros(K); imm = np.zeros((K, nd))
-    lvl = None; As = []; hist = []
-    t0 = time.time()
-    recompute(td, cd, imp, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, lam_d, lam_l)
-    for _ in range(pre):
-        sweep_latent(T, td, cd, imp, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, lam_d, lam_l)
-    it = 0
-    while True:
-        acc = sweep_latent(T, td, cd, imp, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, lam_d, lam_l)
-        branch_counts(T, td, cd, imp, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, lam_d, lam_l, N, E, imm)
-        ntot = len(td) + int(ln.sum())
-        Fe = np.zeros((ntot, K)); bgw = np.zeros(ntot); cc = np.zeros(ntot, np.int64); Ex = np.zeros(K)
-        ne = features(T, td, cd, imp, dstart, lt, lc, ln, Dm, Ld, pi0, Fe, bgw, cc, Ex)
-        A = A.copy(); mu = mu.copy()
-        mstep(ne, Fe, bgw, cc, Ex, Ld.sum(), A, mu, MSTEP_INNER)
-        cnt = imm.sum(0); m = cnt.sum() / max(Ld.sum(), 1e-9)
-        if it % 10 == 0 or lvl is None:
-            lvl = fit_level(cnt, m, rng, lvl)
-        if variant != "constant_importation":
-            Ld, _ = ffbs(cnt, m, lvl[1], lvl[2], rng)
-            mu = mu * Ld.mean(); Ld = Ld / Ld.mean()
-        if variant == "tracing_ignored":
-            rcur = max(abs(np.linalg.eigvals(A)))
-            pbar = min(0.99, ps / max(1e-6, 1.0 - rcur * (1.0 - ps) * ptr))
-            Dm = np.array([[1 - pbar, 1 - pbar], [pbar, pbar]]); pi0 = pbar
-        recompute(td, cd, imp, dstart, lt, lc, ln, A, Dm, mu, Ld, pi0, lam_d, lam_l)
-        As.append(A.copy()); hist.append(max(abs(np.linalg.eigvals(A))))
-        it += 1
-        if log and it % 20 == 0:
-            print(f"  it {it:4d} rho {hist[-1]:.4f} latent {ln.sum()} acc {acc}/{nbk} {time.time()-t0:.0f}s", file=log, flush=True)
-        if it >= burn + 2 * block and (it - burn) % block == 0:
-            m1 = np.mean(hist[-2 * block:-block]); m2 = np.mean(hist[-block:])
-            if abs(m1 - m2) < tol or it >= cap:
-                break
-    Ahat = np.mean(As[-2 * block:], axis=0)
-    return Ahat, max(abs(np.linalg.eigvals(Ahat))), hist
+def fit(tim, grp, V, ps, pt_trace, detect=None, noise=True, workers=2):
+    rng = np.random.default_rng(0)
+    starts = [np.full(9, 0.08), np.full(9, 0.2)] + [rng.uniform(0.03, 0.35, 9) for _ in range(2)]
+    data = (tim, grp, V, ps, pt_trace)
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        res = list(ex.map(_solve, [(data, a0, detect, noise) for a0 in starts]))
+    fun, x = min(res, key=lambda r: r[0])
+    return np.exp(x[:9]).reshape(K, K)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", required=True)
     ap.add_argument("--output", required=True)
-    ap.add_argument("--variant", choices=("tracing_ignored", "constant_importation"), default=None,
-                    help=argparse.SUPPRESS)
-    args = ap.parse_args()
-    with open(os.path.join(args.data_dir, "surveillance.json")) as fh:
-        surv = json.load(fh)
-    raw = np.loadtxt(os.path.join(args.data_dir, "cases.csv"), delimiter=",", skiprows=1, ndmin=2)
-    order = np.lexsort((raw[:, 1], raw[:, 0]))
-    td = raw[order, 0].astype(float)
-    cd = raw[order, 1].astype(np.int64)
-    imp = raw[order, 2].astype(np.int64)
-    _, rho, _ = run_auto(td, cd, imp, float(surv["days"]), float(surv["pi_symptom"]), float(surv["pi_trace"]),
-                         seed=20261028, rho0=0.5, variant=args.variant)
-    with open(args.output, "w") as fh:
-        json.dump({"reproduction_number": float(rho)}, fh)
+    ap.add_argument("--variant", choices=("tracing_ignored", "eta_ignored"), default=None, help=argparse.SUPPRESS)
+    a = ap.parse_args()
+    tim, grp, V, s = load(a.data_dir)
+    ps, ptr = float(s["pi_symptom"]), float(s["pi_trace"])
+    if a.variant == "tracing_ignored":
+        # science control: every infection detected with one probability, matched to the detected share of a
+        # branching process with this tracing at the current estimate (two passes)
+        rho = 0.6
+        for _ in range(2):
+            pbar = ps / (1 - rho * (1 - ps) * ptr)
+            A = fit(tim, grp, V, ps, ptr, detect=(pbar, pbar))
+            rho = float(max(abs(np.linalg.eigvals(A))))
+    else:
+        A = fit(tim, grp, V, ps, ptr, noise=a.variant != "eta_ignored")
+    with open(a.output, "w") as fh:
+        json.dump({"reproduction_number": float(max(abs(np.linalg.eigvals(A))))}, fh)
 
 
 if __name__ == "__main__":

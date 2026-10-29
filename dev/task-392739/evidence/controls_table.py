@@ -9,18 +9,22 @@ for f in ("control_results_a.json", "control_results_b.json", "control_results_c
         res.update(json.loads((EV / f).read_text()))
 DESC = {
     "oracle": "the reference (`solution/estimate.py`), run live in the image",
-    "comparator": "structurally independent correct method (`comparator.py`): Whittle fit of the cross-spectra of daily "
-                  "counts, flagged importations against other detected cases, `S_OI = (H - I) S_II` with the six-type "
-                  "transfer function; no latent events, no likelihood of the line list",
-    "naive_hawkes": "three-type Hawkes EM on the detected cases, constant importation, flags ignored",
-    "rescaled_naive": "`naive_hawkes` divided by the detection share implied by `pi_symptom`, `pi_trace`",
-    "detected_parents": "flagged importations as background, every other case caused by a detected case",
-    "tracing_ignored": "the reference with one detection probability, independent of the genealogy",
-    "smoother_7d": "generic smoother: `naive_hawkes` with a Gaussian-smoothed importation level, bandwidth 7 days",
+    "comparator": "structurally independent correct method (`comparator.py`): time-domain Kalman quasi-likelihood, the "
+                  "serial interval as three exponential stages, the importation factor as a latent AR(1) state "
+                  "(the reference is a frequency-domain likelihood with a free importation-noise spectrum)",
+    "conditional_intensity": "the version-1 winning method: exact first-moment conditional intensity of the thinned "
+                             "six-type process given the observed history, importations `mu V`, `eta` ignored",
+    "conditional_spline_7": "the same with a flexible importation factor `exp(spline)`, knots every 7 days",
+    "conditional_spline_30": "the same, knots every 30 days",
+    "naive_hawkes": "three-type Hawkes EM on the detected cases, constant importation, tracing ignored",
+    "travel_hawkes": "the same with importation rate `mu V(t)`",
+    "smoother_3d": "pooled smoother: `travel_hawkes` with a Gaussian-smoothed importation factor, bandwidth 3 days",
+    "smoother_7d": "the same, bandwidth 7 days",
     "smoother_15d": "the same, bandwidth 15 days",
-    "smoother_20d": "the same, bandwidth 20 days",
     "smoother_30d": "the same, bandwidth 30 days",
-    "smoother_45d": "the same, bandwidth 45 days",
+    "smoother_60d": "the same, bandwidth 60 days",
+    "tracing_ignored": "the reference with one detection probability, independent of the genealogy",
+    "eta_ignored": "the reference without the importation-noise term",
     "nop": "no program",
     "fixed_answer": "one answer everywhere (the reference's estimate on development dataset 1)",
     "permuted_answer": "another hidden dataset's reference answer",

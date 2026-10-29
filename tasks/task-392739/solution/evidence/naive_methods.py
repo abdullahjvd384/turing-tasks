@@ -1,16 +1,14 @@
-"""Standard-EM shortcuts used by science_controls.py. Each function takes a dataset directory (cases.csv,
-surveillance.json) and returns the spectral radius of its estimated transmission matrix.
+"""Standard-EM shortcuts used by science_controls.py (v2 data: cases.csv without importation flags, travel.csv,
+surveillance.json). Each function takes a dataset directory and returns the spectral radius of its estimated
+transmission matrix.
 
-  naive_hawkes      three-type Hawkes EM on every detected case (gamma serial interval shape 3, mean 6 days; constant
-                    importation rate per group), import flags ignored
-  rescaled_naive    naive_hawkes's matrix divided by the detection share of a branching process with this tracing,
-                    q = ps / (1 - pt + ps) (ps = pi_symptom, pt = pi_trace + (1 - pi_trace) ps): the usual
-                    "correct for under-ascertainment" step
-  detected_parents  flagged importations as the only background; every other detected case is attributed to an
-                    earlier detected case (parent weights normalised over detected cases only)
-  smoother_<w>d     naive_hawkes with a time-varying background mu_i L(t): L is re-estimated at every EM step as the
-                    Gaussian-smoothed daily background responsibility (bandwidth w = 7, 15, 20, 30 or 45 days,
-                    mean 1), the generic nonparametric treatment of a hidden level; detection taken as a random sample
+  naive_hawkes      three-type Hawkes EM on every detected case (gamma serial interval shape 3, mean 6 days), constant
+                    importation rate per group; tracing and the travel volume ignored
+  travel_hawkes     the same with importation rate mu_i V(t) (the published travel volume); tracing and eta ignored
+  smoother_<w>d     travel_hawkes with a time-varying factor on the importations: mu_i V(t) L(t), L re-estimated at every
+                    EM step as the Gaussian-smoothed (bandwidth w = 1, 2, 3, 7, 15, 30 or 60 days) ratio of the daily
+                    importation responsibilities to the travel volume, mean 1: the generic nonparametric treatment of
+                    a hidden importation factor (the pooled smoother that beat an earlier task)
 """
 import json
 
@@ -26,11 +24,11 @@ ITERS = 500
 
 def _load(data_dir):
     c = pd.read_csv(f"{data_dir}/cases.csv")
+    V = pd.read_csv(f"{data_dir}/travel.csv")["volume"].to_numpy(float)
     with open(f"{data_dir}/surveillance.json") as fh:
         s = json.load(fh)
     o = np.argsort(c["onset"].to_numpy(float), kind="stable")
-    return (c["onset"].to_numpy(float)[o], c["age_group"].to_numpy(int)[o], c["imported"].to_numpy(int)[o],
-            float(s["days"]), float(s["pi_symptom"]), float(s["pi_trace"]))
+    return (c["onset"].to_numpy(float)[o], c["age_group"].to_numpy(int)[o], V, float(s["days"]))
 
 
 def _pairs(t):
@@ -41,34 +39,38 @@ def _pairs(t):
     return child[keep], parent[keep]
 
 
-def _em(t, g, T, background, iters=ITERS, width=None):
-    """EM for A (and a background per group when `background` is a boolean mask of cases allowed one): constant, or
-    mu_i L(t) with L the Gaussian-smoothed (bandwidth `width` days) daily background responsibility, mean 1."""
+def _em(t, g, T, V=None, width=None, iters=ITERS):
+    """EM for A and a background mu_i b(t): b = 1, b = V(day), or b = V(day) L(day) with L smoothed (bandwidth width)."""
     sc = SERIAL_MEAN / SERIAL_SHAPE
     C, P = _pairs(t)
     gv = gamma.pdf(t[C] - t[P], SERIAL_SHAPE, scale=sc)
     expo = np.array([gamma.cdf(np.minimum(T - t[g == j], CUT), SERIAL_SHAPE, scale=sc).sum() for j in range(K)])
-    A = np.full((K, K), 0.2)
-    mu = np.full(K, len(t) / (K * T)) * 0.5
     nday = int(np.ceil(T))
     day = np.minimum(t.astype(int), nday - 1)
+    Vd = np.ones(nday) if V is None else V[:nday] / V[:nday].mean()
     L = np.ones(nday)
     if width is not None:
         u = np.arange(-int(4 * width), int(4 * width) + 1)
         ker = np.exp(-0.5 * (u / width) ** 2)
         norm = np.convolve(np.ones(nday), ker, mode="same")      # edge correction
+    A = np.full((K, K), 0.2)
+    mu = np.full(K, len(t) / (K * T)) * 0.5
     for _ in range(iters):
+        b = Vd * L
         lp = A[g[C], g[P]] * gv
-        bg = np.where(background, mu[g] * L[day], 0.0)
+        bg = mu[g] * b[day]
         tot = bg.copy()
         np.add.at(tot, C, lp)
         w = lp / np.maximum(tot[C], 1e-300)
         wb = bg / np.maximum(tot, 1e-300)
         if width is not None:
             daily = np.bincount(day, weights=wb, minlength=nday)
-            L = np.convolve(daily, ker, mode="same") / norm
-            L = np.maximum(L / L.mean(), 1e-6)
-        mu = np.array([wb[g == i].sum() / L.sum() for i in range(K)])
+            sm = np.convolve(daily, ker, mode="same") / norm
+            vs = np.convolve(Vd * mu.sum(), ker, mode="same") / norm
+            L = np.maximum(sm / np.maximum(vs, 1e-12), 1e-6)
+            L = L / L.mean()
+            b = Vd * L
+        mu = np.array([wb[g == i].sum() / b.sum() for i in range(K)])
         num = np.zeros((K, K))
         np.add.at(num, (g[C], g[P]), w)
         A = num / np.maximum(expo, 1e-9)[None]
@@ -80,44 +82,21 @@ def _rho(A):
 
 
 def naive_hawkes(data_dir):
-    t, g, imp, T, ps, ptr = _load(data_dir)
-    return _rho(_em(t, g, T, np.ones(len(t), bool)))
+    t, g, V, T = _load(data_dir)
+    return _rho(_em(t, g, T))
 
 
-def rescaled_naive(data_dir):
-    t, g, imp, T, ps, ptr = _load(data_dir)
-    pt = ptr + (1 - ptr) * ps
-    return _rho(_em(t, g, T, np.ones(len(t), bool)) / (ps / (1 - pt + ps)))
-
-
-def detected_parents(data_dir):
-    t, g, imp, T, ps, ptr = _load(data_dir)
-    # flagged importations have no infector; every other case must have a detected one (no background term)
-    keep_child = imp == 0
-    sc = SERIAL_MEAN / SERIAL_SHAPE
-    C, P = _pairs(t)
-    sel = keep_child[C]
-    C, P = C[sel], P[sel]
-    gv = gamma.pdf(t[C] - t[P], SERIAL_SHAPE, scale=sc)
-    expo = np.array([gamma.cdf(np.minimum(T - t[g == j], CUT), SERIAL_SHAPE, scale=sc).sum() for j in range(K)])
-    A = np.full((K, K), 0.2)
-    for _ in range(ITERS):
-        lp = A[g[C], g[P]] * gv
-        tot = np.zeros(len(t))
-        np.add.at(tot, C, lp)
-        w = lp / np.maximum(tot[C], 1e-300)
-        num = np.zeros((K, K))
-        np.add.at(num, (g[C], g[P]), w)
-        A = num / np.maximum(expo, 1e-9)[None]
-    return _rho(A)
+def travel_hawkes(data_dir):
+    t, g, V, T = _load(data_dir)
+    return _rho(_em(t, g, T, V=V))
 
 
 def smoother(width):
     def fit(data_dir):
-        t, g, imp, T, ps, ptr = _load(data_dir)
-        return _rho(_em(t, g, T, np.ones(len(t), bool), width=width))
+        t, g, V, T = _load(data_dir)
+        return _rho(_em(t, g, T, V=V, width=width))
     return fit
 
 
-METHODS = {"naive_hawkes": naive_hawkes, "rescaled_naive": rescaled_naive, "detected_parents": detected_parents,
-           **{f"smoother_{w}d": smoother(float(w)) for w in (7, 15, 20, 30, 45)}}
+METHODS = {"naive_hawkes": naive_hawkes, "travel_hawkes": travel_hawkes,
+           **{f"smoother_{w}d": smoother(float(w)) for w in (1, 2, 3, 7, 15, 30, 60)}}

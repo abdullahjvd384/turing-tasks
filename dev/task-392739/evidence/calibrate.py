@@ -24,19 +24,21 @@ import generate_data as G  # noqa: E402
 
 PROGRAM = {"reference": TASK / "solution" / "estimate.py",
            "comparator": TASK / "solution" / "evidence" / "comparator.py"}
+EXTRA = {}
 
 
 def run(method, spec_name, k, out_path):
     spec = dict(G.SPECS[spec_name], seed=G.SPECS[spec_name]["seed"] + 1000 * k)
     G.SPECS["_calib"] = spec
-    csv, surv, truth, info = G.make("_calib")
+    cases, trav, surv, truth, info = G.make("_calib")
     tmp = Path(tempfile.mkdtemp(prefix="calib_"))
     try:
-        (tmp / "cases.csv").write_text(csv)
+        (tmp / "cases.csv").write_text(cases, newline="\n")
+        (tmp / "travel.csv").write_text(trav, newline="\n")
         (tmp / "surveillance.json").write_text(json.dumps(surv))
         t0 = time.time()
-        subprocess.run([sys.executable, str(PROGRAM[method]), "--data-dir", str(tmp), "--output", str(tmp / "out.json")],
-                       check=True, cwd=tmp)
+        subprocess.run([sys.executable, str(PROGRAM[method]), "--data-dir", str(tmp), "--output", str(tmp / "out.json")]
+                       + EXTRA.get(method, []), check=True, cwd=tmp)
         rho = json.loads((tmp / "out.json").read_text())["reproduction_number"]
         rec = {"spec": spec_name, "k": k, "seed": spec["seed"], "method": method, "rho_hat": rho,
                "truth": truth["reproduction_number"], "error": rho - truth["reproduction_number"],

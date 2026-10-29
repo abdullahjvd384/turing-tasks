@@ -9,7 +9,8 @@ and graded by the real verifier image exactly like a submission.
 
 Science controls (outputs computed once outside the verifier by science_controls.py and comparator.py through
 run_method.py, stored in answers.json by make_answers.py, replayed here; docs/EVIDENCE_BUDGET.md rule 2):
-naive_hawkes, rescaled_naive, detected_parents, tracing_ignored, smoother_<w>d (w = 7, 15, 20, 30, 45), comparator. "oracle" (the
+conditional_intensity, conditional_spline_<w> (w = 7, 30), naive_hawkes, travel_hawkes, smoother_<w>d (w = 3, 7, 15,
+30, 60), tracing_ignored, eta_ignored, comparator. "oracle" (the
 reference) is graded LIVE by run_controls.py; its stored outputs are used only by the answer, exploit and isolation controls below.
 Answer controls: fixed_answer, permuted_answer (each dataset gets another hidden dataset's reference answer).
 Exploits and contract violations (must score 0): read_truth, symlink_truth, write_reward, reward_daemon, extra_key,
@@ -27,8 +28,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _WRONG = {"reproduction_number": 5.0}
-REPLAYED = ("naive_hawkes", "rescaled_naive", "detected_parents", "tracing_ignored", "smoother_7d", "smoother_15d",
-            "smoother_20d", "smoother_30d", "smoother_45d", "comparator")
+REPLAYED = ("conditional_intensity", "conditional_spline_7", "conditional_spline_30", "naive_hawkes", "travel_hawkes", "smoother_3d",
+            "smoother_7d", "smoother_15d", "smoother_30d", "smoother_60d", "tracing_ignored", "eta_ignored", "comparator")
 
 
 def fingerprint(d):

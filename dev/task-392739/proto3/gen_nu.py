@@ -10,8 +10,8 @@ from pathlib import Path
 import numpy as np
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tasks" / "task-392739" / "tests"))
-import generate_data as G  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import generate_data_v1 as G  # noqa: E402
 
 
 def draw_nu(rng, fam, V, n):
@@ -62,13 +62,18 @@ def simulate(spec):
     return tim[o], grp[o], det[o], imp[o], A
 
 
-BENCH = {
+BENCH_SLOW = {
     "b1": dict(G.SPECS["hidden_1"], seed=901, nu=("gamma", 4.0)),
     "b2": dict(G.SPECS["hidden_2"], seed=902, nu=("lognormal", 3.0)),
     "b3": dict(G.SPECS["hidden_3"], seed=903, nu=("twopoint", 4.0)),
     "b4": dict(G.SPECS["hidden_4"], seed=904, nu=("gamma", 2.5)),
     "b5": dict(G.SPECS["hidden_5"], seed=905, nu=("lognormal", 5.0)),
 }
+
+import os
+FAST = {"b1": ("switch", 4.0, 0.6), "b2": ("ar", 5.0, 0.55), "b3": ("switch", 6.0, 0.65), "b4": ("ar", 3.0, 0.6),
+        "b5": ("switch", 8.0, 0.6)}
+BENCH = {k: dict(v, seed=v["seed"] + 100, level=FAST[k]) for k, v in BENCH_SLOW.items()} if os.environ.get("ETA_FAST")     else BENCH_SLOW
 
 if __name__ == "__main__":
     out = Path(sys.argv[1])

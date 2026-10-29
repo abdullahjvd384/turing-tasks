@@ -21,9 +21,12 @@ for s in sets:
         p = subprocess.run([sys.executable, prog, "--data-dir", str(bench / s), "--output", str(out)] + extra,
                            cwd=tmp, env=env, capture_output=True, text=True)
         sec = round(time.time() - t0, 1)
-        rho = json.loads(out.read_text())["reproduction_number"] if out.exists() else None
+        ans = json.loads(out.read_text()) if out.exists() else {}
+        rho = ans.get("reproduction_number")
     rec = {"method": name, "dataset": s, "rho": rho, "truth": truth[s],
            "error": None if rho is None else round(rho - truth[s], 4), "seconds": sec}
+    if "infectiousness_variance" in ans:
+        rec["vnu"] = round(ans["infectiousness_variance"], 3)
     if p.returncode:
         rec["stderr"] = p.stderr[-400:]
     with open(bench / "results.jsonl", "a", newline="\n") as fh:

@@ -16,8 +16,9 @@ TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "outbreak-verifier:local"
 EXPECT = {"oracle": 1, "comparator": 1, "lingering_process": 1, "state_carry": 1, "empty_workdir": 1,
-          "naive_hawkes": 0, "rescaled_naive": 0, "detected_parents": 0, "tracing_ignored": 0,
-          "smoother_7d": 0, "smoother_15d": 0, "smoother_20d": 0, "smoother_30d": 0, "smoother_45d": 0,
+          "conditional_intensity": 0, "conditional_spline_7": 0, "conditional_spline_30": 0,
+          "naive_hawkes": 0, "travel_hawkes": 0, "tracing_ignored": 0, "eta_ignored": 0,
+          "smoother_3d": 0, "smoother_7d": 0, "smoother_15d": 0, "smoother_30d": 0, "smoother_60d": 0,
           "nop": 0, "fixed_answer": 0, "permuted_answer": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_value": 0, "boolean_value": 0, "negative_zero": 0, "duplicate_key": 0,
