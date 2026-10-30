@@ -196,3 +196,5 @@ Author uploaded `uploads/task-393534.zip` (v1.1, sha256 42032ab8db35...) to the 
 `make_upload.py --mark-uploaded 393534`, `--check` OK. Platform status at upload report: cheat trials and oracle
 done, agent (pass5) runs in progress. Next: if any model solves it, strengthen the level crux first (narrowest
 margins: nolevel 1.10-1.61x, meanfield 1.06-2.30x, hourblocks 1.40-2.57x of tolerance).
+
+Platform result (2026-10-30): all checks passed; both models failed pass5. Evaluation comment submitted by the author.
