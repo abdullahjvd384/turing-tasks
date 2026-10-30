@@ -4,6 +4,7 @@ Zips that go to eval.turing.com. Always (re)build them with `python tools/make_u
 The tool refuses packages with `authoring/`, caches, canary markers, personal info in
 `task.toml`, an unprotected `tests/test.sh`, or a wrong closing line. Rebuild after every
 change to `tasks/task-<id>/` of a task that is still in work. A zip is only as current as the date below.
+The zips are local files only (ignored by git since 2026-10-30); rebuild one with `make_upload.py` when needed.
 
 | Zip | Last committed | Status |
 |---|---|---|
