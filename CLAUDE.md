@@ -1,497 +1,152 @@
 # CLAUDE.md — Turing TB-Science tasks
 
-Read `docs/task-381730/PROJECT_LOG.md` first (the first task; each task has its own log in `docs/task-<id>/`): it records every decision, validator message and fix so far.
-**Before calling any task ready to upload, go through `docs/REVIEW_CHECKS.md` item by item**: it lists
-every check the platform's auto reviewers and the human reviewers run.
+Current rules only. The history behind each rule (review IDs, dates, failed wordings, judge ledgers) is in
+`docs/LESSONS_LEARNED.md`; read the relevant section there only when you need the reason for a rule.
 
-**REJECTED / OUTDATED TASKS — DO NOT FOLLOW (author, 2026-10-22):** tasks **#382828**, **#382838** and **#392871** were
-never accepted by the platform, even after heavy hardening. Never port, copy or adapt their designs, generators,
-estimators, READMEs or instructions for a new task, and never cite them as an example of what works. The review rules
-learned from their failures (below) still apply to every task. For verifier code, copy from `tasks/task-393474`
-(passed every platform check) or `tasks/task-393534`, not from these three.
+## Start of every session
 
-## Evidence budget (audit of 2026-10-24, author's request: stop wasting time) — read `docs/EVIDENCE_BUDGET.md`
+- Read `docs/task-<id>/PROJECT_LOG.md` of the task you are working on (not the other tasks' logs).
+- Run `python tools/make_upload.py --check all` and port each refusal to the affected task before it is (re)uploaded.
+  `PLATFORM COPY AT RISK` = the copy on the platform breaks a current rule: fix the folder the same day, rebuild and
+  ask the platform for a rework. `UPLOAD STATUS UNKNOWN` = resolve with `--mark-uploaded <id> --on YYYY-MM-DD` or
+  `--mark-not-uploaded <id>`.
+- Before calling a task ready to upload, go through `docs/REVIEW_CHECKS.md` item by item.
+- **When a review flags one task, audit every other task for the same defect immediately.**
 
-The 71 approved official tasks ship a ~36-line README (Difficulty / Reference solution / Verification) and a few
-scripts + JSON; only 8 ship control files and 2 ship Harbor/trial records. Our Turing rubric (Data Quality v0.9)
-removed the README dimensions but still requires an evidence record (controls with verifier output and reward,
-calibration, >= 3 exploits), and our rejections add the crux/independent/isolation/identifiability items. So:
-**README short (official style, ~40-90 lines); science controls computed once outside the verifier and graded in
-the verifier image by replay; live verifier runs only for the oracle and the cheap probes; no local Harbor runs,
-no trials; minimal control set (nop, constant, permuted, exploits, isolation probes, one per crux, generic
-smoother at two widths, independent comparator).** Author's decision (same day): skip fresh-seed replicates and per-file profile scans by default
-(risk noted in the doc).
+## Do not follow
+
+Tasks **#382828, #382838, #392871** were never accepted. Never port, copy, adapt or cite their designs, generators,
+estimators, READMEs or instructions. Copy verifier code from `tasks/task-393474` or `tasks/task-393534`.
+Never base a task on a public TB-Science task (Similarity hard gate).
 
 ## Repo convention
 
-Each task lives at `tasks/task-<platform id>/` (e.g. `tasks/task-381730/`) and holds **exactly
-the upload contents**: `environment/ tests/ solution/ task.toml instruction.md README.md`.
-Generators, calibration, controls and other evidence live in **`dev/task-<id>/`** (provenance/,
-evidence/), which is never uploaded. The descriptive slug lives only inside `task.toml`
-(`name = "turing/<slug>"` for new tasks; older tasks use `terminal-bench-science/<slug>`).
+- `tasks/task-<id>/` holds exactly the upload contents: `environment/ tests/ solution/ task.toml instruction.md README.md`.
+- Generators, calibration, controls, evidence: `dev/task-<id>/` (never uploaded). Logs: `docs/task-<id>/PROJECT_LOG.md`.
+- Upload zips: `uploads/task-<id>.zip`, local only (not in git), always built with `python tools/make_upload.py <id>`.
+  Upload only a zip you just built after `--check <id>` shows neither REFUSED nor ZIP STALE. **Right after every
+  upload run `python tools/make_upload.py --mark-uploaded <id>`.** On a rework request, rebuild from the CURRENT
+  folder; every rule added since the last upload applies.
+- **Commit hygiene:** several sessions share this repo. Stage only the paths of your task; never `git add -A`.
+- Keep the GitHub repo private.
 
-## task.toml schema pattern (PM announcement, 2026-10-17)
+## Evidence budget (`docs/EVIDENCE_BUDGET.md`)
 
-- **New tasks must use the new structure**: copy `docs/TASK_TOML_TEMPLATE.toml`. Name is
-  `turing/<kebab-case-name>`; `[metadata]` has `domain`, `category`, `subcategory`,
-  `reward_type = "binary"`, `source`, `public_overlap`; `[task]` has `version`;
-  `[verifier]` and `[agent]` set `network_mode`.
-- **The old structure is REJECTED for every task, in-progress ones included** (script validation
-  run #90721 on #382876, 2026-10-17: "this gate accepts only the new structure", despite the PM
-  note saying in-progress tasks could keep it). Migrate every task before (re)upload: drop the
-  `authors` key and every old `[metadata]` key (`author_*`, `research_advisor`, `referred_by`,
-  `tags`, `expert_time_estimate_hours`, `relevant_experience`, `conflicts_of_interest`), rename
-  `field → category`, `subfield → subcategory`, add `version`, `reward_type`, `source`,
-  `public_overlap` and the four `network_mode`s (reference: `tasks/task-382876/task.toml`).
-  **Never mix the two**. The common mix (a
-  `turing/` name with `field`/`subfield`) is rejected with "task.toml does not match the schema 1.4
-  structure: [metadata] category is missing, [metadata] subcategory is missing". Fix: rename
-  `field → category` and `subfield → subcategory`, keeping the values.
-- **Fixed domain → category values (2nd PM announcement, 2026-10-17; the AR blocks anything
-  else).** `domain` is one of `life-sciences`, `physical-sciences`, `earth-sciences`,
-  `mathematical-sciences`, `engineering-sciences`; `category` (old: `field`) is one of that
-  domain's four categories, listed in `docs/TASK_TOML_TEMPLATE.toml` (ours: `mathematical-sciences`
-  / `statistics`). `subcategory` (old: `subfield`) is free text.
-- `tools/make_upload.py` refuses a mixed `task.toml` or a domain/category outside the list. The repo rules below (explicit
-  `[verifier.environment]` resources, no personal information, timeout 18000) still apply on top
-  of the PM's template.
+README short, official style (~40-90 lines: Difficulty / Reference solution / Verification). Science controls are
+computed once outside the verifier and graded in the verifier image by replay; live verifier runs only for the oracle
+and cheap probes; no local Harbor runs, no trials. Minimal control set: nop, constant, permuted, exploits (>= 3),
+isolation probes, one per crux, generic smoother at two widths, independent comparator. Skip fresh-seed replicates
+and per-file profile scans by default. Ship the evidence the README cites in `solution/evidence/` (`.txt`, never `.md`).
 
-## Platform pipeline (per upload)
+## No model trials
 
-upload zip → auto review `qualityChecks` (instruction / tests / environment / security dimensions)
-→ oracle check → cheat trial → Pass@1 eval (GPT / Opus / Qwen) → `pass5RewardValidation` →
-post-eval auto review (Task Clarity, Test Failure Attribution, Requirement Coverage, ...), which
-only runs when both models failed.
+Never run blind/model trials (quick or careful) or subagents acting as solvers unless the author asks in that session.
+Both `openai/gpt-6-sol` and `anthropic/claude-opus-5-5` must fail pass5: prove robustness with deterministic negative
+controls run by the real verifier, and write "Not run (author's decision): blind / model trials" in README/PROJECT_LOG.
 
-## Reviewer rules learned on #381730 (apply to EVERY task)
+## instruction.md
 
-- **No `authoring/` folder in the upload** (the validator flags it). Put evidence the reviewer
-  needs (calibration summary, controls table, run records, blind trials) in the task README.
-- **No personal information in `task.toml`**: `authors = []`, and empty `author_name`,
-  `author_email`, `author_organization`, `author_profile`, `relevant_experience`.
-- **No `__pycache__`/`.pyc`** in the task folder (they embed local paths). Run local Python with
-  `PYTHONDONTWRITEBYTECODE=1` and build uploads with a script that excludes caches.
-- **Reward path:** Harbor makes `/logs/verifier` world-writable and reads `reward.json` before
-  `reward.txt`. Any verifier that runs submitted code must lock the directory and remove planted
-  `reward.json`/`reward.txt` before and after pytest (see `tasks/task-381730/tests/test.sh`),
-  and the controls must check `reward.json` with Harbor's precedence.
-- **Reviewer-facing docs must describe the uploaded version.** Every version bump updates the
-  README's Difficulty / Reference solution / Verification and re-runs the controls.
-- **Execution contract (review #2 of #381730):** a `[verifier.environment]` section does NOT
-  inherit `cpus`/`memory_mb` from `[environment]` in Harbor; set `cpus`, `memory_mb`,
-  `storage_mb`, `build_timeout_sec` explicitly there, equal to `[environment]`. In
-  `instruction.md` state the per-run time limit, what is reset between runs (working dir, caches
-  such as Numba) and the size range of the hidden inputs relative to the dev data. **Always**
-  state **every cap of `[verifier.environment]`** (`cpus`, `memory_mb`, **`storage_mb`**, `gpus`;
-  exact numbers) as limits of each run, in the sentence that gives the time limit, framed as a
-  requirement (Evaluation framing, see below): "Each run, one per additional dataset, must finish
-  within 600 seconds wall-clock using at most 2 CPUs, 4096 MB of memory and 10240 MB of disk
-  storage." Omitting CPUs/memory failed the *blocking* Execution contract check on
-  #381775 (2026-10-15); omitting `storage_mb = 10240` failed it again on #382876 (2026-10-17).
-  `make_upload.py` checks every key, and refuses unknown keys there.
-- **`test.sh` exit codes:** reward 1 only for pytest exit 0, reward 0 only for exit 1; any other
-  status is a verifier fault: write no reward and exit non-zero.
-- **Output contract types:** check JSON types (numbers are int/float, not bool or str; exact
-  list shapes) before any `np.asarray(..., float)` coercion; add a control that submits correct
-  values as strings (must score 0).
-- **Quantify vague conventions:** words like "smooth", "small", "occasional" get a number
-  measured from the generator (e.g. "can change by up to about 2x within an hour").
-- **State the tolerances** in the instruction (they must equal the test constants; `make_upload.py` refuses a `TOL_*` constant the instruction never states).
-- **Pin base images by digest** (`FROM python:3.11-slim@sha256:...`), using the digest the local
-  runs actually used.
-- **Writing-quality checks 5 and 7:** every data file named in `instruction.md` must also appear
-  with its absolute path at least once (e.g. `/root/data/dataset_1/events.csv`); math (equations,
-  inequalities, symbols) as `$ ... $` with a space inside each `$`, display math with `$$` on
-  separate lines; only paths, names, commands and literal code stay as code spans.
-  **Every code-like token goes in backticks, and the sandbox sentence names exact APIs** (Writing quality 7
-  FAIL on #393540, 2026-10-21, although the identifiers were backticked: the judge reads plain text and
-  objected to generic words for API names). Use "`socket()` fails with the permission error `EACCES`
-  (`PermissionError` in Python) for every address family other than the local `AF_UNIX` and `AF_NETLINK`,
-  and so do `io_uring_setup()` and every 32-bit system call (`i386`)." `make_upload.py` refuses loose
-  code-like tokens and a socket rule without `socket()`.
-- **Ship the evidence the README cites** in `solution/evidence/` (sanitised copies; agents never
-  see `solution/`), never as claims without records.
+- **Written by the author (Abdullah), not by AI.** Claude may explain, give a facts checklist, review a draft against
+  the tests and make minimal factual corrections when asked, listing each change for disclosure in the PROJECT_LOG.
+- Last line exactly: `You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.`
+- **Requirements on the program, never the evaluation.** No "hidden", "grading", "scoring", "evaluation", "verifier",
+  "tolerance", "partial credit", "binary", "outcome", "all-or-nothing", "pass or fail". Write "The program must handle
+  six additional datasets from the same family ...", "Absolute error must not exceed 0.12 for ...".
+- **Pass/fail sentence (variant 13, use exactly this form):** "The task is solved only if the deliverable meets every
+  listed bound on each of the six additional datasets; meeting only some bounds does not satisfy the task."
+- **Execution contract:** state every cap of `[verifier.environment]` in the time-limit sentence: "Each run, one per
+  additional dataset, must finish within 600 seconds wall-clock using at most 2 CPUs, 4096 MB of memory and 10240 MB
+  of disk storage." State what is reset between runs (literally true on every exit path: what is stopped and deleted;
+  "The program must not rely on processes or files persisting between runs: after each run ..."), that the working
+  directory starts empty, and the size range of the additional inputs relative to the dev data.
+- "The program must exit with status 0 on each run."
+- Sandbox sentence names exact APIs: "`socket()` fails with the permission error `EACCES` (`PermissionError` in Python)
+  for every address family other than the local `AF_UNIX` and `AF_NETLINK`, and so do `io_uring_setup()` and every
+  32-bit system call (`i386`)."
+- State the tolerances (equal to the test `TOL_*` constants).
+- Quantify vague words ("smooth", "small", "occasional") with a number measured from the generator.
+- Every code-like token in backticks; math as `$ ... $` with a space inside each `$`; display math `$$` on separate
+  lines with a blank line before and after the block.
+- Every data file named also appears once with its absolute path; one inline example per basename, not every path.
+- **No padding:** no sentence that restates the objective or another sentence, no "Each ... involves" sentences, no
+  pointer-back phrases ("the X described above"), no narration about the agent's environment.
+- **Input-domain coverage:** every invariant that holds in ALL datasets and could be hard-coded (orderings, fixed
+  constants, which entry is larger) is either varied in the hidden data or stated as a fact.
+- **Joint law of every random driver:** state independence/dependence explicitly ("$ W $ is a standard Brownian motion
+  independent of the state process $ S $").
+- **Identifiability:** hiding the form of an object is allowed, leaving it unrestricted is not. For every "form not
+  given" object disclose a quantitative restriction all generated sets satisfy with margin; attack the stated class at
+  its edge yourself; README needs an **Identifiability** paragraph (template `tasks/task-381775/README.md`).
 
-## Reviewer rules learned from the auto review of 2026-10-11 (failed 4.2: apply to EVERY task)
+## task.toml (copy `docs/TASK_TOML_TEMPLATE.toml`)
 
-- **No scenario repetition (Writing quality check 1, #382828 Task Data Validation 2026-10-19).** A sentence that
-  restates the objective or another sentence ("Each involves a plant nursery whose irrigation supply carried a
-  waterborne pathogen"; "Every plant that was reported diseased was infected while in the nursery" next to "No plant
-  was infected outside the nursery") fails as removable. State each scenario fact once, where the contract needs it.
-  `make_upload.py` refuses "Each ... involves" sentences.
-- **No padding in instruction.md.**
-  - Do not list every file path. Give one inline absolute example per basename
-    ("`events.csv` (for example `/root/data/dataset_1/events.csv`)").
-  - No sentence that narrates or compares with the agent's environment ("parity narration").
-    The grading CPUs/memory are **not** parity narration when stated as per-run limits next to
-    the time limit; they are required (see Execution contract above and the 2026-10-15 rules).
-- **Crux survives baselines.** No control that omits the crux, including *combinations* of two
-  mistakes whose biases cancel, may pass the real hidden sets. Never ship an "informational"
-  crux-free control that passed. Strengthen the science instead.
-- **Tolerance rationale must be arithmetically exact.** Write one rule that reproduces every
-  tolerance constant, numbers included, and re-check it after every recalibration.
+- New structure only: `name = "turing/<kebab-case>"`; `[metadata]` `domain`, `category`, `subcategory`,
+  `reward_type = "binary"`, `source`, `public_overlap`; `[task] version`; `network_mode` in `[verifier]` and `[agent]`.
+  Never the old keys (`authors`, `author_*`, `field`, `subfield`, `tags`, ...), never a mix.
+- `domain`/`category` from the fixed list in the template (ours usually `mathematical-sciences` / `statistics`).
+- No personal information. Agent timeout `18000`.
+- `[verifier.environment]` sets `cpus`, `memory_mb`, `storage_mb`, `build_timeout_sec` explicitly (no inheritance),
+  equal to `[environment]`. Verifier: `network_mode = "no-network"`, `environment_mode = "separate"`.
 
-## Reviewer rules learned from the auto review of 2026-10-15 (#381775 failed 4.3: apply to EVERY task)
+## Files and images
 
-- **Execution contract:** the instruction must state the grading CPUs and memory (see above).
-- **Isolation of executed code (Reference-Object Anti-Cheat):** the verifier must not talk to the
-  submitted program through pipes and must ignore the output of any run that does not exit 0.
-  Run it with `stdin`/`stdout` = `DEVNULL` and stderr to a file in a root-only directory, and use
-  the output only if `returncode == 0` (copy `_run` from `tasks/task-381775/tests/test_state.py`).
-  The instruction says "The program must exit with status 0 on each run." (the older "A run counts
-  only if ..." fails Evaluation framing), and a control
-  `crash_after_output` (correct answer written, then an uncaught exception) must score 0.
-- `python tools/make_upload.py <id>` enforces both and refuses the zip otherwise. Always build
-  uploads with it.
+- No `authoring/`, `__pycache__`, `.pyc`, `.gitignore`, `jobs/`, `harbor-canary` lines in the task folder.
+  Run local Python with `PYTHONDONTWRITEBYTECODE=1`.
+- No file under `environment/` named like grader truth (target / truth / answer / expected / label / gold /
+  solution / reference / ground). Hidden files are `hidden_*` (no same basename in `environment/` and `tests/`).
+- `solution/` holds only `solve.sh` and code/data files.
+- Pin base images by digest. Each Dockerfile `pip install` is its own `RUN` line of `name==x.y.z` pins.
+  `tests/Dockerfile`: `RUN pip install pytest==8.4.1 pytest-json-ctrf==0.3.5`.
+- Every `environment/Dockerfile`: `ENV PYTHONDONTWRITEBYTECODE=1`, `ENV NUMBA_CACHE_DIR=/tmp/numba_cache`,
+  `ENV PYTHONPYCACHEPREFIX=/tmp/pycache` (the security sweep scans eval artifacts for binaries).
 
-## Script-validation rules learned on 2026-10-16 (#381775 qualityChecks run #83484: apply to EVERY task)
+## Verifier (copy `tasks/task-393474/tests/` or `tasks/task-393534/tests/`)
 
-**No file under `environment/` may be named like grader truth** (run #140159 on #393490, 2026-10-23: `environment/data/dataset_1/target.json` failed; renamed `query.json`): avoid target / truth / answer / expected / label / gold / solution / reference / ground in agent-input file names; `make_upload.py` refuses them.
-The static validator matches text literally (`docs/REVIEW_CHECKS.md` section 0; enforced by
-`tools/make_upload.py`): `solution/` holds only `solve.sh` and code/data files (evidence as `.txt`,
-never `.md`); each Dockerfile `pip install` is its own `RUN` line of `name==x.y.z` pins (no
-`-r requirements.txt`, no `&&`); `tests/Dockerfile` has `RUN pip install pytest==8.4.1
-pytest-json-ctrf==0.3.5`; `test.sh` writes `--ctrf /logs/verifier/ctrf.json` and
-`echo 0/1 > /logs/verifier/reward.txt` with literal paths.
+- `test.sh`: `--ctrf /logs/verifier/ctrf.json`; `chmod 0700 /logs/verifier` before pytest; after pytest kill every
+  runner process, delete planted `reward.json`/`reward.txt`, `chmod 0755`, then `echo 0/1 > /logs/verifier/reward.txt`.
+  Reward 1 only for pytest exit 0, 0 only for exit 1; any other status: no reward, exit non-zero. No installs.
+- `_run`: `Popen(start_new_session=True)`, `stdin`/`stdout` = `DEVNULL`, stderr to a root-only file, `os.killpg` and
+  kill every runner process on every path; output used only if `returncode == 0`; one outer `finally` deleting every
+  runner-owned file anywhere (including `/tmp`) and SysV IPC objects, before and after each run. Runner: no home,
+  uid 59999. `--data-dir` in a root-owned read-only directory outside the empty working directory.
+- `preexec_fn=_disable_network` (seccomp) + `test_graded_offline`; never abort on network.
+  `ALLOWLIST_GUARD` (sitecustomize via `PYTHONPATH`) + `test_package_allowlist`.
+- `_lock_reward_dir`: `os.chmod(logs, 0o700)`, assert owner root + mode 0700.
+- Output contract: parse JSON with `parse_float=decimal.Decimal`, check types (no bool/str numbers, exact shapes) and
+  signs/bounds on exact values before converting.
+- Every "must / only / without / read-only / limit / reset" sentence in the instruction maps to enforcing code in
+  `tests/` (`REVIEW_CHECKS.md` C2.3).
+- Required controls: `crash_after_output` (0), `state_carry` (1), `empty_workdir` (1), `negative_zero` (0), correct
+  values as strings (0), `unlisted_package`/`direct_dependency` (0); check `reward.json` with Harbor precedence.
 
-## Reviewer rules learned from the post-eval review of 2026-10-15 (#381775 Task Clarity 4.5: apply to EVERY task)
+## Science design
 
-- **Identifiability (Task Clarity check 4).** Hiding the *form* of an object is allowed; leaving
-  it *unrestricted* is not. The reviewer constructs two members of the stated class (e.g. a point
-  mass vs. the same plus $ 10^{-6} $ mass at $ 10^5 $) that the data cannot separate but whose
-  scored values differ by more than the tolerance. For every "form not given" object, disclose a
-  quantitative restriction (moment, tail/support, floor/ceiling) that all generated sets satisfy
-  with margin and that is loose enough to reveal nothing about the form; attack the stated class
-  yourself before upload; write an **Identifiability** paragraph in the README with the numbers
-  and shipped evidence (template: `tasks/task-381775/README.md`, `solution/evidence/g_bounds.md`).
-  `tools/make_upload.py` refuses a README without it. See `docs/REVIEW_CHECKS.md` D1.
+- Ground truth independent of the oracle; tolerances from Monte Carlo calibration, never from what the oracle gets.
+  One arithmetically exact rule reproduces every tolerance constant; the README states the constants the tests use
+  (grep for old numbers after every recalibration).
+- **Crux survives baselines:** no control that omits the crux, including combinations of two mistakes whose biases
+  cancel, may pass. Never ship an "informational" crux-free control that passed.
+- **Test strong generic estimators:** GPT's pooled smoother (`dev/task-393474/evidence/smoother_core.py`) at several
+  widths must fail while the reference passes. Include a structurally independent correct comparator that scores 1
+  in the real-verifier controls.
+- Every hidden file must determine each scored quantity well inside its tolerance; never pass a file through model
+  selection; models must fail by a wide margin, not hairline misses. Shipped evidence is read adversarially.
+- **README never describes a graded instance replaced or re-specified after an estimator result.** Validate the
+  specification on several realisations first, then generate shipped files from pre-registered seeds and keep them.
+  Development history goes in the PROJECT_LOG, not the README.
+- Hardening (`docs/HARDENING_PRINCIPLES.md`): traps inside a fully stated model fail; difficulty survives only when
+  the agent's own checks cannot see the error; combine a long-diagnostic crux with a default-attractor crux; state the
+  metric and threshold, hide only the form of the structure. Solved crux families: see memory `solved-crux-families`.
 
-## Reviewer rules learned from L2 review #459733 of #381730 (2026-10-17, rejected: apply to EVERY task)
+## Windows host gotchas
 
-A rejection costs the author fines and credibility. **When a review flags one task, audit every
-other task for the same defect immediately** (#381730 was rejected for defects already fixed on
-#381775 but never back-ported).
-- **Verifier isolation** (details: `docs/REVIEW_CHECKS.md` C1): no pipes; output counts only on exit 0;
-  `Popen(start_new_session=True)` + `os.killpg` + kill every runner process on every path; one
-  outer `finally` that deletes every runner-owned file **anywhere** (not just the workdir: files
-  written directly under `/tmp` must go too) and its SysV IPC objects, before and after each run.
-  Runner account: no home, fixed uid 59999. Reference: `tasks/task-381730/tests/test_state.py`.
-- **Instruction reset sentence must be literally true on every exit path** (A6.8): no vague "nothing
-  is kept between runs"; state what is stopped and deleted.
-- **Prove it**: the exit-path probe (`dev/task-381730/evidence/isolation_check.py`) and a
-  `state_carry` control (expected 1) plus `crash_after_output` (expected 0).
-- `tools/make_upload.py` enforces all of this; build every zip with it.
-- **Every grading condition in the instruction needs code in `tests/`** (auto review of #381730,
-  2026-10-17, Correctness/Coverage FAIL: "requires the program to run without network access, but
-  tests/test_state.py launches it without disabling network or testing that it works offline").
-  The reviewer reads `tests/`, not `task.toml`. Offline: **Harbor's verifier container can have
-  internet despite `network_mode = "no-network"`**, so never abort on network (it zeroed the
-  oracle); launch every program with `preexec_fn=_disable_network` (seccomp: IPv4/IPv6 sockets
-  refused) and check with `test_graded_offline` (reference: `tasks/task-381730/tests/test_state.py`). Before upload, map each "must / only / without /
-  read-only / unprivileged / limit / reset" sentence to the enforcing line (`REVIEW_CHECKS.md` C2.3).
-- **#382876 was rejected the same day (L2 review #459298) for exactly these defects plus the
-  script-validation ones**: its zip was built before the rules existed and never re-checked.
-  **At the start of every session and after adding any rule, run
-  `python tools/make_upload.py --check all`** (audits every task, writes no zip) and port each
-  refusal to the affected task before it is (re)uploaded. A zip in `uploads/` is stale the moment
-  a rule is added: rebuild it, never upload an old one.
-
-- **L2 review of #382876 (2026-10-20, rejected, score 2): stale zip again.** The reviewer graded a zip built
-  2026-10-17, one day before the duplicate-key fix reached the folder (`{"median":5,"q95":10,"q95":10}` passed
-  the two-key contract). `make_upload.py` now lists **every** refusal per task (it used to stop at the first,
-  hiding the rest) and `--check` flags `ZIP STALE` when a zip differs from its folder. Upload only a zip you
-  just built, after `--check <id>` shows neither REFUSED nor ZIP STALE. A "similarity_check.py timed out"
-  Similarity failure is a platform-tool timeout, not a task defect: report it and ask for a re-run.
-
-- **Package allowlist must be enforced** (#392871 post-eval Requirement Coverage FAIL, 2026-10-19: the
-  verifier image has pytest, so "use only the standard library and numpy/scipy/pandas/numba" was violable
-  undetected). Every launched program gets `ALLOWLIST_GUARD` (sitecustomize via `PYTHONPATH`), probed by
-  `test_package_allowlist`; controls `unlisted_package`/`direct_dependency` expected 0. Copy from
-  `tasks/task-393474/tests/test_state.py` (not from #392871, which was rejected); `make_upload.py` refuses without
-  it (`docs/REVIEW_CHECKS.md` D3).
-
-## L2 review of #392762 (2026-10-20, rejected, score 2: Security hard gate `no-opaque-executable`)
-
-- **The security sweep scans the eval runs' collected artifacts too**, not only the zip. It flagged
-  `task_eval/model_2/artifacts/root/estimator/__pycache__/estimate.cpython-311.pyc`: the model imported its own
-  `estimate.py`, CPython cached the bytecode next to it, and Harbor collected `/root/estimator`. Numba
-  `cache=True` would leave `.nbi`/`.nbc` binaries the same way. **Every `environment/Dockerfile` sets
-  `ENV PYTHONDONTWRITEBYTECODE=1` and `ENV NUMBA_CACHE_DIR=/tmp/numba_cache`** (outside every artifact
-  source); `make_upload.py` refuses otherwise (all 18 tasks fixed 2026-10-20). Proof script:
-  `dev/shared/pyc_probe.sh`. Never let the image, `solve.sh` or a cache put a binary into an artifact directory.
-- **Second layer (L2 review 476257 of #381775, 2026-10-21, same hard gate; seven `.pyc` in two models'
-  `/root/estimator/__pycache__`):** `PYTHONDONTWRITEBYTECODE` alone is bypassed by `sys.dont_write_bytecode =
-  False`, `python -m compileall` and `py_compile`. Every `environment/Dockerfile` also sets
-  **`ENV PYTHONPYCACHEPREFIX=/tmp/pycache`**, which sends every bytecode write to `/tmp` (all 18 tasks;
-  `make_upload.py` refuses otherwise). Proof: `dev/shared/pyc_probe2.sh <task dir>` must list only source files.
-- **That review graded the zip uploaded on 2026-10-15**: its other three findings (old `task.toml`, storage cap
-  missing, "nothing is retained between runs") were already fixed in the folder on 10-17 but never re-uploaded,
-  because a completed task can only be re-uploaded on a rework request. **When a rework request arrives, rebuild
-  from the CURRENT folder after `--check <id>` is clean; every rule added since the last upload applies.**
-- `artifacts` entries could also take `exclude` patterns in Harbor 0.24
-  (`{ source = "/root/estimator", exclude = ["__pycache__", "*.pyc"] }`), but the platform's schema-1.4 gate has
-  only ever seen the string form: don't use it until the platform confirms it.
-
-## Task Data Validation AR of #393445 (2026-10-20, Execution contract + Coverage FAIL: apply to EVERY task)
-
-- **"Empty working directory" must be literally true.** `_run` created `work/data` with the inputs and then
-  launched the program with `cwd=work`. Put the `--data-dir` in its own root-owned, read-only directory
-  outside the working directory (`tasks/task-393445/tests/test_state.py`, `_run`), and keep a control
-  `empty_workdir` (exits 3 if `os.listdir(cwd)` is non-empty; expected 1).
-- **Range checks on the exact written number.** `json.loads` turns `-1e-324` into `-0.0`, which passed
-  `A >= 0`; `1.0000000000000001` becomes `1.0`. Parse the output with `parse_float=decimal.Decimal` and
-  check signs/bounds on those exact values before converting (`_contract` in task-393445); control
-  `negative_zero` expected 0. `make_upload.py` refuses both defects (flags #382838, #392871, #393406, #393413:
-  port before any re-upload).
-
-## Evaluation framing (#393540 Task Data Validation AR 2026-10-21, FAIL 4.7: apply to EVERY task)
-
-- **The instruction states requirements on the program, never the evaluation.** Failed sentences:
-  "Evaluation uses six hidden datasets ...", "Each hidden dataset contains ...", "Every run (one per hidden
-  dataset) has a 600-second limit ...", "During grading, creating any socket ...", "After each run ...",
-  "A run counts only if the program exits with status 0", "Scoring compares ...", "The tolerances are ...".
-  Accepted form (reviewer's own rewrites): "The program must handle six additional datasets from the same
-  family ...", "Each additional dataset contains ...", "Each run, one per additional dataset, must finish
-  within 600 seconds wall-clock using at most 2 CPUs, ...", "In every run, creating any socket ... fails",
-  "The program must not rely on processes or files persisting between runs: after each run ...",
-  "The program must exit with status 0 on each run.", "Absolute error must not exceed 0.12 for ...", "All of
-  these bounds must hold on every additional dataset." No "hidden", "grading", "scoring", "evaluation",
-  "verifier", "tolerance", "partial credit" in instruction.md: `make_upload.py` refuses them (on 2026-10-21
-  it flags EVERY task except #393540; reframe each before its next upload). Each rewrite of the author's
-  text is a disclosed AI-assisted change: list it in the task's PROJECT_LOG.
-- **The all-or-nothing structure must be stated, as a REQUIREMENT** (three ARs of #393540 on 2026-10-21,
-  each FAIL 4.7, alternating between two dimensions):
-  1. "...; there is no partial credit." -> Evaluation framing FAIL (grading mechanics);
-  2. "All of these bounds must hold on every additional dataset." -> Output contract check 10 FAIL ("does
-     not state a binary outcome; the binary reward appears only in task.toml and tests/test.sh");
-  3. "..., and the outcome is binary: meeting only some of them is a failure." -> Evaluation framing FAIL
-     ("frames the all-bounds requirement as a binary outcome").
-  **Use exactly the framing judge's own rewrite:** "Every additional dataset must satisfy every listed bound;
-  satisfying only some bounds is insufficient." Never "outcome", "binary", "failure", "pass or fail",
-  "partial credit". `make_upload.py` requires the "only some ... is insufficient" clause for
-  `reward_type = "binary"` and refuses the three failed phrasings (self-tested on 2026-10-21).
-  4. **That sentence alone then FAILED check 10 on #392762** (Task Data Validation AR 2026-10-21, 4.7: "says
-     every additional dataset must meet every bound, but does not state that the outcome is binary"), while
-     framing passed. The judge wants the all-or-nothing nature NAMED, not implied by "every". **Use:** "Every
-     listed bound must hold on every additional dataset; this is an all-or-nothing requirement, and satisfying
-     only some bounds is insufficient." (a property of the requirement; no grading word). `make_upload.py`
-     now requires both "all-or-nothing requirement" and the "only some ... insufficient" clause.
-  5. **"all-or-nothing" then FAILED Evaluation framing on #392762** (next AR, 4.7: "'all-or-nothing' frames the
-     requirement as pass/fail mechanics"; its suggested rewrite was variant 4, which had failed check 10). The two
-     judges pull in opposite directions; satisfy both literally: keep the framing judge's clause and state the
-     binary rule as plain logic about the requirement. **Use:** "Every listed bound must hold on every additional
-     dataset; satisfying only some bounds is insufficient, and a single violated bound on any one dataset leaves
-     the requirement unmet." `make_upload.py` requires the "only some ... insufficient" and "single violated bound
-     ... unmet" clauses and refuses "all-or-nothing".
-  6. **Variant 5 then FAILED check 10 on #393474** (AR 2026-10-21, 4.7, framing PASS: "agent-visible text does not
-     state that the scoring outcome is binary"). **ROOT CAUSE:** check 10 is the Data Quality rubric item "Pass/fail
-     structure stated: the text tells the agent that the outcome is binary and at what unit 'all requirements met'
-     is evaluated (e.g. 'solved only if all 34 instances pass')" (`docs/resources/[Terminal-Bench-Science] Data
-     Quality.docx`). Variants 1-5 described a REQUIREMENT and never the TASK's two-valued result; the words that
-     made check 10 pass ("binary", "all-or-nothing") are grading vocabulary for the framing judge. **Use the
-     rubric's own form (the only sentence allowed now):** "The task is solved only if every listed bound holds on
-     each of the six additional datasets, and it is not solved otherwise; satisfying only some bounds is
-     insufficient." `make_upload.py` requires "task is solved only if ... each/every/all ... datasets", "not solved
-     otherwise" and the "only some ... insufficient" clause, refuses "binary", "outcome(s)", "all-or-nothing", "is a
-     failure", "pass or fail", "partial credit" (self-tested: all six earlier variants refused, this one OK).
-     **Lesson: when two judges conflict, read the rubric item the failing judge cites and copy its own example's
-     form; never iterate on a judge's ad-hoc rewrite.** Every other task is flagged until it carries the sentence.
-  7. **Variant 6 then FAILED Evaluation framing on #393490** (Task Data Validation AR 2026-10-21, 4.7, check 10 PASS:
-     "'The task is solved only if ..., and it is not solved otherwise' presents the all-datasets requirement as a
-     pass/fail rule"), although the identical sentence had passed both judges on #393474 the same day: the judges are
-     not deterministic at this boundary. The trigger is the verdict dichotomy ("solved ... not solved otherwise").
-     **Use (variant 7, preferred):** "Solving this task requires every listed bound to hold on each of the six
-     additional datasets; satisfying only some bounds, or satisfying them on only some of the datasets, is
-     insufficient." It keeps the rubric's unit and the no-partial-credit clause as a REQUIREMENT, with no
-     "otherwise". Variant 7 then passed both judges twice on #393490 but FAILED check 10 on #393492 (2026-10-22).
-  8. **#393540 REJECTED at L2 review 485068 (2026-10-22, score 2) on check 10 alone**, with variant 3 ("Every
-     additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient."), a sentence
-     that had PASSED check 10 in its own AR the day before. **The L2 review re-runs the QD judges on the uploaded
-     copy; a sentence that passed once can fail there.** Ledger: every check-10 FAIL (v3 x2, v5, v7) is a sentence
-     that never names the TASK's two end states; every sentence that names them passed check 10. Variant 8 (superseded the
-     same day by item 9, variant 9): "Solving this task requires every listed bound to hold on each of the six additional
-     datasets; satisfying only some bounds, or satisfying them on only some of the datasets, is insufficient and
-     leaves the task unsolved rather than partly solved." Record each new AR verdict in the ledger in `make_upload.py`.
-  9. **Variant 6 then FAILED Writing quality check 1 on #393545** (Task Data Validation AR 2026-10-22, 4.7; check 10
-     and Evaluation framing both PASS): "Its latter two clauses repeat the first without adding a condition" (padding).
-     Every variant 3-8 carries such restating clauses ("insufficient", "unmet", "not solved otherwise", "unsolved
-     rather than partly solved"; v8 has two). **The only sentence allowed now (variant 9, the rubric example's own form
-     and nothing more):** "The task is solved only if every listed bound holds on each of the six additional
-     datasets." It names the task's result and unit (check 10), has no "otherwise" dichotomy (framing) and no
-     restatement (check 1). `make_upload.py` refuses v3-v8 (self-tested) and so flags every other task until ported.
-- **Track the copy the platform holds** (root cause of the #393540 rejection: its zip was uploaded 2026-10-21 08:12,
-  the rule changed six hours later, and `--check` flagged only the FOLDER, buried among a dozen refused tasks).
-  **Right after every upload run `python tools/make_upload.py --mark-uploaded <id>`**; it stores the exact zip in
-  `uploads/submitted/`. Every `--check` re-applies the CURRENT rules to each stored copy and ends with a
-  **PLATFORM COPY AT RISK** block (exit 1). When it appears: fix the folder the same day, rebuild, and ask the platform
-  for a rework before the L2 review grades the old copy. Register the copies of every task now on the platform.
-- **Reward directory must be ROOT-ONLY while submitted code can run** (#393490 Task Data Validation AR 2026-10-21,
-  Reference-Object Anti-Cheat Isolation FAIL 4.7: "the reward directory is set to 0755, not root-only, both in
-  test.sh and test_state.py ... fails the stated pre-execution reward-directory requirement"). `test.sh`:
-  `chmod 0700 /logs/verifier` before pytest; after pytest kill every runner process, delete the reward paths,
-  `chmod 0755` (Harbor must still read the reward from the host side), then write the reward. `_lock_reward_dir`:
-  `os.chmod(logs, 0o700)` and assert owner root + mode 0700. Reference: `tasks/task-393534/tests/`. `make_upload.py`
-  refuses otherwise; EVERY task except #393490 is flagged (2026-10-21): port before its next upload.
-- **The README must state the tolerances the uploaded tests apply** (#393490 Task Data Validation AR 2026-10-22,
-  Correctness/Coverage "Threshold rationale" FAIL 4.7: the Verification bullets still said 0.06/0.08 from v1 while
-  the tests used 0.08/0.10; only the calibration paragraph had been updated). On every recalibration or version bump,
-  grep the README, the test docstrings and the evidence for the OLD numbers. `make_upload.py` now refuses a README code
-  span `... <= x` whose x is not a `TOL_*` constant, a README that never states a constant, and placeholders
-  (`*_RULE`, `*_SENTENCE`, ...) in any shipped `.py`/`.sh`/`task.toml`, not only in README/instruction (the same
-  release had an unfilled `TOLERANCE_RULE` in the test module docstring).
-- **Before every upload, re-read the instruction against EVERY dimension, not only the one that failed**:
-  a rewrite for one check can break another (framing fix -> output-contract fail). Run `--check <id>` after
-  each edit; it encodes both.
-
-## Task Data Validation AR of #393490 (2026-10-25, FAIL 4.3: apply to EVERY task)
-
-- **Writing quality check 7: a `$$` display block needs a blank line before and after it** ("the $$ block lacks the
-  required blank lines around it"). `make_upload.py` refuses otherwise.
-- **Input-domain coverage (Correctness check 2): state every invariant that holds in ALL datasets and that a solver
-  could hard-code** ("instruction does not require q_start_nm < q_end_nm, but all graded instances have that ordering,
-  and the oracle assumes upward passage"). Before upload, list each input field and each property constant across the
-  generated datasets (orderings, fixed constants such as frame interval or kT, which entry is larger) and either vary
-  it in the hidden data with an oracle that handles it, or state it as a fact in the instruction. Not lintable: check
-  it by reading the generator next to the instruction.
-
-## Task Data Validation AR of #394683 (2026-10-27, FAIL 4.7, Author-chosen items check 2: apply to EVERY task)
-
-- **State the joint law of every random driver.** "A continuous-time Markov chain ... and Brownian motion ... is
-  superimposed" failed the hard gate "constants and assumptions traced": the instruction never said the Brownian driver is
-  independent of the hidden state, which the oracle's uncoupled generator and the truth assume. For every model with two or
-  more random components (hidden chain, noise, measurement error, initial state), write the independence (or the
-  dependence) explicitly, as a fact: "$ W $ is a standard Brownian motion independent of the state process $ S $."
-
-## Lesson from #392739 (2026-10-18, GPT-6 solved it): test strong GENERIC estimators, not only textbook mistakes
-
-- One pass5 failure of a sibling task is not proof of robustness (each model gets one attempt).
-- GPT-6 beat a "hidden persistent shared level" design with a **nonparametric pooled smoother** (2-min
-  bins, Gaussian smoothing, ridge prior, EM-style alternation) plus "safe windows" after opens/outages.
-  Any latent-level crux whose time scale is well separated from the excitation (guaranteed by a stated
-  correlation bound) is beatable this way.
-- **Every task in this family must include GPT's smoother as a negative control** (copy in
-  `dev/task-393474/evidence/smoother_core.py`, file and column names adapted), run at several smoothing widths; the design is accepted
-  only if it fails at every width while the reference passes. Never ship a design that only defeats
-  block / per-channel / fixed-effect baselines.
-
-- **Threshold rationale (#392739 AR 2026-10-18):** the README's real-verifier controls must include a
-  structurally independent correct method (different model class, not a re-discretisation of the
-  reference) that scores 1, plus its calibration; a comparator shown only in calibration fails check 6.
-
-## Finite-sample identifiability of every hidden file (#392871 Test Accuracy FAIL x2, 2026-10-19: apply to EVERY task)
-
-Two post-eval reviews failed Test Accuracy on the same defect: hidden_6 (no day effects) let fits that are
-almost as likely as the best one (inside the joint 95% likelihood region, 2-df threshold 3.0 used by the
-reviewer) have median errors 0.21–0.55 against a 0.20 tolerance. The evidence was our own shipped
-`profile_ridge_hidden_6.jsonl`; a roster model then missed that file by 0.002 d and the reviewer read the
-near-miss as "the gate rejects defensible fits". Rules:
-- **Every hidden file must determine each scored quantity well inside its tolerance.** Before upload, run a
-  profile-likelihood scan *of the scored quantity itself* on every hidden file (fix the quantile at truth ±
-  tolerance, maximise over everything else) and require both boundary points at least 3.0 log-likelihood
-  units worse than the best fit (the reviewers' 2-df 95% threshold, stricter than the 1-df 1.92). If a file
-  fails, change the DATA (more informative design, e.g. more one-day stays), never the tolerance alone.
-- **Never rely on model selection / parsimony to pass a file** (the #392871 reference passed hidden_6 only
-  because BIC chose the true "no effect"); the reference must pass with the full stated class free.
-- **Models must fail by a wide margin through a crux, not by hairline misses on a noisy file.** A model
-  within ~0.05 of a gate on any file is a red flag: reviewers read it as false-negative evidence.
-- **Shipped evidence is read adversarially.** Never ship a record in which a plausible fit lands outside a
-  tolerance; fix the design so no such fit exists, then ship the profile-of-the-quantile evidence.
-
-## How to harden a task (author's research — read `docs/HARDENING_PRINCIPLES.md`)
-
-Apply on every design, and every time a blind trial or pass5 shows an agent passing:
-1. A trap inside a fully stated model doesn't work: strong agents simulate the stated model,
-   find the bias and fix it.
-2. Difficulty survives only when the agent's own checks can't see the error: hidden structure
-   (its simulator encodes its own wrong guess), a misleading self-check (adaptive search inflates
-   its cross-validation), or beyond simulation (exact precision or proof).
-3. GPT stops early with a model that looks valid; Claude follows plausible defaults. Combine a
-   long-diagnostic crux with a default-attractor crux to break both.
-4. Turing constraint: state the metric and the threshold; hide only the form of the structure.
-
-## Hard rules (from Turing guidelines, Data Quality doc, validator and auto-reviewer)
-
-- **`instruction.md` is written by the author (Abdullah), not by AI.** An AI-text detector runs on
-  it and the submission form has an AI-assistance statement. Claude may: explain concepts,
-  provide the facts checklist, review a draft against the tests, and make *minimal factual*
-  corrections when asked (and say exactly what changed so it can be disclosed). Claude must not
-  draft the prose or make it "sound human".
-- **No `harbor-canary` lines anywhere** (Turing's upload validator rejects them, overriding the
-  guidelines doc).
-- **Upload the task folder contents** at the root: `environment/ tests/ solution/ task.toml
-  instruction.md README.md`. Nothing else (no `authoring/`, no `.gitignore`, no `jobs/`, no `__pycache__`).
-- **No same-named data files with different content** in `environment/` and `tests/` (validator
-  compares by basename) → hidden grading files are named `hidden_*.csv`.
-- **Agent timeout 18000** (plain integer) and the instruction's last line must be exactly
-  `You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.`
-- Verifier: `network_mode = "no-network"`, `environment_mode = "separate"`, pytest 8.4.1 +
-  pytest-json-ctrf 0.3.5 baked into `tests/Dockerfile`, no installs in `test.sh`, binary reward.
-- Ground truth must be independent of the oracle (known by construction / analytic / published).
-- Tolerances come from Monte Carlo calibration, never from "whatever the oracle gets".
-- **The task must break BOTH frontier models** (`pass5RewardValidation`, rule announced
-  2026-10-08): `openai/gpt-6-sol` (max) **and** `anthropic/claude-opus-5-5` (low) must both fail
-  (previously one was enough). If either passes, add *scientific* difficulty, never formatting
-  tricks or oracle-only tolerances.
-  **NO blind or model trials (author's standing decision, 2026-10-20: AI credits are limited).**
-  Do not run any agent/model trial, neither a quick (low-effort) one nor a careful (high-effort)
-  one, and do not spawn subagents to act as blind solvers, unless the author explicitly asks for
-  one in that session. Instead, before submitting: (a) design the crux by the hardening rules
-  below; (b) prove it with cheap deterministic negative controls run by the real verifier (every
-  crux shortcut, their combinations, and GPT's pooled smoother at several widths, all 0 jointly);
-  (c) record in the README / PROJECT_LOG that pass5 robustness is unproven by trials ("Not run
-  (author's decision): blind / model trials"). Never claim a trial that was not run.
-  (Earlier rule, now suspended: blind trials before submitting; #381730 failed pass5 twice
-  without them, so the pass5 risk is accepted knowingly.)
-- Keep the GitHub repo **private** (hidden data + solutions).
-- **Commit hygiene:** several tasks (and sessions) share this repo. Stage only the paths of the
-  task you are working on (`git add tasks/task-<id> docs/...`), never `git add -A`.
-
-## Environment gotchas (Windows host)
-
-- Harbor runs in WSL Ubuntu-24.04 (`~/.local/bin/harbor`). From Git Bash call it via a script
-  file: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash /mnt/c/.../script.sh`
-  (`wsl.exe` expands `$VARS` itself and kills long *silent* commands → stream output).
-- After a reboot Docker Desktop does **not** auto-start: start it and wait ~1 min until
-  `docker info` works inside Ubuntu.
-- Harbor preflight runs `docker info` with a 10 s timeout; Docker Desktop's resource saver makes
-  the first call slow → run `docker info` 2–3 times first.
-- Run Harbor from `~/hawkes-runs` so `jobs/` never lands inside the task folder.
-- **Timeouts in controls on this laptop are usually load, not the task** (2026-10-17: the 381775 oracle took
-  117 s on 10-15 and 447 s on 10-17; two controls timed out at 600 s on `hidden_1`). The repo sits in OneDrive,
-  whose sync process was the top CPU consumer while runs wrote logs. Before concluding anything, read the
-  control's full output (`logs/control_<name>.log`: "timed out after 600 s"), check the Windows load, and
-  re-run alone; compare with the Harbor verifier time (the platform's speed). Don't run two tasks' controls at once.
-- **WSL `CreateVm/ERROR_TIMEOUT` (Docker Desktop "problem with WSL")** = the VM cannot start in time: free RAM below
-  ~1 GB (VS Code + several Claude sessions hold ~7 GB of the 8 GB) and/or a saturated CPU. Fix: stop CPU-heavy jobs
-  (by PID), `wsl --shutdown`, keep `.wslconfig` memory at 2GB (3GB fails under this pressure), restart Docker Desktop and
-  wait for `docker info`. In a 2 GB VM run at most two verifier streams at once, and no Harbor run beside them
-  (2026-10-22, #393490: three streams + Harbor hung WSL with WSAETIMEDOUT).
-- **It happened again on 2026-10-27 (#394683): four local fit processes (4 cores at 100 %, 469 MB free) while Docker Desktop
-  restarted -> CreateVm/ERROR_TIMEOUT.** Rule: while any Docker/WSL job is needed, run at most TWO CPU-heavy local
-  processes (fits, generators, Monte Carlo) and never four; before starting Docker work run
-  `powershell -File dev/shared/docker_precheck.ps1` (refuses below 1500 MB free or above 70 % load, lists the python
-  PIDs to stop) and `bash dev/shared/docker_wait.sh` (polls `docker info` for 4 minutes). Recovery: stop the heavy
-  processes by PID, `wsl --shutdown`, restart Docker Desktop, wait for `docker info`.
-- Windows Python writes files with cp1252 by default → use `encoding="utf-8"` / `PYTHONUTF8=1`.
-- `run_controls.py` mounts each control read-only into the real verifier image; results go to
-  `dev/task-<id>/evidence/control_results.json`.
-
-## Task #381730 quick facts
-
-Hawkes order-flow task; deliverable is a program `/root/estimator/estimate.py` run by the
-verifier (as unprivileged user `runner`, in place, per-dataset private workdir, all runner
-processes killed between datasets) on 6 hidden datasets. Scored: branching matrix entries,
-spectral radius (recomputed), endogenous fractions — absolute-error tolerances 0.10 / 0.07 /
-0.10 in `tests/test_state.py`, stated in the instruction. **v5 (2026-10-10)** after the pass5
-rule changed to "every roster model must be broken" (v4 broke GPT-6 but not Opus [low]): the
-activity level is a hidden **persistent regime process** (Markov jump, fresh lognormal draw at
-each open and at Poisson switch times, mean dwell 7–20 min); the instruction states only that
-it is random, varies within sessions and is independent of the events, **not its form**. Any
-background with independent levels per block (the v4 oracle, `blocks_re15`/`blocks_re5`) reads
-the persistence as excitation (ρ up to +0.36); free levels (`fixed_effects`) and
-`session_level` also fail every calibration replicate. The oracle integrates the level path
-out by forward–backward (HMM) inside the EM; `lgcp_ar1` (a different persistent form) passes
-too. **Never write the form of the level process into the instruction or into anything agents
-can see.** While blind trials run, remove this section from CLAUDE.md (subagents read it).
-Blind trials: `dev/task-381730/evidence/blind_trials.md` (Opus low failed 6/25, Opus careful
-passed 25/25).
+- Harbor runs in WSL Ubuntu-24.04 (`~/.local/bin/harbor`); call it via a script file:
+  `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash /mnt/c/.../script.sh`; stream output. Run from `~/hawkes-runs`.
+- Docker Desktop does not auto-start after reboot; run `docker info` 2-3 times before Harbor.
+- Before Docker work: `powershell -File dev/shared/docker_precheck.ps1` and `bash dev/shared/docker_wait.sh`. While
+  Docker/WSL is needed run at most TWO CPU-heavy local processes; in the 2 GB VM at most two verifier streams.
+  `CreateVm/ERROR_TIMEOUT` recovery: stop heavy processes by PID, `wsl --shutdown`, restart Docker Desktop.
+- Control timeouts are usually laptop load (OneDrive sync): read the control log, re-run alone before concluding.
+  Don't run two tasks' controls at once. Kill processes by PID only.
+- Use `encoding="utf-8"` / `PYTHONUTF8=1`. Pin BLAS to 1 thread in fit processes.
+- `.venv` (numpy 1.26 / scipy 1.13 pinned stack) is used by the run scripts in `dev/task-*/evidence/`: keep it.
