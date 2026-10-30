@@ -1,0 +1,51 @@
+Final-version validation of #392739 (2026-10-31), real images (final_validation.sh modes O, D, C, P via run_parallel_validation.sh).
+
+== offline oracle run (agent image, docker run --network none, 2 CPUs, 4096 MB, solution/solve.sh)
+dataset_1: {"response_matrix":[[0.2876,0.1063,0.0],[0.0982,0.2479,0.0477],[0.0,0.1606,0.274]],"response_fraction":[0.2722,0.2733,0.288]}
+dataset_2: {"response_matrix":[[0.4409,0.0486,0.0463],[0.0492,0.4004,0.0952],[0.1023,0.0466,0.4122]],"response_fraction":[0.387,0.388,0.4165]}
+dataset_3: {"response_matrix":[[0.1839,0.2032,0.0062],[0.0476,0.0929,0.0583],[0.1442,0.0878,0.2547]],"response_fraction":[0.2059,0.1136,0.2681]}
+offline oracle: exit 0, 291 s, artifact: estimate.py
+4b821edc5ca76ad0b641e0021a15cef3d14032ec44fa8ce063797208bd967f0d  /home/abdul/silence-final/oracle_artifact/estimate.py
+4b821edc5ca76ad0b641e0021a15cef3d14032ec44fa8ce063797208bd967f0d  /mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/tasks/task-392739/solution/estimate.py
+
+== five verifier runs on the identical oracle artifact (runs 1-2 and 3-4 in parallel next to the control and probe streams, run 5 alone)
+determinism run 2: docker exit 0, 813 s, reward 1, reward.json present: no
+determinism run 1: docker exit 0, 813 s, reward 1, reward.json present: no
+determinism run 4: docker exit 0, 711 s, reward 1, reward.json present: no
+determinism run 3: docker exit 0, 711 s, reward 1, reward.json present: no
+determinism run 5: docker exit 0, 556 s, reward 1, reward.json present: no
+8fe2a3b5d37854b1484254a748af2ec76a60cc6b57014bfd38eb2031f9c5b0b8 det_1/diagnostics.json
+8fe2a3b5d37854b1484254a748af2ec76a60cc6b57014bfd38eb2031f9c5b0b8 det_2/diagnostics.json
+8fe2a3b5d37854b1484254a748af2ec76a60cc6b57014bfd38eb2031f9c5b0b8 det_3/diagnostics.json
+8fe2a3b5d37854b1484254a748af2ec76a60cc6b57014bfd38eb2031f9c5b0b8 det_4/diagnostics.json
+8fe2a3b5d37854b1484254a748af2ec76a60cc6b57014bfd38eb2031f9c5b0b8 det_5/diagnostics.json
+pytest outcome (run 5): 27 passed in 535.34s
+
+== reward fault probes
+== reward fault probes
+collection error: docker exit 2
+755 root /l
+reward.txt = 0
+time-limit substitution lines: 1
+time limit: docker exit 124
+755 root /l
+reward.txt = 0
+SIGTERM during the first estimator run: container exit 143
+
+reward.txt = 0
+SIGKILL during the first estimator run: container exit 137
+
+reward.txt = 0
+
+== exit-path isolation check (isolation_check.py, root in the verifier image)
+ok         output=yes live runner processes=0 (zombies=2) runner files=0 runner IPC=0 -> PASS | exit=0
+crash      output=no  live runner processes=0 (zombies=4) runner files=0 runner IPC=0 -> PASS | program exited with status 1; output ignored
+no_output  output=no  live runner processes=0 (zombies=6) runner files=0 runner IPC=0 -> PASS | no output file written
+bad_json   output=no  live runner processes=0 (zombies=8) runner files=0 runner IPC=0 -> PASS | output is not valid JSON: Expecting property name enclosed in double quotes: line 1 column
+timeout    output=no  live runner processes=0 (zombies=10) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+ALL PASS
+
+== regeneration inside the verifier image
+hidden files and ground_truth.json: identical
+development files: identical
+8e7047e17f1569ebd0371564fa4162e45c1f0ad8a8b4a9909b04c85c79da8290  /tests/data/ground_truth.json

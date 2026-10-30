@@ -1,0 +1,107 @@
+def fit(data_dir, sweeps=600, seed=1):
+    rng = np.random.default_rng(seed)
+    ev = pd.read_csv(f"{data_dir}/calls.csv")
+    rec = pd.read_csv(f"{data_dir}/record.csv")
+    t0, t1 = float(rec["start"].iloc[0]), float(rec["end"].iloc[0])
+    t = ev["time"].to_numpy(float) - t0; c = ev["species"].to_numpy(np.int64)
+    o = np.argsort(t, kind="stable"); t, c = t[o], c[o]
+    D, DT, K, W, HB, NMAX, GDT = R.D, R.DT, R.K, R.W, R.HB, R.NMAX, R.GDT
+    SE, LE = R.SE, R.LE
+    N = len(t); T = t1 - t0
+    nsteps = int(T / DT); per = int(round(DT / GDT)); NG = nsteps * per
+    step = np.minimum((t / DT).astype(np.int64), nsteps - 1)
+    binidx = (((t + t0) % R.DAY) / 3600.0).astype(np.int64) % K
+    sbin = ((((np.arange(nsteps) + 0.5) * DT + t0) % R.DAY) / 3600.0).astype(np.int64) % K
+    gstep = np.arange(NG) // per
+    gbin = sbin[gstep]
+    kptr, pl, lag = R.make_pairs(t)
+    n = np.bincount(c, minlength=D).astype(float)
+    A = np.full((D, D), 0.1); cpar = np.full(D, 6.0); gpar = np.full(D, 0.6)
+    pcount = np.r_[0.8, np.full(NMAX, 0.2 / NMAX)]
+    q = np.full((D, D), 1.0 / D); h = np.full(HB, 1.0 / HB)
+    phi = np.repeat((0.6 * n / T)[:, None], K, 1)
+    Lk = [np.exp(np.linspace(-1.5, 1.5, KS)) for _ in range(D)]
+    Pm = [np.full((KS, KS), 0.02 / (KS - 1)) + np.eye(KS) * (0.98 - 0.02 / (KS - 1)) for _ in range(D)]
+    pi0 = [np.full(KS, 1.0 / KS) for _ in range(D)]
+    lab = np.zeros(N, np.int64); par = np.full(N, -1, np.int64); nfol = np.zeros(N, np.int64)
+    for k in range(N):                                   # the reference's start: fast groups formed
+        if lab[k] == 1 or (k > 0 and t[k] - t[k - 1] <= W):
+            continue
+        m = k + 1
+        while m < N and t[m] - t[k] <= W and nfol[k] < NMAX:
+            if t[m] > t[k]:
+                lab[m] = 1; par[m] = k; nfol[k] += 1
+            m += 1
+    logpsi = np.full(len(SE) - 1, np.log(0.7))
+    logPhiC, logPhiG = R.rebuild_phi(t, (lab == 0) & (nfol > 0), logpsi, SE, NG)
+    Lflat = np.ones(D * nsteps); Lidx = (np.arange(D)[:, None] * nsteps + np.arange(nsteps)[None, :]).astype(np.int64)
+    pchild = np.zeros(N)
+    burn = sweeps // 2
+    accA = np.zeros((D, D)); accF = np.zeros(D); nacc = 0
+    hw = W / HB
+    for sw in range(sweeps):
+        expo_step = np.exp(logPhiG).reshape(nsteps, per).sum(1) * GDT
+        bg = lab == 0
+        for i in range(D):
+            cnt = np.bincount(step[bg & (c == i)], minlength=nsteps).astype(float)
+            EL, Lk[i], Pm[i], pi0[i], _ = baum_welch(cnt, phi[i, sbin] * expo_step, Lk[i], Pm[i], pi0[i],
+                                                     rng.uniform(size=nsteps))
+            Lflat[i * nsteps:(i + 1) * nsteps] = EL
+        lamG = R.resp_grid(t, c, A.sum(0), cpar, gpar, NG)
+        for i in range(D):
+            lamG += Lflat[Lidx[i, gstep]] * phi[i, gbin]
+        R.gibbs(t, c, step, binidx, kptr, pl, lag, Lflat, Lidx, phi, A, cpar, gpar, pcount, q, h, lab, par, nfol,
+                rng.uniform(size=N), pchild, logpsi, SE, logPhiC, logPhiG, lamG, NG)
+        bg = lab == 0
+        isdist = bg & (nfol > 0)
+        num = np.zeros((D, K)); np.add.at(num, (c[bg], binidx[bg]), 1.0)
+        den = np.zeros((D, K))
+        for i in range(D):
+            np.add.at(den[i], sbin, Lflat[i * nsteps:(i + 1) * nsteps] * expo_step)
+        phi = np.maximum(num / np.maximum(den, 1e-12), 1e-12)
+        Wm = R.lag_exposure(t, c, T, logpsi, SE, isdist, LE)
+        ch = lab == 2
+        pc = par[ch]; lagc = t[ch] - t[pc]
+        for j in range(D):
+            sel = c[pc] == j
+            if sel.sum() < 5:
+                continue
+            res = minimize(R.kernel_obj, np.log([cpar[j], gpar[j]]), args=(lagc[sel], Wm[j]), method="L-BFGS-B",
+                           bounds=[(np.log(R.C_LO), np.log(R.C_HI)), (np.log(R.G_LO), np.log(R.G_HI))],
+                           options={"maxiter": 30})
+            cpar[j], gpar[j] = np.exp(res.x)
+        M = np.array([np.sum(Wm[j] * np.diff((1.0 - (1.0 + LE / cpar[j]) ** (-gpar[j])) /
+                                           (1.0 - (1.0 + R.L_CUT / cpar[j]) ** (-gpar[j])))) for j in range(D)])
+        cnt = np.zeros((D, D)); np.add.at(cnt, (c[ch], c[pc]), 1.0)
+        A = cnt / np.maximum(M[None, :], 1e-12)
+        fo = lab == 1; pf = par[fo]
+        hist = np.bincount(nfol[bg], minlength=NMAX + 1)[:NMAX + 1].astype(float) + 0.5
+        pcount = hist / hist.sum()
+        qc = np.zeros((D, D)); np.add.at(qc, (c[pf], c[fo]), 1.0); qc += 0.5
+        q = qc / qc.sum(1, keepdims=True)
+        hb = np.bincount(np.minimum(((t[fo] - t[pf]) / hw).astype(int), HB - 1), minlength=HB).astype(float) + 0.5
+        h = hb / hb.sum()
+        lamG = R.resp_grid(t, c, A.sum(0), cpar, gpar, NG)
+        for i in range(D):
+            lamG += Lflat[Lidx[i, gstep]] * phi[i, gbin]
+        nb_, eb_ = R.psi_stats(t, lab, isdist, lamG, logPhiG, SE, NG)
+        ps = np.exp(logpsi)
+        newp = np.where(eb_ > 0, ps * (nb_ + 0.5) / (eb_ + 0.5), ps)
+        newp = np.minimum(R.pava_nondec(np.minimum(newp, 1.0), eb_ / np.maximum(ps, 1e-9) + 1e-9), 1.0)
+        logpsi = np.log(np.maximum(newp, 1e-3))
+        logPhiC, logPhiG = R.rebuild_phi(t, isdist, logpsi, SE, NG)
+        if sw >= burn:
+            accA += A; accF += np.bincount(c, weights=pchild, minlength=D) / n; nacc += 1
+    A = accA / nacc; f = np.clip(accF / nacc, 0.0, 1.0)
+    A = np.where(A < 1e-4, 0.0, A)
+    return {"response_matrix": [[float(x) for x in row] for row in A.round(6)],
+            "response_fraction": [float(x) for x in f.round(6)]}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data-dir", required=True)
+    ap.add_argument("--output", required=True)
+    a = ap.parse_args()
+    with open(a.output, "w") as fh:
+        json.dump(fit(a.data_dir), fh, indent=1)

@@ -1,0 +1,118 @@
+def fit(data_dir, sweeps=None, seed=0, init="clusters"):
+    sweeps = SWEEPS if sweeps is None else sweeps
+    rng = np.random.default_rng(seed)
+    ev = pd.read_csv(f"{data_dir}/calls.csv")
+    rec = pd.read_csv(f"{data_dir}/record.csv")
+    t0, t1 = float(rec["start"].iloc[0]), float(rec["end"].iloc[0])
+    t = ev["time"].to_numpy(float) - t0; c = ev["species"].to_numpy(np.int64)
+    o = np.argsort(t, kind="stable"); t, c = t[o], c[o]
+    N = len(t); T = t1 - t0
+    nsteps = int(T / DT); per = int(round(DT / GDT)); NG = nsteps * per
+    step = np.minimum((t / DT).astype(np.int64), nsteps - 1)
+    binidx = (((t + t0) % DAY) / 3600.0).astype(np.int64) % K
+    sb60 = ((((np.arange(nsteps) + 0.5) * DT + t0) % DAY) / 3600.0).astype(np.int64) % K
+    gstep = np.arange(NG) // per
+    gbin = sb60[gstep]
+    kptr, pl, lag = make_pairs(t)
+    n = np.bincount(c, minlength=D).astype(float)
+    A = np.full((D, D), 0.1); cpar = np.full(D, 6.0); gpar = np.full(D, 0.6)
+    pcount = np.r_[0.8, np.full(NMAX, 0.2 / NMAX)]
+    q = np.full((D, D), 1.0 / D); h = np.full(HB, 1.0 / HB)
+    phi = np.repeat((0.6 * n / T)[:, None], K, 1)
+    sigma = 0.5; p = 1.0 - np.exp(-DT / 1800.0)
+    logL = np.linspace(-LOG_RANGE, LOG_RANGE, Q); Lq = np.exp(logL)
+    lab = np.zeros(N, np.int64); par = np.full(N, -1, np.int64); nfol = np.zeros(N, np.int64)
+    Lidx = np.zeros((D, nsteps), np.int64)
+    pchild = np.zeros(N)
+    logpsi = np.full(NSB, np.log(0.7))
+    if init == "clusters":
+        # start with the fast groups formed: a call with no call in the 2 s before it leads every call
+        # within 2 s after it (at most NMAX); the sampler then removes the false followers
+        for k in range(N):
+            if lab[k] == 1 or (k > 0 and t[k] - t[k - 1] <= W):
+                continue
+            m = k + 1
+            while m < N and t[m] - t[k] <= W and nfol[k] < NMAX:
+                if t[m] > t[k]:
+                    lab[m] = 1; par[m] = k; nfol[k] += 1
+                m += 1
+    logPhiC, logPhiG = rebuild_phi(t, (lab == 0) & (nfol > 0), logpsi, SE, NG)
+    burn = sweeps // 2
+    accA = np.zeros((D, D)); accF = np.zeros(D); accP = np.zeros(NSB); nacc = 0
+    hw = W / HB
+    for sw in range(sweeps):
+        expo = np.exp(logPhiG).reshape(nsteps, per).sum(1) * GDT      # silenced exposure per level step
+        pri = np.exp(-0.5 * (logL / sigma) ** 2); pri /= pri.sum()
+        jumps, ss2, ndraw = ffbs(c, step, lab == 0, phi, sb60, nsteps, expo, Lq, pri, p,
+                                 rng.uniform(size=(D, nsteps)), rng.uniform(size=(D, nsteps)), Lidx)
+        lamG = resp_grid(t, c, A.sum(0), cpar, gpar, NG)
+        for i in range(D):
+            lamG += Lq[Lidx[i, gstep]] * phi[i, gbin]
+        gibbs(t, c, step, binidx, kptr, pl, lag, Lq, Lidx, phi, A, cpar, gpar, pcount, q, h, lab, par, nfol,
+              rng.uniform(size=N), pchild, logpsi, SE, logPhiC, logPhiG, lamG, NG)
+        # ---- M-step
+        sigma = float(np.sqrt(ss2 / ndraw)); p = min(max(jumps / ((nsteps - 1) * D), 1e-6), 0.5)
+        bg = lab == 0
+        isdist = bg & (nfol > 0)
+        num = np.zeros((D, K)); np.add.at(num, (c[bg], binidx[bg]), 1.0)
+        den = np.zeros((D, K))
+        for i in range(D):
+            np.add.at(den[i], sb60, Lq[Lidx[i]] * expo)
+        phi = np.maximum(num / np.maximum(den, 1e-12), 1e-12)
+        Wm = lag_exposure(t, c, T, logpsi, SE, isdist, LE)
+        ch = lab == 2
+        pc = par[ch]; lagc = t[ch] - t[pc]
+        for j in range(D):
+            sel = c[pc] == j
+            if sel.sum() < 5:
+                continue
+            res = minimize(kernel_obj, np.log([cpar[j], gpar[j]]), args=(lagc[sel], Wm[j]), method="L-BFGS-B",
+                           bounds=[(np.log(C_LO), np.log(C_HI)), (np.log(G_LO), np.log(G_HI))],
+                           options={"maxiter": 30})
+            cpar[j], gpar[j] = np.exp(res.x)
+        M = np.array([np.sum(Wm[j] * np.diff((1.0 - (1.0 + LE / cpar[j]) ** (-gpar[j])) /
+                                           (1.0 - (1.0 + L_CUT / cpar[j]) ** (-gpar[j])))) for j in range(D)])
+        cnt = np.zeros((D, D)); np.add.at(cnt, (c[ch], c[pc]), 1.0)
+        A = cnt / np.maximum(M[None, :], 1e-12)
+        fo = lab == 1; pf = par[fo]
+        hist = np.bincount(nfol[bg], minlength=NMAX + 1)[:NMAX + 1].astype(float) + 0.5
+        pcount = hist / hist.sum()
+        qc = np.zeros((D, D)); np.add.at(qc, (c[pf], c[fo]), 1.0); qc += 0.5
+        q = qc / qc.sum(1, keepdims=True)
+        hb = np.bincount(np.minimum(((t[fo] - t[pf]) / hw).astype(int), HB - 1), minlength=HB).astype(float) + 0.5
+        h = hb / hb.sum()
+        # silence: one multiplicative score step per bin, then the non-decreasing projection (at most 1)
+        lamG = resp_grid(t, c, A.sum(0), cpar, gpar, NG)
+        for i in range(D):
+            lamG += Lq[Lidx[i, gstep]] * phi[i, gbin]
+        nb_, eb_ = psi_stats(t, lab, isdist, lamG, logPhiG, SE, NG)
+        ps = np.exp(logpsi)
+        newp = np.where(eb_ > 0, ps * (nb_ + 0.5) / (eb_ + 0.5), ps)
+        newp = np.minimum(pava_nondec(np.minimum(newp, 1.0), eb_ / np.maximum(ps, 1e-9) + 1e-9), 1.0)
+        logpsi = np.log(np.maximum(newp, 1e-3))
+        logPhiC, logPhiG = rebuild_phi(t, isdist, logpsi, SE, NG)
+        if sw >= burn:
+            accA += A; accF += np.bincount(c, weights=pchild, minlength=D) / n; accP += np.exp(logpsi); nacc += 1
+    A = accA / nacc; f = accF / nacc
+    return dict(A=A.round(4).tolist(), rho=float(max(abs(np.linalg.eigvals(A)))), f=f.round(4).tolist(),
+                c=cpar.round(2).tolist(), gamma=gpar.round(3).tolist(), pcount=pcount.round(3).tolist(),
+                psi=(accP / nacc).round(3).tolist(), ndist=int(isdist.sum()), sigma=round(sigma, 3),
+                dwell=round(DT / p, 1), fol_share=float((lab == 1).mean()))
+
+
+def estimate(data_dir):
+    est = fit(data_dir)
+    A = np.where(np.asarray(est["A"]) < 1e-4, 0.0, np.asarray(est["A"]))
+    f = np.clip(np.asarray(est["f"]), 0.0, 1.0)
+    return {"response_matrix": [[float(x) for x in row] for row in A.round(6)],
+            "response_fraction": [float(x) for x in f.round(6)]}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data-dir", required=True)
+    ap.add_argument("--output", required=True)
+    args = ap.parse_args()
+    out = estimate(args.data_dir)
+    with open(args.output, "w") as fh:
+        json.dump(out, fh, indent=1)

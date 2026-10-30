@@ -1,0 +1,40 @@
+"""Reference estimator for post-alarm-silence.
+
+Model (the stated one, with the unstated parts made flexible):
+  * vocal responses: a call of species j at t_l evokes species-i calls with intensity Phi(t) A[i, j] g_j(t - t_l),
+    g_j the stated truncated power law (c_j in [2, 20] s, gamma_j in [0.4, 0.9], support [0, 600] s);
+  * exogenous calls: L_i(t) * prof_i(hour of day) * Phi(t), prof a 24-bin daily profile, L_i a hidden activity
+    level modelled as a Markov jump process on a 41-point log grid (keep with probability 1 - p per 60-s step,
+    otherwise redraw from a log-normal prior; p and the log-sd are estimated);
+  * alarm (co-evoked) calls: each exogenous call leads a cluster of n >= 0 followers at delays in (0, 2] s; the
+    count law p_n (n = 0..10), the follower-species matrix q and the delay histogram h (8 bins) are free;
+  * post-alarm silence: Phi(t) = product of psi(t - t_d) over the disturbances d (leaders with >= 1 follower)
+    with 0 < t - t_d < 600 s; psi is a free non-decreasing step function on 17 bins of [0, 600) s (at most 1).
+    Followers are not silenced.
+
+Fit: stochastic EM. The latent label of every call (exogenous leader, follower of an earlier leader within 2 s,
+or response to an earlier call within 600 s) is updated by a Gibbs sweep in time order. Adding a follower to a
+leader with n followers multiplies the likelihood by (n + 1) p_{n+1} / p_n * q * h (Janossy densities); when
+the leader had no follower, it also becomes a disturbance, which multiplies the likelihood by the silence it
+imposes on the next 600 s: the product of psi over the non-follower calls there times
+exp(-integral of the intensity times (psi - 1)) (intensity on a 2-s grid). The exogenous and response options
+carry Phi at the call. The level paths are sampled by forward filtering / backward sampling from the exogenous
+calls with the silenced exposure. M-step every sweep: A and (c_j, gamma_j) by the exact likelihood given the
+labels, whose exposure is sum_l integral Phi(t_l + s) g_j(s) ds (Phi taken at the midpoints of 25 lag bins);
+p_n, q, h, the profile, the level parameters; psi by one multiplicative score step per bin followed by isotonic
+(non-decreasing) regression. 300 sweeps with a fixed seed, the second half averaged; the response fraction is
+the average response-label probability (Rao-Blackwellised).
+
+usage: python3 estimate.py --data-dir DIR --output FILE.json
+"""
+import os
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import argparse
+import json
+
+import numpy as np
+import pandas as pd
+from numba import njit
+from scipy.optimize import minimize
+

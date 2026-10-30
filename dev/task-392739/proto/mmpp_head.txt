@@ -1,0 +1,36 @@
+"""Structurally independent comparator for the tolerance rationale (graded by the real verifier as the
+control `independent`; see the README's Verification section).
+
+The activity level of each species is modelled as a FINITE-STATE Markov-modulated Poisson process: K = 12
+free level values and a FREE K x K transition matrix per 60-s step, estimated by Baum-Welch (weak
+Dirichlet prior on every row) from the exogenous calls of the current labelling with their silenced
+exposure, with the stated persistence bound imposed (probability of leaving a state within one step at most
+60 / 1200). A general transition matrix between free values represents abrupt jumps as well as gradual
+drift. This is a different model class from the reference, whose level lives on a fixed 41-point log grid
+with a parametric keep-or-redraw transition; the label updates use one level path drawn from this model's
+posterior in every sweep. The label sweep (exogenous / alarm follower / response, with the latent
+disturbances and their silence) and the kernel, response-matrix, cluster and silence M-steps are shared with
+the reference (imported from ../estimate.py), so the comparison isolates the model of the activity level.
+It runs twice as many sweeps as the reference, from the reference's start (fast groups formed).
+
+usage: python mmpp_comparator.py --data-dir DIR --output FILE.json
+"""
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+import numpy as np
+import pandas as pd
+from numba import njit
+from scipy.optimize import minimize
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import estimate as R              # noqa: E402  the reference: pairs, kernel, label sweep, silence
+
+KS = 12
+LEAVE_MAX = 60.0 / 1200.0     # one 60-s step (R.DT) of the stated correlation bound
+
+
