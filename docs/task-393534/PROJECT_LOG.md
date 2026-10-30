@@ -122,3 +122,34 @@ order (all Claude-written):
    x the largest development dataset; limits, sandbox, reset, exit status, read-only directories (#393474 wording).
 9. Packages (#393474 wording).
 10. Accuracy paragraph with the tolerances and the variant-13 sentence; closing line.
+
+Instruction edits after the first draft (also Claude-written, for the same disclosure): added the common-mode joint-law
+clause ("within a dataset this law may depend on the region of the weather-driven trip but not on the time of that
+trip or on the weather level, and different causes are mutually independent"); tolerances 0.035 / 0.030 / 0.040
+filled in; "its statistical behaviour" -> "the statistical behaviour of each level", "Its standard deviation" ->
+"The standard deviation of $ L_i(t) $" (pronoun rule).
+
+## 7. Calibration, controls, final validation (2026-10-30; PC restarted mid-queue at ~12:55, 9 jobs re-run)
+
+- Comparator v3 (sampled MMPP path): worst 0.023 / 0.016 / 0.015 on 12 fits; the posterior-mean level of v1/v2 was
+  the cause of their low bias. AR-level variant (12 fits) worst 0.0265 / 0.0219 / 0.0303; exact variant (12) worst
+  0.023 / 0.016 / 0.017; reference (24) 0.022 / 0.016 / 0.018; class edge (4) 0.019 / 0.014 / 0.012.
+- Tolerances by rule over 60 fits: 1.25 x 0.0265 -> 0.035, 1.25 x 0.0219 -> 0.030, 1.25 x 0.0303 -> 0.040.
+- Controls in the verifier image (`dev/task-393534/evidence/final_validation.sh B`): all 29 as expected (three
+  correct alternatives and three isolation probes 1, everything else 0). Margins per file (`control_margins.txt`):
+  plain 3.7-11.7x, censor2 3.0-5.4x, smoothers 4.3-12.0x, meanfield 1.06-2.30x, nolevel 1.10-1.61x,
+  hourblocks 1.40-2.57x. OPEN RISK: the level crux and the mean-field common-mode variant fail by narrow margins on
+  some files (1.06x meanfield on hidden_3, 1.10x nolevel on hidden_6); a model with a reasonable but imperfect
+  level or a slightly better common-mode approximation could land inside on a file; it must pass all six.
+- Stream A: offline oracle run 263 s (agent image, --network none); five verifier runs on the identical artifact,
+  reward 1 each, 27/27, byte-identical diagnostics.json, 335-437 s per run. Fault probes leave reward 0; isolation
+  check ALL PASS; regeneration byte-identical (ground_truth sha256 054276ac...).
+- `make_upload.py --check 393534`: OK. Zip `uploads/task-393534.zip` (52 files, 1.65 MB), `--mark-not-uploaded`.
+- Not run (author's decision): blind / model trials. Not run (time): local Harbor runs, profile scans.
+
+## 8. Author actions
+
+1. Review instruction.md (drafted by Claude, every sentence listed in section 6) and disclose it.
+2. Upload `uploads/task-393534.zip`, then immediately `python tools/make_upload.py --mark-uploaded 393534`.
+3. Decide on the open risk above (narrow margins of the level crux); strengthening it means new level specs,
+   regenerated data and a full re-run (about 4-5 h).

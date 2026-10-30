@@ -43,8 +43,8 @@ for (m, d), r in rows:
         if Fraction(str(v)) > worst[k]:
             worst[k] = Fraction(str(v)); arg[k] = f"{m} {d}"
     print(f"{m:12s} | {d:29s} | {r['secs']:5.0f} | {vals['A']:.4f}  | {vals['rho']:.4f} | {vals['f']:.4f}")
-n_ref = sum(1 for (m, _) in fits if m == "ref"); n_ind = sum(1 for (m, _) in fits if m == "independent")
-print(f"\nfits: reference {n_ref}, independent comparator {n_ind}")
+
+print("\nfits: " + ", ".join(f"{m} {sum(1 for (k, _) in fits if k == m)}" for m in CORRECT) + f", total {len(fits)}")
 step = Fraction(1, 200)
 for k, name in (("A", "TOL_A (each matrix entry)"), ("rho", "TOL_RHO (spectral radius)"), ("f", "TOL_F (each propagated fraction)")):
     need = Fraction(5, 4) * worst[k]

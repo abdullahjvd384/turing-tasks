@@ -8,7 +8,13 @@ parameters. Its estimates are compared with the ground truth known by constructi
   * spectral radius of the submitted matrix (recomputed here): within TOL_RHO (absolute)
   * propagated fraction of every region: within TOL_F (absolute)
 The task passes only if every hidden dataset passes every check.
-TOLERANCE_RULE_TBD
+Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.005 that is at
+least 1.25 x the worst absolute error of the correct methods over 60 fits (the reference on the six shipped
+hidden files and three fresh realisations of each hidden specification; the structurally independent
+comparator, the AR-level variant and the approximation-free variant on the shipped files and one fresh
+realisation each; solution/evidence/calibration_table.txt):
+A 1.25 x 0.0265 = 0.0331 -> 0.035; spectral radius 1.25 x 0.0219 = 0.0274 -> 0.030;
+propagated fraction 1.25 x 0.0303 = 0.0379 -> 0.040.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -42,9 +48,9 @@ DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
 D = 3
 
-TOL_A = TBD_A
-TOL_RHO = TBD_RHO
-TOL_F = TBD_F
+TOL_A = 0.035
+TOL_RHO = 0.030
+TOL_F = 0.040
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
