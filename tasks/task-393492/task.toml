@@ -1,0 +1,46 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/trade-burst-reflexivity"
+description = "Write an estimator that recovers the trade-level branching matrix (reflexivity) and the endogenous fractions of three instruments from 30-day trade records, modelled as a Hawkes process of trading decisions with a heavy-tailed delay, a randomly varying activity level per instrument and unlabelled execution bursts (one decision executed as several trades within 2 s) after every decision, exogenous or evoked, whose trades inherit the cause of the decision, graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "cox-process", "market-microstructure", "reflexivity", "latent-clusters", "stochastic-em", "branching-ratio"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: trade-level branching ratios of self-exciting trade arrivals with unlabelled execution bursts that inherit the cause of their decision and a latent activity-driven rate"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call + 420 s of probes = 4020 s; tests/test.sh bounds the
+# session at 4800 s (never binding for a program within the stated limits); this limit lies above it
+timeout_sec = 5400
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240

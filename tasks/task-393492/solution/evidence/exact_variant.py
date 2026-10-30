@@ -1,0 +1,41 @@
+"""Correct alternative without the reference's approximations (graded by the real verifier as the control
+`exact_variant`; README, Verification). Same model and algorithm as ../estimate.py, with
+  * no cap on the size of a burst (the reference allows at most 15 followers per decision;
+    NMAX = 40 here, above every generated burst),
+  * the burst window widened by 1.5 ms to 2.0015 s, so that a follower whose delay is just under 2 s
+    is still eligible after both times were rounded to the millisecond,
+  * a 30-s level step (reference: 60 s) and a 61-point log grid (reference: 41),
+  * a different random seed and 500 sweeps (reference: 400).
+
+usage: python exact_variant.py --data-dir DIR --output FILE.json
+"""
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import estimate as R              # noqa: E402  the reference (numba functions compile at first call)
+
+R.NMAX = 40
+R.W = 2.0015
+R.DT = 30.0
+R.Q = 61
+
+
+def estimate(data_dir):
+    est = R.fit(data_dir, sweeps=500, seed=7)
+    A = [[float(x) if x >= 1e-4 else 0.0 for x in row] for row in est["A"]]
+    return {"branching_matrix": [[round(x, 6) for x in row] for row in A],
+            "endogenous_fraction": [round(min(max(float(x), 0.0), 1.0), 6) for x in est["f"]]}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data-dir", required=True)
+    ap.add_argument("--output", required=True)
+    a = ap.parse_args()
+    with open(a.output, "w") as fh:
+        json.dump(estimate(a.data_dir), fh, indent=1)
