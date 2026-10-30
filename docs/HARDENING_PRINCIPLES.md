@@ -203,7 +203,7 @@ quasi-likelihood on binned counts, then validated on their own simulations of th
 5. **Non-causal detection did not help either:** backward tracing (directed percolation on the tree, pi_back 0.6) left
    both winners within 0.032; selection on detected parents and on detected imports largely cancels.
 6. **Kill-fast works:** the candidates above were rejected within an hour by running the winners' programs and one
-   correct estimator on a 5-file bench (`dev/task-392739/proto3/`). Do this before any build.
+   correct estimator on a 5-file bench (`dev/task-392739/proto3/`, in git history at c6ec8ca). Do this before any build.
 7. Next designs in this family must score a quantity the natural first-moment model **cannot produce or gets wrong
    when fitted perfectly** (#393545 rule 1), e.g. an offspring-dispersion functional identified only through
    second-order (pair) structure distorted by tracing, or use non-causal detection (backward tracing) for which no
