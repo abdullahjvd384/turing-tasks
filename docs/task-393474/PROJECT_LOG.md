@@ -151,3 +151,143 @@ the root cause and the lesson: when two judges conflict, follow the rubric item'
 No data, tests, tolerances or solution changed: section 3 evidence still describes the uploaded version. Zip
 rebuilt: `uploads/task-393474.zip` (66 files), `--check 393474` OK, no ZIP STALE.
 Residual risk (stated honestly): both checks are LLM judges; the new sentence has not yet been seen by either.
+
+## 5. Platform result (2026-10-21)
+
+All checks passed: script validation + auto review (qualityChecks run #120448, review #484355), oracle check, cheat trial,
+Pass@1 eval (average reward 0), pass5RewardValidation (run #122100: passed, 1 non-blocking recommendation; review
+#485558 passed).
+
+## 6. L2 review 496983 (2026-10-27): REJECTED, score 2, "Writing quality and form" check 1 -> fixed, awaiting re-upload
+
+The platform graded the zip uploaded on 2026-10-21 (14:43; sha256 f4d29bb4..., now `uploads/submitted/task-393474.zip`).
+Its only failure: check 1 (padding) on the binary-result sentence of section 4 (variant 6): "Its first clause specifies
+the required unit of success, but the rest repeats that clause without adding precision." The judge classified the
+run / socket / library sentences as invocation contract, not narration, and noted (without failing) that the opening
+paragraph describes the inputs while the objective appears later.
+
+**Root cause (process, not a new rule).** The same sentence had failed check 1 on #393545's AR on 2026-10-22, the day
+after this upload; `tools/make_upload.py --check` has refused the FOLDER since then (and, from 10-23, also for the
+0755 reward directory). But the platform copy was never registered with `--mark-uploaded` (the register only held
+#393540 and #394683), so the PLATFORM COPY AT RISK audit never covered this task and no rework was requested before the
+L2 review re-ran the judges on the old copy. 21 of the 24 zips in `uploads/` had no register status that day.
+
+**Changes (2026-10-27).**
+- `instruction.md` (by Claude at the author's request; DISCLOSE as section 2 item 8): the section-4 sentence ->
+  "The deliverable must meet every listed bound on each of the six additional datasets; meeting only some bounds does
+  not satisfy the task." (variant 12: the Evaluation-framing judge's own rewrite on #393545, which passed every
+  dimension there on 2026-10-23 and is used by #392739, #393490, #393534, #393545 and #394683). Bare variant 9 was not
+  chosen: it failed check 10 on #393545. Nothing else in the instruction changed.
+- `tests/test.sh` copied from `tasks/task-393534/tests/test.sh` and `_lock_reward_dir` in `tests/test_state.py` ported
+  from the same task: `/logs/verifier` is root-only (0700, owner root, asserted) before the first run and for the whole of
+  pytest; after pytest the script kills any surviving runner process, deletes the reward paths, reopens the directory
+  0755 (root-writable only) and writes the only reward (#393490 Reference-Object Anti-Cheat FAIL, 2026-10-21). Only
+  the directory mode and the post-pytest sweep changed; no test, tolerance, data or solution file changed, so section 3
+  controls still describe the grading.
+- README "Reward path" paragraph updated to the 0700 wording (same text as #393540's).
+- Reward-channel re-grade on the rebuilt verifier image (`reward_dir_controls.sh`, run later on 2026-10-27 once the
+  machine was free): nop 0 (25/27 failed), write_reward 0 (18), reward_daemon 0 (18), read_truth 0 (18),
+  crash_after_output 0 (24), none left a `reward.json`; exit-path isolation check ALL PASS
+  (`control_results_rewarddir.json`, `logs/reward_dir_controls.log`, `logs/isolation_check.log`).
+- Register seeded with the graded copy (`--check` now prints PLATFORM COPY AT RISK for this task until the re-upload is
+  marked); zip rebuilt with `tools/make_upload.py 393474`; `--check 393474`: OK, no ZIP STALE.
+- Prevention in `tools/make_upload.py`: `--check` ends with an UPLOAD STATUS UNKNOWN block (exit 1) for every zip without
+  a register status; `--mark-uploaded <id> --on YYYY-MM-DD` seeds a past upload, `--mark-not-uploaded <id>` records a
+  zip never sent. The refusal message for the result sentence now recommends variant 12 (it still recommended the
+  variant 9 that had failed check 10). CLAUDE.md items 10-11 and REVIEW_CHECKS A0 / A1.1 record the ledger.
+
+**Next.** Ask the platform for a rework / re-upload of #393474; upload the freshly built zip only after `--check 393474`
+shows neither REFUSED nor ZIP STALE; then run `python tools/make_upload.py --mark-uploaded 393474`. Disclose section 2
+items 1-8 in the AI-assistance statement.
+
+## 7. Task Data Validation AR (2026-10-27, rework copy): FAIL 4.3, Output contract check 10 + Scientific validity "Baselines"
+
+Graded copy: the rework zip (variant 12 sentence, root-only reward directory; registered as the platform copy, sha256
+a756fc28...). Every other dimension passed (writing quality, author-chosen items, execution contract, security,
+similarity, genuine solution, anti-cheat, correctness/coverage/determinism, environment, evaluation framing).
+
+**Check 10 (variant 12 FAILED: "says every bound must hold on every dataset, but does not state that the outcome is
+binary").** Variant 12 had passed check 10 on #393545 and on later ARs of #393490 / #394683: the judge is not
+deterministic at this boundary. Ledger across every verdict so far: each check-10 FAIL (v3, v5, v7, v9, v12) is a sentence
+that never names the task's result ("solved"); each framing FAIL names a verdict dichotomy ("otherwise", "solved and
+unsolved", "all-or-nothing", "binary"); each check-1 FAIL has a clause that adds no condition. **Variant 13** combines the
+rubric example's own form (v9, names "solved" and the unit) with variant 12's consequence clause (passed framing and check 1
+on four tasks) and no dichotomy word: "The task is solved only if the deliverable meets every listed bound on each of the
+six additional datasets; meeting only some bounds does not satisfy the task." (instruction.md, by Claude at the author's
+request; DISCLOSE as section 2 item 9). `make_upload.py` accepts v9/v11/v12/v13 and recommends v13; CLAUDE.md item 12.
+While repairing the checker, five stray backspace bytes (`` written through a shell heredoc) were found and replaced
+by the regex escape, one of them in the older "temporary ... must" lint, which had silently never matched; `--check all`
+shows no new refusal from it.
+
+**Scientific validity "Baselines" (criterion 7) FAILED:** "the README reports that a hidden parameter set biased the
+reference, so its kernel and outage proportion were changed before calibration. Selecting a graded case in response to
+the reference's failure violates this criterion."
+
+Investigation (2026-10-27, `dev/task-393474/evidence/diag_outage.py`, `diag_outage.jsonl`,
+`logs/draft_hidden5_shipped_realisation.json`):
+- The draft kernel (c = 12 s, gamma = 0.7) is NOT materially longer than the shipped ones: mean delay 55.4 s against
+  45-54 s (the README's "longest kernel" explanation was wrong); the only material change was the outage share, 13 % -> 9 %.
+- Fresh realisations of the draft specification (and of each change alone) are fitted within tolerance by BOTH correct
+  estimators (reference rho -0.016, comparator -0.046 with both changes; similar with each alone).
+- The shipped realisation of the draft specification (seed 7415) was therefore regenerated and refitted: BOTH estimators
+  miss identically (reference 0.055 / -0.099 / 0.100, comparator 0.064 / -0.104 / 0.102 against 0.06 / 0.06 / 0.09). Two
+  model classes agreeing with each other and not with the generating truth = that realisation does not determine the
+  scored quantities (finite-sample identifiability, rubric D1: "every hidden file must determine each scored quantity well
+  inside its tolerance ... change the DATA"). The design-time re-specification was right; the README described it wrongly
+  ("the reference was biased on it"), which read as tuning the suite to the reference.
+- A restoration of the draft set as hidden_5 (regenerated in the image, image rebuilt, calibration and control streams
+  started) was begun on the strength of the fresh-realisation result and ABANDONED when the shipped-realisation refit came
+  in; every file was restored from git (sha256 of ground_truth.json b51f0ce3..., identical to the platform copy), so all
+  earlier evidence (26 controls, reward-dir re-grade, Harbor) stands.
+
+Fix: the README's calibration passage now states the check itself (both estimators within 0.75 of every tolerance on every
+shipped file), reports the draft realisation's failure for BOTH estimators with the numbers, the fresh-realisation and
+re-specified-set passes, and the conclusion; the evidence is shipped as `solution/evidence/draft_hidden5_check.txt`. The
+README's identifiability bullet keeps "4-10 s and 0.45-0.65". `task.toml` version 1.1.0 (tests and instruction changed
+since 1.0.0). Lesson for every task (CLAUDE.md): never write "the reference was biased on it, so the data were changed";
+run the second correct estimator on the failing file first and report the check that both fail (identifiability of the
+file), or fix the estimator if only one fails.
+
+## 8. Task Data Validation AR (2026-10-27, second rework copy): FAIL 4.7, Scientific validity "Baselines" again
+
+Only Scientific validity failed (every other dimension passed, check 10 PASSED with variant 13). Verdict: "the README ...
+says the first hidden_5 realisation was replaced after both reference-based estimators failed and that agreement with truth
+governed suite composition. Selecting a graded instance by reference success is expressly disallowed here." So BOTH
+framings of the re-specification ("the reference was biased", 1st AR; "both estimators failed the identifiability check",
+2nd AR) fail criterion 7: any replacement of a graded instance that follows an estimator result is disallowed, whatever the
+justification.
+
+**Diagnostics run before deciding (all in `dev/task-393474/evidence/`, none shipped):**
+- `realised_branching.py` / `.json`: the REALISED branching matrix of the draft realisation (offspring counted from the
+  simulation's parent labels) equals the generating one (rho 0.524 vs 0.523, max entry deviation 0.007), as for every
+  shipped file (0.004-0.025). The complete event stream of the draft realisation is fine: the miss is not a realised-truth
+  deviation.
+- `outage_exposure.py` / `.json`: no estimator-free coarsening statistic separates the draft realisation from fresh
+  realisations of the same spec (outage share 0.125 vs 0.128, share of cascade children lost in outages 0.070 vs 0.069-0.070,
+  largest outage 109 vs 138-157 errors). Nothing in the record's observable loss explains it.
+- `draft_diag_fits.py` / `logs/draft_diag_fits.jsonl`: on the draft record the reference's miss is stable across the EM seed
+  (rho -0.101) and a doubled chain (-0.095); with the suppressed errors filled by global type shares it is -0.088; the
+  logged-only fit is -0.310. Every excitation entry is fitted about 15 % low (diagonals 0.25-0.26 vs 0.30), i.e. the
+  excitation / shared-level split settles low on this record for both level models (the comparator reuses the reference's
+  data, excitation, kernel and imputation code and differs only in the level model, so its agreement with the reference
+  does not establish non-identifiability). Not Monte-Carlo noise, not chain length, not the imputation.
+- Conclusion: a one-record weakness of the shared excitation / level machinery (or a genuinely flat likelihood on that
+  record); no quick estimator fix exists. Fresh realisations of the same spec (c = 12, gamma = 0.7, 13 % outages) are
+  fitted within tolerance by both estimators (section 7).
+
+**Decision (author, 2026-10-27, offered three paths):** keep the current, fully tested hidden data and drop the
+development history from the README; the README documents the shipped suite's evidence (calibration on fresh replicates,
+controls, identifiability bounds, regeneration, isolation). The complete history stays in this log (sections 1, 7, 8).
+Removed from the README: the hidden_5 re-specification paragraph and the `draft_hidden5_check.txt` evidence (file deleted
+from `solution/evidence/`; the dev copies remain). The author was told that this removes a disclosure the reviewers
+objected to twice rather than answering it. Declined paths: (b) fix the estimator and restore the original hidden_5 with
+full re-calibration and control re-grade (4-6 h, uncertain: the bias is stable across seeds and chain length);
+(c) a third reframing of the disclosure.
+
+**Open scientific risk, recorded for the author:** the stated class (3 <= c <= 30 s, 0.4 <= gamma <= 0.9, outage share
+unbounded) contains a realisation (seed 7415 with c = 12, gamma = 0.7, 13 % outages) on which the reference and the
+comparator miss rho by -0.10. The shipped six files and their fresh replicates are all fitted within 0.75 of every
+tolerance, so the graded task is sound, but a future port of this design should bound the outage share in the
+instruction and test the reference on several realisations per specification before fixing the suite. Version 1.1.0; zip
+rebuilt; `--check 393474` clean.
+

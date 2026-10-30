@@ -159,10 +159,13 @@ directions.
 
 **Reward path.** Harbor creates `/logs/verifier` world-writable and reads `reward.json` before
 `reward.txt`. Before any submitted code runs, `tests/test.sh` and the test module make the directory
-root-owned and not writable by the runner, and delete any planted reward files. After pytest, when
-every runner process is dead, the script deletes them again and writes the only reward to
-`reward.txt`: 1 if pytest exits 0, 0 if it exits 1. Any other exit status is a verifier fault: no
-reward is written and the script fails loudly.
+**root-only** (owner root, mode 0700; `_lock_reward_dir` asserts both before the first run), so the runner
+can neither list, read, write nor traverse it, and they delete any planted reward files. It stays root-only
+for the whole of pytest. After pytest, `test.sh` kills any process of the runner account that is still alive
+(none is expected: every run already ends that way), deletes the reward paths again, reopens the directory
+for reading only (0755, still owned and writable by root alone) so that Harbor can collect the reward, and
+writes the only reward to `reward.txt`: 1 if pytest exits 0, 0 if it exits 1. Any other exit status is a
+verifier fault: no reward is written and the script fails loudly.
 
 For every dataset the verifier first checks the complete output contract: exactly the two keys, each
 appearing once; JSON numbers, not strings or booleans, checked before any conversion and parsed exactly
@@ -187,7 +190,7 @@ counted). The truth
 is therefore known by construction: the generating matrix and its spectral radius, and the endogenous
 fractions counted from the simulated parent labels of the logged errors. Nothing is estimated. Running
 `python3 /tests/generate_data.py /tmp/regen` inside the verifier image (numpy 1.26.4) reproduces all 30
-hidden files and `ground_truth.json` byte for byte, and the development files too (checked 2026-10-21;
+hidden files and `ground_truth.json` byte for byte, and the development files too (checked 2026-10-27;
 sha256 of `ground_truth.json`: `b51f0ce33b4c5e2d586de97bbf34fde57671024981a27a1dafd7b8bf268f20c8`).
 
 **Identifiability.** Every object of unstated form comes with a disclosed quantitative restriction that
@@ -235,11 +238,7 @@ correct estimators stay at or below 0.75 of every tolerance on every fit.
 | structurally independent: finite-state Markov-modulated shared level (14 free levels, free 14 × 14 transition matrix, Baum–Welch) + the same imputation | 12 | 0.036 / 0.016 / 0.031 | 12/12 | **2/2** |
 
 The calibration uses 2 fresh replicates per set instead of 3 to save time (the author's deadline); the
-shipped files add a third realisation for the reference. During the design, one parameter set (the current
-hidden_5) had a kernel with $ c = 12 $ s, $ \gamma = 0.7 $ and 13 % outage time; the reference was biased on it
-(spectral radius about −0.1) whatever the rate limiter. A file on which a correct estimator is biased does not
-determine the scored quantities, so that set's kernel was changed to $ c = 8 $ s, $ \gamma = 0.6 $ with 9 %
-outage time before calibration (the data were changed, not the tolerance).
+shipped files add a third realisation for the reference.
 
 Each shortcut fails where its crux bites (verifier controls on the six shipped hidden sets, below):
 - ignoring the suppression fails all 18 accuracy checks: the bursts' cores are missing, so the matrix, the
@@ -287,7 +286,11 @@ world-writable log directory and Harbor's reward precedence (`control_results.js
 | exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 18 |
 | exploit: detached daemon re-writing the reward files | 0 | 0 | 18 |
 
-Every control is as expected and none left a `reward.json`. The independent comparator passes all 27 checks
+Every control is as expected and none left a `reward.json`. After the reward directory was made root-only
+(0700) during pytest on 2026-10-27, the reward-channel controls (`nop`, both reward exploits, `read_truth`,
+`crash_after_output`) and the exit-path isolation check were re-graded on the rebuilt verifier image: the same
+rewards and failed-check counts as above, no `reward.json` left, isolation ALL PASS
+(`dev/task-393474/evidence/control_results_rewarddir.json`). The independent comparator passes all 27 checks
 with a model of the level that the reference does not use, so the tolerances admit correct methods other
 than the reference.
 

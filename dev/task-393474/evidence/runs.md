@@ -66,3 +66,13 @@ verifier-control streams were using the same 4 CPUs:
 - Blind / model trials (author's standing decision; credit limit). pass5 robustness is unproven by trials.
 - Per-file profile-likelihood scan of the scored quantities (time).
 - A determinism re-run of the reference (the sweep is seeded per night; not re-checked for this task).
+
+## 2026-10-27 (rework after L2 review 496983 and the Task Data Validation AR of the rework copy)
+
+- Verifier image rebuilt from the current `tests/` (root-only reward directory during pytest): regeneration inside the
+  image byte-identical (30 hidden files, `ground_truth.json` sha256 b51f0ce3..., development files identical);
+  exit-path isolation check ALL PASS (`logs/image_checks_20261027.log`).
+- Reward-channel controls re-graded (nop, write_reward, reward_daemon, read_truth, crash_after_output): rewards and
+  failed-check counts unchanged, no `reward.json` left (`control_results_rewarddir.json`).
+- Hidden data unchanged (sha256 of ground_truth.json b51f0ce3...).
+

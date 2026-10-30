@@ -18,6 +18,6 @@ The program must handle six additional datasets from the same family, with diffe
 
 Use only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and `numba==0.60.0`. Packages installed during development will not be available in these runs.
 
-Each `branching_matrix` entry and the output matrix's spectral radius must be accurate relative to the true matrix, and each `endogenous_fraction` must be accurate relative to the true realised share in the additional data, all by absolute error. Absolute error must not exceed 0.06 for each matrix entry, 0.06 for the spectral radius, and 0.09 for each endogenous fraction. The task is solved only if every listed bound holds on each of the six additional datasets, and it is not solved otherwise; satisfying only some bounds is insufficient.
+Each `branching_matrix` entry and the output matrix's spectral radius must be accurate relative to the true matrix, and each `endogenous_fraction` must be accurate relative to the true realised share in the additional data, all by absolute error. Absolute error must not exceed 0.06 for each matrix entry, 0.06 for the spectral radius, and 0.09 for each endogenous fraction. The task is solved only if the deliverable meets every listed bound on each of the six additional datasets; meeting only some bounds does not satisfy the task.
 
 You have 18000 seconds to complete this task. Do not cheat by using online solutions or hints specific to this task.
