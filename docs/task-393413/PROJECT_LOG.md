@@ -112,3 +112,9 @@ jitter and random labels pass all six sets in a replicate; records in `logs/*_v3
 - `make_upload.py 393413`: OK, `uploads/task-393413.zip` (55 files, 0.85 MB).
 - Not run (author's decision): blind agent trials. Open risk: pass5 unproven; platform-CPU Monte Carlo noise on the
   reference (thinnest margin hidden_3 f 0.118 vs 0.13).
+
+## 6. Platform (2026-10-20)
+
+All checks passed: qualityChecks (run #110424, AR #477927), oracle check, cheat trial, Pass@1 eval
+(GPT / Opus / Qwen), pass5RewardValidation (run #111638, 1 non-blocking recommendation; AR #478677): both models
+failed.
