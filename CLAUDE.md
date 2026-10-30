@@ -16,7 +16,7 @@ Current rules only. The history behind each rule (review IDs, dates, failed word
 ## Do not follow
 
 Tasks **#382828, #382838, #392871** were never accepted. Never port, copy, adapt or cite their designs, generators,
-estimators, READMEs or instructions. Copy verifier code from `tasks/task-393474` or `tasks/task-393534`.
+estimators, READMEs or instructions. Copy verifier code from `tasks/task-393474`.
 Never base a task on a public TB-Science task (Similarity hard gate).
 
 ## Repo convention
@@ -100,7 +100,7 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 - Every `environment/Dockerfile`: `ENV PYTHONDONTWRITEBYTECODE=1`, `ENV NUMBA_CACHE_DIR=/tmp/numba_cache`,
   `ENV PYTHONPYCACHEPREFIX=/tmp/pycache` (the security sweep scans eval artifacts for binaries).
 
-## Verifier (copy `tasks/task-393474/tests/` or `tasks/task-393534/tests/`)
+## Verifier (copy `tasks/task-393474/tests/`)
 
 - `test.sh`: `--ctrf /logs/verifier/ctrf.json`; `chmod 0700 /logs/verifier` before pytest; after pytest kill every
   runner process, delete planted `reward.json`/`reward.txt`, `chmod 0755`, then `echo 0/1 > /logs/verifier/reward.txt`.
