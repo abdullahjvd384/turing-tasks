@@ -115,12 +115,13 @@ reference alone: worst 0.038 / 0.023 / 0.020.
 **Identifiability.** The stated class: linear evocation with the truncated power law of the stated ranges
 ($ 2 \le c_j \le 20 $ s, $ 0.4 \le \gamma_j \le 0.9 $, zero beyond 600 s); exogenous decisions with a daily shape
 (largest over smallest within any hour at most 1.8; generated at most 1.71) times an exogenous level with the same distribution at every time,
-independent between instruments, with standard deviation at most 0.9 times its mean (generated at most 0.80) and
+independent between instruments and with the same law for all three, with standard deviation at most 0.9 times its mean (generated at most 0.80) and
 $ \operatorname{corr}(L(t), L(t+u)) \ge 1 - u/1200 $ for $ u \ge 30 $ s (generated: jump and semi-Markov regimes of mean
 length 1500 to 3600 s, which satisfy it for every $ u $; log-OU levels constant on a 10-s grid with slope at most
 0.714/1200 at lag 0, which satisfy it from $ u = 25 $ s; `tests/generate_data.py`); bursts after any primary trade, later trades 0.01 to 2 s after
-it on the true times, later trades never leading bursts, a law that may depend on the primary trade's instrument but
-not on time, level or cause, with a burst-size variance of at most 10 (generated at most 7.0: geometric, mean 3.2),
+it on the true times, later trades never leading bursts, one burst-size law and one delay law for every primary
+instrument, the later trades' instruments (independent of their delays) drawn from a distribution that may depend on
+the primary trade's instrument, nothing depending on time, level or cause, with a burst-size variance of at most 10 (generated at most 7.0: geometric, mean 3.2),
 so that rare huge bursts cannot carry an invisible share of `M` (`solution/evidence/facts.txt`). Four features separate the mechanisms. (i) Outside 2 s
 only evocations and the level create clustering, and the level cannot decorrelate faster than $ u/1200 $. (ii) Inside
 2 s the stated kernel family fixes the evocation mass from its shape beyond 2 s, because $ c_j \ge 2 $ s keeps the

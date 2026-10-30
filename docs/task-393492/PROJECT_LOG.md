@@ -186,3 +186,40 @@ tolerances 0.050 / 0.040 / 0.050 and trade counts 28,000-43,000 / 1.11 filled in
    strengthen the level first (shorter correlation times, larger spread on more files).
 4. #393534 (uploaded) shares two defects found here (log-OU level on a 10-s grid against "corr >= 1 - u/1200 for any
    u >= 0" and "statistical behaviour does not change"; record start/end fixed but unstated); decide on a rework.
+
+## 11. Task Data Validation auto review (2026-10-30, score 4.7, FAIL) and fix
+
+Failed: tests - Correctness, Coverage, and Determinism (input domain); every other dimension passed (Writing quality,
+Author-chosen items, Output contract, Execution contract, Scientific validity, Security, Similarity, Genuine solution,
+Reference-Object Anti-Cheat, Environment, Evaluation framing).
+
+Finding: the instruction permitted the burst law to depend on the primary trade's instrument and left the three
+levels' laws free across instruments, but every specification shares one burst-count law and one delay law
+(generate_data.py add_burst: p, burst_size, burst_delays shared; only the instrument row mix[i] depends on the
+primary instrument) and one level law for the three instruments (level_path(rng, spec["level"]) for every i), and the
+oracle fits exactly these shared laws (shared p_n and delay histogram h, free q per primary instrument, shared level
+sigma and p). A solver assuming the sharing scores 1 without handling permitted inputs.
+
+Root cause: the stated class was wider than the generated class along the instrument axis. Fix (CLAUDE.md
+"either varied in the hidden data or stated as a fact"): the shared structure is stated as a fact, exactly as
+generated; no data, test, solution or image changed, so every verifier result in sections 7-9 still holds:
+- levels: "within a dataset, the levels of the three instruments are mutually independent processes with the same
+  law";
+- bursts: "the number of further trades (zero if the decision is not a burst) has one law for every primary
+  instrument; given that number, the instruments and delays of the further trades are mutually independent, each
+  instrument drawn from a distribution that may depend on the instrument of the primary trade and each delay from
+  one distribution on the window" (also closes the next gap of the same kind: the oracle's product q * h assumes
+  instruments independent of delays, as generated).
+Alternative rejected for time: per-instrument burst / level laws in the data with a per-instrument reference
+(regeneration and full recalibration, about 4-5 h).
+Remaining variability claims checked against the hidden specifications: time-of-day shape differs by instrument
+(hidden 1, 2, 3, 5) and dataset; level form by dataset (jump / logou / semimarkov); burst law by dataset (poisson /
+geom / fixed, exp / unif / beta); later-trade instruments by primary instrument (mix rows); c_j, gamma_j by
+instrument. Same defect in #393534 (uploaded; co-evoked law "may depend on the species", generated shared; levels
+shared): reported to the author, not edited. No other task's instruction has such a per-type claim.
+Instruction edits (Claude-written, for disclosure): the two sentences above replace "the levels of the three
+instruments are mutually independent" and "within a dataset this law may depend on the instrument of the primary
+trade but not on its time, on the activity level, or on whether the decision is exogenous or evoked, and different
+decisions are mutually independent" (the last clause is kept as "None of these laws depends on the time of the
+primary trade, on the activity level, or on whether the decision is exogenous or evoked, and different decisions are
+mutually independent."). README Identifiability sentence updated to match.
