@@ -1,6 +1,8 @@
 """Reference estimator: multivariate Hawkes stochastic EM with
-  * the stated kernel family: A[i, j] * g_j(s), g_j a truncated Lomax (power law) on [0, 600] s with
-    unknown (c_j, gamma_j) inside the stated ranges (3 <= c_j <= 30 s, 0.4 <= gamma_j <= 0.9);
+  * the stated kernel family: A[i, j] * g(s), ONE truncated Lomax (power law) density g on [0, 600] s
+    for every pair of types, with unknown (c, gamma) inside the stated ranges (3 <= c <= 30 s,
+    0.4 <= gamma <= 0.9), fitted from the lag histograms of all pairs (the per-type arrays cpar/gpar
+    below always hold the same value);
   * a doubly stochastic background mu_i(t) = L(t) * profile_i(time of day): a per-type daily profile
     shared by all shifts (piecewise constant, 15-min bins) times ONE process-disturbance LEVEL L(t)
     shared by the three types, modelled as a hidden Markov jump process (redrawn at every shift start
@@ -22,7 +24,10 @@
     ratio involves only the likelihood of the alarms after the window and of the other types inside
     it (stochastic EM); the final estimate averages the last AVG iterations;
   * the likelihood restricted to recorded time (shifts minus historian outages), excitation reset at
-    every end of shift (shifts are 16 h apart, beyond the 600-s kernel support).
+    every end of shift (shifts are 16 h apart, beyond the 600-s kernel support). Approximation: the
+    alarms during outages are not imputed, so a recorded alarm whose parent fell in an outage is read as
+    background or credited to another alarm (0.1-0.4 % of the recorded alarms in the hidden sets;
+    README, Outage approximation; solution/evidence/full_imputation_variant.py imputes them too).
 
 usage: python3 estimate.py --data-dir DIR --output FILE.json
 """

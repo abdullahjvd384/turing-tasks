@@ -1,4 +1,4 @@
-"""Verifier for batch-plant-alarm-lockout-cascades.
+"""Verifier for alarm-lockout-cascades.
 
 The submitted estimator (/root/estimator/estimate.py) is executed on hidden datasets that are
 drawn from the same generative family as the development datasets but with different
@@ -289,24 +289,81 @@ def _run(dataset):
 
 
 def _lock_reward_dir():
-    """The reward files are written only by tests/test.sh. Make the log directory root-owned
-    and not writable by the runner, and drop anything planted there, before any submitted code
-    runs (Harbor creates the directory world-writable and reads reward.json first)."""
+    """The final reward is written only by tests/test.sh. Before any submitted code runs, make the
+    log directory root-only (owner root, mode 0700: the runner can neither list, read, write nor
+    traverse it), drop anything planted there (Harbor creates the directory world-writable and
+    reads reward.json first) and put the protected zero in place: reward.txt = 0, written by root.
+    It stays root-only until every run is over; test.sh reopens it for reading only after pytest,
+    when no runner process is left, and only then replaces the zero by the verdict. A verifier
+    failure at any point therefore leaves reward 0, never a missing or planted reward."""
     if not AS_ROOT:
         return
     logs = Path("/logs/verifier")
     logs.mkdir(parents=True, exist_ok=True)
     try:
         os.chown(logs, 0, 0)
-        os.chmod(logs, 0o755)
-    except OSError:
+    except OSError:                                        # verified just below
         pass
-    for name in ("reward.json", "reward.txt"):
-        p = logs / name
-        if p.is_symlink() or p.is_file():
-            p.unlink()
-        elif p.is_dir():
-            shutil.rmtree(p, ignore_errors=True)
+    os.chmod(logs, 0o700)
+    assert stat.S_IMODE(os.stat(logs).st_mode) == 0o700 and os.stat(logs).st_uid == 0, \
+        "reward directory could not be made root-only"
+    rj, rt = logs / "reward.json", logs / "reward.txt"
+    if rj.is_symlink() or rj.is_file():
+        rj.unlink()
+    elif rj.is_dir():
+        shutil.rmtree(rj, ignore_errors=True)
+    if rt.is_dir() and not rt.is_symlink():
+        shutil.rmtree(rt, ignore_errors=True)
+    # the zero replaces whatever is at reward.txt in one rename (a link is replaced, never followed),
+    # so there is no moment without a reward file
+    tmp = logs / ".reward.tmp"
+    if tmp.is_dir() and not tmp.is_symlink():
+        shutil.rmtree(tmp, ignore_errors=True)
+    tmp.unlink(missing_ok=True)
+    tmp.write_text("0\n")
+    os.replace(tmp, rt)
+
+
+def _write_diagnostics(results):
+    """Diagnostics only (never read by Harbor; the reward is reward.txt): every dataset's submitted
+    values, written exactly as parsed, and their absolute errors, in /logs/verifier/diagnostics.json.
+    Lets repeated verifier runs on the same artifact be compared value by value."""
+    if not AS_ROOT:
+        return
+    try:
+        _diagnostics_file(results)
+    except Exception as exc:                               # never affects the verdict
+        print(f"diagnostics not written: {exc!r}")
+
+
+def _plain(x):
+    """The parsed output as JSON-serialisable values (exact decimals as strings), for diagnostics only."""
+    if isinstance(x, dict):
+        return {str(k): _plain(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_plain(v) for v in x]
+    if isinstance(x, decimal.Decimal):
+        return str(x)
+    return x
+
+
+def _diagnostics_file(results):
+    out = {}
+    for ds in DATASETS:
+        rec = {"output": _plain(results[ds][0])}
+        try:
+            A, f = _contract(results, ds)
+        except AssertionError as exc:
+            rec["contract"] = str(exc)
+        else:
+            rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+            rec["contract"] = "ok"
+            rec["abs_error"] = {
+                "branching_matrix_max": float(np.abs(A - np.asarray(TRUTH[ds]["branching_matrix"])).max()),
+                "spectral_radius": abs(rho - TRUTH[ds]["spectral_radius"]),
+                "endogenous_fraction_max": float(np.abs(f - np.asarray(TRUTH[ds]["endogenous_fraction"])).max())}
+        out[ds] = rec
+    Path("/logs/verifier/diagnostics.json").write_text(json.dumps(out, indent=1, sort_keys=True))
 
 
 # ---------------------------------------------------------------- no network for submitted code
@@ -652,10 +709,12 @@ def results(offline):
         return {ds: (None, f"{ESTIMATOR_DIR} must be a real directory") for ds in DATASETS}
     _expose_estimator()
     try:
-        return {ds: _run(ds) for ds in DATASETS}
+        res = {ds: _run(ds) for ds in DATASETS}
     finally:
         _kill_runner_processes()
         _purge_runner_state()
+    _write_diagnostics(res)
+    return res
 
 
 def _is_number(x):

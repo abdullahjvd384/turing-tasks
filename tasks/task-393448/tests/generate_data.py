@@ -1,4 +1,4 @@
-"""Synthetic batch-plant alarm generator for batch-plant-alarm-lockout-cascades.
+"""Synthetic batch-plant alarm generator for alarm-lockout-cascades.
 
 Generative model (per dataset, D = 3 alarm types of one batch plant's control system, 30 production shifts):
 

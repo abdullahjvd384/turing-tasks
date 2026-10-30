@@ -14,11 +14,23 @@ from pathlib import Path
 
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
-IMAGE = "bpalarm-verifier:local"
-EXPECT = {"oracle": 1, "mmpp": 1, "lingering_process": 1, "state_carry": 1, "empty_workdir": 1, "negative_zero": 0,
+WRAPPER = """import argparse
+import json
+
+import variant_core as V
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--data-dir", required=True)
+ap.add_argument("--output", required=True)
+a = ap.parse_args()
+with open(a.output, "w") as fh:
+    json.dump(V.estimate(a.data_dir), fh)
+"""
+IMAGE = os.environ.get("VERIFIER_IMAGE", "bpalarm-verifier:local")
+EXPECT = {"oracle": 1, "mmpp": 1, "full_imputation": 1, "lingering_process": 1, "state_carry": 1, "empty_workdir": 1, "negative_zero": 0,
           "ignore_lockout": 0, "mask_lockout": 0, "session_level": 0, "mask_session": 0,
           "smoother_1min": 0, "smoother_1p5min": 0,
-          "nop": 0, "poisson_only": 0, "fixed_answer": 0,
+          "nop": 0, "poisson_only": 0, "fixed_answer": 0, "permuted": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_numbers": 0, "duplicate_key": 0, "crash_after_output": 0, "needs_network": 0,
           "unlisted_package": 0, "direct_dependency": 0}
@@ -31,6 +43,13 @@ def stage(name, root):
         return d
     if name == "oracle":
         shutil.copy(TASK / "solution" / "estimate.py", d / "estimate.py")
+        return d
+    if name == "full_imputation":      # second correct alternative: outage alarms imputed as well
+        shutil.copy(TASK / "solution" / "estimate.py", d / "reference_core.py")
+        v = (TASK / "solution" / "evidence" / "full_imputation_variant.py").read_text()
+        v = v.replace("sys.path.insert(0, str(Path(__file__).resolve().parents[1]))" + chr(10), "")
+        (d / "variant_core.py").write_text(v.replace("import estimate as O", "import reference_core as O"))
+        (d / "estimate.py").write_text(WRAPPER)
         return d
     shutil.copy(TASK / "solution" / "estimate.py", d / "oracle_core.py")
     shutil.copy(EVID / "controls.py", d / "controls.py")
@@ -68,7 +87,12 @@ def grade(est_dir, logs_dir):
     # pytest -rA short summary: one line per test, with the dataset and the violated quantity
     failed = [ln[len("FAILED "):][:220] for ln in p.stdout.splitlines() if ln.startswith("FAILED ")]
     passed = [ln for ln in p.stdout.splitlines() if ln.startswith("PASSED ")]
-    return {"reward": reward, "seconds": round(time.time() - t0, 1),
+    diag = logs_dir / "diagnostics.json"     # per-dataset submitted values and errors (written by the verifier)
+    try:
+        diagnostics = json.loads(diag.read_text()) if diag.exists() else None
+    except (ValueError, OSError):
+        diagnostics = "unreadable"
+    return {"reward": reward, "seconds": round(time.time() - t0, 1), "diagnostics": diagnostics,
             "n_passed": len(passed), "n_failed": len(failed), "ctrf_summary": summary,
             "failed": failed[:30], "docker_exit": p.returncode,
             "reward_json_present": rj.exists()}

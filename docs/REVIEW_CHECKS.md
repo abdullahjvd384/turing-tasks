@@ -290,6 +290,13 @@ Hard gates: instruction, `task.toml`, oracle and verifier readable.
    - Never ship a crux-free control marked "—" (informational) that passed. Either strengthen the
      science until it fails, or redesign.
    - Test combinations of plausible mistakes in calibration, not just single mistakes.
+8. **Validation package** (L2 review of #393448, 2026-10-30, Scientific validity 1; `docs/LESSONS_LEARNED.md`):
+   README gives a justified expert-time estimate, external references and the data-generation details (forward
+   model, parameters, noise, every confound, seeds); it records an offline oracle run, five verifier runs on the
+   identical oracle artifact (identical rewards and `diagnostics.json`) and two correct alternatives that differ
+   from the oracle and score 1, all on the final code; every approximation of the reference is stated with its
+   measured size; no claim the model contradicts. Reward handling keeps a protected zero on every verifier
+   failure path; the task name has three words at most.
 
 ### B2. Security and malicious behaviour
 Hard gates: package readable; no unexplained opaque executables / archives / encoded payloads.
@@ -461,8 +468,9 @@ Hard gates: instruction and verifier present.
 ### C4. Structure
 1. Working-directory independence of `solve.sh` and the oracle.
 2. Invoked / generated code paths absolute or PATH-resolved.
-Plus (human review): `test.sh` writes reward 1 only for pytest exit 0 and 0 only for exit 1; any
-other exit is a verifier fault (no reward, non-zero exit).
+Plus (human review; protected zero since the L2 review of #393448): `test.sh` writes reward 0 first (before
+anything can fail), arms an `EXIT` trap, never deletes `reward.txt` afterwards (only overwrites it), and writes
+1 only for pytest exit 0; every other path leaves 0 (status other than 0/1 also exits non-zero).
 
 ### C5. Environment: clean and complete
 1. **Input-contract consistency**: promised paths exist in the agent image, case-exact;

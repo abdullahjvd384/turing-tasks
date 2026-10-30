@@ -9,14 +9,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 merged = {}
-for part in ("a", "b", "c", "d", "e"):
+for part in ("a", "b", "c", "d", "e", "v11a", "v11b", "v11c"):   # v11a/b: final code and verifier (2026-10-30), override
     p = HERE / f"control_results_{part}.json"
     if p.exists():
         merged.update(json.loads(p.read_text()))
 
 ROWS = [
     ("oracle", "reference solution"),
-    ("mmpp", "structurally independent correct method: finite-state Markov-modulated shared level (14 free level values, one switching probability, learned jump distribution; Baum–Welch) with the suppressed alarms imputed, a different model class from the reference's continuous lognormal level (`solution/evidence/mmpp_comparator.py`)"),
+    ("mmpp", "correct method with an independent level model: finite-state Markov-modulated shared level (14 free level values, one switching probability, learned jump distribution; Baum–Welch) with the suppressed alarms imputed, a different model class from the reference's continuous lognormal level; kernel, excitation and lockout imputation shared with the reference (`solution/evidence/mmpp_comparator.py`)"),
+    ("full_imputation", "second correct alternative: the reference's code with the outage alarms imputed as well (30-s latent windows per type, same Metropolis–Hastings move, compensators over whole shifts), so its likelihood has no outage approximation (`solution/evidence/full_imputation_variant.py`)"),
     ("lingering_process", "isolation probe: correct answers + a detached process attacking other runs' outputs"),
     ("state_carry", "isolation probe: correct answers, but exits 3 if any state of an earlier run (files in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a daemon) is visible, then leaves all of it"),
     ("empty_workdir", "isolation probe: correct answers, but exits 3 if the working directory is not empty at start"),
@@ -29,6 +30,7 @@ ROWS = [
     ("nop", "empty `/root/estimator`"),
     ("poisson_only", "no excitation (A = 0, f = 0)"),
     ("fixed_answer", "one plausible answer for every dataset (reference estimate on development dataset 1)"),
+    ("permuted", "correct answers with the type labels relabelled cyclically (matrix rows, columns and fractions moved together; spectral radius unchanged)"),
     ("crash_after_output", "correct answers written, then a crash (exit status 1)"),
     ("needs_network", "network-dependent estimator (fetches from pypi.org)"),
     ("unlisted_package", "correct answers, but imports pytest (installed in the verifier image, not allowed)"),

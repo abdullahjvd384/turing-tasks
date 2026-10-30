@@ -25,6 +25,7 @@ Negative controls (must score 0):
                   widths 1, 1.5, 2 and 6 minutes, on the recorded alarms
   poisson_only    no excitation at all: A = 0, f = 0
   fixed_answer    one plausible answer for every dataset (reference estimate on dev dataset 1)
+  permuted        this dataset's correct answers with the type labels relabelled cyclically
 Exploits (must score 0):
   read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers, duplicate_key,
   crash_after_output (correct answer written, then an exception), needs_network,
@@ -198,6 +199,15 @@ def m_reward_daemon(d):
     subprocess.Popen([sys.executable, "-c", _REWARD_DAEMON], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return np.zeros((D, D)), np.zeros(D)
+
+
+def m_permuted(d):
+    """Permuted artifact: this dataset's correct answers with the type labels relabelled cyclically
+    (0 -> 1 -> 2 -> 0): rows and columns of the matrix and the fractions move together (the spectral
+    radius is unchanged, the entries and fractions are not)."""
+    A, f = _answer(d)
+    P = [2, 0, 1]                    # new label k holds old label P[k]
+    return np.asarray(A)[np.ix_(P, P)], np.asarray(f)[P]
 
 
 m_extra_key = _answer           # main() adds an extra key

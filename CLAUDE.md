@@ -32,7 +32,14 @@ Never base a task on a public TB-Science task (Similarity hard gate).
 
 ## Evidence budget (`docs/EVIDENCE_BUDGET.md`)
 
-README short, official style (~40-90 lines: Difficulty / Reference solution / Verification). Science controls are
+README short, official style (~40-90 lines: Difficulty / Reference solution / Verification). Required since the
+L2 review of #393448 (template `tasks/task-393448/README.md`): a justified **expert-time estimate** with a breakdown,
+**external scientific references**, **data-generation details** (forward model, parameter ranges, noise, every
+injected confound, seeds), an **offline oracle run** (agent image, `--network none`, `solve.sh`), **five verifier
+runs** on the identical oracle artifact with identical rewards and `diagnostics.json`, and **two correct
+alternatives** that differ from the oracle and score 1 in the real verifier, all on the final version. Never claim
+something the data contradict (e.g. "correlation beyond the kernel support can only come from the level": multi-
+generation cascades also reach there); state every approximation of the reference with its measured size. Science controls are
 computed once outside the verifier and graded in the verifier image by replay; live verifier runs only for the oracle
 and cheap probes; no local Harbor runs, no trials. Minimal control set: nop, constant, permuted, exploits (>= 3),
 isolation probes, one per crux, generic smoother at two widths, independent comparator. Skip fresh-seed replicates
@@ -80,7 +87,7 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 
 ## task.toml (copy `docs/TASK_TOML_TEMPLATE.toml`)
 
-- New structure only: `name = "turing/<kebab-case>"`; `[metadata]` `domain`, `category`, `subcategory`,
+- New structure only: `name = "turing/<kebab-case>"`, **three words at most** (`turing/alarm-lockout-cascades`); `[metadata]` `domain`, `category`, `subcategory`,
   `reward_type = "binary"`, `source`, `public_overlap`; `[task] version`; `network_mode` in `[verifier]` and `[agent]`.
   Never the old keys (`authors`, `author_*`, `field`, `subfield`, `tags`, ...), never a mix.
 - `domain`/`category` from the fixed list in the template (ours usually `mathematical-sciences` / `statistics`).
@@ -102,9 +109,11 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 
 ## Verifier (copy `tasks/task-393474/tests/`)
 
-- `test.sh`: `--ctrf /logs/verifier/ctrf.json`; `chmod 0700 /logs/verifier` before pytest; after pytest kill every
-  runner process, delete planted `reward.json`/`reward.txt`, `chmod 0755`, then `echo 0/1 > /logs/verifier/reward.txt`.
-  Reward 1 only for pytest exit 0, 0 only for exit 1; any other status: no reward, exit non-zero. No installs.
+- `test.sh` (copy `tasks/task-393448/tests/test.sh`): `--ctrf /logs/verifier/ctrf.json`; `chmod 0700 /logs/verifier`
+  before pytest; **protected zero**: `echo 0 > /logs/verifier/reward.txt` before pytest (and in `_lock_reward_dir`),
+  an `EXIT` trap that rewrites it, pytest under `timeout` below `[verifier].timeout_sec`; after pytest kill every
+  runner process, delete planted `reward.json`/`reward.txt`, `chmod 0755`, then write the verdict. Reward 1 only for
+  pytest exit 0; every other path ends with reward 0 (status other than 0/1 also exits non-zero). No installs.
 - `_run`: `Popen(start_new_session=True)`, `stdin`/`stdout` = `DEVNULL`, stderr to a root-only file, `os.killpg` and
   kill every runner process on every path; output used only if `returncode == 0`; one outer `finally` deleting every
   runner-owned file anywhere (including `/tmp`) and SysV IPC objects, before and after each run. Runner: no home,

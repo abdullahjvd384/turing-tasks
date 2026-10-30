@@ -426,6 +426,34 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   (one in-class realisation, seed 7415 with c = 12, gamma = 0.7, 13 % outages, defeats both estimators by rho -0.10) is in
   its PROJECT_LOG section 8, with the diagnostics (`realised_branching.py`, `outage_exposure.py`, `draft_diag_fits.py`).
 
+## L2 review of #393448 (2026-10-30, rejected, score 4.73, Scientific validity 1: apply to EVERY task)
+
+Feedback: "fix reward handling so a protected zero remains available on every verifier failure path, and shorten
+the canonical task name to comply with the naming rule. Correct the README's claim about correlation beyond the
+kernel support, document the outage approximation, and add scientific references, generation details and a
+justified expert-time estimate. Supply the second defensible alternative and final-version validation, including
+repeated hidden-run intermediates and an explicitly recorded offline oracle run." Every other dimension passed.
+Root cause: the README was written to our repo budget, not to the platform's own documents. The reviewer applies
+`docs/resources/TB Science Trainer guidelines v2.docx` ("three words at most"; "record an offline oracle run ...
+note in the README's Verification section") and `[Terminal-Bench-Science] Data Quality.docx` checks 19 (five
+oracle passes), 25 (**Positive variants: at least two** defensible correct artifacts that differ from the oracle;
+**Deterministic: five verifier runs** on the identical oracle artifact with identical rewards **and intermediate
+values**), 27 (synthetic generation documented: forward model, parameters, noise, every confound) and 28
+(reproducibility sweeps), plus Estimate consistency (expert time). Rules (all checked by `make_upload.py`):
+- **Protected zero** (supersedes "no reward on a verifier fault" from #381730): `reward.txt = 0` written by root
+  before pytest and in `_lock_reward_dir`, an `EXIT` trap rewriting it, pytest in the background under `timeout`
+  (so a stop signal reaches the trap), reward 0 for every pytest status but 0 (status other than 0/1 also exits
+  non-zero). Template `tasks/task-393448/tests/test.sh`; fault probes in `dev/task-393448/evidence/final_validation.sh`.
+- `[task].name`: three words at most.
+- README: expert time with a breakdown; external references; generation details; offline oracle run; five verifier
+  runs with `diagnostics.json` compared; two correct alternatives scoring 1; everything on the FINAL code (a control
+  graded before a later code fix does not count).
+- Every approximation of the reference is stated with its measured size (#393448: outage alarms not imputed; the
+  generator's parent labels bound it at 0.1-0.4 % of recorded alarms, <= 0.004 in a fraction). A variant without the
+  approximation is a good second alternative.
+- No physical claim the model contradicts. "Correlation beyond the 600-s kernel support can only come from the
+  level" is false for a Hawkes process: the covariance density contains every convolution power of the kernel.
+
 ## Lesson from #392739 (2026-10-18, GPT-6 solved it): test strong GENERIC estimators, not only textbook mistakes
 
 - One pass5 failure of a sibling task is not proof of robustness (each model gets one attempt).

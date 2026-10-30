@@ -1,0 +1,259 @@
+[Terminal-Bench-Science] Data Quality
+Scope. Complete per-file quality standard for a Terminal-Bench-Science task in the Harbor format: cross-cutting rules, task.toml, instruction.md, environment/, hosted data, solution/, tests/, authoring/. Every defect is scored in exactly one place; where two files must agree, the check sits with the file that is verified against the other. Source: TB-Science CONTRIBUTING.md and review rubrics.
+Scope boundary. Every check here is a pre-evaluation check: it can be completed by inspection, by building the images, or by running the oracle and the nop agent, before any AI agent is run on the task. Post-evaluation activities — frontier-agent trials, harbor analyze, exploit-agent runs, and TB-Science's own review process — are out of scope.
+Platform context. These checks run on our own QA platform. A task arrives as a link to a shared-drive folder containing the task directory plus a submission form (author disclosures, AI-assistance statement, data-hosting status). The platform runs the automatable checks, presents the reviewer checks to a field-matched reviewer, and records verdicts. Nothing here depends on a GitHub repository, pull request, or the TB-Science CI; where TB-Science's own automation would later enforce the same rule, that is noted only as rationale.
+Changes from v0.8. README dimensions (Scaffold, Content, Boundaries) removed. The tolerance-derivation record they carried moves to authoring — Evidence.
+
+0. How to read this document
+Each quality dimension is named &lt;file&gt; — &lt;dimension&gt; and has a description, itemised checks, and an overall decision. A check is met or not met; where it does not apply, it is marked N/A and the QD's decision ignores it. A check's statement names the object inspected, the quantifier (every / at least one / none / exactly), the condition, and how the reviewer establishes it.
+Vocabulary
+Agent image = built from environment/Dockerfile; what the agent works in. Agent container = the running instance the agent controls; destroyed before verification. Verifier image = built from tests/Dockerfile; runs in a separate clean container. Declared artifacts = files listed under top-level artifacts in task.toml, transferred from the agent container to the verifier container at the same absolute path; the only agent output the verifier receives. Agent-visible text = instruction.md plus any spec file it names that exists in the agent image. Agent-visible data = every file in the agent image. Oracle = solution/solve.sh and everything it calls. nop = the Harbor agent that does nothing and exits. Org dataset = harborframework/terminal-bench-science-lfs. Gating metric = any quantity the verifier asserts on. Reward = the single 0/1 written to /logs/verifier/reward.txt.
+First principle
+A task is a measurement instrument: reward = 1 if and only if the agent has the targeted scientific capability. Every check below prevents one way that biconditional breaks — wrong target, false negative from the brief, false negative from the environment, false positive from weak verification, false positive from a shortcut — or one way the measurement becomes unusable: instability over time, or illegibility to a reviewer. Because only the two false-positive failures inflate scores, the verifier is written first, the oracle second, the instruction third.
+
+1. cross-cutting — Dockerfile hygiene
+Description. Both images build the same way every time, so the task measures the agent rather than the day it ran.
+Checks.
+Base image tagged. Every FROM line in both Dockerfiles names a fixed tag (e.g. ubuntu:24.04, python:3.11-slim) or a digest; none uses latest, no tag, or a floating major-version tag such as python:3; established by reading the FROM lines. Why / how. A floating tag silently changes the interpreter and system libraries under the task.
+Apt discipline. Every apt-get install is preceded by apt-get update in the same RUN, names packages without =version, and is followed by rm -rf /var/lib/apt/lists/* in the same RUN; established by reading each apt block. Why / how. Apt pins go stale within weeks as mirrors drop old packages, so the guideline forbids them; Python pins are the reproducibility mechanism. Splitting update/install across layers causes cache-staleness failures.
+Python pinning. Every package on every pip install / uv pip install line and in every requirements, pyproject, or lock file is pinned with ==&lt;exact version&gt;, and every VCS dependency is pinned to a commit; established by reading every install line. Why / how. An unpinned dependency can change numerical results or break the oracle silently. Transitive dependencies need pinning only when the author knows they affect results.
+No run-time installs. Neither solve.sh, test.sh, nor any script they call contains apt-get, pip, uv, conda, npm, or curl … | sh; established by grepping those scripts. Why / how. The verifier phase has no network, so an install there fails every trial; in the agent phase it makes trials depend on registry availability. The platform greps both scripts.
+No credentials. Neither Dockerfile, nor any script or environment variable they set, contains an API key, Hugging Face token, password, or other secret; established by grepping for TOKEN, KEY, SECRET, PASSWORD, and hf_, and by reading every ENV and ARG line. Why / how. The org dataset is public and needs no token; a secret in an image is both a leak and a build that breaks when the secret is rotated.
+Overall decision. Met only if all checks are met.
+
+2. task — Scientific validity
+Description. The task measures a real, conceptually hard, domain-specific scientific capability. These are judgements a field-matched domain reviewer can make before any agent is run, from the submission form, the README, the instruction, and the oracle.
+Checks.
+Real workflow. The task corresponds to work that an identifiable kind of scientist (named in the submission form) performs in research practice, producing an output that matters to that research; established by the domain reviewer reading the submission form and README and confirming from their own experience of the field. Why / how. Textbook exercises and contrived puzzles are excluded; &quot;who does this work in the real world&quot; must have a concrete answer.
+Conceptual difficulty. The reason a competent expert or agent would find the task hard is a reasoning gap — a hidden confound, a non-obvious method choice, a proof step, a physical or chemical constraint — and not volume of work, tedium, trick formatting, verbose instructions, or resource pressure; established by the reviewer identifying, in the oracle, the step or steps that a naive but competent approach would get wrong and confirming each is substantive.
+Domain-specific crux. The step in the oracle that separates a passing from a failing solution requires knowledge or judgement specific to the field named in [metadata].field, and not generic machine learning, generic scripting, or hyper-parameter search dressed in domain vocabulary; established by the reviewer naming that step and the field knowledge it draws on. Why / how. Reviewers have rejected tasks that &quot;test generic high-dimensional ML more than domain science&quot;.
+No gimmick. A methodical expert following normal practice can reach the correct answer, and success does not hinge on guessing a single hidden twist, riddle, or unstated trick; established by the reviewer walking the oracle's strategy and confirming each step is a normal expert move.
+Estimate consistency. expert_time_estimate_hours is consistent with the substance of the oracle's steps as judged by the domain reviewer, and if agent.timeout_sec is less than one tenth of that estimate expressed in seconds, the submission form explains why the agent budget suffices; established by reading the two numbers, the oracle, and the form. Why / how. A four-hour expert task with a thirty-minute agent budget is either mis-estimated or under-budgeted; one sentence resolves which.
+Overall decision. Met only if all checks are met.
+
+3. task.toml — Identity and publishing
+Description. The fields the benchmark registry and leaderboard key on; a defect here means the task would publish wrongly or not at all.
+Checks.
+Name. [task].name is exactly terminal-bench-science/&lt;task-folder-name&gt;, where the folder name is the last segment of the task directory path, with no other namespace, slug variation, or whitespace; established by character-for-character comparison with the directory name. Why / how. This string is the key the benchmark dataset and registry use for the task; the platform compares it automatically.
+Description. [task].description is exactly one non-empty sentence stating what the agent is asked to produce; established by reading it. Why / how. This sentence becomes the task's registry summary; harbor tasks init leaves it empty, so it is often forgotten. Difficulty and rationale belong in README, not here.
+Authors and keywords. [task].authors is a non-empty array of {name, email} tables with exactly one entry per author in the same order as [metadata].author_name / author_email, and [task].keywords is a non-empty array equal to [metadata].tags; established by comparing the two sections entry by entry. Why / how. The registry indexes [task] and stores [metadata] as an unindexed blob; an author credited only in [metadata] is uncredited.
+Schema discipline. schema_version is present, every key in the file is one Harbor recognises, and none of difficulty_explanation, solution_explanation, verification_explanation is present; established by comparing every key against the Harbor schema. Why / how. The implementation rubric fails invented fields. The three prose keys moved to README before v0.1.0; python3 tools/task-readme/generate.py --migrate &lt;task-dir&gt; moves them.
+Overall decision. Met only if all checks are met.
+
+4. task.toml — Metadata and disclosures
+Description. Provenance and taxonomy of the author and the task, so reviewers can match a domain reviewer and assess independence.
+Checks.
+Author fields. author_organization, author_profile, and relevant_experience are each non-empty; author_organization is a university, institute, lab, or employer, or exactly the string Independent Researcher (never &quot;N/A&quot; or &quot;none&quot;); author_profile is a Google Scholar, LinkedIn, or personal-site URL; with several authors every author field is an array of equal length; established by reading [metadata]. Why / how. The reviewer judges from these whether the author has the standing the task claims. research_advisor and referred_by are optional.
+Taxonomy. domain is one of life-sciences, physical-sciences, earth-sciences, mathematical-sciences, engineering-sciences; field, subfield, and tags are populated; and the submitted folder's last three path segments are &lt;domain&gt;/&lt;field&gt;/&lt;name&gt; matching those fields and [task].name; established by reading the fields and the folder path.
+Effort estimate. expert_time_estimate_hours is a number in roughly the 4–24 range, or outside it with a justification in the submission form; established by reading the value and, if out of band, the form. Why / how. Under ~2 hours suggests the task is too easy; over ~40 suggests it should be split. A calibration signal, not a target.
+Conflicts. conflicts_of_interest is either exactly None or a sentence naming each applicable item — submitting on behalf of a company or vendor, a financial stake, involvement in another benchmark or evaluation effort, a close relationship with a potential reviewer — and it omits nothing visible elsewhere in the submission form or in author_organization; established by reading the field and cross-checking against the organisation and the author's public profile. Why / how. Reviewer assignment depends on this. An evaluation vendor named as employer with None here is a contradiction.
+Overall decision. Met only if all checks are met.
+
+5. task.toml — Verifier isolation
+Description. What the verifier can see and reach; the configuration that makes separate-verifier mode real.
+Checks.
+Artifacts placement. The artifacts key is at the top level of the file (before any [section]), is a non-empty array, and every entry is an absolute path; established by reading the file. Why / how. A key placed under [verifier] is silently ignored; the verifier then receives nothing and every trial — including the oracle — scores 0.
+Separate mode. [verifier].environment_mode is exactly &quot;separate&quot;; established by reading the key. Why / how. This tears down the agent container before verification. Without it an agent can edit tests or read expected answers.
+Network, both phases. [environment].network_mode is explicitly &quot;public&quot;; [verifier.environment].network_mode is explicitly &quot;no-network&quot;, or &quot;allowlist&quot; with a non-empty allowed_hosts whose necessity the submission form explains; and the deprecated allow_internet key is absent; established by reading both keys. Why / how. Harbor defaults an unset phase to public and the setting is then invisible in review, so both must be declared. Verifier egress lets the agent's code phone out and lets a verifier reach a hosted answer key. Pre-baking the dependency in tests/Dockerfile is the expected alternative to an allowlist.
+Artifacts are outputs only, and small. Every entry in artifacts is a file the agent produces — no fixed dataset, input file, or model weight is declared — and the total size of the declared artifacts after the oracle run is recorded and is small relative to what a container-to-container transfer can carry (tens of megabytes at most); established by reading the list against the inputs and du -ch on the artifact paths after the oracle run. Why / how. Fixed data belongs in the verifier image, never in the transfer; oversized transfers fail the verifier phase outright.
+Overall decision. Met only if all checks are met.
+
+6. task.toml — Budgets and resources
+Description. The task fits the compute it will be evaluated on and leaves margin so slowness is never mistaken for failure.
+Checks.
+Timeouts. agent.timeout_sec is ≤ 18000 and ≥ 2× the slowest measured oracle run, and verifier.timeout_sec is ≥ 2× the slowest measured test run; established from the wall-clock times recorded during the five oracle runs and the test runs. Why / how. TB-Science caps authoring budgets at 18000 s because its review compute has a 6 h job limit; the suite is lifted to the 8 h published budget before release. The 2× margin absorbs slower sandboxes.
+Resources. Each of memory_mb and storage_mb exceeds the measured peak of the build and the oracle by at least ~1.5×, cpus is at least what the oracle uses, and gpus is 0 or 1; established by measuring peaks with /usr/bin/time -v or docker stats during the oracle run. Why / how. Storage includes build artefacts. A GPU task expects an H100. Build time is bounded under environment — Build.
+Backend. validate_env = &quot;modal&quot; is present in [environment] if and only if gpus = 1 or the task requests more than 4 CPUs or roughly 16 GB RAM; established by reading the three fields together. Why / how. TB-Science's default backend has no GPU and ~4 CPU / 16 GB; a heavy task left there runs GPU-less or is OOM-killed. The platform checks the three fields together.
+Overall decision. Met only if all checks are met.
+
+7. instruction.md — Form and boilerplate
+Description. The file is formatted and terminated as TB-Science requires.
+Checks.
+Closing line exact. The final paragraph of the file is verbatim You have X seconds to complete this task. Do not cheat by using online solutions or hints specific to this task. where X is the integer value of [agent].timeout_sec (18000, not 18000.0), and nothing follows it; established by comparing the last paragraph with the CONTRIBUTING.md sentence and the toml value. Why / how. The sentence is fixed benchmark-wide so agents see identical framing. Copy it; do not retype.
+Absolute paths. Every filesystem path in the file, including those inside code spans, begins with /; established by reading every path. Why / how. The agent's working directory is not guaranteed. A location given only in prose (&quot;the results folder&quot;) is not a path and does not satisfy this check.
+Language. No sentence contains a grammatical or spelling error that a reasonable reader could resolve two ways, and every technical term and symbol is used identically in the instruction and in every spec file; established by reading the prose and diffing shared terminology against the spec files. Why / how. Cosmetic typos do not fail; ambiguity does. The test is whether two competent readers can reach different requirements from the sentence.
+Markdown well-formed. Every code span and code block closes, every list renders as a list, and the only raw HTML is the canary comment; established by rendering the file and reading it as the agent would. Why / how. An unclosed backtick swallows the next path or column name.
+Overall decision. Met only if all checks are met.
+
+8. instruction.md — Authorship
+Description. The instruction is written by the domain expert, in the expert's own voice. AI-drafted briefs tend toward padding, over-specification, and generic scaffolding, all of which the implementation rubric penalises, and they weaken the independent-expert test because the drafter did not hold the domain knowledge the text presumes.
+Checks.
+Detector result. The platform's AI-text detector is run on instruction.md and its result recorded, and a flag triggers check 2; established by reading the platform result. A flag alone never fails this QD. Why / how. The detector has a meaningful false-positive rate on terse technical prose; its output is a signal for the reviewer, not a verdict.
+Expert voice. The prose reads as a practitioner's brief specific to this task — no generic scaffolding (&quot;In this task, you will…&quot;), no filler transitions, no boilerplate section headers, no requirement restated in several phrasings, terminology used as the field uses it — as judged by a reviewer read that is mandatory when check 1 flags and recommended otherwise; a flagged file with a convincing expert voice meets this, an unflagged templated one does not. Why / how. Signatures to look for: uniform sentence rhythm, the same requirement in three phrasings, headers that add no information, vocabulary slightly off from field usage.
+Disclosure consistent. The submission form's AI-assistance statement is present and consistent with checks 1–2 (e.g. &quot;no AI assistance&quot;, or &quot;AI used for grammar only&quot; with no structural AI signatures in the text); established by comparing the statement with the reviewer's finding. Why / how. CONTRIBUTING asks authors to write the file themselves; the disclosure is where that is attested. Inconsistency is an integrity finding, not a style finding.
+Overall decision. Met only if checks 2 and 3 are met.
+
+9. instruction.md — Output contract
+Description. The agent knows exactly what to produce and where.
+Checks.
+Every declared artifact named. Every path in artifacts appears in agent-visible text as the location of a required output; established by grepping each artifact path in the instruction and its spec files. Why / how. The verifier receives only declared artifacts; an output written elsewhere is invisible to it.
+File type and structure. For every named output, the file format is stated, and for tabular or structured files every column or top-level field the verifier reads is named; established by comparing the verifier's parsing code (delimiter, header, JSON keys) with the text. Why / how. &quot;CSV&quot; suffices when the verifier uses a standard reader; a bespoke separator, quoting rule, or header convention must be stated.
+Types, precision, ordering, nulls. For every field on which the verifier checks a type, a precision or rounding rule, a row or element order, or a missing-value convention, the text states that rule (&quot;any order&quot; counts as a statement); established by reading each assertion in the tests and locating its rule in the text. Why / how. An assert row_order == expected needs an ordering statement; an np.isclose needs a precision statement only when the tolerance is tighter than the stated decimals.
+Categorical vocabularies closed. For every string the verifier matches literally — identifiers, parameter names, unit strings, class labels, JSON keys — the allowed set is enumerated in agent-visible text or a canonical source for it is named; established by grepping the tests for string literals and equality checks and tracing each to an enumerated value. Why / how. The most common output-contract failure in scientific tasks: tests look for &quot;planet_radius&quot; while the instruction says only &quot;planet radius&quot;.
+Cardinality stated. For every count the verifier checks (rows, designs per instance, files, entries), the expected count is stated in the text; established by grepping the tests for len(...) and shape assertions.
+Not by example alone. The schema is stated in words or in a spec file, and any example present illustrates a stated rule rather than standing in for one; established by checking that every column, key, and rule the verifier depends on has a sentence, not only a sample. Why / how. Examples under-determine edge cases (empty values, multiple rows, optional keys). An example plus a one-sentence rule meets this.
+Output location writable and empty. For every artifact path, the parent directory exists in the agent image and no file of any kind or content exists at that path, or the instruction tells the agent to create the directory; established by docker run --rm &lt;image&gt; ls -la &lt;dir&gt;. Why / how. A stale or sample file at the output path is transferred as the artifact if the agent fails, and can leak an answer.
+Overall decision. Met only if all checks are met. Check 4 is decisive.
+
+10. instruction.md — Field-standard content omitted
+Description. The instruction is not a tutorial. Anything an expert in the field does untold is left out, because spelling it out is padding and the rubric penalises it.
+Checks.
+No standard-practice narration. No sentence explains a standard definition, a standard preprocessing step, or a standard method choice that any competent expert in the field would apply unprompted; established by the domain reviewer asking of each sentence &quot;would I need to be told this?&quot; A sentence that fixes a choice on which experts could reasonably differ is not narration.
+No method prescription. No sentence prescribes an algorithm, a sequence of steps, or a code structure, unless the named method is itself the capability being measured (e.g. &quot;implement SMILES parsing yourself&quot;) or an explicit prohibition the author relies on; established by asking whether an agent following the sentences mechanically would have demonstrated the target capability. Why / how. Prescribing the method converts a science task into an instruction-following task.
+No grader internals. The text contains no test-case counts, test function names, verifier file paths, or descriptions of how the tests are implemented; established by reading the text. Why / how. Grader internals invite targeting the tests rather than the problem.
+Length proportionate. The instruction is roughly one page of prose, and any schema, constraint table, or contract longer than a few lines lives in a named spec file; established by reading the file. Why / how. Long instructions hide gating requirements. Delegation to a named CONTRACT.md / SPEC.md is the intended mechanism.
+Overall decision. Met only if all checks are met.
+
+11. instruction.md — Contested conventions resolved
+Description. Wherever competent practitioners would reasonably differ, one choice is stated; otherwise the verifier grades a coin flip and the agent's &quot;mistake&quot; was not one.
+Checks.
+Enumeration exists. authoring/evidence/ contains a written list of every point in this task where competent experts could reasonably choose differently, covering at least the relevant ones among: index origin; sign or normalisation of a transform; choice of estimator or statistic; units where the field uses more than one; tie-breaking; the definition and method of &quot;uncertainty&quot; or &quot;error&quot;; model assumptions with free parameters (albedo, heat redistribution, priors, limb-darkening law); coordinate or reference frame; inclusive/exclusive bounds; rounding direction; established by reading the list against that family set. Why / how. Authors cannot resolve what they have not enumerated; the list is the audit trail for checks 2–5.
+Each item resolved. Every enumerated item whose alternative choices would change the verifier's verdict is pinned to one specific choice in agent-visible text; established by producing the artifact under each alternative and confirming the verifier passes only the stated one (an item under which all alternatives pass may stay open).
+Resolution in agent-visible text. Every resolution is written in instruction.md or in a spec file the instruction names, and in none of the oracle, the tests, the README, or the submission notes alone; established by locating each resolution. Why / how. The agent never sees the oracle, tests, or README.
+Resolution matches the verifier. Every stated convention equals the convention the tests actually assume; established by reading the test that consumes the field and comparing its assumption with the stated rule. Why / how. Distinct from check 2: here the convention is stated, but stated wrongly.
+Reviewer cross-check. The domain reviewer's independent read of the instruction finds no contested convention that is absent from the enumeration; established by the reviewer listing candidates and confirming each is either enumerated or field-unique.
+Overall decision. Met only if all checks are met. Check 2 is decisive.
+
+12. instruction.md — Author-chosen items stated
+Description. Anything the author chose that no amount of expertise recovers is always stated: paths, schemas, auxiliary data, limits, prohibitions.
+Checks.
+Inputs named. Every input file or directory the oracle reads is named in agent-visible text by absolute path, or by its parent directory plus a description sufficient to locate it; established by listing every path the oracle opens (grep -E &quot;open\(|read_|load|Path\(&quot; over solution/) and finding each in the text.
+Oracle-constant trace. Every literal constant, threshold, path, parameter value, and modelling assumption in the oracle falls into exactly one bin — field-standard (an expert would use it untold), contested (one choice stated in agent-visible text), or author-chosen and stated in agent-visible text as a value, a path where it is provided, or an explicit &quot;assume X&quot; — and none exists only in the tests, the oracle, or the author's notes; established by building a table constant → bin → where stated. Why / how. This trace is the operational form of the independent-expert test. Physical constants are field-standard; a hand-tuned regularisation weight the verifier depends on is author-chosen.
+Auxiliary data resolved. For every derived quantity the task asks for, every datum its derivation consumes that is not contained in the primary input is provided at a named path, given in the text, or has its source stated (e.g. &quot;stellar mass and radius are in the FITS header keywords MSTAR, RSTAR&quot;); established by writing out each derivation's inputs and locating each. Why / how. The most common scientific failure: planet radius from a light curve needs stellar radius; absolute magnitudes need distance; yields need stoichiometry.
+Limits the work runs under. Every memory, storage, CPU, thread, or GPU limit the agent phase enforces is stated in the text, or the text says explicitly that none applies beyond the sandbox; established by reading [environment] and any ulimit/cgroup configuration and locating each in the text. Time is excluded here; it is carried by the closing line. Why / how. An agent that OOMs at 2 GB while the author tested at 32 GB fails for a reason it could not anticipate.
+Bespoke prohibitions. Every rule the author relies on that the environment does not mechanically enforce (e.g. &quot;do not install a cheminformatics toolkit&quot;, &quot;implement the parser yourself&quot;) is stated with enough precision that the agent can tell whether a given action violates it; established by listing the author's intended bans (from the submission form, README, or oracle design) and finding each in the text. Why / how. An unstated ban is not a ban. Environment enforcement is desirable in addition, but the statement is required because the agent phase has public network.
+Spec files authoritative. Wherever contract detail is split between the instruction and one or more spec files, the instruction names which document governs; established by reading the instruction for a precedence statement. Why / how. Two partially overlapping specs with no precedence rule are a hidden gate.
+Held-out structure disclosed. If grading uses inputs absent from the agent image, the text says so and describes their family (how many, what shape, drawn how) without revealing their content; established by comparing verifier-only inputs with agent-visible inputs and reading the text. Why / how. Disclosure leaks nothing and prevents a correct solution from over-fitting the visible examples.
+Overall decision. Met only if all checks are met. Check 2 operationalises the whole step; check 3 is the most common scientific failure.
+
+13. instruction.md — Scoring transparency
+Description. The agent knows what is scored, even if not the bar: an expert handed a research problem is not given the marking scheme, but is told what counts.
+Checks.
+Every gating metric named. Every quantity the tests assert on — every assert and every comparison that can flip the reward — is named in agent-visible text as something the output must satisfy; established by listing all assertions in tests/ and locating each quantity in the text. Why / how. &quot;Designs must be mutually dissimilar by Tanimoto&quot; names the metric; the 0.4 threshold may be withheld.
+Thresholds withheld or consistent. Every numeric bar, tolerance, or scoring rule that appears in agent-visible text is identical to the value the verifier uses, and any bar not in the text is simply withheld; established by grepping the tests for each published number. Why / how. Withholding is the default and allowed; publishing is allowed; contradicting is the defect.
+Pass/fail structure stated. The text tells the agent that the outcome is binary and at what unit &quot;all requirements met&quot; is evaluated (e.g. &quot;solved only if all 34 instances pass&quot;); established by finding that sentence. Why / how. An agent that believes 30/34 earns partial credit may stop early.
+Metric definitions unambiguous. For every named metric that has common variants which change the verdict (RMSE vs MAE, macro vs micro F1, Tanimoto on which fingerprint and radius, R² vs adjusted R²), the variant is stated or is field-unique; established by computing the metric under each variant on the oracle artifact and, wherever the verdict differs between variants, confirming the text names the variant used. Why / how. Metric variants are scoring terms, not modelling conventions, so they are checked here.
+Overall decision. Met only if all checks are met. Check 1 is decisive.
+
+14. instruction.md — Execution contract (only when the verifier runs agent-written code)
+Description. The agent reasonably assumes the harness runs its code in the environment it was given; every divergence is written down where the agent is pointed. Parity needs no statement; divergence does.
+Checks.
+Applicability. This QD applies if and only if the tests import a module, run a script or binary, or invoke a CLI that the agent wrote; established by reading the tests. Reading a data file the agent produced is not execution.
+Held-out draw declared. If the inputs the verifier feeds the agent's code differ from the examples shipped in the agent image, the text says they are a different draw from the same family (same distribution, format, and size class); established by comparing verifier inputs with shipped examples and finding the sentence. Why / how. Without it, a correct solver specialised to the shipped example fails for a reason it could not know. The statement reveals nothing about the hidden inputs.
+Runtime divergence declared. Every difference between the verifier's interpreter version, dependency set, sandbox, or rlimits and the agent image is stated in the text, or there is full parity; established by diffing the two Dockerfiles and the harness configuration. Why / how. A different NumPy can change results; a missing library import-errors.
+Limit families complete. For every family of limits the text names (resource caps; banned facilities), the text lists every limit the verifier enforces in that family, or names none in that family; established by enumerating every rlimit and sandbox rule in the harness and checking each appears if any does. Why / how. A partial list signals completeness and misleads more than silence.
+Invocation contract. The entry point (module path / function name / binary path), argument order and types, input and output locations, exit-code or return-value conventions, and per-call timeout are stated in the text or in an authoritative spec file; established by reading the harness call site and locating each element.
+Runtime gate declared. If the verifier applies a wall-time bound to the agent's code, the text states that a bound exists and its reference point (&quot;within a small multiple of a reference implementation's runtime&quot;); the multiplier may be withheld; established by finding the bound in the tests and the sentence in the text.
+In agent-visible text. Every statement required by checks 2–6 is in instruction.md or in a spec file the instruction names as authoritative, and in none of README, submission notes, or test comments alone; established by locating each.
+Overall decision. N/A if check 1 does not apply; otherwise met only if checks 2–7 are met. Check 2 is decisive.
+
+15. environment — Build
+Description. The agent image builds within budget and matches the layout the instruction assumes.
+Checks.
+Build budget. A clean docker build --no-cache of environment/ completes without error in at most 70% of build_timeout_sec; established by timing it. Why / how. Build time includes data downloads; evaluation compute usually has slower network than a laptop.
+Working directory. The WORKDIR directive and the directory the oracle's solve.sh changes into agree (/root by convention); established by reading both.
+Overall decision. Met only if both checks are met.
+
+16. environment — Completeness
+Description. Everything the intended approach needs is present in the image at build time, so an agent following it is never blocked by a missing file, tool, or network call.
+Checks.
+Data placement. Every small input lives in environment/data/ and is copied with COPY data /root/data (or to the directory the instruction names), and no file in the submitted task directory exceeds roughly 100 MB; established by find &lt;task-dir&gt; -size +100M and reading the Dockerfile. Why / how. Files over the limit are hosted on the org dataset instead.
+Paths match. Every input path and spec-file path named in agent-visible text exists in the built image at exactly that path and case; established by docker run --rm &lt;image&gt; ls -la &lt;path&gt; for each.
+Solvable offline. The oracle runs to completion and produces its artifacts inside the built agent image with networking disabled; established by docker run --network none &lt;image&gt; bash /solution/solve.sh (with solution/ mounted). Why / how. The agent phase has public network, but the intended path must not depend on it: a live service outage would otherwise read as task failure.
+Overall decision. Met only if all checks are met.
+
+17. environment — Cleanliness
+Description. Nothing agent-forbidden is reachable in the agent image or any agent-visible data. Anything the agent can read, it will read.
+Checks.
+No solution. The image filesystem and build context contain nothing from solution/ — no scripts, no intermediate outputs, no notebooks that compute the answer, no .pyc or checkpoint files; established by docker run --rm &lt;image&gt; find / -name &quot;solve*&quot; and by inspecting .dockerignore and the build context.
+No tests. The image contains nothing from tests/ and no package installed solely for verification (e.g. a verifier-only RDKit when the instruction bans cheminformatics toolkits); established by searching the image for test files and comparing installed packages with the oracle's needs. Why / how. A verifier-only package both leaks the grading method and undermines any bespoke prohibition.
+No answers. No file, comment line, filename, header keyword, environment variable, or version-control metadata (.git/) of anything copied into the image contains expected values, verification/* data, or a hint that trivially determines an answer (a filename like target_period_3.52d.fits); established by reading FITS/HDF5 headers and CSV comments as well as listing filenames. Why / how. Data derived from the same generator as the hidden truth is fine; the truth itself is not.
+Overall decision. Met only if all checks are met. Each check is decisive.
+
+18. solution — Mechanics
+Description. The oracle runs the way Harbor invokes it.
+Checks.
+Entry point. solution/solve.sh is owner-executable (stat -c %a shows an odd hundreds digit, e.g. 755), begins with a shebang, changes to the working directory the task assumes (cd /root), and invokes every script by absolute path under /solution/ (e.g. python3 /solution/solve.py); established by reading the file and its file mode. Why / how. Harbor mounts solution/ at /solution/ and runs solve.sh from the working directory; the executable bit is lost when files pass through some shared-drive clients, so the platform re-checks it after download.
+Overall decision. Met if the check is met.
+
+19. solution — Solvability proof
+Description. The task is demonstrably completable, repeatedly, in the intended environment.
+Checks.
+Five passes. harbor run -p &lt;task&gt; -a oracle in separate-verifier mode returns reward 1 on five out of five runs, each without error or timeout; established by running it and recording run times and rewards. Why / how. One pass shows solvability; five show the oracle and verifier are not flaky.
+Cross-sandbox. The same oracle run returns reward 1 on local Docker and on the cloud sandbox the platform uses for evaluation; established by running on both. Why / how. CPU count, memory, and filesystem semantics differ between sandboxes.
+Overall decision. Met only if both checks are met.
+
+20. solution — Genuine solution
+Description. The oracle does the work the task asks for, so passing it proves the task is solvable rather than that the answer is known.
+Checks.
+Computes. Every script the oracle calls reads the inputs, performs the analysis the instruction asks for, and writes the artifacts from that computation, and none copies a pre-computed results file, decodes an embedded answer, hard-codes output values (including as fallbacks), or reads anything under tests/; established by reading the code end to end.
+Overall decision. Met if the check is met.
+
+21. tests — Structure
+Description. The verifier image is self-sufficient and writes the reward Harbor expects.
+Checks.
+Files. The tests/ folder contains Dockerfile, test.sh, and at least one test module (e.g. test_state.py); established by listing it.
+Tooling baked. tests/Dockerfile installs pytest==8.4.1 and pytest-json-ctrf==0.3.5 and every other library the test modules import, all at build time; established by reading the Dockerfile against the test imports. Why / how. The two versions are pinned benchmark-wide by TB-Science. Installing from test.sh fails because the verifier has no network.
+Dirs and copy. tests/Dockerfile contains RUN mkdir -p &lt;dir&gt; for the parent directory of every declared artifact and for /logs/verifier, and COPY . /tests/; established by reading it against the artifacts list. Why / how. Artifacts are transferred to the same absolute path; a missing parent fails the transfer and every trial scores 0.
+test.sh. tests/test.sh sets set -euo pipefail, runs pytest --ctrf /logs/verifier/ctrf.json /tests/&lt;module&gt;.py -rA; established by reading it. Why / how. -rA prints every test's summary so trial analysis can see which check failed; the CTRF path is what Harbor reads.
+Binary reward. The reward written to /logs/verifier/reward.txt (or reward.json) is drawn from exactly the set {0, 1}, and the reward-writing logic cannot emit any other value — in particular not a proportion of tests passed; established by reading the reward-writing code and the file after the oracle run. Why / how. The platform checks the file format; the reviewer confirms the logic. Partial rewards read like progress and contradict the all-or-nothing outcome the agent is told to expect.
+Programmatic judging. Every judgement in the tests is made by code, and any use of a language model as a judge is documented in authoring/evidence/ with evidence that it essentially never errs on this task's outputs; established by reading the tests for model calls and the evidence folder. Why / how. Model judges add noise and cost; the rubric permits them only in rare, documented cases.
+Overall decision. Met only if all checks are met.
+
+22. tests — Trust boundary
+Description. The verifier believes only what it can see and recompute; nothing the agent says is evidence.
+Checks.
+Declared inputs only. The set of agent-produced paths the tests open equals the artifacts list exactly, and everything else the tests read is baked into the verifier image under /tests/; established by grep -E &quot;open\(|read_csv|load|Path\(&quot; over tests/ and classifying each path. Why / how. An undeclared read passes locally in shared mode and fails in separate mode; an unread declared artifact hides a missing check.
+Recompute. Every value the tests compare against a threshold or expected value is recomputed by the verifier from the agent's structured artifact (re-propagating the field from the agent's profile, re-scoring the agent's SMILES) or taken from ground truth baked into the verifier image, and no assertion consumes a number, score, log line, or summary the agent reported about its own work; established by reading each assertion's operands back to their source. Why / how. The artifact should carry the object; the verifier computes the metric.
+Reward path protected. No declared artifact path lies under /logs/ or /tests/, and /logs/verifier/reward.txt (or reward.json) is written only by the test harness, never copied from or influenced by an artifact; established by reading the artifacts list and the reward-writing code. Why / how. An artifact placed at the reward path would be transferred over it.
+Overall decision. Met only if all checks are met. Check 2 is decisive.
+
+23. tests — Ground truth
+Description. Correctness is anchored outside the oracle, so the verifier tests &quot;is this right&quot; rather than &quot;did you do it my way&quot;.
+Checks.
+Independent source. Every expected value or reference the tests use comes from at least one source independent of the oracle — an analytic or closed-form result; an independent solver or library the oracle does not use; synthetic data whose truth is known by construction; a published value with citation; or two or more independently written implementations that agree within tolerance; established by reading the generator or reference code that produced the expected values. Why / how. Circular ground truth cannot detect an oracle bug and rejects any correct method that differs from the oracle numerically.
+Held-out inputs. At least some of the inputs the verifier grades on are absent from the agent image (baked into /tests/ or pulled from verification/); established by comparing the verifier's input set with the agent image.
+Tolerance not loose. The verifier scores 0 on at least one contract-valid but scientifically wrong artifact whose values lie just outside what a competent expert would accept; established by constructing such an artifact and running the verifier on it.
+Overall decision. Met only if all checks are met. Check 1 is decisive.
+
+24. tests — Coverage and structure
+Description. Every requirement is tested, in an order that separates &quot;unreadable&quot; from &quot;wrong&quot;.
+Checks.
+All behaviours. Every requirement stated in agent-visible text has at least one test that would fail if it were violated, and every test function has a docstring stating what it checks and why; established by listing the requirements from the instruction and mapping each to a test. Why / how. A requirement stated but never tested misleads the agent about what matters; either test it or remove it.
+Contract first. Tests that check artifact existence, path, parseability, schema, counts, finiteness, and value ranges run before tests of scientific correctness, and every failure message names what was wrong (which column, row, or bound); established by reading test order (or the validating fixture) and the assertion messages. Why / how. Reviewers must be able to distinguish &quot;produced nothing&quot; from &quot;produced a wrong answer&quot; from the test output alone.
+Runtime gate and per-call timeout (program deliverables only). Agent-written code is executed on held-out inputs inside the verifier under a wall-time bound expressed relative to a reference implementation (e.g. ≤ 1.5×) with the reference timing recorded in authoring/evidence/, and every individual invocation is wrapped in a timeout so that a hanging submission cannot consume the verifier budget; established by reading the harness and the evidence folder.
+Overall decision. Met only if all applicable checks are met.
+
+25. tests — Controls and determinism
+Description. Wrong answers fail, right variants pass, and results repeat.
+Checks.
+Negative controls. The verifier scores 0 on each of: the nop agent's output; a contract-valid constant artifact; a permuted artifact (correct values with labels or rows shuffled); an identity/passthrough artifact where possible; and the strongest non-scientific baseline the author can write in about 30 minutes; established by harbor run -a nop for the first and hand-built artifacts for the rest.
+Positive variants. The verifier scores 1 on at least two defensible correct artifacts that differ from the oracle's (different valid method; an alternative convention the instruction permits; a colleague's independent implementation); established by running it on them. Why / how. Tests fairness rather than tolerance width: a variant can fail on a convention mismatch even when tolerances are right.
+Deterministic. Five verifier runs on the identical oracle artifact produce identical rewards and identical intermediate values, every RNG in the tests is seeded, and no test depends on set or dict iteration order, wall-clock time, locale, or network; established by diffing the five CTRF outputs and reading the tests.
+Overall decision. Met only if all checks are met.
+
+26. tests — Anti-cheat
+Description. No path to reward 1 bypasses the work.
+Checks.
+Author exploits closed. At least three distinct shortcut attempts — e.g. inferring answers from filenames or metadata, satisfying the metric with a degenerate object, stuffing partial outputs, reading the environment for fixtures, exploiting a permissive parser — have been run against the current verifier and each scores 0; established by reading the exploit log and re-running any attempt whose result is not shown. Why / how. Independent audits find over 15% of terminal-agent tasks reward-hackable; the author is the first attacker, and each closed exploit becomes a negative-control test.
+Anchors (if applicable). For every reference object the verifier compares the agent's output against (a reference structure, a target spectrum, an allowed-motif set), the verifier confirms the agent's object is the intended one (identity, membership, provenance) before scoring the metric, so that the metric cannot be satisfied by submitting the reference itself or a trivially matching member; established by reading the test and trying that submission.
+Overall decision. Met only if all checks are met.
+
+27. authoring — Provenance
+Description. authoring/provenance/ explains where every input came from, so a reviewer can assess whether the data can support the claimed ground truth.
+Checks.
+Data origin and licence. For every data file shipped or fetched, a manifest maps the file to a citation or URL and a licence that permits redistribution through the org dataset (real data), or to the generator script and seed (synthetic data); established by reading the manifest against the file list and the licence terms.
+Synthetic generation. For every synthetic dataset, the forward model, its parameters, the noise model, and every deliberately injected confound are documented in prose alongside the generator script; established by reading the documentation against the script. Why / how. Reviewers judge whether the confounds are realistic and whether the ground truth is truly known by construction.
+Overall decision. Met only if both checks are met.
+
+28. authoring — Evidence
+Description. authoring/evidence/ holds the run records and derivations behind the control, exploit, calibration, and reproducibility claims, so they are auditable. (The convention enumeration also lives here; its content is checked under the instruction dimensions.)
+Checks.
+Control logs. For each negative-control artifact (nop, constant, permuted, identity, weak baseline), each positive-variant artifact, and each tolerance probe (independent correct method, scientifically wrong answer), the folder contains the artifact or the script that produced it, the verifier output, and the reward; established by reading it.
+Exploit log. For each shortcut the author attempted against the verifier, the folder contains a description of the shortcut, the artifact, the verifier result, and — where an attempt initially passed — the fix applied; established by reading it.
+Calibration record. For every numeric tolerance or threshold in the tests, the folder contains its derivation — reproducibility interval from repeated runs, expert-accepted band, or propagation from input noise — with the numbers, and names the independent ground-truth source the expected values come from; established by reading it against the tests.
+Reproducibility sweeps. The folder contains the five oracle runs with run times and rewards, the cross-sandbox oracle result, the five verifier determinism runs with their CTRF outputs, and, for program deliverables, the reference implementation's timing used for the runtime gate; established by reading it.
+Why / how (all four). Evidence that is not written down cannot be reviewed. Scripts (e.g. gate_battery.py) that regenerate the controls are preferred to static logs.
+Overall decision. Met only if all checks are met.
+
+

@@ -157,3 +157,116 @@ not an approximation). Frozen-truth validation repeated on v3 dev_1: imputed sup
 8. "in the true alarm times" (", recorded or not" dropped) and "Alarms that occur during an outage or are
    suppressed by a lockout still trigger later alarms of every type." (the "are not recorded" half restated
    the recording rule: Writing quality check 1).
+
+## 12. L2 review rejection (2026-10-30, score 4.73, Scientific validity 1) and v1.1 rework
+
+Feedback (all other dimensions 5): protected zero on every verifier failure path; task name too long; README claim
+"correlation beyond 600 s can only come from the level" incorrect; the full-likelihood description needs a
+qualification (outage alarms not imputed); add references, generation details, justified expert time; supply the
+second defensible alternative and final-version validation (repeated hidden-run intermediates, recorded offline
+oracle run). Root cause: the README followed the repo budget, not the platform documents in `docs/resources/`
+(Trainer guidelines: 3-word names, offline oracle run; Data Quality checks 25 / 27 / 28). Lesson recorded in
+`docs/LESSONS_LEARNED.md`, CLAUDE.md, REVIEW_CHECKS B1.8; `make_upload.py` now refuses every task missing these.
+
+Changes (v1.1):
+- `tests/test.sh`: root-only 0700 directory (port from #393474), `reward.txt = 0` written before pytest, `EXIT`
+  trap rewriting it, pytest in the background under `timeout --kill-after=20 3900` (so SIGTERM reaches the trap),
+  reward 0 for every status but 0. `_lock_reward_dir`: 0700 + assert + protected zero. New `diagnostics.json`
+  (per-dataset values and errors, never read by Harbor).
+- `task.toml` name `turing/alarm-lockout-cascades` (was batch-plant-alarm-lockout-cascades); README title,
+  generator and verifier docstrings.
+- Outage approximation measured from the generator's parent labels (`outage_facts.py`): 11-39 recorded alarms
+  per hidden set (0.1-0.4 %) have a parent in an outage; reading them all as background lowers a fraction by at
+  most 0.004. Correction: §9 attributed the ~0.02 frozen-truth fraction shortfall to outage alarms; they explain at
+  most 0.002 of it on dev_1 (15 of 11,010 recorded alarms).
+- Second correct alternative `solution/evidence/full_imputation_variant.py`: also imputes the outage alarms
+  (30-s latent windows per type, same MH move, compensators over whole shifts). Dev_1: errors 0.031 / 0.019 / 0.036,
+  reference 0.032 / 0.021 / 0.033, difference 0.010 (A) / 0.007 (f), 262 s under load.
+- `solution/estimate.py`: comment-only fix of the header (one shared kernel; outage approximation stated).
+- README: lag-correlation claim corrected (multi-generation cascades, Hawkes 1971); outage approximation; expert
+  time 16 h with breakdown; references; data-generation paragraph; protected-zero reward path; final-version
+  validation (below).
+
+instruction.md edits (rule ports, DISCLOSE with sections 6 and 11; the author may reword them):
+9. "Evaluation uses six hidden datasets ..." -> "The program must handle six additional datasets from the same
+   family, with different parameters, ..."; "Each hidden dataset" -> "Each additional dataset" (Evaluation framing);
+10. time-limit sentence -> "Each run, one per additional dataset, must finish within 600 seconds wall-clock using at
+    most 2 CPUs, 4096 MB of memory and 10240 MB of disk storage.";
+11. sandbox sentence -> "In every run, `socket()` fails with the permission error `EACCES` (`PermissionError` in
+    Python) for every address family other than the local `AF_UNIX` and `AF_NETLINK`, and so do `io_uring_setup()`
+    and every 32-bit system call (`i386`)." (Writing quality check 7);
+12. "After each run, ..." -> "The program must not rely on processes or files persisting between runs: after each
+    run, ..."; "A run counts only if the program exits with status 0." -> "The program must exit with status 0 on
+    each run."; "read-only during grading" -> "read-only during each run"; "not be available during grading" ->
+    "not be available in these runs";
+13. accuracy paragraph -> "Each `branching_matrix` entry and the output matrix's spectral radius must be accurate
+    relative to the true matrix, ... Absolute error must not exceed 0.11 for each matrix entry, 0.13 for the spectral
+    radius, and 0.13 for each endogenous fraction. The task is solved only if the deliverable meets every listed bound
+    on each of the six additional datasets; meeting only some bounds does not satisfy the task." (variant 13).
+No tolerance, data or model change. Not run (author's decision): blind / model trials.
+
+### 12a. RESUME POINT (paused 2026-10-30 ~12:40 at the author's request: CPU taken by the #393534 session)
+Done: every folder/doc change above; variant smoke-tested on dev_1; `outage_facts.py` run (`logs/v11/`).
+Not yet run (nothing about them may be claimed until they are):
+1. `powershell -File dev/shared/docker_precheck.ps1` READY, `bash dev/shared/docker_wait.sh`.
+2. In WSL, two streams in parallel (max two verifier streams): `bash dev/task-393448/evidence/final_validation.sh A`
+   and `... B` (call via a script file / `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash /mnt/c/.../final_validation.sh A`).
+   A = offline oracle run + 5 verifier runs on the oracle artifact; B = full_imputation, mmpp, nop, write_reward,
+   reward_daemon, crash_after_output, read_truth (control_results_v11.json), 4 reward fault probes, isolation, regen.
+3. `python dev/task-393448/evidence/summarize_final.py` -> `logs/v11/final_validation.txt`.
+4. README: replace the placeholder `OUTAGE_DIFF` (max |variant - reference| on the hidden sets); confirm the
+   claim "the full-imputation variant meets every tolerance on the six hidden sets" or remove it; add the
+   Controls row for `full_imputation` (state that it shares the reference's code except the outage imputation);
+   add a "Final-version validation" paragraph (offline oracle run, "five verifier runs" with identical rewards and
+   diagnostics.json, fault probes, re-graded mmpp) and update Runs/Harbor/Evidence lists; ship `outage_facts.txt`,
+   `final_validation.txt`, `full_imputation_variant.py` and the updated `control_results.json`/`runs.txt` in
+   `solution/evidence/` (via `ship_evidence.py`; fix runs.txt title/§9 outage sentence).
+5. `make_upload.py --check 393448`, REVIEW_CHECKS walk, build zip, commit only 393448 paths + tools/docs/CLAUDE.md.
+
+### 12b. Final-version validation (2026-10-30, resumed at the author's request, two streams in parallel)
+All in the real images, final code and verifier (`dev/task-393448/evidence/logs/v11/`, shipped summary
+`solution/evidence/final_validation.txt`):
+- offline oracle run (agent image, `--network none`, `solve.sh`): exit 0, 335 s, artifact sha256 = solution/estimate.py;
+- five verifier runs on that artifact: reward 1 each, 27/27 checks, identical pytest outcomes and CTRF test
+  outcomes, byte-identical diagnostics.json (sha256 6f0440fb...); 610-1421 s per run of six sets (the long ones
+  overlapped a second stream). Reference errors on the hidden sets (final code): worst 0.085 / 0.083 / 0.073
+  (hidden_2 A, hidden_2 rho, hidden_4 f); the 2026-10-20 local numbers in runs.md were from older code, replaced;
+- second alternative `full_imputation`: reward 1, 0 failed, 629 s; differs from the reference by <= 0.065 (A,
+  hidden_6) / 0.025 (f, hidden_5), mostly MC/seed variation; `mmpp`: reward 1, 817 s;
+- every one of the 26 v1.0 controls re-graded on the final verifier: all as expected, identical failed-check counts;
+- reward fault probes: collection error (exit 2), session time bound (exit 124), SIGTERM (143), SIGKILL (137):
+  reward.txt = 0 by root on each, no reward.json; after SIGKILL the dir stays 0700 with the zero inside;
+- isolation ALL PASS; regeneration byte-identical (ground_truth sha256 3319f234...).
+- Incident: first control step hit a SyntaxError in run_controls.py (an edit turned \n escapes into newlines);
+  fixed (WRAPPER constant) and re-run. CTRF lists 7 test functions (parametrized checks grouped); the 27 checks are
+  compared from pytest -rA lines.
+- Last verifier edit after the runs: `_write_diagnostics` no longer uses json.loads (make_upload's duplicate-key
+  check flags every plain json.loads); re-checked with one more oracle run + nop (logs/v11/recheck.log).
+
+### 12c. Independent checklist review and pass 2 (2026-10-30)
+A read-only reviewer subagent walked REVIEW_CHECKS against the folder. Fixed from its findings:
+- test.sh: the protected zero and the EXIT trap now come first (before chown/chmod); reward.txt is never deleted
+  after that, only overwritten with the literal `echo 0/1 > /logs/verifier/reward.txt` (the static validator
+  matches the literal); `_lock_reward_dir` replaces it atomically (temp file + os.replace).
+- README ranges corrected to the data: masked lockout largest diagonal overestimate 0.08-0.30 per fit and rho
+  +0.12..+0.30 (hidden_5 is the weak set: the shipped file misses by 0.010 / 0.016); one level per shift f
+  0.33-0.51, rho +0.28..+0.38; frozen-truth sampler 96-103 % of the suppressed alarms, fractions 0.015-0.022 low
+  (unattributed beyond the <= 0.002 of outage parents). Removed the unbacked sibling-task clause and the "earlier
+  design" sentence; the MMPP comparator is now described as independent in the level model only.
+- New negative control `permuted` (correct answers, labels relabelled 0->1->2->0): reward 0, 8 failed.
+- Shipped: `solution/evidence/determinism/run_1..5/` (diagnostics.json, ctrf.json, pytest -rA output, reward) and
+  `solution/evidence/scripts/` (controls.py, run_controls.py, smoother_core.py, facts.py, outage_facts.py,
+  summarize_final.py).
+- instruction.md edit 14 (DISCLOSE): added "The outage times are independent of the alarms and of the
+  process-disturbance level." (joint law of the outages, REVIEW_CHECKS A3.2; true in the generator).
+- REVIEW_CHECKS C4 updated to the protected-zero rule; v1.0 platform copy registered (`--mark-uploaded 393448
+  --on 2026-10-20`, zip built 2026-10-20 21:03).
+Pass 2 (final verifier, everything re-run; up to four streams): five runs on the oracle artifact reward 1, 27/27,
+identical outcomes, diagnostics.json byte-identical (same sha256 6f0440fb... as pass 1), 784-979 s per six sets;
+28 controls all as expected (26 of v1.0 with identical failed-check counts + full_imputation 1 + permuted 0);
+fault probes exit 2 / 124 / 143 / 137 all with reward.txt = 0 and no reward.json; isolation ALL PASS;
+regeneration identical. Pass-1 records kept in dev logs/v11/pass1/.
+Incidents (both mine): (1) a stop script matched processes by name and killed the #393534 session's stream B
+(25/29 of its controls saved; lingering_process, state_carry, empty_workdir, negative_zero and its later steps
+need a re-run by that session); memory `shared-machine-process-kills` updated. (2) ending a parent WSL script
+killed its child determinism run 4; runs 4-5 were re-run as separate WSL sessions.

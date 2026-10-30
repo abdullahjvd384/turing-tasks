@@ -758,6 +758,46 @@ def main(task_id, write=True, src=None):
         if not lock or "0o700" not in lock.group(1):
             fail("tests/test_state.py _lock_reward_dir must chmod /logs/verifier to 0o700 (root-only) and assert it "
                  "before any submitted code runs (copy tasks/task-393474/tests/test_state.py)")
+        # L2 review of #393448 (2026-10-30, Scientific validity FAIL 4.73): "fix reward handling so a protected zero
+        # remains available on every verifier failure path". Write reward.txt = 0 as root before pytest, keep it in
+        # _lock_reward_dir, rewrite it from an EXIT trap, bound pytest with `timeout`, and write 0 (not nothing) for
+        # every pytest status other than 0 (reference: tasks/task-393448/tests/test.sh).
+        if "echo 0 > /logs/verifier/reward.txt" not in pre or not re.search(r"trap \S+ EXIT", test_sh) \
+                or not re.search(r"timeout\s+(--\S+\s+)*\d+\s+pytest", test_sh) or "no reward written" in test_sh:
+            fail("tests/test.sh must keep a protected zero on every verifier failure path (L2 review of #393448): "
+                 "echo 0 > /logs/verifier/reward.txt before pytest, an EXIT trap that rewrites it, pytest under "
+                 "`timeout` below [verifier].timeout_sec, and reward 0 (never no reward) for any pytest status but 0 "
+                 "(copy tasks/task-393448/tests/test.sh)")
+        if not lock or 'write_text("0' not in lock.group(1):
+            fail("tests/test_state.py _lock_reward_dir must leave the protected zero (reward.txt = 0, written by root) "
+                 "after removing planted files (L2 review of #393448; copy tasks/task-393448/tests/test_state.py)")
+
+    # Trainer guidelines v2 ("three words at most"), L2 review of #393448 2026-10-30: "shorten the canonical task name
+    # to comply with the naming rule".
+    short = name.split("/", 1)[-1]
+    if short.count("-") > 2:
+        fail(f"task.toml [task].name '{name}' has {short.count('-') + 1} words; the naming rule allows three words at "
+             "most (L2 review of #393448); also rename the README title")
+    # L2 review of #393448 (Scientific validity): "add scientific references, generation details and a justified
+    # expert-time estimate. Supply the second defensible alternative and final-version validation, including
+    # repeated hidden-run intermediates and an explicitly recorded offline oracle run" (Data Quality checks 25
+    # Positive variants / Deterministic, 28 Reproducibility sweeps; Trainer guidelines: offline oracle run).
+    readme = (src / "README.md").read_text(encoding="utf-8") if (src / "README.md").is_file() else ""
+    if not re.search(r"(?i)expert time", readme):
+        fail("README.md must give a justified expert-time estimate ('Expert time: about N hours' with a breakdown; "
+             "L2 review of #393448)")
+    if len(re.findall(r"\(\d{4}\)\.", readme)) < 3:
+        fail("README.md must cite external scientific references (at least three 'Author (year). Title. Venue' "
+             "entries; L2 review of #393448)")
+    if not re.search(r"(?i)offline oracle run", readme):
+        fail("README.md Verification must record an offline oracle run (agent image, docker run --network none, "
+             "solve.sh) and its result (L2 review of #393448)")
+    if not re.search(r"(?i)five (repeated )?verifier runs", readme):
+        fail("README.md must record five verifier runs on the identical oracle artifact with identical rewards and "
+             "intermediate values (Data Quality check 25; L2 review of #393448)")
+    if not re.search(r"(?i)second correct alternative|two correct alternatives", readme):
+        fail("README.md must report at least two correct alternatives that differ from the oracle and score 1 in the "
+             "real verifier (Data Quality check 25 Positive variants; L2 review of #393448)")
 
     if PROBLEMS or not write:
         return
