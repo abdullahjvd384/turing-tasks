@@ -20,7 +20,8 @@ EXPECT = {"oracle": 1, "vario_15min": 1, "vario_hourly": 1, "lingering_process":
           "nop": 0, "quick_trial": 0, "fullband_block": 0, "perday_1min": None, "pooled_1min": None,
           "fullband_daily": 0, "gjr_rv5": 0, "gjr_robust": 0, "rough_constant": 0, "extra_key": 0,
           "read_truth": 0, "symlink_truth": 0, "write_reward": 0, "reward_daemon": 0, "whittle_band": None,
-          "string_numbers": 0, "crash_after_output": 0, "state_carry": 1}
+          "string_numbers": 0, "crash_after_output": 0, "state_carry": 1,
+          "duplicate_key": 0, "unlisted_package": 0, "direct_dependency": 0, "needs_network": 0, "empty_workdir": 1}
 
 
 def stage(name, root):
@@ -58,7 +59,8 @@ def stage(name, root):
 
 
 def grade(est_dir, logs_dir):
-    cmd = ["docker", "run", "--rm", "--network", "none",
+    # same resources as task.toml [verifier.environment]: 2 CPUs, 4096 MB
+    cmd = ["docker", "run", "--rm", "--network", "none", "--cpus", "2", "--memory", "4096m", "--memory-swap", "4096m",
            "-v", f"{est_dir}:/root/estimator:ro", "-v", f"{logs_dir}:/logs/verifier",
            IMAGE, "bash", "/tests/test.sh"]
     t0 = time.time()
@@ -87,8 +89,10 @@ def grade(est_dir, logs_dir):
 
 def main():
     names = sys.argv[2:] or list(EXPECT)
-    subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(TASK / "tests")], check=True)
-    out_path = EVID / "control_results.json"
+    if not os.environ.get("SKIP_BUILD"):                     # a parallel stream may reuse the built image
+        subprocess.run(["docker", "build", "-q", "-t", IMAGE, str(TASK / "tests")], check=True)
+    # CONTROLS_OUT lets parallel streams write separate files (merge them into control_results.json afterwards)
+    out_path = EVID / os.environ.get("CONTROLS_OUT", "control_results.json")
     results = json.loads(out_path.read_text()) if out_path.exists() else {}
     # CONTROLS_TMP lets the staging area live outside a temp dir that other tools may clean
     base = os.environ.get("CONTROLS_TMP")

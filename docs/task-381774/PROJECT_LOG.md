@@ -287,3 +287,54 @@ Port (this session):
 - Controls added: `string_numbers` (0), `crash_after_output` (0), `state_carry` (1); exit-path
   isolation check; `ship_evidence.py` (new) ships calibration, controls, runs, blind trials as .txt and
   the generator to `tests/generate_data.py`.
+
+## L2 review 496581 (2026-10-27): REJECTED, score 2 -> rework to the 2026-10-27 rules
+
+**What the platform graded.** The 2026-10-08 upload (commit 0042cf9: the review's line numbers, `test_state.py:95-104,
+102-115, 120-138`, match that file exactly), NOT the 2026-10-17 port (commit 15b1a22), which was never uploaded because a
+completed task can only be re-uploaded on a rework request. Reconstructed with `git archive 0042cf9:tasks/task-381774`
+into `uploads/submitted/task-381774.zip` and registered, so `--check` audits it (15 current rules broken).
+
+**Findings.** (1) Reference-Object Anti-Cheat Isolation and (3) Runtime gate, both on the old `_run`:
+`subprocess.run(capture_output=True, timeout=600)` captures stdout/stderr through pipes, so on a timeout it kills the
+direct process and can then wait without a deadline for a pipe held open by a detached child; runner cleanup came only
+after that call, and a non-zero exit was logged but could still yield a passing answer. (2) Writing quality check 1:
+"The data can also contain occasional price jumps" repeats "together with occasional price jumps" (the folder's
+2026-10-17 rewrite, "... the price jumps described above.", is the same padding). The judge classed the invocation,
+sandbox and library sentences as contract (exempt) and noted, without failing, that the opening paragraph states the
+input contract rather than a backstory.
+
+**Changes (2026-10-27, Claude at the author's request).**
+- `tests/test_state.py` rebuilt on the infrastructure of `tasks/task-393474` (passed every platform check): `_run` with
+  `Popen`, stdin/stdout `/dev/null`, stderr to a file in a root-only directory, `proc.wait(timeout)` on the process
+  (never on a pipe), `killpg` + kill of every runner process + purge of every runner-owned file and IPC object on every
+  exit path, output used only on exit 0; the `--data-dir` in its own root-owned read-only directory outside the empty
+  working directory; output parsed with `parse_float=decimal.Decimal` and the (0, 1) range checked on the exact value;
+  `_lock_reward_dir` 0700 + assert; NET_PROBE / `test_graded_offline` requiring exit 0 (every non-local socket refused
+  with a permission error, AF_UNIX usable, io_uring refused, fixed public IPs only, no name lookup); ALLOWLIST_GUARD +
+  `test_package_allowlist`. 15 checks now (offline, allowlist, presence, two per dataset). `tests/test.sh` copied from
+  `tasks/task-393534` (root-only reward directory during pytest, post-pytest runner sweep, 0755 reopen).
+- `instruction.md` (DISCLOSE): deleted "The data can also contain the price jumps described above."; "The grader will
+  evaluate the program on six hidden datasets ..." -> "The program must handle six additional datasets ..."; the
+  execution-contract paragraph rewritten in the requirement form of #393474 (per-run limits, `socket()` / `EACCES` /
+  `io_uring_setup()` / `i386` named, no-persistence requirement, exit 0, allowed packages); "read-only during grading" ->
+  "read-only during each run"; "For each hidden dataset ... The result is pass/fail: ..." -> "On each additional
+  dataset, ... must be at most 0.09. The deliverable must meet every listed bound on each of the six additional
+  datasets; meeting only some bounds does not satisfy the task." (variant 12). No model fact changed.
+- README Verification: offline / allowlist / no-pipe / data-dir paragraphs, root-only reward path, 15 checks, five new
+  control rows (duplicate key, unlisted package, direct dependency, network-dependent, empty-workdir probe), agent C's
+  row labelled as the structurally independent correct implementation.
+- Controls: `duplicate_key`, `unlisted_package`, `direct_dependency`, `needs_network` (expected 0), `empty_workdir`
+  (expected 1) added to `controls.py` / `run_controls.py` (which now grades with `--cpus 2 --memory 4096m`).
+- Independent comparator: the README's "informational" band-limited Whittle was NOT usable (24/50 calibration
+  replicates pass, worst |error| 0.594). Agent C's program (`blind_trial_quick_final/`, a different author, no sight of
+  the reference) is the independent implementation: `variants.py` gained `quick_trial_final` and it is being calibrated
+  on the same 300 replicates (`calibration_runs_quickfinal.jsonl`, seeds identical to the main run; merge with
+  `merge_quickfinal.py`, then `summarize_calibration.py`, `ship_evidence.py`).
+- `tools/make_upload.py`: refuses "also ... described/mentioned above" pointer-back sentences; CLAUDE.md and
+  REVIEW_CHECKS A1.1 record the review.
+
+**Pending before upload (Docker unavailable on 2026-10-27: other sessions' fits held the machine at 100 % CPU, under
+1 GB free).** (a) DONE 2026-10-27: agent-C calibration 50/50 replicates pass at 0.09, worst |error| 0.081, 0 failed fits (merged into `calibration_runs.jsonl`, README and calibration.md rows added); (b) DONE 2026-10-27: all 29 controls as expected on the ported image (careful agent's program now fails 1 check, hidden_6, not 3), no `reward.json` left; isolation ALL PASS; Harbor oracle 1.0 (0 exceptions, 1 min 46 s), nop 0.0; README caption and runs updated; (c) DONE: zip rebuilt, `--check 381774` clean; (d) ask the platform for the rework upload; (e) `--mark-uploaded
+381774`. Disclose every instruction edit above plus the 2026-10-17 ones in the AI-assistance statement.
+

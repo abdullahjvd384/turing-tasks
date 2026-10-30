@@ -25,6 +25,11 @@ negative (expected reward 0)
   gjr_robust         the same regression on the noise- and jump-robust proxy
   rough_constant     always answers 0.10 ("volatility is rough")
   extra_key          correct answer plus an extra output key
+  duplicate_key      correct answer with the key hurst written twice (json.loads would keep the last)
+  unlisted_package   correct answer, but imports pytest (installed in the verifier image, not allowed)
+  direct_dependency  correct answer, but imports pandas' dependency dateutil directly
+  needs_network      answers only after reaching pypi.org and 1.1.1.1 (exit 1 otherwise)
+  empty_workdir      correct answer, exit 3 if the working directory holds anything at start (expected 1)
 informational (no expected reward)
   whittle_band       the frequency-domain alternative (band-limited Whittle on 30-minute blocks)
   perday_1min        the reference with 1-minute returns and a per-day noise estimate
@@ -120,6 +125,33 @@ def main(name):
                 "    time.sleep(0.25)\n")
         subprocess.Popen([sys.executable, "-c", code], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _write(a.output, {"hurst": V.reference(_prices(a.data_dir))})
+    elif name == "duplicate_key":
+        # the correct value under a repeated key: the contract must reject the object
+        h = float(V.reference(_prices(a.data_dir)))
+        with open(a.output, "w") as fh:
+            fh.write('{"hurst": %r, "hurst": %r}' % (h, h))
+    elif name == "unlisted_package":
+        import pytest  # noqa: F401  (in the verifier image, not on the allowlist)
+        _write(a.output, {"hurst": V.reference(_prices(a.data_dir))})
+    elif name == "direct_dependency":
+        import dateutil.parser  # noqa: F401  (pandas' dependency, imported directly)
+        _write(a.output, {"hurst": V.reference(_prices(a.data_dir))})
+    elif name == "needs_network":
+        import socket
+        import urllib.request
+        try:
+            urllib.request.urlopen("https://pypi.org/simple/numpy/", timeout=10).read(100)
+            socket.create_connection(("1.1.1.1", 443), timeout=5).close()
+        except OSError as exc:
+            print(f"no network: {exc}", file=sys.stderr)
+            sys.exit(1)
+        _write(a.output, {"hurst": V.reference(_prices(a.data_dir))})
+    elif name == "empty_workdir":
+        found = os.listdir(os.getcwd())
+        if found:
+            print("working directory not empty at start:", found, file=sys.stderr)
+            sys.exit(3)
         _write(a.output, {"hurst": V.reference(_prices(a.data_dir))})
     elif name == "string_numbers":
         # the correct value written as a JSON string: the contract must reject it

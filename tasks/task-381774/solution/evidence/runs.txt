@@ -82,3 +82,13 @@ random number generator. The verifier uses no randomness. Every oracle run in th
   identical (sha256 0a393c65ef50296d8544ce3784393579f0f7fad6b2d5af34f48abd4493abc05e); numpy 1.26.4, scipy 1.13.1.
 - Controls: all 24 as expected on the final verifier (control_results.json), none left a reward.json.
 - Exit-path isolation check: all five paths clean (isolation_check.txt).
+
+## 2026-10-27: L2 review 496581 rework (ported verifier)
+
+- Controls: all 29 as expected on `roughvol-verifier:local` built from the current `tests/` (15 checks; two parallel
+  streams after the first 15 controls; `logs/l2rework_controls*.log`, `control_results.json`). No `reward.json` left.
+- Exit-path isolation check: ALL PASS (`logs/l2rework_isolation.log`).
+- Harbor oracle x1: reward 1.0, 0 exceptions, 1 min 46 s (job `2026-10-27__15-58-13`); Harbor nop: 0.0, 58 s
+  (job `2026-10-27__16-00-11`). `logs/l2rework_harbor.log`.
+- Independent implementation (blind agent C's program) calibrated on the 300 replicates: 50/50 pass, worst 0.081.
+

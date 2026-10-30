@@ -10,8 +10,8 @@ import numpy as np
 
 rows = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8")]
 tols = [float(x) for x in sys.argv[2:]]
-keys = [k for k in ["reference", "vario_15min", "vario_hourly", "quick_trial", "fullband_block", "gjr_rv5",
-                    "gjr_robust", "perday_1min", "pooled_1min", "whittle_band"] if any(k in r for r in rows)]
+keys = [k for k in ["reference", "vario_15min", "vario_hourly", "quick_trial_final", "quick_trial", "fullband_block",
+                    "gjr_rv5", "gjr_robust", "perday_1min", "pooled_1min", "whittle_band"] if any(k in r for r in rows)]
 by = defaultdict(list)
 for r in rows:
     by[r["spec"]].append(r)

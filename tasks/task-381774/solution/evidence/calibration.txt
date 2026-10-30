@@ -8,8 +8,9 @@ No expected value comes from the oracle.
 - Each of the 6 hidden parameter sets was re-simulated with **50 fresh seeds** (seed
   `1_000_003·(rep+1) + spec seed`, never the seed of the shipped file), giving 300 datasets of
   3780 days × 391 prices.
-- Every dataset was fitted by ten estimators (`variants.py`), and the signed error `H_hat − H`
-  was recorded.
+- Every dataset was fitted by eleven estimators (`variants.py`), and the signed error `H_hat − H`
+  was recorded (`quick_trial_final` added on 2026-10-27 on the same seeds, `calibrate.py` with
+  `CALIB_ESTIMATORS=quick_trial_final`, merged by `merge_quickfinal.py`).
 - The pinned grading stack was used throughout (numpy 1.26.4, scipy 1.13.1, pandas 2.2.2).
   Replicates 0–24 ran in the verifier image and 25–49 in an identical pinned virtual
   environment.
@@ -19,6 +20,7 @@ No expected value comes from the oracle.
 | `reference` | the reference solution: 30-minute block proxies from sparse (2–6 min, data-chosen) returns, pooled noise correction; exact block-averaged fBm variogram + noise fitted at lags of 30 min to 1 day | correct |
 | `vario_15min` | the same on 15-minute blocks (lags up to 1 day) | correct (positive variant) |
 | `vario_hourly` | the same on 65-minute blocks (lags up to 1 day): a less efficient resolution | correct (positive variant) |
+| `quick_trial_final` | the quick blind agent's program for the final statement (`blind_trial_quick_final/`), unmodified: cross-variogram of interleaved 5-minute halves, day-level noise correction, lags up to 1-2 days; written without sight of the reference | correct (structurally independent implementation) |
 | `quick_trial` | the quick blind agent's program for the intermediate version (`blind_trial_quick/`), unmodified | flawed |
 | `fullband_block` | the careful blind agent's program for the first version (`blind_trial/`): fOU spectrum over all frequencies, unmodified | flawed |
 | `gjr_rv5` | Gatheral–Jaisson–Rosenbaum (2018) log-variogram regression on log 5-minute RV | flawed |

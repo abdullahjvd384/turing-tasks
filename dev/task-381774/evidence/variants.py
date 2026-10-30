@@ -20,6 +20,9 @@ flawed (should fail):
   fullband_daily the first version's reference: daily proxy, full-band fOU Whittle
   gjr_rv5        Gatheral-Jaisson-Rosenbaum (2018) log-variogram regression on log 5-minute RV
   gjr_robust     the same regression on the noise- and jump-robust daily proxy
+correct, structurally independent (the tolerance rationale's second method):
+  quick_trial_final  the quick blind agent's program for the final statement (blind_trial_quick_final/),
+                 unmodified: cross-variogram of interleaved 5-minute halves, short lags
 informational (reported, not used as a trap):
   whittle_band   the frequency-domain alternative: Whittle likelihood of the aliased block-averaged
                  fOU spectrum restricted to frequencies above 0.5 rad/day (correct on the
@@ -57,6 +60,12 @@ D = _load("daily_whittle", HERE / "daily_whittle.py")
 W = _load("whittle_band", HERE / "whittle_band.py")
 sys.path.insert(0, str(HERE / "blind_trial_quick"))          # its helpers are core.py / model.py
 QE = _load("quick_trial", HERE / "blind_trial_quick" / "estimate.py")
+# the quick blind agent's program for the FINAL statement (independent implementation: cross-variogram of
+# interleaved 5-minute halves); only present in the repo and when staged as its own control, so optional here
+try:
+    QF = _load("quick_trial_final", HERE / "blind_trial_quick_final" / "estimate.py")
+except (ImportError, FileNotFoundError, OSError):
+    QF = None
 
 
 # ---------------------------------------------------------------- correct
@@ -129,6 +138,17 @@ def whittle_band(P):
     return float(W.estimate_from_prices(P)[0])
 
 
+def quick_trial_final(price):
+    """Blind agent C's program for the final statement, unmodified (blind_trial_quick_final/estimate.py):
+    cross-variogram of log realized variance of two interleaved 5-minute halves per 30-minute block,
+    day-level multiplicative noise correction, lags up to 1-2 days. Written without sight of the
+    reference: the structurally independent correct implementation used for the tolerance rationale."""
+    if QF is None:
+        raise RuntimeError("blind_trial_quick_final/estimate.py is not available here")
+    H, _ = QF.estimate(np.log(np.asarray(price, float)))
+    return float(min(max(H, 0.01), 0.99))
+
+
 ESTIMATORS = {
     "reference": reference,
     "vario_15min": vario_15min,
@@ -141,4 +161,5 @@ ESTIMATORS = {
     "gjr_rv5": gjr_rv5,
     "gjr_robust": gjr_robust,
     "whittle_band": whittle_band,
+    "quick_trial_final": quick_trial_final,
 }
