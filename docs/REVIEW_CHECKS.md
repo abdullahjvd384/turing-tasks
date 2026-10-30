@@ -98,10 +98,16 @@ as pass/fail mechanics"). **Use:** "Every listed bound must hold on every additi
 bounds is insufficient, and a single violated bound on any one dataset leaves the requirement unmet."
 That FAILED A5.10 on #393474 (AR 2026-10-21: "does not state that the scoring outcome is binary"). **Root
 cause:** A5.10 is the Data Quality rubric item "Pass/fail structure stated ... (e.g. 'solved only if all 34
-instances pass')": it wants the TASK's two-valued result and its unit, not a requirement. **Use (only accepted
-form):** "The task is solved only if every listed bound holds on each of the six additional datasets, and it is not
-solved otherwise; satisfying only some bounds is insufficient." `make_upload.py` requires all three parts for
-`reward_type = "binary"` and refuses "binary", "outcome", "all-or-nothing" and the other failed phrasings.
+instances pass')": it wants the TASK's two-valued result and its unit, not a requirement. The rubric-form sentence
+"The task is solved only if every listed bound holds on each of the six additional datasets, and it is not solved
+otherwise; satisfying only some bounds is insufficient." (variant 6) passed A0 and A5.10 on #393474 and then FAILED
+A1.1 as padding on #393545 (AR 2026-10-22) and at L2 review 496983 of #393474 (2026-10-27, REJECTED, score 2: "the
+rest repeats that clause without adding precision"). Bare variant 9 ("The task is solved only if ... datasets.") FAILED
+A5.10 on #393545 (10-23); variants 10/11 (two end states named) FAILED A0. **Use (variant 12, the only form that passed
+every dimension, #393545 AR 2026-10-23):** "The deliverable must meet every listed bound on each of the six additional
+datasets; meeting only some bounds does not satisfy the task." `make_upload.py` accepts v9 / v11 / v12, recommends v12
+and refuses "binary", "outcome", "all-or-nothing", "otherwise", "insufficient" and the other failed phrasings; the
+full verdict ledger is a comment next to its `v12` pattern.
 
 ### A1. Writing quality and form
 Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector signal.
@@ -112,6 +118,14 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
    by "zero beyond 600 s") and a definition repeated almost word for word in the output bullet.
    Before every upload, read each sentence and ask "does an earlier sentence already imply
    this?"; delete it or reduce it to a reference (e.g. "is the estimate of $ A[i][j] $").
+   **#393474 REJECTED at L2 review 496983 (2026-10-27, score 2) on this check alone** for the binary-result
+   sentence's two trailing clauses ("and it is not solved otherwise; satisfying only some bounds is insufficient"):
+   a restatement of the result sentence is padding even when it was added for A5.10. Use variant 12 (A0 above).
+   **#381774 (L2 review 496581, 2026-10-27, rejected):** "The data can also contain occasional price jumps" is
+   "removable repetition of the earlier 'together with occasional price jumps'". A pointer-back sentence ("the price
+   jumps described above") is the same defect: delete it rather than rewording it. `make_upload.py` refuses
+   "also ... described/mentioned above" sentences. The same judge reads the tool / invocation / sandbox sentences as
+   contract (exempt) and only NOTES an opening paragraph that states the input contract instead of a backstory.
    **Failed again in the auto review of 2026-10-11 (score 4.2) for two more kinds of padding:**
    - *Listing every file path.* "The files are /root/data/dataset_1/events.csv, …" (every file) after
      the directories and basenames were already given. To satisfy Check 5 (absolute paths) without
@@ -308,7 +322,12 @@ Sub-checks (from the #381775 report, 2026-10-15): authorised inputs; independent
 **isolation**; reference-object anchoring. **Isolation failed on #381775** because (a) the
 submitted program's stdout/stderr were captured through pipes (`capture_output=True`) and (b) a
 non-zero exit did not invalidate an otherwise valid output file, "so a crash can still earn
-reward 1". Required in every verifier that runs submitted code:
+reward 1". **The same code failed TWO dimensions at L2 review 496581 of #381774 (2026-10-27, rejected):** this one and
+C2's Runtime gate ("on timeout, `subprocess.run` kills the direct process and can then wait without a deadline for an
+inherited pipe held open by a detached child; cleanup of runner processes occurs only after that call returns, so
+agent-written code can hang the verifier indefinitely"). A pipe to submitted code is both an isolation and a
+runtime defect: wait on the process (`Popen` + `wait(timeout)`), never on a pipe. Required in every verifier that runs
+submitted code:
 - `stdin=DEVNULL`, `stdout=DEVNULL`, stderr to a file in a root-only (0700) directory opened by
   the verifier and passed as a descriptor: no pipes between the program and pytest
   (reference: `tasks/task-381775/tests/test_state.py`, `_run`);

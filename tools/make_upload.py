@@ -13,6 +13,14 @@ usage: python tools/make_upload.py <id>          e.g.  python tools/make_upload.
                                                 --check re-applies the CURRENT rules to that copy and
                                                 prints "PLATFORM COPY AT RISK" (#393540 L2 rejection
                                                 2026-10-22: a rule learned after the upload)
+       python tools/make_upload.py --mark-uploaded <id> --on YYYY-MM-DD   seed the register with the zip that
+                                                WAS uploaded on that day (uploads/task-<id>.zip as it is now,
+                                                stale or not) when the upload was never marked
+       python tools/make_upload.py --mark-not-uploaded <id>   record that uploads/task-<id>.zip was never sent
+Every zip in uploads/ must have one of these two statuses: --check ends with "UPLOAD STATUS UNKNOWN" (exit 1)
+for every zip without one (#393474 L2 rejection 496983, 2026-10-27: its copy, uploaded 2026-10-21, was never
+marked, so no "PLATFORM COPY AT RISK" fired while --check flagged the folder for six days and no rework was
+requested; 21 of the 24 zips had no status that day).
 Every refusal of a task is listed (not just the first), and --check prints "ZIP STALE" when
 uploads/task-<id>.zip differs from the task folder (#382876 L2 review 2026-10-20 graded a zip built
 before the duplicate-key fix). Upload only a zip just built, with neither REFUSED nor ZIP STALE.
@@ -333,7 +341,7 @@ def main(task_id, write=True, src=None):
         # (#392739 auto review 2026-10-18, Coverage FAIL: "instruction requires temporary files to stay
         # in the working directory or /tmp, but the verifier purges runner-owned files anywhere without
         # rejecting files written elsewhere"). State it as a permission ("can be written to").
-        if re.search(r"temporary[^.]{0,80}must|must[^.]{0,40}temporary", flat, re.I):
+        if re.search(r"temporary[^.]{0,80}\bmust\b|\bmust\b[^.]{0,40}temporary", flat, re.I):
             fail("instruction.md says temporary files MUST go to given places, but tests/ never rejects a run "
                  "that writes elsewhere (Coverage: requirement without a failing verifier path). Write "
                  "'temporary files can be written to the working directory ... or /tmp' instead")
@@ -440,17 +448,35 @@ def main(task_id, write=True, src=None):
     # for the task, no verdict words). Variant 12 then PASSED every dimension on #393545 (AR 2026-10-23): preferred form.
     v12 = re.search(r"\bThe deliverable must meet every listed bound on each of the \w+ additional (datasets?|line lists?); "
                     r"meeting only some bounds does not satisfy the task\.", flat, re.I)
-    v9 = v9 or v11 or v12
+    # L2 review 496983 of #393474 (2026-10-27, REJECTED, score 2) failed Writing quality check 1 ALONE on variant 6
+    # ("its first clause specifies the required unit of success, but the rest repeats that clause without adding
+    # precision"): the L2 judges give every restating clause the #393545 reading, and the copy had been uploaded on
+    # 10-21, one day before that rule, and never marked. Ledger as of 2026-10-27: v12 passed every dimension (#393545
+    # AR 10-23) and is the form to use; v9 (bare) FAILED check 10 once (#393545); v11 FAILED framing once.
+    # Variant 12 then FAILED check 10 on #393474 (Task Data Validation AR 2026-10-27, 4.3: "says every bound must hold on
+    # every dataset, but does not state that the outcome is binary"), after passing on #393545 and without a check-10
+    # failure on the later ARs of #393490 and #394683. Ledger: every check-10 FAIL (v3, v5, v7, v9, v12) is a sentence
+    # that never names the task's result ("solved"); every framing FAIL names a verdict dichotomy ("otherwise",
+    # "solved and unsolved", "all-or-nothing", "binary"); every check-1 FAIL has a clause that adds no condition.
+    # Variant 13 = the rubric example's form (v9: "The task is solved only if ...", names the result and the unit) with
+    # v12's consequence clause (passed framing and check 1 on four tasks) and no dichotomy word:
+    #   "The task is solved only if the deliverable meets every listed bound on each of the six additional datasets;
+    #    meeting only some bounds does not satisfy the task."
+    v13 = re.search(r"\bThe task is solved only if the deliverable meets every listed bound on each of the \w+ additional "
+                    r"(datasets?|line lists?); meeting only some bounds does not satisfy the task\.", flat, re.I)
+    v9 = v9 or v11 or v12 or v13
     padding = re.search(r"\b(only some\b[^.;]{0,80}\b(is|are) insufficient|not solved otherwise|"
                         r"unsolved rather than partly solved|leaves the requirement unmet)\b", flat, re.I)
     if toml.get("metadata", {}).get("reward_type") == "binary" and (not v9 or padding):
         fail('instruction.md must state the task\'s two-valued result in the rubric\'s form and nothing more (check 10 '
              'FAIL on #392762, #393474, #393492 for requirement-only sentences; Evaluation framing FAIL on #393490 for '
              '"not solved otherwise"; Writing quality check 1 FAIL on #393545 for restating clauses'
-             + (f', found "{padding.group(0)}"' if padding else '') + '): end the accuracy paragraph with '
-             '"The task is solved only if every listed bound holds on each of the six additional datasets." '
-             '(variant 9; adapt the dataset count; never "all-or-nothing", "binary", "outcome", "is a failure", '
-             '"pass or fail", "otherwise", "insufficient" or "partial credit")')
+             + (f', found "{padding.group(0)}"' if padding else '') + '; L2 rejection 496983 of #393474 for '
+             'variant 6; check 10 FAIL on #393474 AR 2026-10-27 for variant 12): end the accuracy paragraph with "The task is '
+             'solved only if the deliverable meets every listed bound on each of the six additional datasets; meeting '
+             'only some bounds does not satisfy the task." (variant 13: the rubric example form "solved only if" plus '
+             'the variant 12 clause; adapt the dataset count and noun; never "all-or-nothing", "binary", "outcome", '
+             '"is a failure", "pass or fail", "otherwise", "insufficient" or "partial credit")')
     # Writing quality check 1 (removable scenario repetition), #382828 Task Data Validation 2026-10-19: "Each
     # involves a plant nursery whose irrigation supply carried a waterborne pathogen" restated the objective.
     # Every sentence must add a contract fact; the data section lists files, not the story again.
@@ -458,6 +484,16 @@ def main(task_id, write=True, src=None):
     if story:
         fail(f'instruction.md restates the scenario ("{story.group(0)[:90]}"): Writing quality check 1 fails '
              "removable scenario repetition. Delete it; state each scenario fact once, where the contract needs it")
+    # L2 review 496581 of #381774 (2026-10-27, REJECTED): "The data can also contain occasional price jumps" was
+    # "removable repetition of the earlier 'together with occasional price jumps'". The folder's rewrite, "The data
+    # can also contain the price jumps described above.", only points back at the earlier sentence: still padding.
+    # A sentence that says "also" and refers to something "described/mentioned above" adds no contract fact.
+    back = re.search(r"[^.!?]*\balso\b[^.!?]*\b(described|mentioned|stated|defined|noted|given|introduced)"
+                     r" (above|earlier|before)\b[^.!?]*[.!?]", flat, re.I)
+    if back:
+        fail(f'instruction.md has a pointer-back restatement ("{back.group(0).strip()[:90]}"): Writing quality '
+             "check 1 (L2 rejection 496581 of #381774). Delete it; a sentence that only refers to an earlier one is "
+             "removable repetition")
     # Coverage (boundary), #382838 Task Data Validation auto review 2026-10-18: json.loads keeps the last of
     # duplicate keys, so {"median": 5, "median": 5, "q95": 10} passed an exact-two-keys contract. The output
     # must be parsed with an object_pairs_hook that rejects repeated keys (_no_duplicate_keys).
@@ -767,23 +803,60 @@ def stale_zip(task_id):
 SUBMITTED = ROOT / "uploads" / "submitted"
 
 
-def mark_uploaded(task_id):
-    """Record uploads/task-<id>.zip as the copy now on the platform (run right after uploading it)."""
+def register_status(task_id):
+    """'uploaded' (a platform copy is recorded), 'not-uploaded' (recorded as never sent) or None (unknown: the
+    state that let #393474's copy go unaudited for six days). The last register line for the id wins."""
+    if (SUBMITTED / f"task-{task_id}.zip").is_file():
+        return "uploaded"
+    status = None
+    reg = SUBMITTED / "register.txt"
+    if reg.is_file():
+        for line in reg.read_text(encoding="utf-8").splitlines():
+            fields = line.split()
+            if len(fields) >= 2 and fields[0] == task_id:
+                status = "not-uploaded" if fields[1] == "NOT-UPLOADED" else "uploaded"
+    return status
+
+
+def mark_uploaded(task_id, on=None):
+    """Record uploads/task-<id>.zip as the copy now on the platform (run right after uploading it). With `on`
+    (YYYY-MM-DD) it seeds the register with a copy uploaded that day and never marked: the stale check is
+    skipped, because the zip as it is now IS what the platform holds, whatever the folder looks like today."""
     import datetime
     import hashlib
     import shutil
     out = ROOT / "uploads" / f"task-{task_id}.zip"
     if not out.is_file():
         sys.exit(f"{out} does not exist: build it with python tools/make_upload.py {task_id}")
-    stale = stale_zip(task_id)
-    if stale:
-        sys.exit(f"{task_id}: ZIP STALE ({stale}): rebuild before uploading, then mark it")
+    today = datetime.date.today().isoformat()
+    if on is None:
+        stale = stale_zip(task_id)
+        if stale:
+            sys.exit(f"{task_id}: ZIP STALE ({stale}): rebuild before uploading, then mark it")
+        note = ""
+    else:
+        if (SUBMITTED / out.name).is_file():
+            sys.exit(f"{task_id}: a platform copy is already recorded ({SUBMITTED.relative_to(ROOT) / out.name}); "
+                     "delete it by hand first if it is wrong")
+        note = f"  (seeded by hand {today}: the copy uploaded on {on})"
     SUBMITTED.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(out, SUBMITTED / out.name)
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
     with open(SUBMITTED / "register.txt", "a", encoding="utf-8") as fh:
-        fh.write(f"{task_id}  {datetime.date.today().isoformat()}  sha256={digest}\n")
+        fh.write(f"{task_id}  {on or today}  sha256={digest}{note}\n")
     print(f"{task_id}: platform copy recorded ({SUBMITTED.relative_to(ROOT) / out.name}, sha256 {digest[:12]})")
+
+
+def mark_not_uploaded(task_id):
+    """Record that uploads/task-<id>.zip was never sent to the platform (so --check stops asking)."""
+    import datetime
+    if (SUBMITTED / f"task-{task_id}.zip").is_file():
+        sys.exit(f"{task_id}: a platform copy IS recorded ({SUBMITTED.relative_to(ROOT)}/task-{task_id}.zip); "
+                 "remove it by hand only if the platform never received it")
+    SUBMITTED.mkdir(parents=True, exist_ok=True)
+    with open(SUBMITTED / "register.txt", "a", encoding="utf-8") as fh:
+        fh.write(f"{task_id}  NOT-UPLOADED  {datetime.date.today().isoformat()}\n")
+    print(f"{task_id}: recorded as not uploaded (mark it with --mark-uploaded {task_id} right after it is)")
 
 
 def audit_submitted(task_id):
@@ -812,8 +885,16 @@ if __name__ == "__main__":
     if "--waive-profile" in args:
         args.remove("--waive-profile")
         WAIVE_PROFILE = True
-    if args[:1] == ["--mark-uploaded"] and len(args) == 2 and re.fullmatch(r"\d+", args[1]):
-        mark_uploaded(args[1])
+    if args[:1] == ["--mark-uploaded"] and len(args) in (2, 4) and re.fullmatch(r"\d+", args[1]):
+        on = None
+        if len(args) == 4:
+            if args[2] != "--on" or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args[3]):
+                sys.exit("usage: python tools/make_upload.py --mark-uploaded <id> [--on YYYY-MM-DD]")
+            on = args[3]
+        mark_uploaded(args[1], on=on)
+        sys.exit(0)
+    if args[:1] == ["--mark-not-uploaded"] and len(args) == 2 and re.fullmatch(r"\d+", args[1]):
+        mark_not_uploaded(args[1])
         sys.exit(0)
     check = args[:1] == ["--check"]
     ids = args[1:] if check else args
@@ -842,6 +923,18 @@ if __name__ == "__main__":
             stale = stale_zip(i)
             if stale:
                 print(f"{i}: ZIP STALE: {stale}; never upload it, rebuild with python tools/make_upload.py {i}")
+    # A zip whose upload status is unknown cannot be audited as a platform copy: that is how #393474's copy
+    # (uploaded 2026-10-21, never marked) reached L2 review 496983 (rejected 2026-10-27) with a sentence --check
+    # had refused in the folder for six days. Exit 1 until every zip is marked uploaded or not uploaded.
+    unknown = [i for i in ids if (ROOT / "uploads" / f"task-{i}.zip").is_file() and register_status(i) is None] \
+        if check else []
+    if unknown:
+        print("\n" + "-" * 100)
+        print("UPLOAD STATUS UNKNOWN: these zips have no register entry, so nothing audits the copy the platform may")
+        print("hold. For each: if it was uploaded, run  python tools/make_upload.py --mark-uploaded <id> --on YYYY-MM-DD")
+        print("(the zip as it is now is the copy); if it never was, run  --mark-not-uploaded <id>.")
+        print("  " + ", ".join(unknown))
+        print("-" * 100)
     # Printed last, so it is the first thing read after a long --check all.
     at_risk = {i: audit_submitted(i) for i in ids} if check else {}
     at_risk = {i: p for i, p in at_risk.items() if p}
@@ -855,4 +948,4 @@ if __name__ == "__main__":
             for n, msg in enumerate(probs, 1):
                 print(f"    {n}. {msg}")
         print("=" * 100)
-    sys.exit(1 if refused or at_risk else 0)
+    sys.exit(1 if refused or at_risk or unknown else 0)
