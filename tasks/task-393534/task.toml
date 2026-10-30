@@ -1,0 +1,45 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/grid-cascade-propagation"
+description = "Write an estimator that recovers the propagation matrix and the propagated fractions of cascading transmission-line trips in three regions of a power system from sequence-of-events trip records, modelled as a Hawkes process with a heavy-tailed propagation delay, a randomly varying weather level per region and unlabelled common-mode trip clusters (one external cause tripping several lines within 2 s), graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "cox-process", "cascading-failures", "common-mode-failures", "latent-clusters", "stochastic-em", "power-systems"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: separating cascade propagation from unlabelled common-mode clusters and a latent weather-driven rate in self-exciting trip records"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call, plus margin
+timeout_sec = 4200
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
