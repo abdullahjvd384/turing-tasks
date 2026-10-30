@@ -1,8 +1,8 @@
 """Correct alternative without the reference's approximations (graded by the real verifier as the control
 `exact_variant`; README, Verification). Same model and algorithm as ../estimate.py, with
-  * no cap on the size of a common-mode cluster (the reference allows at most 10 followers per cause;
+  * no cap on the size of a co-evoked cluster (the reference allows at most 10 followers per cause;
     NMAX = 40 here, above every generated cluster),
-  * the common-mode window widened by 1.5 ms to 2.0015 s, so that a follower whose delay is just under 2 s
+  * the co-evoked window widened by 1.5 ms to 2.0015 s, so that a follower whose delay is just under 2 s
     is still eligible after both times were rounded to the millisecond,
   * a 30-s level step (reference: 60 s) and a 61-point log grid (reference: 41),
   * a different random seed and 500 sweeps (reference: 400).
@@ -28,8 +28,8 @@ R.Q = 61
 def estimate(data_dir):
     est = R.fit(data_dir, sweeps=500, seed=7)
     A = [[float(x) if x >= 1e-4 else 0.0 for x in row] for row in est["A"]]
-    return {"propagation_matrix": [[round(x, 6) for x in row] for row in A],
-            "propagated_fraction": [round(min(max(float(x), 0.0), 1.0), 6) for x in est["f"]]}
+    return {"response_matrix": [[round(x, 6) for x in row] for row in A],
+            "response_fraction": [round(min(max(float(x), 0.0), 1.0), 6) for x in est["f"]]}
 
 
 if __name__ == "__main__":

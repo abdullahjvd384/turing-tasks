@@ -1,16 +1,16 @@
 """Structurally independent comparator for the tolerance rationale (graded by the real verifier as the
 control `independent`; see the README's Verification section).
 
-The weather level of each region is modelled as a FINITE-STATE Markov-modulated Poisson process: K = 12
+The activity level of each species is modelled as a FINITE-STATE Markov-modulated Poisson process: K = 12
 free level values and a FREE K x K transition matrix per 60-s step, estimated by Baum-Welch (weak
-Dirichlet prior on every row) from the weather-driven trips of the current labelling, with the stated
+Dirichlet prior on every row) from the exogenous calls of the current labelling, with the stated
 persistence bound imposed (probability of leaving a state within one step at most 60 / 1200). A general
 transition matrix between free values represents abrupt jumps as well as gradual drift. This is a
 different model class from the reference, whose level lives on a fixed 41-point log grid with a
 parametric keep-or-redraw transition; the label updates use one level path drawn from this model's posterior
-in every sweep. The label sweep (background /
-common-mode follower / propagated) and the kernel, propagation-matrix and cluster M-steps are shared with
-the reference (imported from ../estimate.py), so the comparison isolates the model of the weather level.
+in every sweep. The label sweep (exogenous /
+co-evoked / response) and the kernel, response-matrix and cluster M-steps are shared with
+the reference (imported from ../estimate.py), so the comparison isolates the model of the activity level.
 It runs twice as many sweeps as the reference.
 
 usage: python mmpp_comparator.py --data-dir DIR --output FILE.json
@@ -36,7 +36,7 @@ LEAVE_MAX = 60.0 / 1200.0     # one 60-s step (R.DT) of the stated correlation b
 
 @njit(cache=False)
 def baum_welch(cnt, expo, Lk, P, pi0, u):
-    """One Baum-Welch pass for one region: counts cnt[t] ~ Poisson(L_state * expo[t]).
+    """One Baum-Welch pass for one species: counts cnt[t] ~ Poisson(L_state * expo[t]).
     Returns one level path drawn from the posterior (backward sampling with uniforms u), new Lk, P, pi0
     and the log-likelihood."""
     T = cnt.shape[0]; K = Lk.shape[0]
@@ -141,10 +141,10 @@ def baum_welch(cnt, expo, Lk, P, pi0, u):
 
 def fit(data_dir, sweeps=800, seed=1):
     rng = np.random.default_rng(seed)
-    ev = pd.read_csv(f"{data_dir}/trips.csv")
+    ev = pd.read_csv(f"{data_dir}/calls.csv")
     rec = pd.read_csv(f"{data_dir}/record.csv")
     t0, t1 = float(rec["start"].iloc[0]), float(rec["end"].iloc[0])
-    t = ev["time"].to_numpy(float) - t0; c = ev["region"].to_numpy(np.int64)
+    t = ev["time"].to_numpy(float) - t0; c = ev["species"].to_numpy(np.int64)
     o = np.argsort(t, kind="stable"); t, c = t[o], c[o]
     D, DT, K, W, HB, NMAX = R.D, R.DT, R.K, R.W, R.HB, R.NMAX
     N = len(t); T = t1 - t0
@@ -207,8 +207,8 @@ def fit(data_dir, sweeps=800, seed=1):
             accA += A; accF += np.bincount(c, weights=pchild, minlength=D) / n; nacc += 1
     A = accA / nacc; f = np.clip(accF / nacc, 0.0, 1.0)
     A = np.where(A < 1e-4, 0.0, A)
-    return {"propagation_matrix": [[float(x) for x in row] for row in A.round(6)],
-            "propagated_fraction": [float(x) for x in f.round(6)]}
+    return {"response_matrix": [[float(x) for x in row] for row in A.round(6)],
+            "response_fraction": [float(x) for x in f.round(6)]}
 
 
 if __name__ == "__main__":

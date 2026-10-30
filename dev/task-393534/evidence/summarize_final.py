@@ -25,8 +25,8 @@ diag = json.loads((L / "det_1" / "diagnostics.json").read_text())
 lines.append("per-dataset absolute errors (run 1; tolerances 0.035 / 0.030 / 0.040):")
 for ds, rec in sorted(diag.items()):
     e = rec.get("abs_error", {})
-    lines.append(f"  {ds}: max|dA| {e.get('propagation_matrix_max', float('nan')):.4f}  |drho| "
-                 f"{e.get('spectral_radius', float('nan')):.4f}  max|df| {e.get('propagated_fraction_max', float('nan')):.4f}")
+    lines.append(f"  {ds}: max|dA| {e.get('response_matrix_max', float('nan')):.4f}  |drho| "
+                 f"{e.get('spectral_radius', float('nan')):.4f}  max|df| {e.get('response_fraction_max', float('nan')):.4f}")
 lines += ["", "== reward fault probes (protected zero)"] + (L / "fault_probes.log").read_text().splitlines()
 lines += ["", "== regeneration inside the verifier image"] + (L / "regeneration.log").read_text().splitlines()
 lines += ["", "== exit-path isolation check"] + (L / "isolation_check.log").read_text().splitlines()

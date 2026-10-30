@@ -46,7 +46,7 @@ for (m, d), r in rows:
 
 print("\nfits: " + ", ".join(f"{m} {sum(1 for (k, _) in fits if k == m)}" for m in CORRECT) + f", total {len(fits)}")
 step = Fraction(1, 200)
-for k, name in (("A", "TOL_A (each matrix entry)"), ("rho", "TOL_RHO (spectral radius)"), ("f", "TOL_F (each propagated fraction)")):
+for k, name in (("A", "TOL_A (each matrix entry)"), ("rho", "TOL_RHO (spectral radius)"), ("f", "TOL_F (each response fraction)")):
     need = Fraction(5, 4) * worst[k]
     tol = math.ceil(need / step) * step
     print(f"{name}: 1.25 x {float(worst[k]):.4f} ({arg[k]}) = {float(need):.5f} -> {float(tol):.3f}")

@@ -1,10 +1,10 @@
 """Collect stored estimates from main.jsonl (run_queue.py output) for the replay controls:
-  oracle_answers.json  reference estimates of the six shipped hidden files, keyed by SHA-256 of trips.csv
+  oracle_answers.json  reference estimates of the six shipped hidden files, keyed by SHA-256 of calls.csv
                        (with "order" = hidden index, for the permuted control)
   replay_answers.json  {control: {sha256: estimate}} for the science controls and the comparator
   fixed_answer.json    the reference's estimate of development dataset 1
 The SHA-256 recorded by run_queue.py was taken before each fit; it is checked here against the shipped
-hidden files (hidden_trips.csv is handed to the program as trips.csv, byte for byte).
+hidden files (hidden_calls.csv is handed to the program as calls.csv, byte for byte).
 usage: python collect_answers.py
 """
 import hashlib
@@ -18,7 +18,7 @@ CONTROLS = ("plain", "censor2", "meanfield", "nolevel", "hourblocks", "smoother_
 
 shipped = {}
 for k in range(1, 7):
-    p = TASK / "tests" / "data" / f"hidden_{k}" / "hidden_trips.csv"
+    p = TASK / "tests" / "data" / f"hidden_{k}" / "hidden_calls.csv"
     shipped[hashlib.sha256(p.read_bytes()).hexdigest()] = k
 recs = [json.loads(l) for f in ("main.jsonl", "b.jsonl", "c.jsonl") if (HERE / f).exists() for l in open(HERE / f) if l.strip()]
 

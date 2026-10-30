@@ -1,12 +1,12 @@
-"""Verifier for grid-cascade-propagation.
+"""Verifier for vocal-response-cascades.
 
 The submitted estimator (/root/estimator/estimate.py) is executed on hidden datasets that are
 drawn from the same generative family as the development datasets but with different
 parameters. Its estimates are compared with the ground truth known by construction
 (tests/generate_data.py, seeded simulation; nothing is fitted):
-  * propagation matrix: every entry within TOL_A (absolute)
+  * response matrix: every entry within TOL_A (absolute)
   * spectral radius of the submitted matrix (recomputed here): within TOL_RHO (absolute)
-  * propagated fraction of every region: within TOL_F (absolute)
+  * response fraction of every species: within TOL_F (absolute)
 The task passes only if every hidden dataset passes every check.
 Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.005 that is at
 least 1.25 x the worst absolute error of the correct methods over 60 fits (the reference on the six shipped
@@ -14,7 +14,7 @@ hidden files and three fresh realisations of each hidden specification; the stru
 comparator, the AR-level variant and the approximation-free variant on the shipped files and one fresh
 realisation each; solution/evidence/calibration_table.txt):
 A 1.25 x 0.0265 = 0.0331 -> 0.035; spectral radius 1.25 x 0.0219 = 0.0274 -> 0.030;
-propagated fraction 1.25 x 0.0303 = 0.0379 -> 0.040.
+response fraction 1.25 x 0.0303 = 0.0379 -> 0.040.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -217,7 +217,7 @@ def _stop(proc):
 def _no_duplicate_keys(pairs):
     """object_pairs_hook for reading the program's output: a JSON object in which any key appears more
     than once is rejected. json.loads would otherwise keep only the last value, so
-    {"propagation_matrix": ..., "propagation_matrix": ..., "propagated_fraction": ...} would look like an object with exactly the required keys."""
+    {"response_matrix": ..., "response_matrix": ..., "response_fraction": ...} would look like an object with exactly the required keys."""
     keys = [k for k, _ in pairs]
     dup = sorted({k for k in keys if keys.count(k) > 1})
     if dup:
@@ -245,7 +245,7 @@ def _run(dataset):
     try:
         errlog = logdir / "stderr.log"
         # hidden files are stored as hidden_<name> and handed over under the documented names
-        for name in ("trips.csv", "record.csv"):
+        for name in ("calls.csv", "record.csv"):
             shutil.copyfile(DATA_ROOT / dataset / f"hidden_{name}", data / name)
             os.chmod(data / name, 0o444)
         os.chmod(data, 0o555)
@@ -353,9 +353,9 @@ def _diagnostics_file(results):
             rho = float(np.max(np.abs(np.linalg.eigvals(A))))
             rec["contract"] = "ok"
             rec["abs_error"] = {
-                "propagation_matrix_max": float(np.abs(A - np.asarray(TRUTH[ds]["propagation_matrix"])).max()),
+                "response_matrix_max": float(np.abs(A - np.asarray(TRUTH[ds]["response_matrix"])).max()),
                 "spectral_radius": abs(rho - TRUTH[ds]["spectral_radius"]),
-                "propagated_fraction_max": float(np.abs(f - np.asarray(TRUTH[ds]["propagated_fraction"])).max())}
+                "response_fraction_max": float(np.abs(f - np.asarray(TRUTH[ds]["response_fraction"])).max())}
         out[ds] = rec
     Path("/logs/verifier/diagnostics.json").write_text(json.dumps(out, indent=1, sort_keys=True))
 
@@ -724,29 +724,29 @@ def _finite(x):
 
 def _contract(results, ds):
     """The complete output contract, checked in this order before any value is used: an output was
-    produced; it is a JSON object with exactly the keys propagation_matrix and propagated_fraction;
-    propagation_matrix is a list of 3 lists of 3 JSON numbers and propagated_fraction a list of 3 JSON
+    produced; it is a JSON object with exactly the keys response_matrix and response_fraction;
+    response_matrix is a list of 3 lists of 3 JSON numbers and response_fraction a list of 3 JSON
     numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
-    every value is finite; propagation ratios are non-negative and fractions lie in [0, 1], both checked
+    every value is finite; response ratios are non-negative and fractions lie in [0, 1], both checked
     on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
     every check holds. Every test that grades accuracy calls this first, so no correctness comparison
     ever runs on a non-conforming artifact."""
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
     assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
-    expected = {"propagation_matrix", "propagated_fraction"}
+    expected = {"response_matrix", "response_fraction"}
     assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
                                   f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
-    bm, ef = res["propagation_matrix"], res["propagated_fraction"]
-    assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: propagation_matrix must be a list of {D} lists of {D} numbers"
-    assert all(_is_number(x) for r in bm for x in r), f"{ds}: propagation_matrix entries must be JSON numbers"
-    assert isinstance(ef, list) and len(ef) == D, f"{ds}: propagated_fraction must be a list of {D} numbers"
-    assert all(_is_number(x) for x in ef), f"{ds}: propagated_fraction entries must be JSON numbers"
-    assert all(_finite(x) for r in bm for x in r), f"{ds}: propagation_matrix has non-finite entries"
-    assert all(_finite(x) for x in ef), f"{ds}: propagated_fraction has non-finite entries"
+    bm, ef = res["response_matrix"], res["response_fraction"]
+    assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+    assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+    assert isinstance(ef, list) and len(ef) == D, f"{ds}: response_fraction must be a list of {D} numbers"
+    assert all(_is_number(x) for x in ef), f"{ds}: response_fraction entries must be JSON numbers"
+    assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+    assert all(_finite(x) for x in ef), f"{ds}: response_fraction has non-finite entries"
     # range checks on the exact written values (before any rounding to binary floats)
-    assert all(x >= 0 for r in bm for x in r), f"{ds}: propagation_matrix has negative entries"
-    assert all(0 <= x <= 1 for x in ef), f"{ds}: propagated_fraction outside [0, 1]"
+    assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+    assert all(0 <= x <= 1 for x in ef), f"{ds}: response_fraction outside [0, 1]"
     return np.asarray([[float(x) for x in r] for r in bm]), np.asarray([float(x) for x in ef])
 
 
@@ -782,27 +782,27 @@ def test_estimator_present():
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_output_contract(results, ds):
-    """Output JSON is an object with exactly the keys propagation_matrix (a list of 3 lists of 3 JSON
-    numbers) and propagated_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
-    values finite, propagation ratios non-negative, fractions in [0, 1] (see _contract)."""
+    """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+    numbers) and response_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+    values finite, response ratios non-negative, fractions in [0, 1] (see _contract)."""
     _contract(results, ds)
 
 
 @pytest.mark.parametrize("ds", DATASETS)
-def test_propagation_matrix(results, ds):
-    """The output first passes the complete contract (_contract); then every entry of the propagation matrix is within TOL_A of the true expected number of
-    region-i trips directly caused by one region-j trip."""
+def test_response_matrix(results, ds):
+    """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+    species-i calls directly evoked by one species-j call."""
     A, _ = _contract(results, ds)
-    truth = np.asarray(TRUTH[ds]["propagation_matrix"])
+    truth = np.asarray(TRUTH[ds]["response_matrix"])
     err = np.abs(A - truth)
     i, j = np.unravel_index(np.argmax(err), err.shape)
-    assert err.max() <= TOL_A, (f"{ds}: propagation_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+    assert err.max() <= TOL_A, (f"{ds}: response_matrix[{i}][{j}] = {A[i, j]:.4f}, "
                                 f"abs error {err.max():.4f} > {TOL_A}")
 
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_spectral_radius(results, ds):
-    """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted propagation matrix is within TOL_RHO
+    """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
     of the true spectral radius."""
     A, _ = _contract(results, ds)
     rho = float(np.max(np.abs(np.linalg.eigvals(A))))
@@ -812,12 +812,12 @@ def test_spectral_radius(results, ds):
 
 
 @pytest.mark.parametrize("ds", DATASETS)
-def test_propagated_fraction(results, ds):
-    """The output first passes the complete contract (_contract); then every region's propagated fraction is within TOL_F of the realised share of
-    its recorded trips that were caused by an earlier trip."""
+def test_response_fraction(results, ds):
+    """The output first passes the complete contract (_contract); then every species' response fraction is within TOL_F of the realised share of
+    its recorded calls that were evoked by an earlier call."""
     _, f = _contract(results, ds)
-    truth = np.asarray(TRUTH[ds]["propagated_fraction"])
+    truth = np.asarray(TRUTH[ds]["response_fraction"])
     err = np.abs(f - truth)
     i = int(np.argmax(err))
-    assert err.max() <= TOL_F, (f"{ds}: propagated_fraction[{i}] = {f[i]:.4f}, "
+    assert err.max() <= TOL_F, (f"{ds}: response_fraction[{i}] = {f[i]:.4f}, "
                                 f"abs error {err.max():.4f} > {TOL_F}")

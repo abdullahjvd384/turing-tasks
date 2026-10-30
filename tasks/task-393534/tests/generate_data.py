@@ -1,33 +1,34 @@
-"""Synthetic sequence-of-events trip records for grid-cascade-propagation.
+"""Synthetic passive-acoustic-monitoring call records for vocal-response-cascades.
 
-Generative model (per dataset, three regions i = 0, 1, 2, a continuous record of 30 days, times in
-seconds from 00:00 of the first day, millisecond resolution):
+Generative model (per dataset, three calling species i = 0, 1, 2 at one autonomous recorder, a continuous
+record of 30 days, call onset times in seconds from 00:00 of the first day, millisecond resolution):
 
-  * Weather-driven (initiating) trips of region i: a Cox process with intensity
+  * Exogenous calls of species i (not evoked by an earlier call): a Cox process with intensity
         L_i(t) * m_i * s_i(hour of day),   s_i(h) = 1 + amp_i * cos(2 pi (h - peak_i) / 24)
-    (the time-of-day shape has mean 1 and is the same every day) times a hidden WEATHER LEVEL L_i(t),
-    mean 1, exogenous, independent between regions. Its form differs between datasets:
+    (the time-of-day shape has mean 1 and is the same every day) times a hidden ACTIVITY LEVEL L_i(t),
+    mean 1, exogenous, independent between species. Its form differs between datasets:
       jump        Markov jump: a fresh log-normal level at the times of a Poisson process (mean spacing tau)
       logou       exp of a stationary Ornstein-Uhlenbeck process (correlation time tau), exact on a 10-s grid
-      semimarkov  semi-Markov: gamma(shape 3) regime lengths with mean tau, a fresh log-normal level per regime
+      semimarkov  semi-Markov: gamma(shape 3) regimes with mean tau, a fresh log-normal level per regime
     Every form satisfies corr(L_i(t), L_i(t + u)) >= 1 - u / 1200 for all u >= 0 (jump and semimarkov:
     corr = P(no switch in u) >= 1 - u / tau with tau >= 1500; logou: corr is convex in u with slope
     kappa(sigma) / tau at 0, kappa = sigma^2 e^{sigma^2} / (e^{sigma^2} - 1), and tau >= 1200 kappa).
     The level is simulated from three hours before the record so that it is stationary at time 0.
-  * Common-mode trips: every weather-driven trip (the cluster's first trip) is, with probability pcm,
-    accompanied by n >= 1 further trips of the same external cause, at delays in [0.01, 2] s after it;
-    the law of n (poisson: 1 + Poisson(nu); geom: geometric with mean nmean; fixed: uniform on 1..nmax),
-    the regions of the followers (row cm_mix[i] of a mixing matrix) and the delay shape (exp, unif,
-    beta) differ between datasets. Common-mode trips are initiating trips, not propagation.
-  * Propagation: every trip (weather-driven, common-mode or propagated) of region j causes Poisson(A[i, j])
-    trips of region i at delays drawn from the truncated Lomax density
+  * Co-evoked calls: the stimulus behind every exogenous call (a passing predator, a sudden noise) evokes,
+    with probability pcm, n >= 1 further calls at delays in [0.01, 2] s after the exogenous call; the law of
+    n (poisson: 1 + Poisson(nu); geom: geometric with mean nmean; fixed: uniform on 1..nmax), the species of
+    these calls (row cm_mix[i] of a mixing matrix) and the delay shape (exp, unif, beta) differ between
+    datasets. Co-evoked calls are not responses to a call. (Delays are drawn before the times are rounded
+    to the millisecond, so a recorded delay can differ from [0.01, 2] s by at most 1 ms.)
+  * Vocal responses: every call (exogenous, co-evoked or itself a response) of species j evokes
+    Poisson(A[i, j]) response calls of species i at delays drawn from the truncated Lomax density
         g_j(s) proportional to (1 + s / c_j)^(-(1 + gamma_j)),  0 <= s <= 600 s,
-    with 2 <= c_j <= 20 s and 0.4 <= gamma_j <= 0.9. Trips after the end of the record are not recorded.
-    No trip before time 0 exists.
+    with 2 <= c_j <= 20 s and 0.4 <= gamma_j <= 0.9. Calls after the end of the record are not recorded.
+    No call before time 0 exists.
 
-Simulation uses the cluster representation, so every trip carries its cause. Ground truth per dataset:
-the generating matrix A, its spectral radius, and the realised propagated fraction (share of propagated
-trips among the recorded trips of each region). Nothing is fitted; the oracle plays no part.
+Simulation uses the cluster representation, so every call carries its cause. Ground truth per dataset:
+the generating matrix A, its spectral radius, and the realised response fraction (share of response
+calls among the recorded calls of each species). Nothing is fitted; the oracle plays no part.
 All randomness comes from fixed per-dataset seeds; with numpy 1.26.4 a run reproduces every file byte
 for byte.
 
@@ -54,14 +55,14 @@ BURN = 3 * 3600.0
 
 
 def _mix(d):
-    """Row-stochastic follower-region matrix with diagonal d."""
+    """Row-stochastic co-evoked-species matrix with diagonal d."""
     o = (1.0 - d) / 2.0
     return [[d, o, o], [o, d, o], [o, o, d]]
 
 
-# A: propagation matrix (rows: caused region, columns: causing region); c, g: Lomax scale (s) and tail
-# exponent per causing region; m: weather-driven base rate (per s); amp, peak: time-of-day shape;
-# level: form, sd (log-sd of the level), tau (s); cm: common-mode law.
+# A: response matrix (rows: responding species, columns: evoking species); c, g: Lomax scale (s) and
+# tail exponent per evoking species; m: exogenous base rate (per s); amp, peak: time-of-day shape;
+# level: form, sd (log-sd of the level), tau (s); cm: co-evoked-call law.
 SPECS = {
     "dev/dataset_1": dict(seed=31, A=[[.30, .10, .00], [.10, .25, .05], [.00, .15, .30]], c=[4, 9, 6], g=[.5, .7, .6],
                           m=[.0016, .0015, .0016], amp=[.8, .6, .9], peak=[15, 16, 14],
@@ -160,7 +161,7 @@ def cm_delays(rng, cm, n):
 def simulate(spec, rng):
     A = np.asarray(spec["A"], float)
     cm = spec["cm"]
-    times, regions, cause = [], [], []          # cause: 0 weather-driven, 1 common-mode, 2 propagated
+    times, species, cause = [], [], []          # cause: 0 exogenous, 1 co-evoked, 2 vocal response
     for i in range(D):
         ts, lv = level_path(rng, spec["level"])
         lam_max = lv.max() * spec["m"][i] * (1.0 + spec["amp"][i]) * 1.0001
@@ -170,61 +171,61 @@ def simulate(spec, rng):
         lam = lv[reg] * spec["m"][i] * shape((x % DAY) / 3600.0, spec["amp"][i], spec["peak"][i])
         keep = rng.uniform(0.0, 1.0, n) < lam / lam_max
         for t0 in x[keep]:
-            times.append(t0); regions.append(i); cause.append(0)
+            times.append(t0); species.append(i); cause.append(0)
             if rng.uniform() < cm["p"]:
                 nf = cm_count(rng, cm)
                 regs = rng.choice(D, nf, p=cm["mix"][i])
                 for r, dl in zip(regs, cm_delays(rng, cm, nf)):
                     if t0 + dl < T_END:
-                        times.append(t0 + dl); regions.append(int(r)); cause.append(1)
+                        times.append(t0 + dl); species.append(int(r)); cause.append(1)
     frontier = list(range(len(times)))
     while frontier:
         nxt = []
         for k in frontier:
-            j, tk = regions[k], times[k]
+            j, tk = species[k], times[k]
             for i in range(D):
                 nc = rng.poisson(A[i, j])
                 if nc:
                     for dl in lomax_delays(rng, spec["c"][j], spec["g"][j], nc):
                         if tk + dl < T_END:
-                            times.append(tk + dl); regions.append(i); cause.append(2); nxt.append(len(times) - 1)
+                            times.append(tk + dl); species.append(i); cause.append(2); nxt.append(len(times) - 1)
         frontier = nxt
-    times = np.round(np.asarray(times), 3); regions = np.asarray(regions); cause = np.asarray(cause)
-    order = np.lexsort((regions, times))
-    return times[order], regions[order], cause[order]
+    times = np.round(np.asarray(times), 3); species = np.asarray(species); cause = np.asarray(cause)
+    order = np.lexsort((species, times))
+    return times[order], species[order], cause[order]
 
 
-def truth_record(spec, times, regions, cause):
+def truth_record(spec, times, species, cause):
     A = np.asarray(spec["A"], float)
     return {
-        "propagation_matrix": A.tolist(),
+        "response_matrix": A.tolist(),
         "spectral_radius": float(np.max(np.abs(np.linalg.eigvals(A)))),
-        "propagated_fraction": [float((cause[regions == i] == 2).mean()) for i in range(D)],
-        "common_mode_share": [float((cause[regions == i] == 1).mean()) for i in range(D)],
-        "n_trips": int(len(times)), "n_by_region": np.bincount(regions, minlength=D).tolist(),
-        "kernel": {"c": spec["c"], "gamma": spec["g"]}, "level": spec["level"], "common_mode": spec["cm"],
+        "response_fraction": [float((cause[species == i] == 2).mean()) for i in range(D)],
+        "coevoked_share": [float((cause[species == i] == 1).mean()) for i in range(D)],
+        "n_calls": int(len(times)), "n_by_species": np.bincount(species, minlength=D).tolist(),
+        "kernel": {"c": spec["c"], "gamma": spec["g"]}, "level": spec["level"], "coevoked": spec["cm"],
         "base_rate": spec["m"], "amp": spec["amp"], "peak": spec["peak"], "seed": spec["seed"],
     }
 
 
-def write_dataset(folder, times, regions, prefix=""):
+def write_dataset(folder, times, species, prefix=""):
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / f"{prefix}record.csv", "w", newline="\n") as fh:
         fh.write("start,end\n")
         fh.write(f"{0.0:.3f},{T_END:.3f}\n")
-    with open(folder / f"{prefix}trips.csv", "w", newline="\n") as fh:
-        fh.write("time,region\n")
-        for t, r in zip(times, regions):
+    with open(folder / f"{prefix}calls.csv", "w", newline="\n") as fh:
+        fh.write("time,species\n")
+        for t, r in zip(times, species):
             fh.write(f"{t:.3f},{r}\n")
 
 
 def run_one(name, out_dir, offset=0):
     """One specification with seed + 1000 * offset, written as a development-style folder with its truth."""
     spec = SPECS[name]
-    times, regions, cause = simulate(spec, np.random.default_rng(spec["seed"] + 1000 * offset))
+    times, species, cause = simulate(spec, np.random.default_rng(spec["seed"] + 1000 * offset))
     out = Path(out_dir)
-    write_dataset(out, times, regions)
-    rec = truth_record(spec, times, regions, cause)
+    write_dataset(out, times, species)
+    rec = truth_record(spec, times, species, cause)
     rec["seed_offset"] = offset
     with open(out / "truth.json", "w", newline="\n") as fh:
         fh.write(json.dumps(rec, indent=1))
@@ -235,17 +236,17 @@ def main(out_dir, dev_truth_path=None):
     out_dir = Path(out_dir)
     hidden_truth, dev_truth = {}, {}
     for name, spec in SPECS.items():
-        times, regions, cause = simulate(spec, np.random.default_rng(spec["seed"]))
+        times, species, cause = simulate(spec, np.random.default_rng(spec["seed"]))
         kind, ds = name.split("/")
         if kind == "dev":
-            write_dataset(out_dir / "environment" / "data" / ds, times, regions)
-            rec = dev_truth[ds] = truth_record(spec, times, regions, cause)
+            write_dataset(out_dir / "environment" / "data" / ds, times, species)
+            rec = dev_truth[ds] = truth_record(spec, times, species, cause)
         else:
             ds = ds.replace("dataset_", "hidden_")
-            write_dataset(out_dir / "tests" / "data" / ds, times, regions, prefix="hidden_")
-            rec = hidden_truth[ds] = truth_record(spec, times, regions, cause)
-        print(f"{name:18s} trips={rec['n_trips']:6d} rho={rec['spectral_radius']:.3f} "
-              f"f={np.round(rec['propagated_fraction'], 3)} cm={np.round(rec['common_mode_share'], 3)}")
+            write_dataset(out_dir / "tests" / "data" / ds, times, species, prefix="hidden_")
+            rec = hidden_truth[ds] = truth_record(spec, times, species, cause)
+        print(f"{name:18s} calls={rec['n_calls']:6d} rho={rec['spectral_radius']:.3f} "
+              f"f={np.round(rec['response_fraction'], 3)} co={np.round(rec['coevoked_share'], 3)}")
     with open(out_dir / "tests" / "data" / "ground_truth.json", "w", newline="\n") as fh:
         fh.write(json.dumps(hidden_truth, indent=1))
     if dev_truth_path:

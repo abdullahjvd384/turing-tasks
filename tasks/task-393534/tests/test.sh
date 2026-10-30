@@ -53,11 +53,15 @@ on_abort() {
 trap on_abort EXIT
 trap 'exit 143' TERM INT HUP
 
-# Wall-time bound on the whole test session (6 runs of at most 600 s each plus two short probes),
-# below [verifier].timeout_sec = 4200, so that the verdict is always written by this script. pytest
-# runs in the background and the script waits for it, so a stop signal reaches the trap at once.
+# Backstop on the whole test session, so that the verdict is always written by this script (pytest runs in
+# the background and the script waits for it, so a stop signal reaches the trap at once). It can never cut
+# off a program that keeps the stated limits: the longest possible session of such a program is the
+# network probe (at most 120 s) + the package probe (at most 300 s) + six runs of at most 600 s each
+# = 4020 s, plus cleanup between runs (a few seconds per run). The bound is 4800 s, and
+# [verifier].timeout_sec = 5400 lies above it. The instruction states that no limit applies to the
+# combined time of the runs beyond the 600 s of each run.
 set +e
-timeout --kill-after=20 3900 pytest -rA --ctrf /logs/verifier/ctrf.json /tests/test_state.py &
+timeout --kill-after=20 4800 pytest -rA --ctrf /logs/verifier/ctrf.json /tests/test_state.py &
 PYTEST_PID=$!
 wait "$PYTEST_PID"
 status=$?

@@ -1,12 +1,12 @@
 """Second correct alternative (graded by the real verifier as the control `ar_level`; README, Verification).
 
 The reference's latent cause structure and M-steps (imported from ../estimate.py), with a different model of
-the weather level: log L_i follows a Gaussian AR(1) process on the 41-point log grid (per 60-s step
+the activity level: log L_i follows a Gaussian AR(1) process on the 41-point log grid (per 60-s step
 x' = phi x + e, e ~ N(0, s^2), stationary start), i.e. gradual drift instead of the reference's
 keep-or-redraw jumps. The path is sampled by forward filtering / backward sampling with the full grid
 transition matrix; phi and s are re-estimated from the sampled path each sweep, with phi held at or above
-exp(-60 / 1200) so that the level respects the stated persistence bound. Everything else (labels, common-mode
-clusters, kernel, propagation matrix, profile) is the reference's.
+exp(-60 / 1200) so that the level respects the stated persistence bound. Everything else (labels, co-evoked
+clusters, kernel, response matrix, profile) is the reference's.
 
 usage: python ar_level_variant.py --data-dir DIR --output FILE.json
 """

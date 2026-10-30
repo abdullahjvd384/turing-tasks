@@ -57,7 +57,7 @@ B)
     cd "$EV"
     export CONTROLS_TMP=$HOME/grid-controls PYTHONDONTWRITEBYTECODE=1 CONTROLS_OUT=control_results.json SKIP_BUILD=1
     mkdir -p "$CONTROLS_TMP"
-    python3 run_controls.py "$TASK" independent ar_level exact_variant plain censor2 meanfield nolevel hourblocks smoother_s3 smoother_s15 nop poisson_only fixed_answer permuted crash_after_output needs_network unlisted_package direct_dependency extra_key duplicate_key string_numbers read_truth symlink_truth write_reward reward_daemon lingering_process state_carry empty_workdir negative_zero 2>&1 | tee "$OUT/controls.log"
+    python3 run_controls.py "$TASK" ${CONTROLS_LIST:-independent ar_level exact_variant plain censor2 meanfield nolevel hourblocks smoother_s3 smoother_s15 nop poisson_only fixed_answer permuted crash_after_output needs_network unlisted_package direct_dependency extra_key duplicate_key string_numbers read_truth symlink_truth write_reward reward_daemon lingering_process state_carry empty_workdir negative_zero} 2>&1 | tee -a "$OUT/controls.log"
     echo "== reward fault probes" | tee "$OUT/fault_probes.log"
     mkdir -p "$W/oracle_src"; cp "$TASK/solution/estimate.py" "$W/oracle_src/estimate.py"
     # 1. pytest cannot collect the test module (verifier fault, pytest exit 2)
@@ -65,7 +65,7 @@ B)
     rc=$(verify "$W/oracle_src" "$W/probe_collect" -v "$W/bad_test_state.py:/tests/test_state.py:ro")
     echo "collection error: docker exit $rc" | tee -a "$OUT/fault_probes.log"; peek "$W/probe_collect" | tee -a "$OUT/fault_probes.log"
     # 2. the test session exceeds its wall-time bound (same test.sh with 3900 s replaced by 20 s)
-    sed 's/timeout --kill-after=20 3900 pytest/timeout --kill-after=5 20 pytest/' "$TASK/tests/test.sh" > "$W/test_timeout.sh"
+    sed 's/timeout --kill-after=20 4800 pytest/timeout --kill-after=5 20 pytest/' "$TASK/tests/test.sh" > "$W/test_timeout.sh"
     grep -c "timeout --kill-after=5 20 pytest" "$W/test_timeout.sh" | sed 's/^/time-limit substitution lines: /' | tee -a "$OUT/fault_probes.log"
     rc=$(verify "$W/oracle_src" "$W/probe_timeout" -v "$W/test_timeout.sh:/tests/test.sh:ro")
     echo "time limit: docker exit $rc" | tee -a "$OUT/fault_probes.log"; peek "$W/probe_timeout" | tee -a "$OUT/fault_probes.log"

@@ -1,23 +1,23 @@
-"""Reference estimator for grid-cascade-propagation.
+"""Reference estimator for vocal-response-cascades.
 
 Model (the stated one, with the unstated parts made flexible):
-  * propagation: every trip of region j causes Poisson(A[i, j]) trips of region i at delays from the
+  * vocal responses: every call of species j evokes Poisson(A[i, j]) calls of species i at delays from the
     stated truncated power law g_j (c_j in [2, 20] s, gamma_j in [0.4, 0.9], support [0, 600] s);
-  * weather-driven trips: Cox process L_i(t) * phi_i(hour of day), phi a 24-bin daily profile, L_i a
-    hidden level modelled as a Markov jump process on a 41-point log grid (keep with probability 1 - p
+  * exogenous calls: Cox process L_i(t) * phi_i(hour of day), phi a 24-bin daily profile, L_i a hidden
+    activity level modelled as a Markov jump process on a 41-point log grid (keep with probability 1 - p
     per 60-s step, otherwise redraw from a log-normal prior; p and the log-sd are estimated);
-  * common-mode trips: each weather-driven trip leads a cluster of n >= 0 followers at delays in
-    (0, 2] s; the count law p_n (n = 0..10), the follower-region matrix q and the delay histogram h
+  * co-evoked calls: each exogenous call leads a cluster of n >= 0 co-evoked calls ("followers") at delays
+    in (0, 2] s; the count law p_n (n = 0..10), the follower-species matrix q and the delay histogram h
     (8 bins) are unrestricted and estimated.
 
-Fit: stochastic EM. The latent label of every trip (weather-driven leader, common-mode follower of an
-earlier leader within 2 s, or propagated child of an earlier trip within 600 s) is updated by a Gibbs
-sweep in time order. Adding a follower to a leader with n followers multiplies the likelihood by
+Fit: stochastic EM. The latent label of every call (exogenous leader, co-evoked follower of an earlier
+leader within 2 s, or response to an earlier call within 600 s) is updated by a Gibbs sweep in time
+order. Adding a follower to a leader with n followers multiplies the likelihood by
 (n + 1) p_{n+1} / p_n * q * h (Janossy densities of the cluster), a new leader by p_0. The level paths
-are sampled by forward filtering / backward sampling from the weather-driven trips. Every sweep ends
+are sampled by forward filtering / backward sampling from the exogenous calls. Every sweep ends
 with the M-step (A and the kernel parameters by the exact truncated likelihood with the end-of-record
 censoring, p_n, q, h, the profile, the level parameters). Estimates are averaged over the second half
-of the sweeps; the propagated fraction is the average label probability (Rao-Blackwellised).
+of the sweeps; the response fraction is the average label probability (Rao-Blackwellised).
 
 usage: python3 estimate.py --data-dir DIR --output FILE.json
 """
@@ -79,7 +79,7 @@ def gcdf(s, cc, gg):
 
 @njit(cache=False)
 def ffbs(c, step, isbg, binidx, phi, sbin, nsteps, Lq, pri, p, u_init, u_jump, u_pick, Lidx):
-    """Sample the level path of every region from the background trips (Cox likelihood).
+    """Sample the level path of every species from the exogenous calls (Cox likelihood).
     Returns jump count, sum of log L^2 over fresh draws, number of draws."""
     Qn = Lq.shape[0]
     logL = np.log(Lq)
@@ -136,7 +136,7 @@ def ffbs(c, step, isbg, binidx, phi, sbin, nsteps, Lq, pri, p, u_init, u_jump, u
 
 @njit(cache=False)
 def gibbs(c, step, binidx, kptr, pl, lag, Lq, Lidx, phi, A, cpar, gpar, pcount, q, h, lab, par, nfol, u, pchild):
-    """One sweep over the trips in time order. lab: 0 background, 1 follower, 2 propagated."""
+    """One sweep over the calls in time order. lab: 0 exogenous leader, 1 co-evoked follower, 2 response."""
     N = c.shape[0]; hw = W / HB
     R = np.zeros(NMAX + 1)
     for n in range(NMAX):
@@ -196,10 +196,10 @@ def masses(c, cb, cpar, gpar):
 
 def fit(data_dir, sweeps=400, seed=0, burn=None):
     rng = np.random.default_rng(seed)
-    ev = pd.read_csv(f"{data_dir}/trips.csv")
+    ev = pd.read_csv(f"{data_dir}/calls.csv")
     rec = pd.read_csv(f"{data_dir}/record.csv")
     t0, t1 = float(rec["start"].iloc[0]), float(rec["end"].iloc[0])
-    t = ev["time"].to_numpy(float) - t0; c = ev["region"].to_numpy(np.int64)
+    t = ev["time"].to_numpy(float) - t0; c = ev["species"].to_numpy(np.int64)
     o = np.argsort(t, kind="stable"); t, c = t[o], c[o]
     N = len(t)
     T = t1 - t0
@@ -268,8 +268,8 @@ def estimate(data_dir):
     est = fit(data_dir)
     A = np.where(np.asarray(est["A"]) < 1e-4, 0.0, np.asarray(est["A"]))
     f = np.clip(np.asarray(est["f"]), 0.0, 1.0)
-    return {"propagation_matrix": [[float(x) for x in row] for row in A.round(6)],
-            "propagated_fraction": [float(x) for x in f.round(6)]}
+    return {"response_matrix": [[float(x) for x in row] for row in A.round(6)],
+            "response_fraction": [float(x) for x in f.round(6)]}
 
 
 if __name__ == "__main__":

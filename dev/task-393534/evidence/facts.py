@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "tasks" / "task-393534" / "tests"))
 import generate_data as G  # noqa: E402
 
 h = np.linspace(0, 24, 24 * 600 + 1)
-print("spec | shape max/min within 1 h | level CV | corr slope*1200 at u=0 (<= 1 required) | kernel c, gamma | trips | max follower delay | min follower delay")
+print("spec | shape max/min within 1 h | level CV | corr slope*1200 at u=0 (<= 1 required) | kernel c, gamma | calls | max follower delay | min follower delay")
 for name, s in G.SPECS.items():
     r1 = 0.0
     for a, p in zip(s["amp"], s["peak"]):
@@ -26,9 +26,9 @@ for name, s in G.SPECS.items():
     kind, ds = name.split("/")
     folder = ROOT / "tasks" / "task-393534" / (("environment/data/" + ds) if kind == "dev" else ("tests/data/" + ds.replace("dataset_", "hidden_")))
     pre = "" if kind == "dev" else "hidden_"
-    n = len(pd.read_csv(folder / f"{pre}trips.csv"))
+    n = len(pd.read_csv(folder / f"{pre}calls.csv"))
     print(f"{name:17s} | {r1:.3f} | {cv:.3f} | {1200 * kappa / tau:.3f} ({form}) | c {min(s['c'])}-{max(s['c'])}, g {min(s['g'])}-{max(s['g'])} | {n} |")
 gt = json.load(open(ROOT / "tasks" / "task-393534" / "tests" / "data" / "ground_truth.json"))
 print("hidden truth: rho", [round(v["spectral_radius"], 3) for v in gt.values()])
-print("hidden truth: propagated fraction range", min(min(v["propagated_fraction"]) for v in gt.values()), max(max(v["propagated_fraction"]) for v in gt.values()))
-print("common-mode delays: generator draws CM_MIN + (W - CM_MIN) * X with X in [0, 1): delays in [%.2f, %.2f] s" % (G.CM_MIN, G.W_CM))
+print("hidden truth: response fraction range", min(min(v["response_fraction"]) for v in gt.values()), max(max(v["response_fraction"]) for v in gt.values()))
+print("co-evoked delays: generator draws CM_MIN + (W - CM_MIN) * X with X in [0, 1): delays in [%.2f, %.2f] s" % (G.CM_MIN, G.W_CM))

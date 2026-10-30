@@ -22,9 +22,9 @@ def sha(path):
 
 
 def score(est, tr):
-    A = np.asarray(est["propagation_matrix"], float); At = np.asarray(tr["propagation_matrix"])
+    A = np.asarray(est["response_matrix"], float); At = np.asarray(tr["response_matrix"])
     rho = float(max(abs(np.linalg.eigvals(A))))
-    f = np.asarray(est["propagated_fraction"], float); ft = np.asarray(tr["propagated_fraction"])
+    f = np.asarray(est["response_fraction"], float); ft = np.asarray(tr["response_fraction"])
     return dict(maxA=round(float(np.abs(A - At).max()), 4), drho=round(rho - tr["spectral_radius"], 4),
                 maxf=round(float(np.abs(f - ft).max()), 4), df=(f - ft).round(4).tolist())
 
@@ -32,7 +32,7 @@ def score(est, tr):
 def job(line):
     label, prog, d = line.split()[:3]
     extra = line.split()[3:]
-    digest = sha(os.path.join(d, "trips.csv"))          # hash BEFORE the fit
+    digest = sha(os.path.join(d, "calls.csv"))          # hash BEFORE the fit
     out = tempfile.mktemp(suffix=".json")
     t0 = time.time()
     p = subprocess.run([PY, prog, "--data-dir", d, "--output", out] + extra, env=ENV, capture_output=True, text=True)

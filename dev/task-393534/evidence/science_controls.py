@@ -3,12 +3,12 @@
 usage: python science_controls.py --data-dir DIR --output FILE.json --variant NAME
 variants
   plain          #381730's method on a continuous record: Hawkes + hidden Markov-jump level + daily profile,
-                 no common-mode term (common-mode crux omitted)            [proto em.py mode plain]
+                 no co-evoked term (co-evoked crux omitted)            [proto em.py mode plain]
   censor2        plain, but lags <= 2 s are not allowed as propagation; A corrected by the stated kernel's
                  mass beyond 2 s; f from A                                     [em.py mode censor]
-  meanfield      plain + common-mode followers in mean field (Poisson count, any background trip)
+  meanfield      plain + co-evoked followers in mean field (Poisson count, any exogenous call)
                                                                                [em.py mode cm]
-  nolevel        the reference's exact common-mode treatment with NO weather level (level fixed at 1,
+  nolevel        the reference's exact co-evoked treatment with NO activity level (level fixed at 1,
                  daily profile only): level crux omitted
   hourblocks     the reference with the level replaced by free levels per clock hour (fixed effects):
                  the textbook block model
@@ -28,17 +28,17 @@ sys.path.insert(0, str(HERE.parent / "proto"))
 
 def emit(A, f):
     A = np.where(np.asarray(A) < 1e-4, 0.0, np.asarray(A, float))
-    return {"propagation_matrix": [[float(x) for x in r] for r in A.round(6)],
-            "propagated_fraction": [float(x) for x in np.clip(np.asarray(f, float), 0, 1).round(6)]}
+    return {"response_matrix": [[float(x) for x in r] for r in A.round(6)],
+            "response_fraction": [float(x) for x in np.clip(np.asarray(f, float), 0, 1).round(6)]}
 
 
 def proto_fit(d, mode, W=2.0):
     import em
     import pandas as pd
-    ev = pd.read_csv(f"{d}/trips.csv")
+    ev = pd.read_csv(f"{d}/calls.csv")
     tmp = Path(os.environ.get("TMPDIR", "/tmp" if os.name != "nt" else os.environ["TEMP"])) / f"ctl_{os.getpid()}"
     tmp.mkdir(exist_ok=True)
-    ev.to_csv(tmp / "events.csv", index=False)          # em.py reads events.csv (time, region), record from day 0
+    ev.rename(columns={"species": "region"}).to_csv(tmp / "events.csv", index=False)   # em.py reads events.csv (time, region)
     r = em.fit(str(tmp), mode, W)
     return emit(r["A"], r["f"])
 

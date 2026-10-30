@@ -153,3 +153,39 @@ filled in; "its statistical behaviour" -> "the statistical behaviour of each lev
 2. Upload `uploads/task-393534.zip`, then immediately `python tools/make_upload.py --mark-uploaded 393534`.
 3. Decide on the open risk above (narrow margins of the level crux); strengthening it means new level specs,
    regenerated data and a full re-run (about 4-5 h).
+
+## 9. Task Data Validation auto review (2026-10-30, score 4.3, FAIL) and v1.1
+
+Failed: instruction.md Execution contract (check 6) and task Scientific validity (Physical premise). Everything
+else passed (Writing quality, Author-chosen items, Output contract, Security, Similarity, Genuine solution,
+Anti-cheat, Correctness/coverage/determinism, Environment, Evaluation framing).
+
+1. **Execution contract, check 6:** "tests/test.sh also applies timeout --kill-after=20 3900 to the entire pytest
+   session. That aggregate wall-clock deadline ... is not disclosed." Root cause (deeper than the disclosure): the
+   bound copied from #393448's test.sh was BINDING: the stated per-run limits allow 120 s (network probe) + 300 s
+   (package probe) + 6 x 600 s = 4020 s > 3900 s, so a program within every stated limit could be cut off. Fix: the
+   session backstop is now 4800 s (never reachable by a compliant program; arithmetic in test.sh), [verifier]
+   timeout_sec 5400 above it, and the instruction states "The six runs are made one after another, and no limit
+   applies to their combined time beyond the 600 seconds of each run." Audit of every task: only #393448 has a
+   session bound, also 3900 s against a worst case of 4020 s (same defect; owned by another session, reported to the
+   author, not edited).
+   Minor note of check 2 also fixed: ms rounding can put a recorded co-evoked delay up to 1 ms outside 0.01-2 s;
+   the instruction now says so.
+2. **Scientific validity, physical premise:** 26,700-45,500 line trips in 30 days (890-1,517/day) for one power
+   system, against a few per day in utility records. Root cause: the identification needs ~30k events per dataset,
+   which no single grid produces; the framing, not the mathematics, was wrong. Fix: the same data and model
+   re-told as passive acoustic monitoring of three calling species at one recorder (300-500 detected calls per
+   species per day, below the calling rate of one chorusing male; stimulus-co-evoked calls within 2 s as
+   disturbance / heterospecific alarm calling; counter-calling responses over seconds; activity level persisting
+   25-60 min with a daily cycle). README has a "Physical premise" paragraph with references and the model's
+   idealisations. Names: `calls.csv` (time, species), keys `response_matrix` / `response_fraction`, task
+   `turing/vocal-response-cascades`, version 1.1.0.
+   Data: the generator's simulation code and seeds are unchanged; every data row of every file is identical
+   (checked row by row against the v1.0 files; only the header and file names changed), truth values identical.
+   Identity check (`solution/evidence/identity_check.txt`): every method (reference, three alternatives, seven
+   science controls) re-run with the renamed code on hidden_1 (and the reference on dataset_1) reproduces its
+   stored v1.0 estimate value for value; the stored estimates were then moved to the new file hashes
+   (`rekey_answers.py`). Calibration numbers are therefore unchanged. Docker validation re-run in full on v1.1
+   (logs/final; v1.0 logs kept in logs/final_v10).
+   Instruction: re-written by Claude for the new domain (same structure and numbers; every sentence is Claude's,
+   for disclosure); added sentences: combined-time sentence, ms-rounding clause.

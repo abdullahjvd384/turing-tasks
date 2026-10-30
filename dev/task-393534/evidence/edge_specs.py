@@ -1,8 +1,8 @@
 """Class-edge stress datasets (identifiability attack at the edge of the stated class; dev only, never shipped).
-edge_1: every kernel scale at the lower bound c = 2 s, gamma at both bounds, uniform common-mode delays,
+edge_1: every kernel scale at the lower bound c = 2 s, gamma at both bounds, uniform co-evoked delays,
         Poisson cluster sizes (n = 1 + Poisson(0.3): the least bursty law), Markov-jump level at the stated
         correlation bound (tau = 1200 s) and spread bound (CV 0.90, log-sd 0.77).
-edge_2: the same kernel edge with the common-mode delays piled up at the end of the window (beta(4, 1)),
+edge_2: the same kernel edge with the co-evoked delays piled up at the end of the window (beta(4, 1)),
         large clusters (geometric, mean 3), log-OU level with tau = 1200 kappa(0.77) (slope at the bound).
 usage: python edge_specs.py <out_root>
 """
@@ -28,4 +28,4 @@ root = Path(sys.argv[1])
 for name in ("edge/edge_1", "edge/edge_2"):
     for k in (0, 1):
         rec = G.run_one(name, root / f"{name.split('/')[1]}_k{k}", k)
-        print(name, k, rec["n_trips"], round(rec["spectral_radius"], 3), np.round(rec["propagated_fraction"], 3), np.round(rec["common_mode_share"], 3))
+        print(name, k, rec["n_calls"], round(rec["spectral_radius"], 3), np.round(rec["response_fraction"], 3), np.round(rec["coevoked_share"], 3))

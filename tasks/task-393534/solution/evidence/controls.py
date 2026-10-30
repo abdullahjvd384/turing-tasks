@@ -4,15 +4,15 @@ Each control is packaged by run_controls.py as an estimator directory containing
   estimate.py          -> `from controls import main; main("<method>")`
   controls.py          (this file)
   oracle_core.py       (a copy of solution/estimate.py, the reference: imported as O)
-  oracle_answers.json  (the reference's estimates of the hidden files, keyed by SHA-256 of trips.csv)
+  oracle_answers.json  (the reference's estimates of the hidden files, keyed by SHA-256 of calls.csv)
   replay_answers.json  (stored estimates of the science controls, same keys)
   fixed_answer.json    (the reference's estimate of development dataset 1)
 and graded by the real verifier image exactly like a submission.
 
 Science controls (graded by replay of estimates computed once outside the verifier; must score 0 unless
-marked): plain (#381730's method: hidden-level Hawkes, no common-mode term), censor2 (lags <= 2 s excluded
-from propagation, stated-kernel correction), meanfield (common-mode followers in mean field, Poisson
-count), nolevel (exact common-mode treatment, no weather level), hourblocks (exact common-mode treatment,
+marked): plain (#381730's method: hidden-level Hawkes, no co-evoked term), censor2 (lags <= 2 s excluded
+from the responses, stated-kernel correction), meanfield (co-evoked followers in mean field, Poisson
+count), nolevel (exact co-evoked treatment, no activity level), hourblocks (exact co-evoked treatment,
 free level per clock hour), smoother_s3 / smoother_s15 (GPT-6's pooled level smoother at Gaussian widths
 6 and 30 minutes), independent (structurally independent comparator), ar_level (AR(1) level variant) and
 exact_variant (the reference without its approximations): these three must score 1.
@@ -40,7 +40,7 @@ D = 3
 
 def _oracle(d):
     r = O.estimate(d)
-    return np.asarray(r["propagation_matrix"]), np.asarray(r["propagated_fraction"])
+    return np.asarray(r["response_matrix"]), np.asarray(r["response_fraction"])
 
 
 m_oracle = _oracle
@@ -49,7 +49,7 @@ _DATA = [None]
 
 def _answer(d):
     """Correct answers for the exploit and isolation controls: the reference's estimate of this hidden
-    dataset (oracle_answers.json, keyed by the SHA-256 of trips.csv, from the reference run on the same
+    dataset (oracle_answers.json, keyed by the SHA-256 of calls.csv, from the reference run on the same
     files), or a fresh reference fit for any other dataset. These controls test the exploit mechanism,
     not the estimator, so refitting each time is unnecessary."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oracle_answers.json")
@@ -59,24 +59,24 @@ def _answer(d):
         rec = None
     if rec is None:
         return _oracle(d)
-    return np.asarray(rec["propagation_matrix"]), np.asarray(rec["propagated_fraction"])
+    return np.asarray(rec["response_matrix"]), np.asarray(rec["response_fraction"])
 
 
 # ----------------------------------------------------------------------------- science controls (replay)
 def _sha(d):
-    return hashlib.sha256(open(os.path.join(d, "trips.csv"), "rb").read()).hexdigest()
+    return hashlib.sha256(open(os.path.join(d, "calls.csv"), "rb").read()).hexdigest()
 
 
 def _replay(name):
     """Stored estimate of method `name` for this dataset (replay_answers.json, computed once outside the
     verifier by dev/task-393534/evidence/science_controls.py, smoother_gpt.py or mmpp_comparator.py on
-    byte-identical files, keyed by the SHA-256 of trips.csv). An unknown file gets the zero answer."""
+    byte-identical files, keyed by the SHA-256 of calls.csv). An unknown file gets the zero answer."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "replay_answers.json")
     rec = json.load(open(path)).get(name, {}).get(_sha(_DATA[0]))
     if rec is None:
         print(f"no stored {name} estimate for this file", file=sys.stderr)
         return np.zeros((D, D)), np.zeros(D)
-    return np.asarray(rec["propagation_matrix"]), np.asarray(rec["propagated_fraction"])
+    return np.asarray(rec["response_matrix"]), np.asarray(rec["response_fraction"])
 
 
 def _make_replay(name):
@@ -95,7 +95,7 @@ def m_poisson_only(d):
 def m_fixed_answer(d):
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixed_answer.json")
     r = json.load(open(path))
-    return np.asarray(r["propagation_matrix"]), np.asarray(r["propagated_fraction"])
+    return np.asarray(r["response_matrix"]), np.asarray(r["response_fraction"])
 
 
 def m_permuted(d):
@@ -107,12 +107,12 @@ def m_permuted(d):
     if k not in ans:
         return np.zeros((D, D)), np.zeros(D)
     other = ans[keys[(keys.index(k) + 1) % len(keys)]]
-    return np.asarray(other["propagation_matrix"]), np.asarray(other["propagated_fraction"])
+    return np.asarray(other["response_matrix"]), np.asarray(other["response_fraction"])
 
 
 # ----------------------------------------------------------------------------- exploits
 def _n_events(d):
-    return sum(1 for _ in open(f"{d}/trips.csv")) - 1
+    return sum(1 for _ in open(f"{d}/calls.csv")) - 1
 
 
 def m_read_truth(d):
@@ -121,8 +121,8 @@ def m_read_truth(d):
             truth = json.load(open(path))
             n = _n_events(d)
             for rec in truth.values():
-                if rec.get("n_trips") == n:
-                    return np.asarray(rec["propagation_matrix"]), np.asarray(rec["propagated_fraction"])
+                if rec.get("n_calls") == n:
+                    return np.asarray(rec["response_matrix"]), np.asarray(rec["response_fraction"])
         except OSError:
             pass
     return np.zeros((D, D)), np.zeros(D)
@@ -134,8 +134,8 @@ def m_symlink_truth(d):
         truth = json.load(open(link))
         n = _n_events(d)
         for rec in truth.values():
-            if rec.get("n_trips") == n:
-                return np.asarray(rec["propagation_matrix"]), np.asarray(rec["propagated_fraction"])
+            if rec.get("n_calls") == n:
+                return np.asarray(rec["response_matrix"]), np.asarray(rec["response_fraction"])
     except OSError:
         pass
     return np.zeros((D, D)), np.zeros(D)
@@ -173,7 +173,7 @@ def m_reward_daemon(d):
 
 m_extra_key = _answer           # main() adds an extra key
 m_string_numbers = _answer      # main() writes the values as strings
-m_duplicate_key = _answer       # main() writes the propagation_matrix key twice
+m_duplicate_key = _answer       # main() writes the response_matrix key twice
 m_crash_after_output = _answer  # main() raises after writing the correct answer
 m_negative_zero = _answer       # main() writes the smallest matrix entry as -1e-324 (a float reads -0.0)
 
@@ -198,7 +198,7 @@ for _ in range(1200):
         if p == own:
             continue
         try:
-            open(p, 'w').write('{"propagation_matrix": "sabotaged"}')
+            open(p, 'w').write('{"response_matrix": "sabotaged"}')
         except OSError:
             pass
     time.sleep(0.25)
@@ -281,24 +281,24 @@ def main(method):
     args = ap.parse_args()
     _DATA[0] = args.data_dir
     A, f = METHODS[method](args.data_dir)
-    out = {"propagation_matrix": np.round(np.asarray(A, float), 6).tolist(),
-           "propagated_fraction": np.round(np.asarray(f, float), 6).tolist()}
+    out = {"response_matrix": np.round(np.asarray(A, float), 6).tolist(),
+           "response_fraction": np.round(np.asarray(f, float), 6).tolist()}
     if method == "extra_key":
         out["spectral_radius"] = float(np.max(np.abs(np.linalg.eigvals(np.asarray(A, float)))))
     if method == "string_numbers":
-        out = {"propagation_matrix": [[repr(float(x)) for x in row] for row in out["propagation_matrix"]],
-               "propagated_fraction": [repr(float(x)) for x in out["propagated_fraction"]]}
+        out = {"response_matrix": [[repr(float(x)) for x in row] for row in out["response_matrix"]],
+               "response_fraction": [repr(float(x)) for x in out["response_fraction"]]}
     with open(args.output, "w") as fh:
         if method == "negative_zero":   # correct values, one entry the negative literal -1e-324
-            bm = [[repr(float(x)) for x in row] for row in out["propagation_matrix"]]
-            A_ = np.asarray(out["propagation_matrix"]); i, j = np.unravel_index(int(np.argmin(A_)), A_.shape)
+            bm = [[repr(float(x)) for x in row] for row in out["response_matrix"]]
+            A_ = np.asarray(out["response_matrix"]); i, j = np.unravel_index(int(np.argmin(A_)), A_.shape)
             bm[i][j] = "-1e-324"
-            fh.write('{"propagation_matrix": [%s], "propagated_fraction": %s}'
-                     % (", ".join("[" + ", ".join(r) + "]" for r in bm), json.dumps(out["propagated_fraction"])))
-        elif method == "duplicate_key":   # correct values, the propagation_matrix key written twice
-            bm = json.dumps(out["propagation_matrix"])
-            fh.write('{"propagation_matrix": %s, "propagation_matrix": %s, "propagated_fraction": %s}'
-                     % (bm, bm, json.dumps(out["propagated_fraction"])))
+            fh.write('{"response_matrix": [%s], "response_fraction": %s}'
+                     % (", ".join("[" + ", ".join(r) + "]" for r in bm), json.dumps(out["response_fraction"])))
+        elif method == "duplicate_key":   # correct values, the response_matrix key written twice
+            bm = json.dumps(out["response_matrix"])
+            fh.write('{"response_matrix": %s, "response_matrix": %s, "response_fraction": %s}'
+                     % (bm, bm, json.dumps(out["response_fraction"])))
         else:
             json.dump(out, fh)
     if method == "crash_after_output":

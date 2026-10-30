@@ -10,7 +10,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 T = HERE.parents[2] / "tasks" / "task-393534" / "tests" / "data"
 gt = json.load(open(T / "ground_truth.json"))
-sha = {hashlib.sha256((T / k / "hidden_trips.csv").read_bytes()).hexdigest(): k for k in gt}
+sha = {hashlib.sha256((T / k / "hidden_calls.csv").read_bytes()).hexdigest(): k for k in gt}
 rep = json.load(open(HERE / "replay_answers.json"))
 rep["reference (stored)"] = json.load(open(HERE / "oracle_answers.json"))
 fx = json.load(open(HERE / "fixed_answer.json"))
@@ -21,8 +21,8 @@ for name, d in rep.items():
     ratios = []
     for s, est in sorted(d.items(), key=lambda kv: sha[kv[0]]):
         t = gt[sha[s]]
-        A = np.asarray(est["propagation_matrix"]); f = np.asarray(est["propagated_fraction"])
-        ratios.append(max(np.abs(A - np.asarray(t["propagation_matrix"])).max() / TA,
+        A = np.asarray(est["response_matrix"]); f = np.asarray(est["response_fraction"])
+        ratios.append(max(np.abs(A - np.asarray(t["response_matrix"])).max() / TA,
                           abs(max(abs(np.linalg.eigvals(A))) - t["spectral_radius"]) / TR,
-                          np.abs(f - np.asarray(t["propagated_fraction"])).max() / TF))
+                          np.abs(f - np.asarray(t["response_fraction"])).max() / TF))
     print(f"{name:16s} | {sum(r > 1 for r in ratios)}/6 | " + " ".join(f"{r:.2f}" for r in ratios))

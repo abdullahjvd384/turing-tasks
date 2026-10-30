@@ -1,6 +1,6 @@
 """GPT-6's own estimator for the sibling task #392739 (pooled nonparametric smoother of the level), as ported
-for #393474 (dev/task-393474/evidence/smoother_core.py), with only the input adapted for #393534: trips.csv
-(time, region), each calendar day of the record treated as one session, no outages, a 24-h daily grid in the
+for #393474 (dev/task-393474/evidence/smoother_core.py), with only the input adapted for #393534: calls.csv
+(time, species), each calendar day of the record treated as one session, no outages, a 24-h daily grid in the
 diagnostic, and the kernel-scale bounds set to the stated [2, 20] s. Optional --smooth fixes the smoothing
 width (Gaussian sd in 120-s bins) and --prior the ridge prior instead of the diagnostic's choice.
 Negative control (smoother_*).
@@ -195,8 +195,8 @@ FIX_PRIOR = 2.
 def run(datadir, override=False):
     rec=pd.read_csv(datadir+'/record.csv'); t0=float(rec.start.iloc[0]); t1=float(rec.end.iloc[0])
     nd=int(round((t1-t0)/86400.)); days=pd.DataFrame({'open':t0+86400.*np.arange(nd),'close':t0+86400.*(np.arange(nd)+1)})
-    outs=pd.DataFrame({'start':pd.Series(dtype=float),'end':pd.Series(dtype=float)}); contacts=pd.read_csv(datadir+'/trips.csv')
-    t=contacts.time.to_numpy(dtype=np.float64); ch=contacts.region.to_numpy(dtype=np.int32)
+    outs=pd.DataFrame({'start':pd.Series(dtype=float),'end':pd.Series(dtype=float)}); contacts=pd.read_csv(datadir+'/calls.csv')
+    t=contacts.time.to_numpy(dtype=np.float64); ch=contacts.species.to_numpy(dtype=np.int32)
     dayid=np.searchsorted(days.open.to_numpy(),t,side='right').astype(np.int32)-1
     ws,we,wd=windows(days,outs)
     prior,smooth,cov=demand_diagnostic(t,ch,days,outs)
@@ -227,7 +227,7 @@ def run(datadir, override=False):
     # recorded-event shares; adjust the day/time weighting using observed safe events.
     _,weight=evaluate(t,ch,dayid,idx,base,A,cc,gg,ws,we,wd,True)
     fraction=[float(np.clip(np.mean(1-weight[ch[idx]==i]),0,1)) for i in range(3)]
-    return {'propagation_matrix':A.tolist(),'propagated_fraction':fraction}, prior
+    return {'response_matrix':A.tolist(),'response_fraction':fraction}, prior
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(); parser.add_argument('--data-dir',required=True); parser.add_argument('--output',required=True)
@@ -237,6 +237,6 @@ if __name__=='__main__':
     answer,prior=run(args.data_dir)
     if prior<1.5 and FIX_SMOOTH is None:
         other,_=run(args.data_dir,override=True)
-        for key in ('propagation_matrix','propagated_fraction'):
+        for key in ('response_matrix','response_fraction'):
             answer[key]=(0.9*np.asarray(answer[key])+0.1*np.asarray(other[key])).tolist()
     with open(args.output,'w') as fh: json.dump(answer,fh)
