@@ -20,8 +20,7 @@ on this laptop; plan them early and let them run while you write evidence).
 1. Read `CLAUDE.md` completely, then `docs/REVIEW_CHECKS.md`, `docs/EVIDENCE_BUDGET.md`, `docs/HARDENING_PRINCIPLES.md`
    and `docs/task-394683/PROJECT_LOG.md` (the most recent full journey, sections 1-8: every validator message and fix).
 2. Run `python tools/make_upload.py --check all` at the start; note which tasks are flagged but touch only `392739`.
-3. Copy verifier code from `tasks/task-393474/tests/` or `tasks/task-394683/tests/` (both passed every platform
-   check). **Never** copy from #382828, #382838 or #392871 (rejected tasks).
+3. Copy verifier code from `dev/shared/verifier_template/` (passed every platform check). **Never** copy from #382828, #382838 or #392871 (rejected tasks).
 4. **Never adapt a public task's problem** (Similarity hard gate): synthesise, don't port.
 5. **No model or blind trials, no subagent solvers, no Harbor runs**: evidence comes from deterministic controls graded
    by the real verifier image (replay) and from the reference's own records.
@@ -70,7 +69,7 @@ Carlo of the generating model (agreement well inside the intended tolerance), an
   structure, never leave the class unrestricted (Identifiability: give a quantitative restriction with margin).
 - The crux must defeat: the textbook mistake for each component, their combinations, a frozen/static version of the
   latent structure, scale-dependent or per-detector fits, direct scaling of empirical quantiles, and GPT's generic
-  pooled smoother (`dev/task-393474/evidence/smoother_core.py`) at two widths where applicable.
+  pooled smoother (`dev/shared/smoother_core.py`) at two widths where applicable.
 - An **independent correct comparator** (different model class / numerics: e.g. lattice chain + matrix exponential
   against Laplace inversion) must pass; it is both calibration and threshold-rationale evidence.
 - Every hidden dataset must determine each scored quantity well inside its tolerance (no hairline passes; models fail

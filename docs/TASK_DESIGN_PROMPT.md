@@ -19,8 +19,7 @@ The idea is the core. Most of the session's value is decided in Phase 1; a weak 
    `docs/task-<ID>/` exist, or git history holds an earlier design under this ID, stop and report; never restore,
    reuse or adapt earlier content under the ID.
 3. Hard limits: no model/blind trials, no subagent solvers, no Harbor runs; never adapt a public task; never use
-   #382828 / #382838 / #392871 as templates; copy verifier code from `tasks/task-393474/tests/` or `tasks/task-394683/tests/`
-   (`test.sh` from `tasks/task-393448/tests/`, per CLAUDE.md).
+   #382828 / #382838 / #392871 as templates; copy verifier code from `dev/shared/verifier_template/`.
 4. Machine: 2 physical / 4 logical cores, ~8 GB RAM shared with VS Code and the Docker VM (2 GB). At most two heavy
    processes while Docker is up; ONE when free RAM < 1 GB; kill by PID only; `OPENBLAS_NUM_THREADS=1` in every fit.
 
@@ -82,7 +81,7 @@ recovered the target; it should have died in 20 minutes. For each candidate, on 
 4. **Job queues from minute one:** `calibrate.py` (reference k = 0..5, comparator k = 0..2 on every hidden spec) and
    `run_method.py` for every method on every file, as two queues (`jobs_a.txt`, `jobs_b.txt`). Write the instruction,
    README, evidence scripts and verifier while they run. Report progress to the author in simple words with time left.
-5. **Verifier:** copy `tasks/task-393474/tests/` (`test.sh` from `tasks/task-393448/tests/`; isolation, seccomp, ALLOWLIST_GUARD, root-only reward dir, Decimal
+5. **Verifier:** copy `dev/shared/verifier_template/` (isolation, seccomp, ALLOWLIST_GUARD, root-only reward dir, Decimal
    contract) and adapt names and keys only.
 
 ## Phase 3 — Calibrate, control, prove

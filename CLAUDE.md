@@ -16,7 +16,7 @@ Current rules only. The history behind each rule (review IDs, dates, failed word
 ## Do not follow
 
 Tasks **#382828, #382838, #392871** were never accepted. Never port, copy, adapt or cite their designs, generators,
-estimators, READMEs or instructions. Copy verifier code from `tasks/task-393474`.
+estimators, READMEs or instructions. Copy verifier code from `dev/shared/verifier_template/`.
 Never base a task on a public TB-Science task (Similarity hard gate).
 
 ## Repo convention
@@ -107,9 +107,9 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 - Every `environment/Dockerfile`: `ENV PYTHONDONTWRITEBYTECODE=1`, `ENV NUMBA_CACHE_DIR=/tmp/numba_cache`,
   `ENV PYTHONPYCACHEPREFIX=/tmp/pycache` (the security sweep scans eval artifacts for binaries).
 
-## Verifier (copy `tasks/task-393474/tests/`)
+## Verifier (copy `dev/shared/verifier_template/`)
 
-- `test.sh` (copy `tasks/task-393448/tests/test.sh`): `--ctrf /logs/verifier/ctrf.json`; `chmod 0700 /logs/verifier`
+- `test.sh`: `--ctrf /logs/verifier/ctrf.json`; `chmod 0700 /logs/verifier`
   before pytest; **protected zero**: `echo 0 > /logs/verifier/reward.txt` before pytest (and in `_lock_reward_dir`),
   an `EXIT` trap that rewrites it, pytest under `timeout` below `[verifier].timeout_sec`; after pytest kill every
   runner process, delete planted `reward.json`/`reward.txt`, `chmod 0755`, then write the verdict. Reward 1 only for
@@ -135,7 +135,7 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   (grep for old numbers after every recalibration).
 - **Crux survives baselines:** no control that omits the crux, including combinations of two mistakes whose biases
   cancel, may pass. Never ship an "informational" crux-free control that passed.
-- **Test strong generic estimators:** GPT's pooled smoother (`dev/task-393474/evidence/smoother_core.py`) at several
+- **Test strong generic estimators:** GPT's pooled smoother (`dev/shared/smoother_core.py`) at several
   widths must fail while the reference passes. Include a structurally independent correct comparator that scores 1
   in the real-verifier controls.
 - Every hidden file must determine each scored quantity well inside its tolerance; never pass a file through model

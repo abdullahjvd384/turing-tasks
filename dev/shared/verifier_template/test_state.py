@@ -1,19 +1,20 @@
-"""Verifier for backup-window-rate-limited-kernel-errors.
+"""Verifier for vocal-response-cascades.
 
 The submitted estimator (/root/estimator/estimate.py) is executed on hidden datasets that are
 drawn from the same generative family as the development datasets but with different
 parameters. Its estimates are compared with the ground truth known by construction
 (tests/generate_data.py, seeded simulation; nothing is fitted):
-  * branching matrix: every entry within TOL_A (absolute)
+  * response matrix: every entry within TOL_A (absolute)
   * spectral radius of the submitted matrix (recomputed here): within TOL_RHO (absolute)
-  * endogenous fraction of every error type: within TOL_F (absolute)
+  * response fraction of every species: within TOL_F (absolute)
 The task passes only if every hidden dataset passes every check.
-Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.01 that is at
-least 1.25 x the worst absolute error of the two correct estimators (reference and structurally
-independent comparator) over 30 fits of realisations of the six hidden parameter sets (24 calibration
-replicates with fresh seeds, plus the reference on the six shipped hidden files):
-A 1.25 x 0.0448 = 0.0559 -> 0.06; spectral radius 1.25 x 0.0417 = 0.0521 -> 0.06;
-endogenous fraction 1.25 x 0.0651 = 0.0814 -> 0.09.
+Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.005 that is at
+least 1.25 x the worst absolute error of the correct methods over 60 fits (the reference on the six shipped
+hidden files and three fresh realisations of each hidden specification; the structurally independent
+comparator, the AR-level variant and the approximation-free variant on the shipped files and one fresh
+realisation each; solution/evidence/calibration_table.txt):
+A 1.25 x 0.0265 = 0.0331 -> 0.035; spectral radius 1.25 x 0.0219 = 0.0274 -> 0.030;
+response fraction 1.25 x 0.0303 = 0.0379 -> 0.040.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -41,15 +42,15 @@ import pytest
 
 ESTIMATOR_DIR = Path("/root/estimator")
 ENTRY = "estimate.py"
-DATA_ROOT = Path(os.environ.get("RLERR_DATA_ROOT", "/tests/data"))
+DATA_ROOT = Path(os.environ.get("GRID_DATA_ROOT", "/tests/data"))
 TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
 DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 600
 D = 3
 
-TOL_A = 0.06
-TOL_RHO = 0.06
-TOL_F = 0.09
+TOL_A = 0.035
+TOL_RHO = 0.030
+TOL_F = 0.040
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -216,7 +217,7 @@ def _stop(proc):
 def _no_duplicate_keys(pairs):
     """object_pairs_hook for reading the program's output: a JSON object in which any key appears more
     than once is rejected. json.loads would otherwise keep only the last value, so
-    {"branching_matrix": ..., "branching_matrix": ..., "endogenous_fraction": ...} would look like an object with exactly the required keys."""
+    {"response_matrix": ..., "response_matrix": ..., "response_fraction": ...} would look like an object with exactly the required keys."""
     keys = [k for k, _ in pairs]
     dup = sorted({k for k in keys if keys.count(k) > 1})
     if dup:
@@ -239,12 +240,12 @@ def _run(dataset):
     _kill_runner_processes()
     _purge_runner_state()                                  # nothing from an earlier run survives
     logdir = Path(tempfile.mkdtemp(prefix="runlog_"))      # 0700, root-owned: not reachable by path
-    work = Path(tempfile.mkdtemp(prefix="rlerr_"))      # 0700; stays empty until the program runs
-    data = Path(tempfile.mkdtemp(prefix="rlerrdata_"))  # root-owned, outside the working directory
+    work = Path(tempfile.mkdtemp(prefix="grid_"))         # 0700; stays empty until the program runs
+    data = Path(tempfile.mkdtemp(prefix="griddata_"))     # root-owned, outside the working directory
     try:
         errlog = logdir / "stderr.log"
         # hidden files are stored as hidden_<name> and handed over under the documented names
-        for name in ("errors.csv", "nights.csv", "outages.csv", "ratelimit.csv", "suppressed.csv"):
+        for name in ("calls.csv", "record.csv"):
             shutil.copyfile(DATA_ROOT / dataset / f"hidden_{name}", data / name)
             os.chmod(data / name, 0o444)
         os.chmod(data, 0o555)
@@ -290,11 +291,13 @@ def _run(dataset):
 
 
 def _lock_reward_dir():
-    """The reward files are written only by tests/test.sh. Before any submitted code runs, make the
+    """The final reward is written only by tests/test.sh. Before any submitted code runs, make the
     log directory root-only (owner root, mode 0700: the runner can neither list, read, write nor
-    traverse it) and drop anything planted there (Harbor creates the directory world-writable and
-    reads reward.json first). It stays root-only until every run is over; test.sh reopens it for
-    reading only after pytest, when no runner process is left, and then writes the only reward."""
+    traverse it), drop anything planted there (Harbor creates the directory world-writable and
+    reads reward.json first) and put the protected zero in place: reward.txt = 0, written by root.
+    It stays root-only until every run is over; test.sh reopens it for reading only after pytest,
+    when no runner process is left, and only then replaces the zero by the verdict. A verifier
+    failure at any point therefore leaves reward 0, never a missing or planted reward."""
     if not AS_ROOT:
         return
     logs = Path("/logs/verifier")
@@ -304,13 +307,57 @@ def _lock_reward_dir():
     except OSError:                                        # verified just below
         pass
     os.chmod(logs, 0o700)
-    assert stat.S_IMODE(os.stat(logs).st_mode) == 0o700 and os.stat(logs).st_uid == 0,         "reward directory could not be made root-only"
+    assert stat.S_IMODE(os.stat(logs).st_mode) == 0o700 and os.stat(logs).st_uid == 0, \
+        "reward directory could not be made root-only"
     for name in ("reward.json", "reward.txt"):
         p = logs / name
         if p.is_symlink() or p.is_file():
             p.unlink()
         elif p.is_dir():
             shutil.rmtree(p, ignore_errors=True)
+    (logs / "reward.txt").write_text("0\n")
+
+
+def _write_diagnostics(results):
+    """Diagnostics only (never read by Harbor; the reward is reward.txt): every dataset's submitted
+    values, written exactly as parsed, and their absolute errors, in /logs/verifier/diagnostics.json.
+    Lets repeated verifier runs on the same artifact be compared value by value."""
+    if not AS_ROOT:
+        return
+    try:
+        _diagnostics_file(results)
+    except Exception as exc:                               # never affects the verdict
+        print(f"diagnostics not written: {exc!r}")
+
+
+def _plain(x):
+    """The parsed output as plain JSON values for diagnostics.json (exact decimals kept as their literal)."""
+    if isinstance(x, dict):
+        return {str(k): _plain(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_plain(v) for v in x]
+    if isinstance(x, decimal.Decimal):
+        return str(x)
+    return x
+
+
+def _diagnostics_file(results):
+    out = {}
+    for ds in DATASETS:
+        rec = {"output": _plain(results[ds][0])}
+        try:
+            A, f = _contract(results, ds)
+        except AssertionError as exc:
+            rec["contract"] = str(exc)
+        else:
+            rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+            rec["contract"] = "ok"
+            rec["abs_error"] = {
+                "response_matrix_max": float(np.abs(A - np.asarray(TRUTH[ds]["response_matrix"])).max()),
+                "spectral_radius": abs(rho - TRUTH[ds]["spectral_radius"]),
+                "response_fraction_max": float(np.abs(f - np.asarray(TRUTH[ds]["response_fraction"])).max())}
+        out[ds] = rec
+    Path("/logs/verifier/diagnostics.json").write_text(json.dumps(out, indent=1, sort_keys=True))
 
 
 # ---------------------------------------------------------------- no network for submitted code
@@ -656,10 +703,12 @@ def results(offline):
         return {ds: (None, f"{ESTIMATOR_DIR} must be a real directory") for ds in DATASETS}
     _expose_estimator()
     try:
-        return {ds: _run(ds) for ds in DATASETS}
+        res = {ds: _run(ds) for ds in DATASETS}
     finally:
         _kill_runner_processes()
         _purge_runner_state()
+    _write_diagnostics(res)
+    return res
 
 
 def _is_number(x):
@@ -675,29 +724,29 @@ def _finite(x):
 
 def _contract(results, ds):
     """The complete output contract, checked in this order before any value is used: an output was
-    produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
-    branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+    produced; it is a JSON object with exactly the keys response_matrix and response_fraction;
+    response_matrix is a list of 3 lists of 3 JSON numbers and response_fraction a list of 3 JSON
     numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
-    every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+    every value is finite; response ratios are non-negative and fractions lie in [0, 1], both checked
     on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
     every check holds. Every test that grades accuracy calls this first, so no correctness comparison
     ever runs on a non-conforming artifact."""
     res, log = results[ds]
     assert res is not None, f"{ds}: estimator produced no usable output: {log}"
     assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
-    expected = {"branching_matrix", "endogenous_fraction"}
+    expected = {"response_matrix", "response_fraction"}
     assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
                                   f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
-    bm, ef = res["branching_matrix"], res["endogenous_fraction"]
-    assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
-    assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
-    assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
-    assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
-    assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
-    assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+    bm, ef = res["response_matrix"], res["response_fraction"]
+    assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+    assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+    assert isinstance(ef, list) and len(ef) == D, f"{ds}: response_fraction must be a list of {D} numbers"
+    assert all(_is_number(x) for x in ef), f"{ds}: response_fraction entries must be JSON numbers"
+    assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+    assert all(_finite(x) for x in ef), f"{ds}: response_fraction has non-finite entries"
     # range checks on the exact written values (before any rounding to binary floats)
-    assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
-    assert all(0 <= x <= 1 for x in ef), f"{ds}: endogenous_fraction outside [0, 1]"
+    assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+    assert all(0 <= x <= 1 for x in ef), f"{ds}: response_fraction outside [0, 1]"
     return np.asarray([[float(x) for x in r] for r in bm]), np.asarray([float(x) for x in ef])
 
 
@@ -733,27 +782,27 @@ def test_estimator_present():
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_output_contract(results, ds):
-    """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
-    numbers) and endogenous_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
-    values finite, branching ratios non-negative, fractions in [0, 1] (see _contract)."""
+    """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+    numbers) and response_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+    values finite, response ratios non-negative, fractions in [0, 1] (see _contract)."""
     _contract(results, ds)
 
 
 @pytest.mark.parametrize("ds", DATASETS)
-def test_branching_matrix(results, ds):
-    """The output first passes the complete contract (_contract); then every entry of the branching matrix is within TOL_A of the true expected number of
-    type-i events directly triggered by one type-j event."""
+def test_response_matrix(results, ds):
+    """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+    species-i calls directly evoked by one species-j call."""
     A, _ = _contract(results, ds)
-    truth = np.asarray(TRUTH[ds]["branching_matrix"])
+    truth = np.asarray(TRUTH[ds]["response_matrix"])
     err = np.abs(A - truth)
     i, j = np.unravel_index(np.argmax(err), err.shape)
-    assert err.max() <= TOL_A, (f"{ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+    assert err.max() <= TOL_A, (f"{ds}: response_matrix[{i}][{j}] = {A[i, j]:.4f}, "
                                 f"abs error {err.max():.4f} > {TOL_A}")
 
 
 @pytest.mark.parametrize("ds", DATASETS)
 def test_spectral_radius(results, ds):
-    """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted branching matrix is within TOL_RHO
+    """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
     of the true spectral radius."""
     A, _ = _contract(results, ds)
     rho = float(np.max(np.abs(np.linalg.eigvals(A))))
@@ -763,12 +812,12 @@ def test_spectral_radius(results, ds):
 
 
 @pytest.mark.parametrize("ds", DATASETS)
-def test_endogenous_fraction(results, ds):
-    """The output first passes the complete contract (_contract); then every type's endogenous fraction is within TOL_F of the realised share of
-    logged errors that were triggered by an earlier error, logged or not."""
+def test_response_fraction(results, ds):
+    """The output first passes the complete contract (_contract); then every species' response fraction is within TOL_F of the realised share of
+    its recorded calls that were evoked by an earlier call."""
     _, f = _contract(results, ds)
-    truth = np.asarray(TRUTH[ds]["endogenous_fraction"])
+    truth = np.asarray(TRUTH[ds]["response_fraction"])
     err = np.abs(f - truth)
     i = int(np.argmax(err))
-    assert err.max() <= TOL_F, (f"{ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+    assert err.max() <= TOL_F, (f"{ds}: response_fraction[{i}] = {f[i]:.4f}, "
                                 f"abs error {err.max():.4f} > {TOL_F}")
