@@ -223,3 +223,9 @@ trade but not on its time, on the activity level, or on whether the decision is 
 decisions are mutually independent" (the last clause is kept as "None of these laws depends on the time of the
 primary trade, on the activity level, or on whether the decision is exogenous or evoked, and different decisions are
 mutually independent."). README Identifiability sentence updated to match.
+
+## 12. Platform result (2026-10-31)
+
+Uploaded v1.1.0 (zip sha256 68133d5faa1a, recorded with `--mark-uploaded 393492`). Author report: every platform
+check passed and neither model (`openai/gpt-6-sol`, `anthropic/claude-opus-5-5`) solved the task in pass5. No
+further change planned. The instruction disclosures (sections 6, 8, 11) still apply.
