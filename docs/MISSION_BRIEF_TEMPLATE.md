@@ -18,7 +18,8 @@ on this laptop; plan them early and let them run while you write evidence).
 ## 0. Read the repository rules first (non-negotiable)
 
 1. Read `CLAUDE.md` completely, then `docs/REVIEW_CHECKS.md`, `docs/EVIDENCE_BUDGET.md`, `docs/HARDENING_PRINCIPLES.md`
-   and `docs/task-394683/PROJECT_LOG.md` (the most recent full journey, sections 1-8: every validator message and fix).
+   and, only if needed, #394683's PROJECT_LOG (a full journey, sections 1-8; task removed 2026-10-31:
+   `git show d086dc5:docs/task-394683/PROJECT_LOG.md`).
 2. Run `python tools/make_upload.py --check all` at the start; note which tasks are flagged but touch only `392739`.
 3. Copy verifier code from `dev/shared/verifier_template/` (passed every platform check). **Never** copy from #382828, #382838 or #392871 (rejected tasks).
 4. **Never adapt a public task's problem** (Similarity hard gate): synthesise, don't port.
@@ -122,7 +123,7 @@ run had passed. Root causes and the rules that now apply to every reference:
 
 ## 5. Evidence (minimal set, `docs/EVIDENCE_BUDGET.md`)
 
-Scripts in `dev/task-392739/evidence/` (copy from `dev/task-394683/evidence/`): `run_method.py` (computes any
+Scripts in `dev/task-392739/evidence/` (adapt from a recent task's `dev/task-<id>/evidence/`; #394683's set is in git history at d086dc5): `run_method.py` (computes any
 method's answers outside the verifier), `science_controls.py`, `comparator.py`, `build_answers.py`, `make_tables.py`
 (calibration_table.txt + README controls table from a `CONTROLS_TABLE` placeholder), `make_facts.py` (generated ranges
 against the stated class), `run_controls.py` (replay grading in the verifier image), `isolation_check.py`,
