@@ -218,3 +218,12 @@ lanes and Docker sharing 2 physical cores) 1573 s for the three development file
   load the offline oracle took 2343 s for three files (781 s per file); the edge fits took 607-654 s with four or five
   fits at once. The oracle artifact was rebuilt with the guarded estimate.py (stream O re-run); the verifier runs show
   whether it fires (their outputs are compared with the stored 600-sweep answers).
+
+## 11. Upload and platform result (2026-10-31)
+
+Uploaded `uploads/task-393474.zip` (v1.0.0, sha256 d38dff7bd077...), recorded with
+`make_upload.py --mark-uploaded 393474 --on 2026-10-31`; the old platform copy of the removed task
+backup-window-rate-limited-kernel-errors was deleted from `uploads/submitted/` first. Platform result reported by
+the author: all checks passed, and both models failed pass5. Untracked regenerable working data (`val/`, `edge/`,
+`edge_diag/`, `shipped/`, `proto/data/`, `proto/vc/`, prototype `res2.*`/`res3.*`) deleted; it can be regenerated
+from the fixed seeds with `tests/generate_data.py` and `solution/evidence/edge_specs.py`.
