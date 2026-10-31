@@ -176,3 +176,9 @@ the tool's background mode only, and list processes with PowerShell (Win32_Proce
    (`nolevel` passes hidden_6 at 0.89, fails the other five); `heur` fails hidden_4 by only 1.13x (2.2-3.7x on
    the others); tolerances are set by the AR-level alternative (0.065 on a matrix entry), wider than #393534's.
    README is longer (206 lines) than the 40-90 of EVIDENCE_BUDGET because of the 31-row controls table (as #393534).
+
+## 9. Platform result (2026-10-31)
+
+Uploaded v1.0.0 (zip sha256 b5e73a9d47ba, recorded with `--mark-uploaded 392739`). Author report: every platform
+check passed and neither model (`openai/gpt-6-sol`, `anthropic/claude-opus-5-5`) solved the task in pass5. No
+further change planned. The instruction disclosure (section 6) still applies.
