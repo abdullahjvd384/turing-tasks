@@ -788,16 +788,16 @@ def main(task_id, write=True, src=None):
         # L2 review of #393448 (2026-10-30, Scientific validity FAIL 4.73): "fix reward handling so a protected zero
         # remains available on every verifier failure path". Write reward.txt = 0 as root before pytest, keep it in
         # _lock_reward_dir, rewrite it from an EXIT trap, bound pytest with `timeout`, and write 0 (not nothing) for
-        # every pytest status other than 0 (reference: tasks/task-393448/tests/test.sh).
+        # every pytest status other than 0 (reference: dev/shared/verifier_template/test.sh).
         if "echo 0 > /logs/verifier/reward.txt" not in pre or not re.search(r"trap \S+ EXIT", test_sh) \
                 or not re.search(r"timeout\s+(--\S+\s+)*\d+\s+pytest", test_sh) or "no reward written" in test_sh:
             fail("tests/test.sh must keep a protected zero on every verifier failure path (L2 review of #393448): "
                  "echo 0 > /logs/verifier/reward.txt before pytest, an EXIT trap that rewrites it, pytest under "
                  "`timeout` below [verifier].timeout_sec, and reward 0 (never no reward) for any pytest status but 0 "
-                 "(copy tasks/task-393448/tests/test.sh)")
+                 "(copy dev/shared/verifier_template/test.sh)")
         if not lock or 'write_text("0' not in lock.group(1):
             fail("tests/test_state.py _lock_reward_dir must leave the protected zero (reward.txt = 0, written by root) "
-                 "after removing planted files (L2 review of #393448; copy tasks/task-393448/tests/test_state.py)")
+                 "after removing planted files (L2 review of #393448; copy dev/shared/verifier_template/test_state.py)")
 
     # Trainer guidelines v2 ("three words at most"), L2 review of #393448 2026-10-30: "shorten the canonical task name
     # to comply with the naming rule".

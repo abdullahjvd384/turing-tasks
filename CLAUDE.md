@@ -33,7 +33,7 @@ Never base a task on a public TB-Science task (Similarity hard gate).
 ## Evidence budget (`docs/EVIDENCE_BUDGET.md`)
 
 README short, official style (~40-90 lines: Difficulty / Reference solution / Verification). Required since the
-L2 review of #393448 (template `tasks/task-393448/README.md`): a justified **expert-time estimate** with a breakdown,
+L2 review of #393448 (template `dev/shared/readme_example/README.md`): a justified **expert-time estimate** with a breakdown,
 **external scientific references**, **data-generation details** (forward model, parameter ranges, noise, every
 injected confound, seeds), an **offline oracle run** (agent image, `--network none`, `solve.sh`), **five verifier
 runs** on the identical oracle artifact with identical rewards and `diagnostics.json`, and **two correct
