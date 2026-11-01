@@ -174,3 +174,12 @@ Fix (tests/ only; instruction, data, solution unchanged):
   (2) the checker looked for the literal `preexec_fn=_disable_network`: tools/make_upload.py now also accepts
   `preexec_fn=_sandbox` when `_sandbox` calls `_disable_network()` (negative case tested). `--check 394683` OK.
   Because tests/ changed again, the whole final validation was rerun (dev/task-394683/evidence/chain_final2.sh).
+
+## 9. Upload of v1.1.0 and platform result (2026-11-01)
+
+- v1.1.0 (zip sha256 d31a5bdd..., commit bf5284a) uploaded as the rework; recorded with
+  `--mark-uploaded 394683 --on 2026-11-01` (the v1.0.0 copy moved to
+  `uploads/submitted/superseded-394683-v1.0.0-2026-11-01.zip.bak`). `--check 394683`: OK.
+- Platform result (author, 2026-11-01): every platform check passed; neither pass5 model (`openai/gpt-6-sol`,
+  `anthropic/claude-opus-5-5`) solved it. This is the platform's evaluation; no local blind/model trials were run.
+- instruction.md was drafted by Claude (section 5): disclose.
