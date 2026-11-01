@@ -340,13 +340,13 @@ def main(task_id, write=True, src=None):
             if re.search(r"empty working directory", instruction, re.I) and re.search(r"work\s*/\s*[\"']data[\"']", code):
                 fail("instruction.md promises an empty working directory, but tests/test_state.py puts the input "
                      "data inside it (work / \"data\"): put the --data-dir in its own root-owned directory outside "
-                     "the working directory (copy _run from tasks/task-393445)")
+                     "the working directory (copy _run from dev/shared/verifier_template/test_state.py)")
             # #393445 Task Data Validation AR (2026-10-20, Coverage FAIL): json.loads turns -1e-324 into -0.0, which
             # passes A >= 0. Range checks must see the exact written value: parse with parse_float=decimal.Decimal.
             if "json.loads(out.read_text()" in code and "parse_float=decimal.Decimal" not in code:
                 fail("tests/test_state.py parses the output with binary floats, so -1e-324 reads as -0.0 and passes a "
                      "non-negativity check (Coverage FAIL on #393445): parse with parse_float=decimal.Decimal and "
-                     "range-check the exact values (copy _run/_contract from tasks/task-393445)")
+                     "range-check the exact values (copy _run/_contract from dev/shared/verifier_template/test_state.py)")
             if re.search(r"pytest\.exit\([^)]*network", code, re.S):
                 fail("tests/test_state.py aborts grading when the container has network; Harbor's verifier "
                      "can have network, so this would zero the oracle. Disable it for the program instead")
