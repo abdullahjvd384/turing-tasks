@@ -136,3 +136,41 @@ sentences: execution contract, sandbox, reset, pass/fail sentence variant 13, la
   refers to the 2026-10-27 upload of the earlier transport task under this ID: upload this zip as the new version,
   then run `python tools/make_upload.py --mark-uploaded 394683`.
 - Not run (author's decision): blind / model trials; local Harbor runs; profile-likelihood scans.
+
+## 8. Auto review of v1.0.0 (2026-11-01): FAIL "tests - Correctness, Coverage, and Determinism" -> v1.1.0
+
+v1.0.0 (zip sha256 1c3bd04e...) was uploaded on 2026-11-01 (recorded with `--mark-uploaded 394683 --on 2026-11-01`;
+the 2026-10-27 transport copy was moved to `uploads/submitted/superseded-394683-transport-2026-10-27.zip.bak`).
+Score 4.7; every other dimension PASS. Finding (Coverage, requirement -> verifier): the instruction states "at most
+2 CPUs, 4096 MB of memory and 10240 MB of disk storage" per run, but `_run` enforced only the 900-s limit.
+Root cause: the shared verifier template relied on the `[verifier.environment]` container caps; the same gap is in
+every task's verifier (#392708 got the same finding on 2026-10-31 and was paused mid-fix).
+Fix (tests/ only; instruction, data, solution unchanged):
+- `tests/test_state.py`: the #392708 design ported: `_sandbox` preexec (pin to 2 CPUs, hard RLIMIT_FSIZE 10240 MB,
+  oom_score_adj 1000, network filter) for the estimator and every probe; `_Limits` watchdog in `_run` (CPU time over
+  any 5-s window <= 2 x 5 s + 0.5 s, PSS of all runner processes <= 4096 MB every 1 s, runner-owned bytes in every
+  writable directory + deleted-open files <= 10240 MB every 2 s); a stopped run yields no output; new
+  `test_run_limits` (28 checks instead of 27).
+- `solution/evidence/isolation_check.py`: limit paths cpu_widen / cpu_pinned / memory / disk / disk_deleted (limits
+  lowered to 200 / 100 MB, no container CPU cap): ALL PASS, including cpu_pinned (the false alarm #392708 had not
+  re-tested is gone).
+- Ported to `dev/shared/verifier_template/` (README.txt dated note); rule added to CLAUDE.md (Verifier) and
+  docs/LESSONS_LEARNED.md. Audit: every other task's tests/test_state.py lacks the enforcement (only #392708, in
+  progress, has it); uploaded copies with the gap: #393534, #393492, #392739, #393474 (+ older): author decides.
+- task.toml: version 1.1.0; description "30-day" -> "60-day" (stale since the switch to 60 days).
+- README: Verification paragraph describes the enforcement; 27 -> 28 checks; isolation limit paths.
+- First verifier round on the oracle artifact: 27 science/contract checks PASSED, `test_run_limits` FAILED (probe
+  status 3, oom_score_adj not 1000). Cause: subprocess switches to the runner before preexec_fn, which leaves the
+  child non-dumpable until exec, so /proc/self/oom_score_adj belongs to root and the write failed silently. Fix:
+  `_sandbox` calls prctl(PR_SET_DUMPABLE, 1) first (what exec does anyway; no new rights). Quick check in the image
+  under --cpus 2 --memory 4096m: test_run_limits + test_graded_offline pass; isolation_check.py now also runs the
+  LIMITS_PROBE through _probe: ALL PASS. Template patched too. #392708's uncommitted copy has the same bug (not
+  touched: another session's work).
+- Second round (after the PR_SET_DUMPABLE fix): five verifier runs reward 1, 28/28, 778-953 s, diagnostics.json
+  byte-identical (and identical to v1.0.0); stream B: every control as expected (28 checks), fault probes reward 0,
+  isolation ALL PASS, regeneration identical.
+- `make_upload --check` then refused two heuristics: (1) `subprocess.PIPE` in `_Limits._accounting` (the verifier's
+  own helper, not the program): replaced by an unnamed root-owned TemporaryFile passed as stdout (template too);
+  (2) the checker looked for the literal `preexec_fn=_disable_network`: tools/make_upload.py now also accepts
+  `preexec_fn=_sandbox` when `_sandbox` calls `_disable_network()` (negative case tested). `--check 394683` OK.
+  Because tests/ changed again, the whole final validation was rerun (dev/task-394683/evidence/chain_final2.sh).

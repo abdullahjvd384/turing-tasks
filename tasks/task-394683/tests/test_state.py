@@ -21,6 +21,10 @@ Only the standard library, numpy, scipy, pandas and numba can be imported (ALLOW
 test_package_allowlist). A run counts only if the program exits with status 0 (see _run);
 nothing it leaves behind (files anywhere, IPC objects, processes) survives into the next run
 (see _purge_runner_state).
+Every run is held to the stated resources: at most CPU_LIMIT CPUs, MEMORY_LIMIT_MB of memory and
+DISK_LIMIT_MB of disk storage (_sandbox pins the program to CPU_LIMIT CPUs and caps every file it
+writes; _Limits measures CPU, memory and disk while it runs and stops a run that exceeds a limit,
+which then yields no usable output; test_run_limits checks the pinning and the file cap).
 """
 import ctypes
 import decimal
@@ -28,10 +32,12 @@ import json
 import math
 import os
 import pwd
+import resource
 import shutil
 import signal
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -45,6 +51,13 @@ DATA_ROOT = Path(os.environ.get("TRADE_DATA_ROOT", "/tests/data"))
 TRUTH = json.loads((DATA_ROOT / "ground_truth.json").read_text())
 DATASETS = sorted(TRUTH)
 CALL_TIMEOUT_SEC = 900
+# Resources of each run (instruction: "at most 2 CPUs, 4096 MB of memory and 10240 MB of disk storage")
+CPU_LIMIT = 2
+MEMORY_LIMIT_MB = 4096
+DISK_LIMIT_MB = 10240
+WATCH_SEC = 0.5          # period of the CPU check; memory every 1 s, disk every 2 s (_Limits)
+CPU_WINDOW_SEC = 5.0     # CPU time over any 5-s window may not exceed CPU_LIMIT x 5 s + CPU_SLACK_SEC
+CPU_SLACK_SEC = 0.5
 D = 3
 
 TOL_A = 0.040
@@ -161,7 +174,9 @@ def _runner_owned_paths(uid):
 def _record_preexisting():
     """Remember what the runner owns before any submitted code runs (see PREEXISTING)."""
     if AS_ROOT:
-        PREEXISTING.update(_runner_owned_paths(pwd.getpwnam(RUNNER).pw_uid))
+        pw = pwd.getpwnam(RUNNER)
+        PREEXISTING.update(_runner_owned_paths(pw.pw_uid))
+        WRITABLE[:] = _writable_dirs(pw.pw_uid, pw.pw_gid)
 
 
 def _purge_runner_state():
@@ -233,9 +248,13 @@ def _run(dataset):
     even if a valid file was written. The program gets no pipe to the verifier: stdin and stdout
     are /dev/null and stderr goes to a file in a root-only directory, opened by the verifier and
     inherited as a descriptor. It runs without network access (_disable_network) and can import
-    only the standard library and the four allowed packages (_runner_env, ALLOWLIST_GUARD). On every exit path (normal, timeout, crash, missing or invalid
-    output) the whole process group and every runner process are killed and every file and IPC
-    object the runner owns is deleted (_purge_runner_state). Returns (parsed JSON or None, log)."""
+    only the standard library and the four allowed packages (_runner_env, ALLOWLIST_GUARD). It is
+    pinned to CPU_LIMIT CPUs with every file capped at DISK_LIMIT_MB (_sandbox), and _Limits stops it
+    as soon as it uses more than CPU_LIMIT CPUs, MEMORY_LIMIT_MB of memory or DISK_LIMIT_MB of disk
+    storage; such a run yields no usable output. On every exit path (normal, timeout, limit exceeded,
+    crash, missing or invalid output) the whole process group and every runner process are killed and
+    every file and IPC object the runner owns is deleted (_purge_runner_state). Returns (parsed JSON
+    or None, log)."""
     _kill_runner_processes()
     _purge_runner_state()                                  # nothing from an earlier run survives
     logdir = Path(tempfile.mkdtemp(prefix="runlog_"))      # 0700, root-owned: not reachable by path
@@ -255,19 +274,32 @@ def _run(dataset):
             os.chown(work, pw.pw_uid, pw.pw_gid)           # writable by the runner only
             kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
         cmd = ["python3", str(ESTIMATOR_DIR / ENTRY), "--data-dir", str(data), "--output", str(out)]
+        limits = _Limits(work)
         with open(errlog, "wb") as err:
+            start = time.monotonic()
             proc = subprocess.Popen(cmd, cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                     stderr=err, env=_runner_env(work, NUMBA_CACHE_DIR=str(work / ".numba")),
-                                    preexec_fn=_disable_network, **kwargs)
+                                    preexec_fn=_sandbox, **kwargs)
+            timed_out, exceeded = False, None
             try:
-                proc.wait(timeout=CALL_TIMEOUT_SEC)
-                timed_out = False
-            except subprocess.TimeoutExpired:
-                timed_out = True
+                while True:
+                    try:
+                        proc.wait(timeout=WATCH_SEC)
+                        break
+                    except subprocess.TimeoutExpired:
+                        pass
+                    if time.monotonic() - start >= CALL_TIMEOUT_SEC:
+                        timed_out = True
+                        break
+                    exceeded = limits.check()
+                    if exceeded:
+                        break
             finally:
                 _stop(proc)
         if timed_out:
             return None, f"timed out after {CALL_TIMEOUT_SEC} s; process group killed"
+        if exceeded:
+            return None, f"{exceeded}; process group killed, output ignored"
         log = f"exit={proc.returncode}\nstderr (last 4000 bytes):\n{_stderr_tail(errlog)}"
         if proc.returncode != 0:
             return None, f"program exited with status {proc.returncode}; output ignored\n" + log
@@ -407,9 +439,204 @@ _LIBC.prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_u
 
 
 def _disable_network():
-    """preexec_fn of every launched program: install the no-network seccomp filter (see above)."""
+    """Install the no-network seccomp filter (see above) in the calling process."""
     _LIBC.prctl(38, 1, 0, 0, 0)                                           # PR_SET_NO_NEW_PRIVS
     _LIBC.prctl(22, 2, ctypes.addressof(_PROG), 0, 0)                     # PR_SET_SECCOMP, FILTER
+
+
+def _sandbox():
+    """preexec_fn of every program the verifier launches as the runner, run in the child before exec:
+    pin it to CPU_LIMIT of the CPUs it may use (inherited by every thread and child); cap the size of
+    every file it writes at DISK_LIMIT_MB (a hard limit, which an unprivileged process cannot raise);
+    make it the first choice of the kernel's out-of-memory killer, so that a program exhausting the
+    container's memory is stopped instead of the verifier; then install the no-network filter
+    (_disable_network)."""
+    os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:CPU_LIMIT])
+    cap = DISK_LIMIT_MB * 2**20
+    resource.setrlimit(resource.RLIMIT_FSIZE, (cap, cap))
+    # subprocess has already switched to the runner account, which leaves the process non-dumpable until
+    # exec (its /proc/self files then belong to root and cannot be written); make it dumpable again, as
+    # exec would anyway, so that it can raise its own out-of-memory priority (test_run_limits checks it)
+    _LIBC.prctl(4, 1, 0, 0, 0)                                            # PR_SET_DUMPABLE
+    try:
+        with open("/proc/self/oom_score_adj", "w") as fh:
+            fh.write("1000")
+    except OSError:
+        pass
+    _disable_network()
+
+
+# ---------------------------------------------------------------- resources of each run
+# Run as the runner, because only a process of the same user may read another process's memory map
+# and open files (the verifier is root without CAP_SYS_PTRACE). Prints the proportional set size
+# (PSS: shared pages divided among the processes sharing them) summed over every runner process, and
+# the allocated size of every regular file a runner process still holds open after deleting it
+# (invisible to a directory walk). Its own process is left out.
+ACCOUNTING = r'''
+import os, stat, sys
+uid, me = int(sys.argv[1]), os.getpid()
+pss, deleted, seen = 0, 0, set()
+for pid in os.listdir("/proc"):
+    if not pid.isdigit() or int(pid) == me:
+        continue
+    try:
+        if os.stat(f"/proc/{pid}").st_uid != uid:
+            continue
+        with open(f"/proc/{pid}/smaps_rollup") as fh:
+            pss += sum(int(line.split()[1]) * 1024 for line in fh if line.startswith(("Pss:", "SwapPss:")))
+        for fd in os.listdir(f"/proc/{pid}/fd"):
+            try:
+                st = os.stat(f"/proc/{pid}/fd/{fd}")
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode) and st.st_nlink == 0 and (st.st_dev, st.st_ino) not in seen:
+                seen.add((st.st_dev, st.st_ino))
+                deleted += st.st_blocks * 512
+    except (OSError, ValueError, IndexError):
+        continue
+print(pss, deleted)
+'''
+WRITABLE = []      # top-most directories in which the runner can create files (_record_preexisting)
+
+
+def _writable_dirs(uid, gid):
+    """Top-most directories outside PURGE_SKIP in which an account with this uid and gid can create
+    entries (owned by it, or writable for its group or for everyone). Every file the runner creates
+    lies below one of them or below its own working directory."""
+    found = []
+    tops = [os.path.join("/", n) for n in os.listdir("/")] + [p for p in PURGE_EXTRA if os.path.isdir(p)]
+    for top in tops:
+        if top in PURGE_SKIP:
+            continue
+        for root, dirs, _ in os.walk(top):                     # os.walk does not follow links
+            try:
+                st = os.lstat(root)
+            except OSError:
+                dirs[:] = []
+                continue
+            if stat.S_ISLNK(st.st_mode):                       # a link is not a place to write
+                continue
+            if st.st_uid == uid or st.st_mode & 0o002 or (st.st_gid == gid and st.st_mode & 0o020):
+                found.append(root)
+                dirs[:] = []                                   # its whole subtree is measured anyway
+                continue
+            dirs[:] = [d for d in dirs if os.path.join(root, d) not in PURGE_SKIP]
+    return found
+
+
+def _owned_bytes(uid, roots):
+    """Allocated size of every file, directory and link owned by `uid` below `roots` (each inode
+    counted once, links not followed)."""
+    total, seen = 0, set()
+    for top in roots:
+        for root, dirs, files in os.walk(top):
+            for name in dirs + files:
+                try:
+                    st = os.lstat(os.path.join(root, name))
+                except OSError:
+                    continue
+                if st.st_uid == uid and (st.st_dev, st.st_ino) not in seen:
+                    seen.add((st.st_dev, st.st_ino))
+                    total += st.st_blocks * 512
+    return total
+
+
+class _Limits:
+    """Resource watchdog of one run; check() returns None, or the limit that was exceeded.
+    CPU: the CPU time (user + system, /proc/<pid>/stat) of all runner processes together may, over any
+    window of CPU_WINDOW_SEC, exceed CPU_LIMIT x the window by at most CPU_SLACK_SEC: the program may
+    keep at most CPU_LIMIT CPUs busy (_sandbox pins it to CPU_LIMIT CPUs; this also stops a program
+    that widens its own affinity). Memory: the PSS of all runner processes together (ACCOUNTING) may
+    not exceed MEMORY_LIMIT_MB. Disk: everything the runner owns below its working directory and the
+    writable directories (WRITABLE), plus the files it deleted but still holds open (ACCOUNTING), may
+    not exceed DISK_LIMIT_MB; no single file can exceed it (_sandbox). Without root (local runs, no
+    runner account) nothing is measured."""
+
+    def __init__(self, work):
+        self.uid = pwd.getpwnam(RUNNER).pw_uid if AS_ROOT else None
+        inside = lambda p: any(p.startswith(w.rstrip("/") + "/") for w in WRITABLE)
+        self.roots = WRITABLE + ([] if inside(str(work)) else [str(work)])
+        self.cpu = {}                                   # (pid, start time) -> highest CPU seconds seen
+        self.first = {}                                 # (pid, start time) -> CPU seconds when first seen
+        self.hist = []                                  # (monotonic time, CPU seconds of all processes)
+        self.next_mem = self.next_disk = 0.0
+        self.deleted = 0
+        self.tick = os.sysconf("SC_CLK_TCK")
+
+    def _accounting(self):
+        """(PSS bytes, deleted-but-open bytes) from ACCOUNTING run as the runner; None if it fails. No pipe:
+        the helper writes to an unnamed root-owned file it inherits only as its stdout descriptor."""
+        try:
+            with tempfile.TemporaryFile() as out:
+                proc = subprocess.run([sys.executable, "-I", "-S", "-c", ACCOUNTING, str(self.uid)], cwd="/",
+                                      user=RUNNER, group=RUNNER, extra_groups=[], env={}, preexec_fn=_sandbox,
+                                      stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL,
+                                      timeout=30, check=False)
+                out.seek(0)
+                pss, deleted = map(int, out.read().split())
+            return (pss, deleted) if proc.returncode == 0 else None
+        except (subprocess.TimeoutExpired, ValueError, OSError):
+            return None
+
+    def check(self):
+        if self.uid is None:
+            return None
+        now = time.monotonic()
+        for pid in filter(str.isdigit, os.listdir("/proc")):
+            try:
+                if os.stat(f"/proc/{pid}").st_uid != self.uid:
+                    continue
+                with open(f"/proc/{pid}/stat") as fh:
+                    f = fh.read().rsplit(")", 1)[1].split()     # fields after the command name
+                key = (pid, f[19])                              # pid and start time
+                used = (int(f[11]) + int(f[12])) / self.tick
+                self.first.setdefault(key, used)
+                self.cpu[key] = max(self.cpu.get(key, 0.0), used)
+            except (OSError, IndexError, ValueError):
+                pass
+        # only CPU time used while a process is observed counts: what a new process used before it was
+        # first seen cannot be placed in time, so it is never charged to a window (no false alarm)
+        total = sum(self.cpu.values()) - sum(self.first.values())
+        self.hist.append((now, total))
+        while len(self.hist) > 1 and self.hist[1][0] <= now - CPU_WINDOW_SEC:
+            self.hist.pop(0)
+        t0, c0 = self.hist[0]
+        if now - t0 >= CPU_WINDOW_SEC and total - c0 > CPU_LIMIT * (now - t0) + CPU_SLACK_SEC:
+            return (f"used more than {CPU_LIMIT} CPUs ({total - c0:.1f} s of CPU time in "
+                    f"{now - t0:.1f} s wall-clock)")
+        if now >= self.next_mem:
+            self.next_mem = now + 1.0
+            acc = self._accounting()
+            if acc is None:
+                return "the resource accounting of the run failed (a runner process interfered with it)"
+            pss, self.deleted = acc
+            if pss > MEMORY_LIMIT_MB * 2**20:
+                return f"exceeded the memory limit ({pss / 2**20:.0f} MB in use, limit {MEMORY_LIMIT_MB} MB)"
+        if now >= self.next_disk:
+            self.next_disk = now + 2.0
+            used = _owned_bytes(self.uid, self.roots) + self.deleted
+            if used > DISK_LIMIT_MB * 2**20:
+                return f"exceeded the disk limit ({used / 2**20:.0f} MB stored, limit {DISK_LIMIT_MB} MB)"
+        return None
+
+
+# Run as the runner exactly like the estimator (test_run_limits). Exit status 0 = pinned to at most
+# CPU_LIMIT CPUs, every file capped at DISK_LIMIT_MB by a hard limit it cannot raise, and first in
+# line for the out-of-memory killer; 1 = more CPUs allowed; 2 = no file cap, or the cap could be
+# raised; 3 = not first in line for the out-of-memory killer.
+LIMITS_PROBE = r'''
+import os, resource, sys
+cpus = len(os.sched_getaffinity(0))
+soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+try:
+    resource.setrlimit(resource.RLIMIT_FSIZE, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+    raised = True
+except (ValueError, OSError):
+    raised = False
+adj = int(open("/proc/self/oom_score_adj").read())
+sys.exit(1 if cpus > @CPU@ else 2 if hard == resource.RLIM_INFINITY or hard > @CAP@ or raised else
+         3 if adj != 1000 else 0)
+'''
 
 
 # Run as the runner under the same filter as the estimator; checks exactly what the instruction states.
@@ -597,7 +824,7 @@ def _probe(code, prefix, timeout=300):
             proc = subprocess.Popen(["python3", "-c", code], cwd=work, stdin=subprocess.DEVNULL,
                                     stdout=subprocess.DEVNULL, stderr=err,
                                     env=_runner_env(work, NUMBA_CACHE_DIR=str(work / ".numba")),
-                                    preexec_fn=_disable_network, **kwargs)
+                                    preexec_fn=_sandbox, **kwargs)
             try:
                 proc.wait(timeout=timeout)
             except subprocess.TimeoutExpired:
@@ -682,7 +909,7 @@ def offline():
             kwargs.update(user=RUNNER, group=RUNNER, extra_groups=[])
         proc = subprocess.Popen(["python3", "-c", NET_PROBE], cwd=work, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                env=_runner_env(work), preexec_fn=_disable_network, **kwargs)
+                                env=_runner_env(work), preexec_fn=_sandbox, **kwargs)
         try:
             proc.wait(timeout=120)
         except subprocess.TimeoutExpired:
@@ -772,6 +999,27 @@ def test_package_allowlist(offline, allowlist):
     imported directly."""
     status, err = allowlist
     assert status == 0, f"package allowlist not enforced as stated (probe exit status {status}):\n{err}"
+
+
+@pytest.fixture(scope="module")
+def run_limits(offline):
+    """Run LIMITS_PROBE as the runner, launched exactly like the estimator."""
+    code = LIMITS_PROBE.replace("@CPU@", str(CPU_LIMIT)).replace("@CAP@", str(DISK_LIMIT_MB * 2**20))
+    return _probe(code, "limits_")
+
+
+def test_run_limits(run_limits):
+    """Each run may use at most CPU_LIMIT CPUs, MEMORY_LIMIT_MB of memory and DISK_LIMIT_MB of disk
+    storage, as the instruction states. A probe launched exactly like the estimator must find itself
+    pinned to at most CPU_LIMIT CPUs, every file it writes capped at DISK_LIMIT_MB by a hard limit it
+    cannot raise, and itself first in line for the out-of-memory killer (_sandbox). During every run
+    _Limits measures CPU time, memory (PSS) and stored bytes and stops the program as soon as it
+    exceeds a limit; that run yields no usable output, so test_output_contract fails for its dataset."""
+    status, err = run_limits
+    meaning = {1: f"not pinned to at most {CPU_LIMIT} CPUs", 2: "file size not capped, or the cap can be raised",
+               3: "not first in line for the out-of-memory killer"}
+    assert status == 0, (f"run limits not in force as stated (probe exit status {status}: "
+                         f"{meaning.get(status, 'probe failed')}):\n{err}")
 
 
 def test_estimator_present():

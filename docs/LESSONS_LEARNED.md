@@ -410,6 +410,19 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   more random components (hidden chain, noise, measurement error, initial state), write the independence (or the
   dependence) explicitly, as a fact: "$ W $ is a standard Brownian motion independent of the state process $ S $."
 
+## Task Data Validation AR of #394683 v1.0.0 and #392708 (2026-10-31 / 2026-11-01, FAIL 4.7, tests Coverage: apply to EVERY task)
+
+- **Every per-run resource cap the instruction states is enforced by code in `tests/`, not only by the container.**
+  "Each run ... must finish within 900 seconds wall-clock using at most 2 CPUs, 4096 MB of memory and 10240 MB of disk
+  storage" failed "requirement to verifier": `_run` enforced only the wall-clock limit ("A solver could use more than 2
+  CPUs and still score 1"); the `[verifier.environment]` caps were not accepted as enforcement. Fix (now in
+  `dev/shared/verifier_template/test_state.py`): `_sandbox` preexec (pin to `CPU_LIMIT` CPUs, hard `RLIMIT_FSIZE`,
+  `oom_score_adj` 1000, network filter), the `_Limits` watchdog inside `_run` (CPU time per 5-s window <= 2 x 5 s + 0.5 s
+  counted only while a process is observed; PSS of all runner processes via a helper run as the runner; runner-owned bytes
+  in every writable directory plus deleted-open files), `test_run_limits`, and limit paths in `isolation_check.py`
+  (cpu_widen / cpu_pinned / memory / disk / disk_deleted, limits lowered to 200 / 100 MB, run without `--cpus`). The earlier
+  uploads that passed every check (#393534, #393492, #392739, #393474) carry the same gap.
+
 ## Scientific validity "Baselines" (#393474 Task Data Validation AR 2026-10-27, FAIL 4.3: apply to EVERY task)
 
 - **The README must never describe a graded instance that was replaced or re-specified after an estimator result**, under

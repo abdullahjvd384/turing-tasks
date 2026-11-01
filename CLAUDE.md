@@ -124,7 +124,8 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 - Output contract: parse JSON with `parse_float=decimal.Decimal`, check types (no bool/str numbers, exact shapes) and
   signs/bounds on exact values before converting.
 - Every "must / only / without / read-only / limit / reset" sentence in the instruction maps to enforcing code in
-  `tests/` (`REVIEW_CHECKS.md` C2.3).
+  `tests/` (`REVIEW_CHECKS.md` C2.3). The stated CPU / memory / disk caps of each run too: `_sandbox` + `_Limits` +
+  `test_run_limits` from the template (container caps alone fail "requirement to verifier"); isolation check limit paths.
 - Required controls: `crash_after_output` (0), `state_carry` (1), `empty_workdir` (1), `negative_zero` (0), correct
   values as strings (0), `unlisted_package`/`direct_dependency` (0); check `reward.json` with Harbor precedence.
 

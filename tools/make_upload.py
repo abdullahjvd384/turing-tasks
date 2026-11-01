@@ -295,7 +295,11 @@ def main(task_id, write=True, src=None):
         # the program itself (seccomp filter in preexec_fn), and checked by a probe under the same
         # filter. Never abort grading when the container has network: that zeroes the oracle.
         if re.search(r"without (any )?network|no network|offline", flat, re.I):
-            if not (re.search(r"preexec_fn\s*=\s*_disable_network", code) and re.search(r"PR_SET_SECCOMP|prctl\(22", code)
+            # preexec_fn=_sandbox (resource limits, 2026-11-01) counts when _sandbox installs the filter itself
+            sandbox = re.search(r"def _sandbox\(\):(?:\n(?:[ \t][^\n]*)?)*?\n[ \t]+_disable_network\(\)", code)
+            launched = re.search(r"preexec_fn\s*=\s*_disable_network", code) or (
+                sandbox and re.search(r"preexec_fn\s*=\s*_sandbox", code))
+            if not (launched and re.search(r"PR_SET_SECCOMP|prctl\(22", code)
                     and re.search(r"def test_\w*offline\w*\(", code)):
                 fail("instruction.md requires running without network, but tests/test_state.py does not "
                      "enforce it: launch every program with preexec_fn=_disable_network (seccomp filter "
