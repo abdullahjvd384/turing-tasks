@@ -137,3 +137,17 @@ Sentences, in order (all Claude-written):
   level crux is weak (as in #393534); the new crux carries the difficulty.
 - Offline oracle (agent image, --network none, solve.sh): exit 0, 755 s for three development files on a fully
   loaded laptop (about 250 s per file; limit 600 s).
+- Final validation on the final tests (TOL 0.030 / 0.020 / 0.050): five verifier runs on the offline oracle
+  artifact reward 1 each, 28/28, 486-763 s per run, byte-identical diagnostics.json; 29 controls as expected
+  (`control_results.json`); fault probes reward 0; isolation ALL PASS; regeneration byte-identical.
+- `make_upload.py --check 381774`: OK. Zip `uploads/task-381774.zip` (58 files, 1.89 MB), commit d81e382.
+- Not run (author's decision): blind / model trials. Not run (time): local Harbor runs, profile scans, the correct
+  alternatives on fresh realisations, hourblocks / censor2 controls.
+
+## 8. Author actions
+
+1. Review instruction.md (drafted by Claude, every sentence listed in section 6) and disclose it.
+2. Upload `uploads/task-381774.zip`, then immediately `python tools/make_upload.py --mark-uploaded 381774`
+   (this replaces the register line of the old, rejected 2026-10-08 upload).
+3. Open risk: the level crux is weak (nolevel inside on hidden_2 and hidden_6); the unrecorded-species crux
+   carries the difficulty (2.4-4.7x on every file). Difficulty against the roster models is unproven (no trials).
