@@ -1,0 +1,46 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/depressing-synapse-coupling"
+description = "Write an estimator that recovers the resting coupling matrix (synaptic efficacy 1), its spectral radius and the evoked fractions of three neurons from spike trains recorded in blocks with artifact gaps, modelled as a Hawkes process with heavy-tailed response delays whose evoked output is scaled by short-term synaptic depression of unstated form and whose background carries a randomly varying network-state level of unstated form, graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "spike-trains", "short-term-depression", "functional-connectivity", "cox-process", "nonlinear-hawkes", "em-algorithm", "forward-backward"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: resting coupling of a self-exciting spike-train network whose evoked output is scaled by history-dependent synaptic depression of unstated form, with a latent network-state level and unrecorded spikes in artifact gaps"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call + 420 s of probes = 4020 s; tests/test.sh bounds the
+# session at 4800 s (never binding for a program within the stated limits); this limit lies above it
+timeout_sec = 5400
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
