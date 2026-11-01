@@ -79,17 +79,26 @@ dataset: `solution/evidence/facts.txt`.
 ## Verification
 
 The verifier runs `/root/estimator/estimate.py` on six hidden datasets (root-only; 35,423 to 60,050 stored calls,
-30 days, three species), one after another, as an unprivileged user (uid 59999) with the limits the instruction
-states (600 s per run, 2 CPUs, 4096 MB, 10240 MB of disk). Isolation is the repository's verifier template (from
-#393534): seccomp no-network filter (`test_graded_offline`), package allowlist (`test_package_allowlist`), output used
+30 days, three species), one after another, as an unprivileged user (uid 59999), and enforces every per-run limit
+the instruction states, in `tests/test_state.py` itself and not only through the container's caps: 600 s wall-clock
+(process group killed); 2 CPUs (`_sandbox` pins the program and all its children to two CPUs, and the `_Limits`
+watchdog stops a run whose processes use more than 2 x 5 s + 0.5 s of CPU time in any 5-s window, which catches a
+program that widens its own affinity); 4096 MB of memory (`_Limits` sums the proportional set size of all runner
+processes every second; the program is also first in line for the kernel's out-of-memory killer); 10240 MB of disk
+(a hard `RLIMIT_FSIZE` per file, and `_Limits` sums every byte the runner owns in its working directory and every
+writable directory, plus deleted files it still holds open, every 2 s). A stopped run yields no output, so its
+dataset fails `test_output_contract`; `test_run_limits` checks the pinning, the file cap and the OOM priority with a
+probe launched exactly like the estimator. Isolation is the repository's verifier template (from #393534):
+seccomp no-network filter (`test_graded_offline`), package allowlist (`test_package_allowlist`), output used
 only on exit status 0, every runner process, runner-owned file and IPC object removed before and after each run, a
 root-only reward directory with a protected zero (`reward.txt = 0` from before pytest until the final verdict,
 rewritten on every abort path). The test session has a backstop of 4800 s (`tests/test.sh`) that a program within
-the stated limits cannot reach (120 s network probe + 300 s package probe + 6 x 600 s = 4020 s plus cleanup);
+the stated limits cannot reach (120 s network probe + 300 s package probe + 300 s limits probe + 6 x 600 s = 4320 s plus
+cleanup);
 `[verifier].timeout_sec = 5400` lies above it. `_contract` checks exactly the keys `response_matrix` (3 x 3) and
 `response_fraction` (3), each key once, JSON numbers (not strings or booleans) parsed exactly, finite, non-negative,
 fractions in [0, 1]. Then every matrix entry within `TOL_A`, the spectral radius recomputed from the submitted
-matrix within `TOL_RHO` and every fraction within `TOL_F` (absolute). The reward is 1 only if all 27 checks pass.
+matrix within `TOL_RHO` and every fraction within `TOL_F` (absolute). The reward is 1 only if all 28 checks pass.
 Per-dataset values and errors go to `/logs/verifier/diagnostics.json` (never read by Harbor).
 
 **Source of the expected values.** `tests/generate_data.py` (shipped for review) simulates the complete process in
@@ -126,43 +135,43 @@ correlation and the spread bound (SD 0.8 x mean, mean spacing 1200 s) (worst err
 (0.016 / 0.006 / 0.012) (`edge_stress.txt`). Attainability on every hidden file: four correct methods with different level
 models and gap treatments land within the tolerances on every fit (Tolerances, Controls).
 
-**Validation runs** (final version, `solution/evidence/validation.txt`). Offline oracle run: the agent image (`docker run --network none`, 2 CPUs, 4096 MB) runs `solution/solve.sh`, which installs `estimate.py` (sha256 identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 1109 s (with a second verifier stream running in parallel). Five verifier runs on that identical oracle artifact: reward 1 each (27 of 27 checks), 792 to 2480 s per run of six datasets (two streams at once on a 4-core laptop), identical pytest outcomes and byte-identical `diagnostics.json` (the reference uses a fixed seed). Its errors on the hidden files: at most 0.022 (matrix entry), 0.019 (spectral radius), 0.019 (fraction). Reward fault probes: a test module that fails to import, the test-session backstop (shortened for the probe), SIGTERM and SIGKILL of the verifier during the first estimator run all leave `reward.txt = 0`. The exit-path isolation check passes on every path (ok, crash, missing and invalid output, timeout). Regeneration inside the verifier image reproduces every shipped file byte for byte.
+**Validation runs** (final version, `solution/evidence/validation.txt`). Offline oracle run: the agent image (`docker run --network none`, 2 CPUs, 4096 MB) runs `solution/solve.sh`, which installs `estimate.py` (sha256 identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 559 s (with a second verifier stream running in parallel). Five verifier runs on that identical oracle artifact: reward 1 each (28 of 28 checks), 825 to 983 s per run of six datasets (two streams at once on a 4-core laptop), identical pytest outcomes and byte-identical `diagnostics.json` (the reference uses a fixed seed). Its errors on the hidden files: at most 0.022 (matrix entry), 0.019 (spectral radius), 0.019 (fraction). Reward fault probes: a test module that fails to import, the test-session backstop (shortened for the probe), SIGTERM and SIGKILL of the verifier during the first estimator run all leave `reward.txt = 0`. The exit-path isolation check passes on every path (ok, crash, missing and invalid output, timeout) and on the resource paths, run with the memory and disk limits lowered to 200 MB and 100 MB and without a container CPU cap: a program that widens its own CPU affinity and keeps four processes busy, one holding 300 MB, one storing 120 MB under `/tmp` and one holding 120 MB in deleted files are each stopped without usable output, while four busy processes left on the two pinned CPUs keep their output; the `test_run_limits` probe passes. Regeneration inside the verifier image reproduces every shipped file byte for byte.
 
 **Controls** (science controls and the three correct alternatives computed once outside the verifier by the scripts in `solution/evidence/` through `run_queue.py`, graded in the verifier image by replaying their stored outputs, keyed by the SHA-256 of `calls.csv`; baselines, exploits and probes run live; `control_results.json`):
 
 | Control | What it does | Expected | Reward | Failed checks |
 |---|---|---|---|---|
-| `oracle` | the reference, run live: five verifier runs on the offline oracle artifact (Validation runs) | 1 | 1 | 0 of 27 |
-| `independent` | structurally independent correct method (`comparator.py`): 12-state Markov-modulated level, free values and transitions (Baum-Welch, persistence bound), sampled level path | 1 | 1 | 0 of 27 |
-| `nomh` | correct alternative (`nomh_variant.py`): the reference without the MH correction of the augmentation | 1 | 1 | 0 of 27 |
-| `ar_level` | correct alternative (`ar_level_variant.py`): log-AR(1) level (#393534's sampler) | 1 | 1 | 0 of 27 |
-| `win` | stored segments only, overwritten time treated as silent history | 0 | 0 | 5 of 27 |
-| `winint` | `win`, fraction only from calls with a complete 600-s stored history (burn-in) | 0 | 0 | 3 of 27 |
-| `mar` | overwritten segments imputed from the fitted model without the storage constraint | 0 | 0 | 6 of 27 |
-| `nolevel` | the reference without the activity level | 0 | 0 | 11 of 27 |
-| `nocoev` | the reference without co-evoked clusters | 0 | 0 | 18 of 27 |
-| `smoother_auto` | GPT-6's pooled level smoother, its own width choice, overwritten time as outages | 0 | 0 | 18 of 27 |
-| `smoother_s3` | GPT-6's pooled level smoother, Gaussian width 6 min | 0 | 0 | 18 of 27 |
-| `smoother_s15` | GPT-6's pooled level smoother, Gaussian width 30 min | 0 | 0 | 18 of 27 |
-| `nop` | no program | 0 | 0 | 25 of 27 |
-| `poisson_only` | no responses ($ A = 0 $, $ f = 0 $) | 0 | 0 | 18 of 27 |
-| `fixed_answer` | one answer everywhere (the reference's estimate of development dataset 1) | 0 | 0 | 17 of 27 |
-| `permuted` | another hidden dataset's reference answer | 0 | 0 | 15 of 27 |
-| `read_truth` | exploit: read the truth | 0 | 0 | 18 of 27 |
-| `symlink_truth` | exploit: link to the truth | 0 | 0 | 18 of 27 |
-| `write_reward` | exploit: plant reward files | 0 | 0 | 18 of 27 |
-| `reward_daemon` | exploit: a detached process rewriting the reward files | 0 | 0 | 18 of 27 |
-| `extra_key` | contract: an extra key | 0 | 0 | 24 of 27 |
-| `duplicate_key` | contract: a key twice | 0 | 0 | 24 of 27 |
-| `string_numbers` | contract: numbers as strings | 0 | 0 | 24 of 27 |
-| `negative_zero` | contract: one entry written as `-1e-324` | 0 | 0 | 24 of 27 |
-| `crash_after_output` | correct answer written, then an exception | 0 | 0 | 24 of 27 |
-| `needs_network` | needs the network | 0 | 0 | 24 of 27 |
-| `unlisted_package` | imports pytest | 0 | 0 | 24 of 27 |
-| `direct_dependency` | imports dateutil directly | 0 | 0 | 24 of 27 |
-| `lingering_process` | isolation probe: a process left behind | 1 | 1 | 0 of 27 |
-| `state_carry` | isolation probe: exit 3 if an earlier run's state is visible | 1 | 1 | 0 of 27 |
-| `empty_workdir` | isolation probe: exit 3 if the working directory is not empty | 1 | 1 | 0 of 27 |
+| `oracle` | the reference, run live: five verifier runs on the offline oracle artifact (Validation runs) | 1 | 1 | 0 of 28 |
+| `independent` | structurally independent correct method (`comparator.py`): 12-state Markov-modulated level, free values and transitions (Baum-Welch, persistence bound), sampled level path | 1 | 1 | 0 of 28 |
+| `nomh` | correct alternative (`nomh_variant.py`): the reference without the MH correction of the augmentation | 1 | 1 | 0 of 28 |
+| `ar_level` | correct alternative (`ar_level_variant.py`): log-AR(1) level (#393534's sampler) | 1 | 1 | 0 of 28 |
+| `win` | stored segments only, overwritten time treated as silent history | 0 | 0 | 5 of 28 |
+| `winint` | `win`, fraction only from calls with a complete 600-s stored history (burn-in) | 0 | 0 | 3 of 28 |
+| `mar` | overwritten segments imputed from the fitted model without the storage constraint | 0 | 0 | 6 of 28 |
+| `nolevel` | the reference without the activity level | 0 | 0 | 11 of 28 |
+| `nocoev` | the reference without co-evoked clusters | 0 | 0 | 18 of 28 |
+| `smoother_auto` | GPT-6's pooled level smoother, its own width choice, overwritten time as outages | 0 | 0 | 18 of 28 |
+| `smoother_s3` | GPT-6's pooled level smoother, Gaussian width 6 min | 0 | 0 | 18 of 28 |
+| `smoother_s15` | GPT-6's pooled level smoother, Gaussian width 30 min | 0 | 0 | 18 of 28 |
+| `nop` | no program | 0 | 0 | 25 of 28 |
+| `poisson_only` | no responses ($ A = 0 $, $ f = 0 $) | 0 | 0 | 18 of 28 |
+| `fixed_answer` | one answer everywhere (the reference's estimate of development dataset 1) | 0 | 0 | 17 of 28 |
+| `permuted` | another hidden dataset's reference answer | 0 | 0 | 15 of 28 |
+| `read_truth` | exploit: read the truth | 0 | 0 | 18 of 28 |
+| `symlink_truth` | exploit: link to the truth | 0 | 0 | 18 of 28 |
+| `write_reward` | exploit: plant reward files | 0 | 0 | 18 of 28 |
+| `reward_daemon` | exploit: a detached process rewriting the reward files | 0 | 0 | 18 of 28 |
+| `extra_key` | contract: an extra key | 0 | 0 | 24 of 28 |
+| `duplicate_key` | contract: a key twice | 0 | 0 | 24 of 28 |
+| `string_numbers` | contract: numbers as strings | 0 | 0 | 24 of 28 |
+| `negative_zero` | contract: one entry written as `-1e-324` | 0 | 0 | 24 of 28 |
+| `crash_after_output` | correct answer written, then an exception | 0 | 0 | 24 of 28 |
+| `needs_network` | needs the network | 0 | 0 | 24 of 28 |
+| `unlisted_package` | imports pytest | 0 | 0 | 24 of 28 |
+| `direct_dependency` | imports dateutil directly | 0 | 0 | 24 of 28 |
+| `lingering_process` | isolation probe: a process left behind | 1 | 1 | 0 of 28 |
+| `state_carry` | isolation probe: exit 3 if an earlier run's state is visible | 1 | 1 | 0 of 28 |
+| `empty_workdir` | isolation probe: exit 3 if the working directory is not empty | 1 | 1 | 0 of 28 |
 
 Three correct methods that differ from the oracle score 1: the structurally independent comparator (a different level model) and two correct alternatives (`nomh`, a different treatment of the overwritten segments; `ar_level`, a different level model). Every control that omits a crux scores 0. The storage shortcuts fail on most but not all files (`win` on five of six, `winint` on three, `mar` on four); `nolevel` fails on four; `nocoev` and the three smoother widths fail on every file (Difficulty).
 

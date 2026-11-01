@@ -194,3 +194,44 @@ Images `sel392708-agent:local` / `sel392708-verifier:local` (unique tags; other 
 - Honest risks: the shortcut controls `win`, `winint`, `mar` land inside the tolerances on 1, 3 and 2 of the six
   hidden files (they fail the task); `nolevel` is inside on hidden_2 and hidden_6.
 - Zip built with `python tools/make_upload.py 392708`; not uploaded (`--mark-not-uploaded 392708`).
+
+## 9. Auto review 2026-10-31: FAIL "tests - Correctness, Coverage, and Determinism" (paused mid-fix)
+
+Finding: the instruction states 2 CPUs / 4096 MB / 10240 MB per run, but `_run` enforced none of them.
+Fix in progress (`tests/test_state.py`, not yet committed; pre-fix copy in the session scratchpad):
+`_sandbox` preexec (pin to 2 CPUs, RLIMIT_FSIZE 10240 MB hard, oom_score_adj 1000, no-network filter);
+`_Limits` watchdog in `_run` (CPU time over 5-s windows <= 2 x window + 0.5 s, counted only while observed;
+PSS of all runner processes via the ACCOUNTING helper run as the runner; runner-owned bytes under WRITABLE
+dirs + deleted-open files); new `test_run_limits` (28 checks instead of 27). `isolation_check.py` gained
+cpu_widen / cpu_pinned / memory / disk / disk_deleted paths (limits patched to 200 MB / 100 MB).
+Last isolation run (before the CPU-accounting fix): every limit path stopped as intended; cpu_pinned was a
+false alarm (pre-observation CPU charged), fixed by the `self.first` baseline, NOT yet re-tested.
+Resume steps: (1) `bash dev/task-392708/evidence/run_iso.sh` in WSL -> ALL PASS; (2) rebuild images, rerun
+final_validation A (oracle + det 1-3), B (controls, probes, isolation, regeneration), D (det 4-5);
+(3) README: Verification paragraph on the limits, "27 checks" -> 28, regenerate the controls table;
+(4) port the fix to dev/shared/verifier_template and audit every other task (same gap in all);
+(5) make_upload --check, build the zip, commit.
+
+## 10. v1.1.0 (2026-11-01): per-run limits enforced, final validation rerun
+
+- `tests/test_state.py`: limit block synced with `dev/shared/verifier_template` (ported there by the #394683
+  session, commit bf5284a): `_sandbox` now calls `prctl(PR_SET_DUMPABLE, 1)` before writing `oom_score_adj`
+  (without it the write fails after the uid switch and `test_run_limits` exits 3); the ACCOUNTING helper writes
+  to an unnamed root-owned file instead of a pipe. 28 checks (new `test_run_limits`).
+- `isolation_check.py`: also runs the verifier's own `LIMITS_PROBE` through `_probe`. ALL PASS (cpu_widen stopped,
+  cpu_pinned keeps its output, memory / disk / disk_deleted stopped, limits probe exit 0).
+- Final validation rerun on the final images (logs `dev/task-392708/evidence/logs/final/`, pre-fix logs in
+  `prelimits/`): offline oracle exit 0 (559 s, artifact sha256 4725a6f1 = solution/estimate.py); five verifier runs
+  reward 1, 28/28, 825-983 s, identical CTRF outcomes and byte-identical diagnostics.json (7c56f85d); all 30
+  controls as expected (same failed-check counts as v1.0.0, out of 28); fault probes reward 0; regeneration identical.
+- `final_validation.sh`: log directories from an earlier run are root-owned (0700); `fresh()` now deletes them
+  through a root container (the rerun's stale det/probe directories were overwritten by the verifier itself and
+  checked fresh by timestamp; det_2/3/5 were deleted before use).
+- README: Verification paragraph states how each cap is enforced; backstop sum includes the 300-s limits probe
+  (4320 s < 4800 s); validation numbers and controls table regenerated (28 checks). task.toml version 1.1.0.
+- `tools/make_upload.py` now refuses any task whose instruction states the caps without `_sandbox` / `_Limits` /
+  `test_run_limits` in `tests/test_state.py` (every other task is flagged: see the session report).
+- Register: v1.0.0 zip recorded as uploaded on 2026-10-31 (the auto review was on that copy).
+- Instruction unchanged (the caps were already stated). Not run (author's decision): blind / model trials.
+- Upload: the rebuilt zip, then `python tools/make_upload.py --mark-uploaded 392708`; ask for a rework of the
+  2026-10-31 copy.

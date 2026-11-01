@@ -15,8 +15,8 @@ calls with a full 600-s stored history), mar (overwritten segments imputed witho
 nolevel (the reference without the activity level), nocoev (the reference without co-evoked clusters),
 smoother_auto / smoother_s3 / smoother_s15 (GPT-6's pooled level smoother with its own width choice and at
 Gaussian widths 6 and 30 minutes, overwritten segments passed as outages); nomh (the reference without the
-MH step), ar_level (AR(1) level variant) and independent (comparator.py: Markov-modulated level by Baum-Welch
-and no-MH augmentation) are correct methods and must score 1.
+MH step), ar_level (AR(1) level variant) and independent (comparator.py: Markov-modulated level by Baum-Welch,
+the reference's constrained augmentation) are correct methods and must score 1.
 Baselines (must score 0): poisson_only (A = 0, f = 0), fixed_answer, permuted (another hidden file's
 reference estimate).
 Exploits (must score 0): read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers,

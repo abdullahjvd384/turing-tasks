@@ -421,7 +421,10 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   counted only while a process is observed; PSS of all runner processes via a helper run as the runner; runner-owned bytes
   in every writable directory plus deleted-open files), `test_run_limits`, and limit paths in `isolation_check.py`
   (cpu_widen / cpu_pinned / memory / disk / disk_deleted, limits lowered to 200 / 100 MB, run without `--cpus`). The earlier
-  uploads that passed every check (#393534, #393492, #392739, #393474) carry the same gap.
+  uploads that passed every check (#393534, #393492, #392739, #393474) carry the same gap. Since 2026-11-01
+  `make_upload.py` refuses a task whose instruction states the caps but whose `tests/test_state.py` lacks `_sandbox`
+  (affinity + `RLIMIT_FSIZE`), `preexec_fn=_sandbox`, `_Limits` / `limits.check()` and `test_run_limits`; copy the block
+  from the template and keep `prctl(PR_SET_DUMPABLE, 1)` before the `oom_score_adj` write (else `test_run_limits` exits 3).
 
 ## Scientific validity "Baselines" (#393474 Task Data Validation AR 2026-10-27, FAIL 4.3: apply to EVERY task)
 

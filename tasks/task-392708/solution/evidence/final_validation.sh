@@ -19,9 +19,13 @@ AIMG=sel392708-agent:local
 mkdir -p "$W" "$OUT"
 RES="--cpus 2 --memory 4096m --memory-swap 4096m"
 
+fresh() {    # fresh <dir>: delete a (possibly root-only, from an earlier run) log directory, recreate it world-writable
+    docker run --rm --network none -v "$(dirname "$1"):/w" $VIMG rm -rf "/w/$(basename "$1")"
+    mkdir -p "$1"; chmod 0777 "$1"
+}
 verify() {   # verify <estimator_dir> <logs_dir> [extra docker args...]: one verifier run like Harbor's
     local est=$1 logs=$2; shift 2
-    rm -rf "$logs"; mkdir -p "$logs"; chmod 0777 "$logs"     # Harbor creates the log directory world-writable
+    fresh "$logs"                                            # Harbor creates the log directory world-writable
     docker run --rm --network none $RES -v "$est:/root/estimator:ro" -v "$logs:/logs/verifier" "$@" \
         $VIMG bash /tests/test.sh > "$logs.stdout" 2>&1
     echo $?
@@ -85,7 +89,7 @@ B)
     echo "time limit: docker exit $rc" | tee -a "$OUT/fault_probes.log"; peek "$W/probe_timeout" | tee -a "$OUT/fault_probes.log"
     # 3./4. the verifier is stopped from outside while the estimator runs (SIGTERM, then SIGKILL)
     for sig in TERM KILL; do
-        L="$W/probe_$sig"; rm -rf "$L"; mkdir -p "$L"; chmod 0777 "$L"
+        L="$W/probe_$sig"; fresh "$L"
         docker rm -f "selprobe_$sig" > /dev/null 2>&1
         docker run -d --name "selprobe_$sig" --network none $RES -v "$W/oracle_src:/root/estimator:ro" -v "$L:/logs/verifier" \
             $VIMG bash /tests/test.sh > /dev/null

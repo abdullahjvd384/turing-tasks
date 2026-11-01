@@ -7,11 +7,11 @@
 #             reward fault probes (collection error, SIGTERM, SIGKILL, test-session time limit), the
 #             exit-path isolation check and the regeneration check
 #   stream D: further determinism runs on stream A's artifact (DET_RUNS, default 4 5), after stream B
-# usage (WSL, after dev/shared/docker_precheck.ps1 is READY):  [DET_RUNS=...] bash final_validation.sh A|B|D
+# usage (WSL, after dev/shared/docker_precheck.ps1 is READY):  EV=<dir> TASK=<task folder> [DET_RUNS=...] bash final_validation.sh A|B|D
 set -u
 export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v '^/mnt/c' | paste -sd:)
-EV=/mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/dev/task-392708/evidence
-TASK=/mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/tasks/task-392708
+EV=${EV:?set EV to the directory holding the stored answers and logs}
+TASK=${TASK:?set TASK to the task folder}
 W=$HOME/sel392708-final
 OUT=$EV/logs/final
 VIMG=sel392708-verifier:local
@@ -19,9 +19,13 @@ AIMG=sel392708-agent:local
 mkdir -p "$W" "$OUT"
 RES="--cpus 2 --memory 4096m --memory-swap 4096m"
 
+fresh() {    # fresh <dir>: delete a (possibly root-only, from an earlier run) log directory, recreate it world-writable
+    docker run --rm --network none -v "$(dirname "$1"):/w" $VIMG rm -rf "/w/$(basename "$1")"
+    mkdir -p "$1"; chmod 0777 "$1"
+}
 verify() {   # verify <estimator_dir> <logs_dir> [extra docker args...]: one verifier run like Harbor's
     local est=$1 logs=$2; shift 2
-    rm -rf "$logs"; mkdir -p "$logs"; chmod 0777 "$logs"     # Harbor creates the log directory world-writable
+    fresh "$logs"                                            # Harbor creates the log directory world-writable
     docker run --rm --network none $RES -v "$est:/root/estimator:ro" -v "$logs:/logs/verifier" "$@" \
         $VIMG bash /tests/test.sh > "$logs.stdout" 2>&1
     echo $?
@@ -71,7 +75,7 @@ B)
     cd "$EV"
     export CONTROLS_TMP=$HOME/sel392708-controls PYTHONDONTWRITEBYTECODE=1 CONTROLS_OUT=control_results.json SKIP_BUILD=1
     mkdir -p "$CONTROLS_TMP"
-    python3 run_controls.py "$TASK" ${CONTROLS_LIST:-nomh ar_level win winint mar nolevel nocoev smoother_auto smoother_s3 smoother_s15 nop poisson_only fixed_answer permuted crash_after_output needs_network unlisted_package direct_dependency extra_key duplicate_key string_numbers read_truth symlink_truth write_reward reward_daemon lingering_process state_carry empty_workdir negative_zero} 2>&1 | tee -a "$OUT/controls.log"
+    python3 run_controls.py "$TASK" ${CONTROLS_LIST:-independent nomh ar_level win winint mar nolevel nocoev smoother_auto smoother_s3 smoother_s15 nop poisson_only fixed_answer permuted crash_after_output needs_network unlisted_package direct_dependency extra_key duplicate_key string_numbers read_truth symlink_truth write_reward reward_daemon lingering_process state_carry empty_workdir negative_zero} 2>&1 | tee -a "$OUT/controls.log"
     echo "== reward fault probes" | tee "$OUT/fault_probes.log"
     mkdir -p "$W/oracle_src"; cp "$TASK/solution/estimate.py" "$W/oracle_src/estimate.py"
     # 1. pytest cannot collect the test module (verifier fault, pytest exit 2)
@@ -85,7 +89,7 @@ B)
     echo "time limit: docker exit $rc" | tee -a "$OUT/fault_probes.log"; peek "$W/probe_timeout" | tee -a "$OUT/fault_probes.log"
     # 3./4. the verifier is stopped from outside while the estimator runs (SIGTERM, then SIGKILL)
     for sig in TERM KILL; do
-        L="$W/probe_$sig"; rm -rf "$L"; mkdir -p "$L"; chmod 0777 "$L"
+        L="$W/probe_$sig"; fresh "$L"
         docker rm -f "selprobe_$sig" > /dev/null 2>&1
         docker run -d --name "selprobe_$sig" --network none $RES -v "$W/oracle_src:/root/estimator:ro" -v "$L:/logs/verifier" \
             $VIMG bash /tests/test.sh > /dev/null

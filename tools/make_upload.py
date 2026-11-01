@@ -294,6 +294,15 @@ def main(task_id, write=True, src=None):
         # "no-network" (probe reached 1.1.1.1:443, 2026-10-17), so the network must be disabled for
         # the program itself (seccomp filter in preexec_fn), and checked by a probe under the same
         # filter. Never abort grading when the container has network: that zeroes the oracle.
+        # #392708 / #394683 Task Data Validation AR (2026-10-31, Correctness/Coverage FAIL): "the verifier does
+        # not enforce the stated per-run CPU, memory and disk limits". Container caps alone do not count.
+        if re.search(r"using at most \d+ CPUs?|\bMB of memory\b|of disk storage", flat):
+            if not (re.search(r"def _sandbox\(\):[\s\S]*?sched_setaffinity[\s\S]*?RLIMIT_FSIZE", code)
+                    and re.search(r"preexec_fn\s*=\s*_sandbox", code) and re.search(r"class _Limits\b", code)
+                    and re.search(r"limits\.check\(\)", code) and re.search(r"def test_run_limits\(", code)):
+                fail("instruction.md states per-run CPU / memory / disk limits, but tests/test_state.py does not "
+                     "enforce them: copy _sandbox (preexec_fn of every runner launch), the _Limits watchdog in _run "
+                     "and test_run_limits from dev/shared/verifier_template/test_state.py")
         if re.search(r"without (any )?network|no network|offline", flat, re.I):
             # preexec_fn=_sandbox (resource limits, 2026-11-01) counts when _sandbox installs the filter itself
             sandbox = re.search(r"def _sandbox\(\):(?:\n(?:[ \t][^\n]*)?)*?\n[ \t]+_disable_network\(\)", code)
