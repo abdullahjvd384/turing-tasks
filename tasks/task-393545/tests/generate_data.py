@@ -5,7 +5,9 @@ Generative model (per dataset: D = 3 neurons, N_BLK = 24 recording blocks of 120
   lambda_i(t) = 1{t in a block} * [ L_i(t) m_i s_i(tau) + sum_j sum_{spikes k of j, t_k < t} A[i, j] e_k g_j(t - t_k) ]
 
   * g_j: response-delay density of spikes evoked by a neuron-j spike, a truncated power law (Lomax)
-      g_j(s) proportional to (1 + s / c_j)^(-(1 + gamma_j)) on 0 <= s <= 600 ms.
+      g_j(s) proportional to (1 + s / c_j)^(-(1 + gamma_j)) on 0 <= s <= 100 ms, c_j in [1, 5] ms,
+      gamma_j in [1, 2]: a monosynaptic spike-transmission filter that peaks within milliseconds and decays over
+      tens of milliseconds (membrane time constant), at least 95 % of its mass within 50 ms.
   * e_k: synaptic efficacy of the presynaptic neuron j at the time of its spike k (before the spike), set by
       neuron j's own earlier spikes in the same block, recorded or not (short-term depression). One form per
       dataset, parameters per neuron:
@@ -52,7 +54,7 @@ from pathlib import Path
 import numpy as np
 
 D = 3
-L_CUT = 600.0
+L_CUT = 100.0
 N_BLK = 24
 BLOCK = 120000.0
 STRIDE = 150000.0
@@ -72,32 +74,32 @@ def _cnt(*p):
 SPECS = {
     # development datasets (shipped to the agent, truth NOT shipped)
     "dev/dataset_1": dict(seed=11, lev_sd=0.6, dwell=800, A=[[.55, .20, .00], [.15, .45, .10], [.05, .20, .50]],
-                          c=[2, 6, 3], g=[.5, .7, .6], m=[1.6, 1.4, 1.5], depth=[3, 2, 4], skew=[0, .5, -.5], art_frac=.06,
+                          c=[1.5, 3.5, 2], g=[1.2, 1.6, 1.4], m=[1.6, 1.4, 1.5], depth=[3, 2, 4], skew=[0, .5, -.5], art_frac=.06,
                           form="resource", dep=_res((.45, 350), (.35, 250), (.50, 450))),
     "dev/dataset_2": dict(seed=12, lev_sd=0.55, dwell=1100, A=[[.85, .15, .10], [.10, .80, .15], [.15, .10, .90]],
-                          c=[1, 4, 8], g=[.4, .6, .8], m=[0.9, 0.8, 0.9], depth=[2, 3, 2], skew=[.8, 0, .3], art_frac=.08,
+                          c=[1, 2.5, 4.5], g=[1, 1.4, 1.8], m=[0.9, 0.8, 0.9], depth=[2, 3, 2], skew=[.8, 0, .3], art_frac=.08,
                           form="agefactor", dep=_res((.50, 400), (.40, 300), (.55, 450))),
     "dev/dataset_3": dict(seed=13, lev_sd=0.65, dwell=550, A=[[.40, .30, .00], [.00, .35, .00], [.25, .15, .45]],
-                          c=[3, 2, 6], g=[.6, .5, .7], m=[2.0, 2.4, 1.8], depth=[3, 4, 2], skew=[0, -.5, .6], art_frac=.10,
+                          c=[2, 1.5, 3.5], g=[1.4, 1.2, 1.6], m=[2.0, 2.4, 1.8], depth=[3, 4, 2], skew=[0, -.5, .6], art_frac=.10,
                           form="count", dep=_cnt((.6, 300), (.5, 250), (.7, 400))),
     # hidden datasets (verifier image only)
     "hidden/dataset_1": dict(seed=101, lev_sd=0.6, dwell=700, A=[[.65, .10, .15], [.20, .55, .00], [.05, .20, .60]],
-                             c=[2, 5, 3], g=[.5, .7, .6], m=[1.5, 1.3, 1.4], depth=[3, 2, 3], skew=[.3, -.3, 0], art_frac=.06,
+                             c=[1.5, 3, 2], g=[1.2, 1.6, 1.4], m=[1.5, 1.3, 1.4], depth=[3, 2, 3], skew=[.3, -.3, 0], art_frac=.06,
                              form="resource", dep=_res((.40, 300), (.50, 400), (.35, 220))),
     "hidden/dataset_2": dict(seed=102, lev_sd=0.65, dwell=500, A=[[.95, .10, .00], [.10, .85, .10], [.00, .10, .90]],
-                             c=[1, 3, 8], g=[.4, .6, .8], m=[0.9, 1.0, 0.8], depth=[2, 3, 4], skew=[0, .5, -.5], art_frac=.05,
+                             c=[1, 2, 4.5], g=[1, 1.4, 1.8], m=[0.9, 1.0, 0.8], depth=[2, 3, 4], skew=[0, .5, -.5], art_frac=.05,
                              form="agefactor", dep=_res((.55, 450), (.45, 350), (.50, 400))),
     "hidden/dataset_3": dict(seed=103, level="ou", lev_sd=0.6, dwell=1200, A=[[.50, .25, .00], [.30, .55, .00], [.00, .00, .20]],
-                             c=[4, 2, 6], g=[.55, .45, .7], m=[1.6, 1.4, 2.4], depth=[3, 3, 4], skew=[0, 0, .4], art_frac=.08,
+                             c=[2.5, 1.5, 3.5], g=[1.3, 1.1, 1.6], m=[1.6, 1.4, 2.4], depth=[3, 3, 4], skew=[0, 0, .4], art_frac=.08,
                              form="count", dep=_cnt((.8, 450), (.6, 300), (.4, 200))),
     "hidden/dataset_4": dict(seed=104, lev_sd=0.55, dwell=900, A=[[1.00, .20, .05], [.25, .90, .10], [.10, .20, .95]],
-                             c=[3, 2, 5], g=[.6, .5, .7], m=[0.7, 0.7, 0.8], depth=[2, 2, 3], skew=[.5, 0, -.4], art_frac=.06,
+                             c=[2, 1.5, 3], g=[1.4, 1.2, 1.6], m=[0.7, 0.7, 0.8], depth=[2, 2, 3], skew=[.5, 0, -.4], art_frac=.06,
                              form="resource", dep=_res((.55, 450), (.50, 400), (.60, 480))),
     "hidden/dataset_5": dict(seed=105, level="ou", lev_sd=0.6, dwell=1500, A=[[.40, .15, .00], [.15, .35, .15], [.00, .20, .45]],
-                             c=[6, 1.5, 3], g=[.8, .45, .6], m=[2.0, 1.8, 1.6], depth=[1, 2, 1], skew=[.6, .6, .5], art_frac=.10,
+                             c=[3.5, 1.25, 2], g=[1.8, 1.1, 1.4], m=[2.0, 1.8, 1.6], depth=[1, 2, 1], skew=[.6, .6, .5], art_frac=.10,
                              form="agefactor", dep=_res((.30, 250), (.40, 300), (.35, 480))),
     "hidden/dataset_6": dict(seed=106, lev_sd=0.7, dwell=450, A=[[.35, .75, .00], [.00, .35, .75], [.75, .00, .35]],
-                             c=[1.5, 4, 10], g=[.45, .65, .9], m=[1.2, 1.2, 1.2], depth=[3, 3, 3], skew=[0, 0, 0], art_frac=.07,
+                             c=[1.25, 2.5, 5], g=[1.1, 1.5, 2], m=[1.2, 1.2, 1.2], depth=[3, 3, 3], skew=[0, 0, 0], art_frac=.07,
                              form="count", dep=_cnt((.9, 400), (1.0, 480), (.7, 350))),
 }
 
@@ -250,7 +252,7 @@ def truth_record(spec, sim):
         "mean_efficacy_at_spikes": eff_mean,
         "min_efficacy": float(sim["effs"].min()),
         "effective_spectral_radius": round(float(np.max(np.abs(np.linalg.eigvals(Aeff)))), 12),
-        "kernel": {"family": "truncated Lomax on [0, 600] ms", "c_ms": spec["c"], "gamma": spec["g"]},
+        "kernel": {"family": "truncated Lomax on [0, 100] ms", "c_ms": spec["c"], "gamma": spec["g"]},
         "background_rate_hz": spec["m"], "shape_depth": spec["depth"], "shape_skew": spec["skew"],
         "level_process": ("log-Ornstein-Uhlenbeck (Gaussian AR(1) of log L on a 10-ms grid), stationary at each block start"
                           if spec.get("level") == "ou" else

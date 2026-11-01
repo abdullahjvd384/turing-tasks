@@ -1,6 +1,6 @@
 """Reference estimator for depressing-synapse-coupling: multivariate Hawkes EM for three neurons with
 
-  * the stated response kernels A[i, j] e g_j(s), g_j a truncated Lomax (power law) on [0, 600] ms with unknown
+  * the stated response kernels A[i, j] e g_j(s), g_j a truncated Lomax (power law) on [0, 100] ms with unknown
     (c_j, gamma_j), fitted exactly;
   * presynaptic short-term depression: the output of a spike of neuron j is scaled by its efficacy e, a function of
     j's own earlier spikes whose form is not given. The efficacy is modelled nonparametrically by a table over
@@ -39,7 +39,7 @@ from scipy.optimize import minimize
 numba.set_num_threads(min(2, numba.config.NUMBA_NUM_THREADS))   # 2 CPUs per run
 
 D = 3
-L_CUT = 600.0                                    # kernel support (ms)
+L_CUT = 100.0                                    # kernel support (ms)
 DT = 50.0                                        # time step of the level recursion (ms)
 K = 24                                           # within-block profile bins
 Q = 41                                           # grid points of the level posterior

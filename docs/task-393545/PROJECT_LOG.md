@@ -222,3 +222,41 @@ the shared `uploads/submitted/register.txt` was left unstaged because it holds o
    narrowly; the README does not claim them as a crux. Strengthening = forms further from TM + full recalibration
    and Docker cycle (about 3 h).
 3. Upload `uploads/task-393545.zip`, then run `python tools/make_upload.py --mark-uploaded 393545`.
+
+## 12. Task Data Validation AR (2026-11-01, score 4.7): Scientific validity FAIL, check 10 physical premise
+
+Every other dimension passed. The reviewer's table: coupling, depression, level, shape PASS; delay kernel FAIL —
+"direct cortical evocation; fast monosynaptic effects span milliseconds to tens of milliseconds; at the long-tail edge
+~24 % of kernel mass lies beyond 100 ms, materially changing A and fractions". Cause: #381730's order-flow kernel
+(power law to 600, c 1-10, gamma 0.4-0.9) was carried across by changing seconds to milliseconds only.
+Prevention (commit 527055a): CLAUDE.md Science design "Physical premise", REVIEW_CHECKS B1.9, TASK_DESIGN_PROMPT 1a,
+LESSONS_LEARNED, memory `physical-premise-check`; audit of every task in docs/PHYSICAL_PREMISE_AUDIT.md (vocal family
+flagged; other sessions' tasks not changed).
+
+## 13. v1.1.0 (2026-11-01/02): physical monosynaptic kernel, full rebuild
+
+- Kernel: truncated Lomax on [0, 100] ms, c in [1, 5] ms, gamma in [1, 2] (median delay 0.41-4.54 ms, at most 4.6 %
+  of any response beyond 50 ms). Per-neuron values mapped from v1.0 by c' = min(5, 0.5 + c/2), gamma' = 1 + 2 (gamma -
+  0.4) (`dev/task-393545/v11_kernel.py`); every other spec value and every seed unchanged. Applied to the generator,
+  the reference (L_CUT 100), variants.py, the smoother builder and the edge specs. v1.0 outputs archived in
+  `dev/task-393545/v1_archive/`.
+- README: a Physical premise table (effect | generated | real-world range | source) for every generator effect, with
+  the culture framing (Wagenaar et al. 2006; Eytan and Marom 2006), Fetz and Gustafsson 1983, Ostojic et al. 2009,
+  Zucker and Regehr 2002, Sanchez-Vives and McCormick 2000; the missing synaptic delay stated as an idealisation.
+- Calibration (30 fits): worst 0.0593 / 0.0559 / 0.0131 -> TOL_A 0.075, TOL_RHO 0.070, TOL_F 0.020.
+- Controls (`control_margins.txt`): noeff 2.7-8.4 x and smoothers 2.6-8.4 x on all files; rho_capped 3/6 (3.7, 1.6,
+  1.1); nolevel 2/6 (2.9, 1.5, both via fractions); renewal 2/6 (1.45); tm 1/6 (1.15). Every crux-omitting control 0.
+- Edge sets: reference 0.041 / 0.010 / 0.004 and 0.022 / 0.015 / 0.006; comparator 0.033 / 0.014 / 0.006 and
+  0.057 / 0.034 / 0.004.
+- Docker (final version): offline oracle exit 0; five verifier runs reward 1, 28/28, identical diagnostics; 29
+  controls as expected; fault probes reward 0; isolation ALL PASS; regeneration byte-identical; reference alone on the
+  largest hidden files 214 / 222 s (limit 600 s; slower than v1.0's ~60 s per file).
+- Note: the dev copy of final_validation.sh (from #404444) has no SEQ option: verifier runs went 2 + 2 + 1 in parallel.
+
+Instruction edits in v1.1.0 (Claude, for disclosure):
+18. Delay density: "for $ 0 \le s \le 600 $ and zero beyond 600 ms ... $ 1 \le c_j \le 10 $ and $ 0.4 \le \gamma_j \le
+    0.9 $" -> "for $ 0 \le s \le 100 $ and zero beyond 100 ms ... $ 1 \le c_j \le 5 $ and $ 1 \le \gamma_j \le 2 $".
+19. Recorded spikes per additional dataset: "between 17,000 and 27,000" -> "between 17,000 and 26,000" (generated
+    17,132-25,859; largest development dataset 26,596).
+20. Tolerances: 0.070 / 0.050 / 0.050 -> 0.075 / 0.070 / 0.020 (recalibrated).
+task.toml version 1.1.0.

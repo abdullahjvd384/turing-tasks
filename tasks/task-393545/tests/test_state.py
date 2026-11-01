@@ -12,8 +12,8 @@ Tolerance rule (README.md, Verification): each tolerance is the smallest multipl
 least 1.25 x the worst absolute error of the correct methods over 30 fits (the reference and the structurally
 independent comparator on the six shipped hidden files and one fresh realisation of each hidden specification, the
 AR-level variant on the shipped files; solution/evidence/calibration_table.txt):
-coupling matrix 1.25 x 0.0557 = 0.0696 -> 0.070; spectral radius 1.25 x 0.0362 = 0.0453 -> 0.050;
-evoked fraction 1.25 x 0.0371 = 0.0464 -> 0.050.
+coupling matrix 1.25 x 0.0593 = 0.0741 -> 0.075; spectral radius 1.25 x 0.0559 = 0.0699 -> 0.070;
+evoked fraction 1.25 x 0.0131 = 0.0164 -> 0.020.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -60,9 +60,9 @@ CPU_WINDOW_SEC = 5.0     # CPU time over any 5-s window may not exceed CPU_LIMIT
 CPU_SLACK_SEC = 0.5
 D = 3
 
-TOL_A = 0.070
-TOL_RHO = 0.050
-TOL_F = 0.050
+TOL_A = 0.075
+TOL_RHO = 0.070
+TOL_F = 0.020
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0

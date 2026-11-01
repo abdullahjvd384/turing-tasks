@@ -14,14 +14,14 @@ from numba import njit
 @njit
 def kernel(s,c,g):
     z=(1.+s/c)**(-g)
-    norm=1.-(1.+600./c)**(-g)
+    norm=1.-(1.+100./c)**(-g)
     return (g/c)*(1.+s/c)**(-1.-g)/norm
 
 @njit
 def cumkernel(s,c,g):
     if s<=0.: return 0.
-    if s>=600.: return 1.
-    return (1.-(1.+s/c)**(-g))/(1.-(1.+600./c)**(-g))
+    if s>=100.: return 1.
+    return (1.-(1.+s/c)**(-g))/(1.-(1.+100./c)**(-g))
 
 @njit
 def evaluate(t, ch, dayid, safe_idx, base, A, cc, gg, winstart, winend, win_day, getposterior):
@@ -31,7 +31,7 @@ def evaluate(t, ch, dayid, safe_idx, base, A, cc, gg, winstart, winend, win_day,
         n=safe_idx[k]; i=ch[n]
         intens=base[k]; trig=0.
         p=n-1
-        while p>=0 and t[n]-t[p]<600.:
+        while p>=0 and t[n]-t[p]<100.:
             if dayid[p]!=dayid[n]: break
             j=ch[p]
             v=A[i,j]*kernel(t[n]-t[p],cc[j],gg[j])
@@ -43,11 +43,11 @@ def evaluate(t, ch, dayid, safe_idx, base, A, cc, gg, winstart, winend, win_day,
         for w in range(len(winstart)):
             lo=winstart[w]; hi=winend[w]; d=win_day[w]
             # only nearby events can contribute; binary search within global sorted times
-            left=np.searchsorted(t,lo-600.)
+            left=np.searchsorted(t,lo-100.)
             right=np.searchsorted(t,hi)
             for n in range(left,right):
                 if dayid[n]!=d: continue
-                a=max(0.,lo-t[n]); b=min(600.,hi-t[n])
+                a=max(0.,lo-t[n]); b=min(100.,hi-t[n])
                 if b>a:
                     j=ch[n]
                     total-=np.sum(A[:,j])*(cumkernel(b,cc[j],gg[j])-cumkernel(a,cc[j],gg[j]))
@@ -55,10 +55,10 @@ def evaluate(t, ch, dayid, safe_idx, base, A, cc, gg, winstart, winend, win_day,
 
 @njit
 def density_and_derivatives(s,c,g):
-    h=np.log1p(s/c); H=np.log1p(600./c)
+    h=np.log1p(s/c); H=np.log1p(100./c)
     q=np.exp(-g*h); Q=np.exp(-g*H); N=1.-Q
     v=(g/c)*np.exp(-(1.+g)*h)/N
-    Nc=-g*600.*Q/(c*(c+600.))
+    Nc=-g*100.*Q/(c*(c+100.))
     Ng=H*Q
     vc=v*(-1./c+(1.+g)*s/(c*(c+s))-Nc/N)
     vg=v*(1./g-h-Ng/N)
@@ -67,10 +67,10 @@ def density_and_derivatives(s,c,g):
 @njit
 def distribution_and_derivatives(s,c,g):
     if s<=0.: return 0.,0.,0.
-    if s>=600.: return 1.,0.,0.
-    h=np.log1p(s/c); H=np.log1p(600./c)
+    if s>=100.: return 1.,0.,0.
+    h=np.log1p(s/c); H=np.log1p(100./c)
     q=np.exp(-g*h); Q=np.exp(-g*H); N=1.-Q
-    Nc=-g*600.*Q/(c*(c+600.)); Ng=H*Q
+    Nc=-g*100.*Q/(c*(c+100.)); Ng=H*Q
     qc=q*g*s/(c*(c+s))
     F=(1.-q)/N
     Fc=-qc/N-F*Nc/N
@@ -85,7 +85,7 @@ def objective_gradient(t,ch,dayid,safe_idx,base,A,cc,gg,winstart,winend,win_day)
         n=safe_idx[k]; i=ch[n]; intens=base[k]
         sums=np.zeros(3); derivc=np.zeros(3); derivg=np.zeros(3)
         p=n-1
-        while p>=0 and t[n]-t[p]<600.:
+        while p>=0 and t[n]-t[p]<100.:
             if dayid[p]!=dayid[n]: break
             j=ch[p]
             v,vc,vg=density_and_derivatives(t[n]-t[p],cc[j],gg[j])
@@ -99,10 +99,10 @@ def objective_gradient(t,ch,dayid,safe_idx,base,A,cc,gg,winstart,winend,win_day)
             grad[12+j]-=A[i,j]*derivg[j]/intens
     for w in range(len(winstart)):
         lo=winstart[w]; hi=winend[w]; d=win_day[w]
-        left=np.searchsorted(t,lo-600.); right=np.searchsorted(t,hi)
+        left=np.searchsorted(t,lo-100.); right=np.searchsorted(t,hi)
         for n in range(left,right):
             if dayid[n]!=d: continue
-            a=max(0.,lo-t[n]); b=min(600.,hi-t[n])
+            a=max(0.,lo-t[n]); b=min(100.,hi-t[n])
             if b>a:
                 j=ch[n]; Fb,Fbc,Fbg=distribution_and_derivatives(b,cc[j],gg[j])
                 Fa,Fac,Fag=distribution_and_derivatives(a,cc[j],gg[j])
@@ -118,7 +118,7 @@ def windows(days,outages):
     for d,r in days.iterrows():
         breaks=[(r.open,r.open)]+[(x.start,x.end) for _,x in outages.iterrows() if x.start>=r.open and x.start<r.close]+[(r.close,r.close)]
         for v in range(len(breaks)-1):
-            a=breaks[v][1]+600.; b=breaks[v+1][0]
+            a=breaks[v][1]+100.; b=breaks[v+1][0]
             if b>a: begins.append(a); ends.append(b); ids.append(d)
     return np.array(begins),np.array(ends),np.array(ids,dtype=np.int32)
 
@@ -202,7 +202,7 @@ def run(datadir, override=False, fixed=None):
     idx=np.flatnonzero(safe).astype(np.int32)
     base,shape,level=baseline_fit(t,ch,dayid,idx,np.ones(len(idx)),days,ws,we,wd,smooth=smooth,prior=prior)
     A=np.array([[.13,.05,.05],[.05,.14,.05],[.05,.05,.13]])
-    cc=np.full(3,4.0); gg=np.full(3,.65)
+    cc=np.full(3,2.5); gg=np.full(3,1.5)
     start=time.time()
     for outer in range(30):
         def objective(x):
@@ -210,7 +210,7 @@ def run(datadir, override=False, fixed=None):
             val,grad=objective_gradient(t,ch,dayid,idx,base,mat,c,g,ws,we,wd)
             return val,grad
         x=np.r_[A.ravel(),cc,gg]
-        res=minimize(objective,x,method='L-BFGS-B',jac=True,bounds=[(0.,1.5)]*9+[(1.,10.)]*3+[(.4,.9)]*3,options={'maxiter':75,'ftol':2.e-9,'maxls':15})
+        res=minimize(objective,x,method='L-BFGS-B',jac=True,bounds=[(0.,1.5)]*9+[(1.,5.)]*3+[(1.,2.)]*3,options={'maxiter':75,'ftol':2.e-9,'maxls':15})
         A=res.x[:9].reshape((3,3)); cc=res.x[9:12]; gg=res.x[12:15]
         _,weight=evaluate(t,ch,dayid,idx,base,A,cc,gg,ws,we,wd,True)
         base,shape,level=baseline_fit(t,ch,dayid,idx,weight,days,ws,we,wd,smooth=smooth,prior=prior)

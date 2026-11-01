@@ -32,6 +32,7 @@ for ds, rec in sorted(diag.items()):
                  f"{e.get('spectral_radius', float('nan')):.4f}  max|df| {e.get('evoked_fraction_max', float('nan')):.4f}")
 lines += ["", "== reward fault probes (protected zero)"] + (L / "fault_probes.log").read_text().splitlines()
 lines += ["", "== regeneration inside the verifier image"] + (L / "regeneration.log").read_text().splitlines()
+lines += ["", "== reference runtime alone (largest hidden files)"] + ((L / "timing.log").read_text().splitlines() if (L / "timing.log").exists() else [])
 lines += ["", "== exit-path isolation check"] + (L / "isolation_check.log").read_text().splitlines()
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 print("\n".join(lines[:40]))

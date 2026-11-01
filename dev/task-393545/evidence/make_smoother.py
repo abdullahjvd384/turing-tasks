@@ -1,7 +1,7 @@
 """Write evidence/smoother_gpt.py: GPT-6's pooled-smoother estimator (dev/shared/smoother_core.py) with only the
-input adapted to this task (spikes.csv / blocks.csv / artifacts.csv; the clock is in ms and the kernel support is
-600 ms, so the core's 600-unit support applies unchanged), the diagnostic grid set to the 120-s block (2000 bins of
-60 ms), the stated kernel-scale bounds [1, 10] ms, an upper bound 1.5 on the matrix entries (the core's 0.85 would
+input adapted to this task (spikes.csv / blocks.csv / artifacts.csv; the clock is in ms; the core's 600-unit kernel support replaced by
+the stated 100 ms), the diagnostic grid set to the 120-s block (2000 bins of
+60 ms), the stated kernel bounds c in [1, 5] ms and gamma in [1, 2], an upper bound 1.5 on the matrix entries (the core's 0.85 would
 cap supercritical sets), the output keys renamed, and an optional --smooth / --prior (fixed smoothing width in
 120-ms bins and ridge prior instead of the diagnostic's choice)."""
 from pathlib import Path
@@ -15,8 +15,8 @@ shared level, no synaptic depression.
 '''
 s = head + s[s.index("import argparse"):]
 rep = [
-    ("bounds=[(0.,.85)]*9+[(3.,30.)]*3+[(.4,.9)]*3", "bounds=[(0.,1.5)]*9+[(1.,10.)]*3+[(.4,.9)]*3"),
-    ("cc=np.full(3,12.0); gg=np.full(3,.65)", "cc=np.full(3,4.0); gg=np.full(3,.65)"),
+    ("bounds=[(0.,.85)]*9+[(3.,30.)]*3+[(.4,.9)]*3", "bounds=[(0.,1.5)]*9+[(1.,5.)]*3+[(1.,2.)]*3"),
+    ("cc=np.full(3,12.0); gg=np.full(3,.65)", "cc=np.full(3,2.5); gg=np.full(3,1.5)"),
     ("    nb=390; B=60.\n", "    nb=2000; B=60.\n"),
     ("days=pd.read_csv(datadir+'/nights.csv').rename(columns={'start':'open','end':'close'}); outs=pd.read_csv(datadir+'/outages.csv'); contacts=pd.read_csv(datadir+'/errors.csv')",
      "days=pd.read_csv(datadir+'/blocks.csv').rename(columns={'start':'open','end':'close'}); outs=pd.read_csv(datadir+'/artifacts.csv'); contacts=pd.read_csv(datadir+'/spikes.csv').rename(columns={'neuron':'type'})"),
@@ -31,5 +31,8 @@ rep = [
 for a, b in rep:
     assert a in s, a[:60]
     s = s.replace(a, b)
+# v1.1.0: kernel support 100 ms (the core hard-codes 600.)
+s = s.replace("600.", "100.")  # 600.' -> '100.
+
 (Path(__file__).parent / "smoother_gpt.py").write_text(s, encoding="utf-8", newline="\n")
 print("wrote smoother_gpt.py")

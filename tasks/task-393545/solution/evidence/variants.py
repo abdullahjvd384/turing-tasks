@@ -18,7 +18,7 @@ from scipy.optimize import minimize
 numba.set_num_threads(min(int(os.environ.get("NTHREADS", "2")), numba.config.NUMBA_NUM_THREADS))
 
 D = 3
-L_CUT = 600.0
+L_CUT = 100.0
 DT = float(os.environ.get("DT", "50"))
 K = 24
 Q = int(os.environ.get("QGRID", "41"))
