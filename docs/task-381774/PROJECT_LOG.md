@@ -151,3 +151,16 @@ Sentences, in order (all Claude-written):
    (this replaces the register line of the old, rejected 2026-10-08 upload).
 3. Open risk: the level crux is weak (nolevel inside on hidden_2 and hidden_6); the unrecorded-species crux
    carries the difficulty (2.4-4.7x on every file). Difficulty against the roster models is unproven (no trials).
+
+## 9. Upload and platform result (2026-11-01)
+
+- Uploaded v1.0.0 (`uploads/task-381774.zip`, sha256 826680db0fef); `--mark-uploaded 381774` run 2026-11-01.
+- Author report: all platform checks passed and both roster models failed pass5.
+- Cleanup: deleted the untracked, regenerable data under `dev/task-381774/` (cal/k0-k3, val/k1-k3, edge/edge_*,
+  proto/data*, infra/stage, infra/tmpdata). Every file is reproducible from the committed generator and the seeds in
+  `tests/generate_data.py` and `solution/evidence/edge_specs.py`.
+- Open after upload: `make_upload.py --check 381774` now refuses on a rule added later the same day (#404444
+  input-domain FAIL). The sentence "within a dataset this law may depend on the species of the exogenous call" allows
+  more trigger dependence than the generator uses: one count law and one delay law per dataset, with only the
+  species mix depending on the trigger. If a reviewer flags it: narrow the sentence as in #404444, rebuild, ask
+  for a rework.
