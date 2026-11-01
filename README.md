@@ -11,7 +11,6 @@ project "Terminal Bench Science", projectId 198).
 |---|---|---|
 | #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | completed and approved (both pass5 models failed), see [docs/task-381730/PROJECT_LOG.md](docs/task-381730/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
 | #382876 — `incubation-period-truncated-linelist` (mathematical-sciences / statistics) | completed and approved (both pass5 models failed), see [docs/task-382876/PROJECT_LOG.md](docs/task-382876/PROJECT_LOG.md) | [tasks/task-382876/](tasks/task-382876/) |
-| #381775 — `selective-publication-mean-effect` (mathematical-sciences / statistics) | in progress since 2026-10-13 (new task on a reused slot): built, reference calibrated (tolerance 0.040); blind trials, trap calibration, controls and Harbor runs unfinished, instruction not written; handover in §9 of [docs/task-381775/PROJECT_LOG.md](docs/task-381775/PROJECT_LOG.md) | [tasks/task-381775/](tasks/task-381775/) |
 
 Status as stated by the author on 2026-10-13. The approved upload bundles are in
 [uploads/](uploads/). Two further task slots were dropped on that date as too weak and removed

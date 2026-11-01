@@ -337,7 +337,7 @@ runtime defect: wait on the process (`Popen` + `wait(timeout)`), never on a pipe
 submitted code:
 - `stdin=DEVNULL`, `stdout=DEVNULL`, stderr to a file in a root-only (0700) directory opened by
   the verifier and passed as a descriptor: no pipes between the program and pytest
-  (reference: `tasks/task-381775/tests/test_state.py`, `_run`);
+  (reference: `dev/shared/verifier_template/test_state.py`, `_run`);
 - **the output is used only if the return code is 0** (and no timeout); otherwise the run yields
   no output and fails the contract test;
 - the instruction says "The program must exit with status 0 on each run." (A0 framing);

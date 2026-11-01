@@ -262,7 +262,7 @@ def main(task_id, write=True, src=None):
         code = test_py.read_text(encoding="utf-8")
         if re.search(r"capture_output\s*=\s*True|subprocess\.PIPE", code):
             fail("tests/test_state.py talks to the submitted program through pipes; use DEVNULL for "
-                 "stdin/stdout and a root-only stderr file (see tasks/task-381775/tests/test_state.py)")
+                 "stdin/stdout and a root-only stderr file (see dev/shared/verifier_template/test_state.py)")
         if not re.search(r"returncode\s*(!=|==)\s*0", code):
             fail("tests/test_state.py never requires exit status 0; a crashed run must yield no output")
         if not re.search(r"exits? with (a )?status 0|exit status (of )?0", flat):

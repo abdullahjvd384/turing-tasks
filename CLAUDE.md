@@ -83,7 +83,7 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   independent of the state process $ S $").
 - **Identifiability:** hiding the form of an object is allowed, leaving it unrestricted is not. For every "form not
   given" object disclose a quantitative restriction all generated sets satisfy with margin; attack the stated class at
-  its edge yourself; README needs an **Identifiability** paragraph (template `tasks/task-381775/README.md`).
+  its edge yourself; README needs an **Identifiability** paragraph (template `dev/shared/identifiability_example.txt`).
 
 ## task.toml (copy `docs/TASK_TOML_TEMPLATE.toml`)
 
