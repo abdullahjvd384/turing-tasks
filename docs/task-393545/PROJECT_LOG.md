@@ -204,3 +204,21 @@ Instruction edits after the review (Claude, for disclosure; tests unchanged):
 16. Level: added "The standard deviation of $ L_i(t) $ is at most 0.9 times its mean" (generated at most 0.795).
 17. Deleted the padding sentence "Spikes inside artifact segments change the efficacy of their neuron and evoke
     spikes like every other spike." (the intensity and efficacy sentences already say "recorded or not").
+
+## 10. Final validation and delivery (2026-11-01)
+
+Final version (tests/ after the ground-truth rounding; instruction and README after the review fixes; tests and
+solution unchanged by those fixes): stream A2 five verifier runs on the offline oracle artifact (sha256 0763a24d...)
+reward 1 each, 28/28 checks, byte-identical diagnostics.json (8ce599c0...), 345 s for six datasets when alone;
+stream B 29 controls as expected, fault probes reward 0, isolation ALL PASS, regeneration byte-identical.
+Record: `solution/evidence/validation.txt`, `control_results.json`. `make_upload.py --check 393545` OK; zip
+`uploads/task-393545.zip` (67 files, 1.15 MB) built and recorded as not uploaded; commit 1292c8d (task paths only;
+the shared `uploads/submitted/register.txt` was left unstaged because it holds other sessions' changes).
+
+## 11. Author actions
+
+1. Review and disclose instruction.md (Claude drafted every sentence: sections 6 and 9).
+2. Decide on the open weakness: the depression-FORM shortcuts (TM exponential recovery, last-spike-only) fail only
+   narrowly; the README does not claim them as a crux. Strengthening = forms further from TM + full recalibration
+   and Docker cycle (about 3 h).
+3. Upload `uploads/task-393545.zip`, then run `python tools/make_upload.py --mark-uploaded 393545`.
