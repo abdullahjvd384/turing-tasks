@@ -1,0 +1,46 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/unrecorded-caller-cascades"
+description = "Write an estimator that recovers the response matrix and the response fractions of counter-calling among three recorded animal species from 30-day passive-acoustic call records, modelled as a Hawkes process with a heavy-tailed response delay, a randomly varying activity level per species, unlabelled co-evoked call clusters and an unrecorded fourth species whose calls evoke recorded calls, graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "cox-process", "passive-acoustic-monitoring", "vocal-communication", "latent-events", "hidden-node", "neyman-scott", "stochastic-em", "animal-behaviour"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: separating vocal responses from the offspring of an unrecorded species, stimulus-co-evoked call clusters and a latent activity-driven rate in self-exciting call records"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call + 420 s of probes = 4020 s; tests/test.sh bounds the
+# session at 4800 s (never binding for a program within the stated limits); this limit lies above it
+timeout_sec = 5400
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
