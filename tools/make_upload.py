@@ -507,6 +507,20 @@ def main(task_id, write=True, src=None):
         fail(f'instruction.md has a pointer-back restatement ("{back.group(0).strip()[:90]}"): Writing quality '
              "check 1 (L2 rejection 496581 of #381774). Delete it; a sentence that only refers to an earlier one is "
              "removable repetition")
+    # Coverage (input domain), #404444 Task Data Validation auto review 2026-11-01 (score 4.7, FAIL): "The stated
+    # family permits the co-evoked law to depend on the exogenous species, but every graded specification uses one
+    # count and delay law for all three ... a solver that assumes those laws are species-independent can score 1".
+    # #393534's sentence "this law may depend on the species of the exogenous call" (copied into its siblings) states a
+    # freedom the generators never exercise (one count law and one delay law per dataset; only the species mix
+    # depends on the exogenous species). State exactly what varies: see tasks/task-404444/instruction.md.
+    wide = re.search(r"follow an unspecified law[^.]*;\s*within a dataset this law may depend on the (species|region|"
+                     r"instrument|type)[^.]*\.", flat)
+    if wide:
+        fail('instruction.md lets one "unspecified law" of a cluster (number, types, delays) depend on the type of the '
+             f'triggering event ("{wide.group(0)[:90]}"), but the generators of this family use one count law and one '
+             "delay law per dataset (only the type mix depends on the trigger): Coverage input-domain FAIL on #404444 "
+             "(2026-11-01). State which parts may depend on the trigger and which are one law per dataset, and their "
+             "independence, as in tasks/task-404444/instruction.md; or vary them in the hidden data and the oracle")
     # Coverage (boundary), #382838 Task Data Validation auto review 2026-10-18: json.loads keeps the last of
     # duplicate keys, so {"median": 5, "median": 5, "q95": 10} passed an exact-two-keys contract. The output
     # must be parsed with an object_pairs_hook that rejects repeated keys (_no_duplicate_keys).

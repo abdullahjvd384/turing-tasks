@@ -112,8 +112,14 @@ $ A $ below 0.36 (generated at most 0.35); a level that is exogenous, independen
 its normalisation to average 1, at most 2.5 (generated at most 2.20), with standard deviation at most 0.9 times its
 mean (generated CV at most 0.59) and $ \operatorname{corr}(L(t), L(t+u)) \ge 1 - u/1200 $ (checked numerically on
 every specification, smallest margin +0.005 at 60 s on hidden_3); a daily shape with largest over smallest within any
-hour at most 1.8; co-evoked calls only after an exogenous call, 0.01 to 2 s later, with a law that may depend on the
-species of the exogenous call but not on time or level (`solution/evidence/facts.txt`). What separates the
+hour at most 1.8; co-evoked calls only after an exogenous call, 0.01 to 2 s later: their number (possibly zero) has
+one law per dataset, their species are independent draws from a law that depends on the species of the exogenous
+call, their delays independent draws from one law per dataset, none of it depending on time or level; one level law
+per dataset, independent copies per species; `start` 0 and `end` 2592000 in every record (`solution/evidence/facts.txt`).
+The hidden files exercise every freedom the instruction leaves open: three level forms, per-species daily shapes,
+kernels and base rates, a species mix that depends on the exogenous call's species, three count laws and three delay
+shapes; the reference estimates each of them (per-species profile and kernel, follower-species matrix by leader
+species, free count law and delay histogram). What separates the
 mechanisms: (i) the normalisation fixes the scale shared by the level and the responses (the data see
 $ L_i(t) A[i][\cdot] $); (ii) at any instant the level multiplies the exogenous and the response intensity of a
 species alike, so whether a call is exogenous or a response does not depend on the level, while the level path is

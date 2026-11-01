@@ -65,3 +65,14 @@ for label, path in (("dev", ROOT / "dev" / "task-404444" / "dev_truth.json"),
 print(f"calls: dev {min(ns['dev'])}-{max(ns['dev'])}, hidden {min(ns['hidden'])}-{max(ns['hidden'])}, "
       f"largest hidden / largest dev = {max(ns['hidden']) / max(ns['dev']):.4f}")
 print("co-evoked delays: generator draws CM_MIN + (W - CM_MIN) * X with X in [0, 1): delays in [%.2f, %.2f] s" % (G.CM_MIN, G.W_CM))
+print("co-evoked law per spec (one law per dataset for the count and the delays, used for every species of the exogenous")
+print("call; species of the co-evoked calls drawn i.i.d. from row i of the mixing matrix, delays i.i.d., independent of species):")
+for name, s in G.SPECS.items():
+    cm = s["cm"]
+    extra = {k: v for k, v in cm.items() if k not in ("p", "law", "delay", "mix")}
+    print(f"  {name:17s} P(cluster) {cm['p']}, count {cm['law']}, delay {cm['delay']} {extra}, mix diagonal {cm['mix'][0][0]} "
+          f"(row i has its largest entry at species i), level law {s['level']['form']} shared by the three species")
+for kind, sub, pre in (("dev", "environment/data", ""), ("hidden", "tests/data", "hidden_")):
+    d = ROOT / "tasks" / "task-404444" / sub
+    recs = sorted({(p.read_text().split()[1]) for p in d.glob(f"*/{pre}record.csv")})
+    print(f"{kind} record.csv start,end values: {recs}")

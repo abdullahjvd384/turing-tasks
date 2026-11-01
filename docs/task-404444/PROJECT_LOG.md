@@ -140,3 +140,38 @@ packages, pass/fail sentence and closing line are #393534's wording with this ta
   diagnostics.json, 916-1138 s per run of six datasets). Isolation re-run alone: ALL PASS. validation.txt assembled.
   `make_upload.py --check 404444`: OK.
 - Not run (author's decision): blind / model trials. Not run (time): local Harbor runs, profile-likelihood scans.
+
+## 8. Task Data Validation auto review (2026-11-01, score 4.7, FAIL) and v1.1.0
+
+Failed only "tests - Correctness, Coverage, and Determinism", check 2 input domain: "The stated family permits the
+co-evoked law to depend on the exogenous species (instruction.md), but every graded specification uses one count and
+delay law for all three ... The oracle likewise fits one shared count distribution and delay histogram ... a solver that
+assumes those laws are species-independent can score 1 without handling a permitted input." Everything else passed.
+
+Root cause: #393534's co-evoked sentence (copied) states a wider class than the generator and the oracle: one
+"unspecified law" for number, species and delays that "may depend on the species of the exogenous call". The generator
+uses one count law (with P(cluster)) and one delay law per dataset, species i.i.d. from a mixing row that depends on the
+exogenous species, delays i.i.d. and independent of species; the oracle fits exactly that (p_n, q[leader, follower],
+delay histogram). Same audit found two more unexercised freedoms: the three levels could follow different laws (the
+generator uses one law per dataset, independent copies; the oracle shares sigma and p), and `record.csv` is always
+start 0 / end 2592000 (hard-codable, unstated).
+
+Fix (no data, verifier or solution change; calibration and Docker validation stay valid): the instruction now states
+exactly what varies (v1.1.0). Claude-written edits, for disclosure:
+1. File paragraph: "; in every dataset `start` is 0 and `end` is 2592000 (30 days)".
+2. Level paragraph: "the levels of the three species are mutually independent and, within a dataset, follow the same law".
+3. Co-evoked paragraph: "The number of co-evoked calls per stimulus (possibly zero), their species, and their delays
+   within that window follow unspecified laws that may differ between datasets. Within a dataset, the law of the number
+   is the same for every species of the exogenous call; given the number, the species of the co-evoked calls are
+   independent draws from a law that may depend on the species of the exogenous call, and their delays are independent
+   draws from one law, independent of their species. None of these laws depends on the time of the exogenous call or on
+   the activity levels, and different stimuli are mutually independent." (replaces the single "may depend" sentence)
+README Identifiability: the same facts plus the list of freedoms the hidden files exercise; facts.txt now prints the
+co-evoked law and level law per spec and the record start/end values. solution/evidence now ships run_queue.py,
+calibrate_table.py, collect_answers.py, control_margins.py, summarize_final.py (listed in its README.txt but missing
+from the first zip). task.toml version 1.1.0. Zip rebuilt, `--check 404444` OK, recorded as not uploaded.
+
+Audit of every task (CLAUDE.md): the same sentence is in 381774, 392708, 392739, 393474, 393534 (generators identical:
+one count and delay law per dataset); 393492 and 394683 already use the narrowed form. `make_upload.py` now refuses the
+old sentence (REVIEW_CHECKS C2.0); those five show it (PLATFORM COPY AT RISK for the uploaded ones). Reported to the
+author; not edited here (other sessions' tasks).

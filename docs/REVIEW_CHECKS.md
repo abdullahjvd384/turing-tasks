@@ -395,6 +395,14 @@ Hard gates: instruction and verifier present.
    hidden files (and make the oracle exact for every allowed value) or fix it in the instruction (e.g.
    "a two-hour fluid service"); the oracle must handle every value the instruction allows (no lattice
    snapping of a stated continuous quantity).
+   **Cluster laws (failed #404444, Task Data Validation AR 2026-11-01, score 4.7):** #393534's sentence "The number of
+   co-evoked calls per stimulus, their species, and their delays ... follow an unspecified law ...; within a dataset this
+   law may depend on the species of the exogenous call" lets the count and delay laws depend on the trigger, but every
+   generator of the family uses one count law and one delay law per dataset (only the species mix depends on the
+   trigger) and the oracle fits shared laws. Say exactly which part may depend on what, and the independences
+   (tasks/task-404444/instruction.md; #393492 / #394683 already did). Same audit for "the levels of the three species":
+   one law per dataset, independent copies, if that is what the generator and oracle use. `make_upload.py` refuses the
+   old sentence (it flagged 381774, 392708, 392739, 393474, 393534 on 2026-11-01).
 0b. **Invariants of the generated data (#393490 Task Data Validation AR, 2026-10-25, FAIL):** "instruction.md does
    not require q_start_nm < q_end_nm, but all graded instances have that ordering, and the oracle assumes upward
    passage ... a solver hard-coding upward passage can score 1 without handling a conforming reversed query." For
