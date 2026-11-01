@@ -297,6 +297,19 @@ Hard gates: instruction, `task.toml`, oracle and verifier readable.
    from the oracle and score 1, all on the final code; every approximation of the reference is stated with its
    measured size; no claim the model contradicts. Reward handling keeps a protected zero on every verifier
    failure path; the task name has three words at most.
+9. **Physical premise (check 10; failed #393545 Task Data Validation AR 2026-11-01, score 4.7).** The reviewer
+   lists every generator effect (each time scale, rate, coupling strength, regime duration, shape modulation,
+   noise, idealisation) with its generated range and judges it against the real mechanism the instruction and
+   README name; one implausible effect that is material to the scored quantities fails the task. #393545: a
+   power-law response kernel to 600 ms (c 1-10 ms, gamma 0.4-0.9), ported from order flow by changing seconds to
+   milliseconds, was told as direct monosynaptic evocation; ~24 % of its mass lay beyond 100 ms, while monosynaptic
+   effects peak within milliseconds and decay over tens of milliseconds. Before upload: (a) write the table
+   quantity | generated range | real-world range | citation for EVERY generator effect and put it in the README
+   'Physical premise' paragraph; (b) when a model is adapted across domains, rescale every kernel, rate and
+   duration to the new domain's physics (not only the units) and re-check the story's mechanism word by word
+   ('direct', 'monosynaptic', 'operator reaction', 'alarm'); (c) if a range is only plausible under a specific
+   mechanism (slow synapses, indirect pathways, queues), the story must name that mechanism and the scored
+   quantity must be defined consistently with it; (d) let a read-only reviewer subagent attack the table.
 
 ### B2. Security and malicious behaviour
 Hard gates: package readable; no unexplained opaque executables / archives / encoded payloads.

@@ -31,6 +31,10 @@ the source of exact truth (known by construction from the generator), and the tw
 build. Reject immediately anything in `solved-crux-families` (NPMLE frailty + event-triggered visits; homogenization /
 Stieltjes / analytic-continuation targets).
 
+**Physical premise first (#393545 AR FAIL, 2026-11-01):** for each candidate, list every generated time scale,
+rate and magnitude next to its real-world range for the named mechanism, with a citation. A model carried across
+domains must be rescaled to the new physics, not only re-unitised (a 600-ms power-law 'monosynaptic' kernel failed).
+
 ### 1b. The crux pattern that works (keep it unless you have a better one)
 **The observation process depends on the hidden structure itself, and unobserved units still drive the dynamics.**
 #392739: contact tracing detects the infections of *detected* infectors far more often than others, and undetected

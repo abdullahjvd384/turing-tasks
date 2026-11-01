@@ -603,3 +603,14 @@ too. **Never write the form of the level process into the instruction or into an
 can see.** While blind trials run, remove this section from CLAUDE.md (subagents read it).
 Blind trials: `dev/task-381730/evidence/blind_trials.md` (Opus low failed 6/25, Opus careful
 passed 25/25).
+
+## Physical premise (#393545 Task Data Validation AR, 2026-11-01, Scientific validity check 10 FAIL)
+
+The auto reviewer now checks every generator effect against the real physics of the named mechanism (a table of
+effects, generated ranges, literature ranges, materiality). #393545 v1.0.0 adapted #381730's order-flow model to
+spike trains by turning seconds into milliseconds: the response kernel (truncated power law on [0, 600] ms, c 1-10
+ms, gamma 0.4-0.9) was told as direct monosynaptic evocation, but ~24 % of its mass lay beyond 100 ms, while a
+monosynaptic effect peaks within milliseconds and decays over tens of milliseconds. Everything else (coupling
+strength with depression, depression recovery, level time scales, shape) passed. Fix (v1.1.0): kernel on
+[0, 100] ms with c 1-5 ms and gamma 1-2 (>= 95 % within 50 ms), data regenerated, full recalibration and Docker
+validation. Rule: CLAUDE.md Science design 'Physical premise', REVIEW_CHECKS B1.9, TASK_DESIGN_PROMPT 1a.

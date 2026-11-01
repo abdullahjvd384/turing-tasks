@@ -144,6 +144,11 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 - **README never describes a graded instance replaced or re-specified after an estimator result.** Validate the
   specification on several realisations first, then generate shipped files from pre-registered seeds and keep them.
   Development history goes in the PROJECT_LOG, not the README.
+- **Physical premise (Scientific validity check 10; failed #393545 AR 2026-11-01):** every generated time scale,
+  rate, magnitude and range must be physically plausible for the mechanism the story names. README gets a
+  **Physical premise** table (quantity | generated range | real-world range | citation) covering every generator
+  effect. When porting a model to a new domain, RESCALE kernels and rates to the new physics, never just the
+  units (order-flow delays of minutes became a 600-ms 'monosynaptic' tail: FAIL). REVIEW_CHECKS B1.9.
 - Hardening (`docs/HARDENING_PRINCIPLES.md`): traps inside a fully stated model fail; difficulty survives only when
   the agent's own checks cannot see the error; combine a long-diagnostic crux with a default-attractor crux; state the
   metric and threshold, hide only the form of the structure. Solved crux families: see memory `solved-crux-families`.
