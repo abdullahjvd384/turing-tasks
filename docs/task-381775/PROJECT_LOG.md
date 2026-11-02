@@ -301,3 +301,40 @@ cluster-wide incident at a time". task.toml: the description and the subcategory
 
 Audit of the other tasks for the same defect: every other instruction opens with the data locations, an input
 contract that earlier reviews only noted and never failed, so none opens with backstory.
+
+## 8. Second Auto Review FAIL (2026-11-02, score 4.7) and fix (v1.0.2)
+
+Only Scientific validity failed, on criterion 1 alone: "the designed cluster-wide incident rule groups every raw
+alert, regardless of service, then delays unrelated action records until that incident closes. No operational reason
+is given for withholding those audit records rather than recording actions promptly and finalising the incident
+summary later." Writing quality now passes.
+
+Fix. The rule, data, tests and estimator are unchanged. The incident/correlator story is replaced by a confirmation
+gate, a standard practice: the alarm-free bake time of deployment pipelines, canary analysis, `minReadySeconds`.
+Instruction edits, drafted by Claude, to disclose:
+1. Type-2 `time`: "... the moment the audit store inserted the action's record after the repair was confirmed, which
+   is not when the action began."
+2. "An action's runbook finishes $ D $ seconds after the action begins." This replaces "An action's record is handed
+   to the audit writer $ D $ seconds after the action begins, once the action and its verification are complete."
+3. The correlator/incident sentences and the writer-queue sentence are replaced by five sentences:
+   - the append-only ledger of completed repairs (attempts are not entries; the store's own clock, no client-supplied
+     time);
+   - confirmation by an alarm-free health gate;
+   - why the gate is cluster-wide (an action disturbs the service through its dependencies; a raw alert carries no
+     link to the action that provoked it), including the triggering alert and the provoked alerts;
+   - checked at the finish and continuously afterwards, with no timeout (persisting alerts page the on-call
+     engineer), "so the record is inserted at the earliest instant at or after the finish with no alert in the 60
+     seconds before";
+   - the webhook intake keeps no state, only pending confirmations are held in memory, and the drain stops the
+     controller without completing them.
+4. The last sentence is now "Every inserted record is exactly one type-2 row at its insertion time: nothing in the
+   files tells when an action began, whether its confirmation waited, or which event caused which."
+
+A read-only strict-review subagent anticipated objections (a)-(g) before the rebuild; each is pre-empted by one of
+the clauses above.
+
+README: the summary, Difficulty and Physical premise text, the gate row (Liguori 2020; Beyer et al. 2018, ch. 16;
+Kubernetes `minReadySeconds`), the drain row, the idealisation and the references (Chen 2020, PagerDuty and Fluent
+Bit removed). "writer rule" becomes "gate rule"; "record delay" becomes "runbook duration". The Difficulty
+overclaim is fixed: an action is recorded after the alerts it set off before the gate passed. task.toml: the
+description, the subcategory, version 1.0.2.
