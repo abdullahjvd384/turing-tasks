@@ -49,3 +49,25 @@ instead of a temporal pattern with excitation. Working title `turing/canopy-comp
   (3) runtime of the reference within 600 s on 2 CPUs. If (2) fails to separate, kill and fall back.
 - Fallback concept (same domain): superposition of unlabelled renewal streams (deconvolution of the interval law
   from the pooled stream's second-order structure; ill-conditioned inversion as the numerical trap).
+
+## 3. Kill-fast probes of the tree-competition design (2026-11-02): KILLED
+
+Probe code: `dev/task-392708/probe/` (gen.py birth-death MH generator, ref.py penalised pseudo-likelihood with a GMRF
+habitat and 20-m block-CV smoothness, est.py / run*.py controls). 8 realisations per probe, 480 x 300 m plots,
+2,000-3,500 recorded trees.
+
+- Soft-core (1 - (r/R)^2)^2 kernel: R weakly identified (reference R errors up to -1.25 m, share errors up to -0.14).
+  Strauss hard-core: R exact for every method (not a discriminating score).
+- GMRF smoothness: the Laplace marginal pseudo-likelihood picks kappa far too small (theta -> -4, share -> 1): pseudo-
+  likelihood curvature is not a likelihood. 20-m block CV picks the right smoothness (theta within 0.10, share within
+  0.025 on cell areas >= 1500 m^2, log-sd <= 0.7).
+- Strong generic baselines: Strauss pseudo-likelihood with a log-KDE habitat offset is biased + for wide and - for
+  narrow bandwidths, crossing zero near 6 m (theta <= 0.08, share <= 0.04 off); with a free slope on the log-KDE
+  offset (b about 3: competition compresses the visible density contrast) at 15 m it matches the reference on theta,
+  share AND the habitat log-variance (errors 0.06 / 0.09 / 0.14 vs reference 0.10 / 0.08 / 0.19).
+- Partial census (45 % of 20-m quadrats unsurveyed): border correction leaves theta errors up to 0.36 even with the
+  true habitat; no border correction biases the share by -0.04 to -0.12, but log-KDE without border correction lands
+  within 0.07 (two mistakes cancel).
+- Verdict: every generic smoothing family has a bias that changes sign with its bandwidth, so a tuned member passes;
+  the reference has no structural advantage. Killed by the kill-fast rule (probe 2). Do not rebuild this family
+  (spatial Gibbs inhibition + latent habitat field, scored on interaction / competition share / habitat variance).
