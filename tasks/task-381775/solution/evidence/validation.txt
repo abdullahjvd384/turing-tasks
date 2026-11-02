@@ -1,0 +1,38 @@
+Final-version validation of remediation-audit-cascades (#381775), real images, 2026-11-02
+(driver: final_validation.sh of the repository's verifier tooling; logs kept with the development files)
+
+Offline oracle run: agent image (environment/Dockerfile), docker run --network none --cpus 2 --memory 4096m,
+bash /solution/solve.sh -> exit 0, 1731 s (estimator run on the three development datasets).
+Artifact /root/estimator/estimate.py SHA-256 0e5fc12fd2e4a9c4f33e392c10389b4a777a079d1be0402b14fe3ea6f8f2d24b,
+identical to solution/estimate.py.
+
+Five verifier runs on that identical oracle artifact (verifier image, --network none, 2 CPUs, 4096 MB, bash
+/tests/test.sh, estimator mounted read-only):
+determinism run 1: docker exit 0, 1828 s, reward 1, reward.json present: no
+determinism run 2: docker exit 0, 1828 s, reward 1, reward.json present: no
+determinism run 3: docker exit 0, 2139 s, reward 1, reward.json present: no
+determinism run 4: docker exit 0, 2139 s, reward 1, reward.json present: no
+determinism run 5: docker exit 0, 1100 s, reward 1, reward.json present: no
+Runs 1-2 and 3-4 ran in pairs on a 4-core laptop; run 5 ran alone (test session 1058.37 s: three probes and six
+estimator runs, about 165 s per hidden file against the 1200-s limit). Every run: 28 passed, reward.txt = 1,
+no reward.json. diagnostics.json byte-identical in all five runs (MD5 2791b76cd2b9c6c29f6eb227e1471d74).
+Oracle errors (diagnostics.json, worst over the six files): matrix entry 0.0335, spectral radius 0.0106,
+caused fraction 0.0295; every check inside TOL_A 0.055 / TOL_RHO 0.030 / TOL_F 0.050.
+
+Reward fault probes (each ends with reward.txt = 0, no reward.json, reward directory root-owned):
+  collection error in the test file: docker exit 2 -> reward 0
+  test-session time limit (timeout below [verifier].timeout_sec): exit 124 -> reward 0
+  SIGTERM to the container during the first estimator run: exit 143 -> reward 0 (EXIT trap)
+  SIGKILL to the container during the first estimator run: exit 137 -> reward 0 (protected zero written first)
+
+Exit-path isolation check (isolation_check.py in the verifier image, --network none, run alone): every probe
+(ok, crash, no_output, bad_json, timeout, cpu_widen, cpu_pinned, memory, disk, disk_deleted; each leaves processes,
+files in /tmp and the working directory and SysV IPC objects behind) ends with no live runner process, no runner file
+and no runner IPC object, output used only after exit status 0, every limit enforced;
+the limits probe (test_run_limits) exits 0. Result: ALL PASS.
+
+Regeneration: inside the verifier image, python3 /tests/generate_data.py /tmp/regen reproduces every hidden file and
+ground_truth.json (SHA-256 7af05d2ad73104c956c9e3c1952af9f615f2bc850e28341f08e64d75bd909551) and the development
+files byte for byte.
+
+Controls: 28 controls graded by the verifier image, every one with the expected reward (control_results.json).
