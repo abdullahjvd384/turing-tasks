@@ -338,3 +338,7 @@ Kubernetes `minReadySeconds`), the drain row, the idealisation and the reference
 Bit removed). "writer rule" becomes "gate rule"; "record delay" becomes "runbook duration". The Difficulty
 overclaim is fixed: an action is recorded after the alerts it set off before the gate passed. task.toml: the
 description, the subcategory, version 1.0.2.
+
+## 9. Auto Review PASSED (2026-11-02)
+
+v1.0.2 (rework zip of b8f30f0) passed Auto Review; recorded with --mark-uploaded. Not run (author's decision): blind / model trials.
