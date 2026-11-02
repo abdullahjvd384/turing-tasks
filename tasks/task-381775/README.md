@@ -3,7 +3,7 @@
 Write an estimator that recovers the cascade matrix and the caused fractions of a web service's application alerts,
 infrastructure alerts and automated remediation actions, modelled as a Hawkes process with a heavy-tailed delay and a
 randomly varying load level per type, where actions are recorded only when their audit record is inserted, after a
-duration of unstated law and, while alerts keep the debounced audit writer holding, only after the alerts stop,
+duration of unstated law and, while an alert incident is open, only when the incident closes,
 graded on hidden datasets.
 
 ## Difficulty
@@ -13,8 +13,9 @@ its actions themselves disrupt the service: retries and overload let failures fe
 ch. 22; Bronson et al. 2021; Huang et al. 2022). How much of the alert load the automation inflicts on itself, and
 how many actions answer alerts, is read off a mutually exciting (Hawkes) model of the event stream (Hawkes 1971): its
 cascade matrix and spectral radius say how strongly events propagate. Actions, however, enter the record when the audit store inserts them, not when they begin, and the audit
-writer is debounced against alerts (it holds while any alert fired in the preceding 60 s), so an action that set off
-alerts is recorded after them.
+writer stamps each record with the summary of its incident, which is final only when the alert correlator closes the
+incident (60 s without an alert), so it holds records while an incident is open and an action that set off alerts is
+recorded after them.
 
 1. **The recording time depends on the cascade (new crux, default attractor).** Recorded order is not causal order.
    A Hawkes fit on the recorded times (`naive`, exact level model) reads action -> alert as alert -> action: worst
@@ -45,8 +46,11 @@ on different targets concurrent), and every trigger starts the same trigger-agno
 `D` (action plus verification, 300-s per-action timeout) does not depend on the cause. An action disrupts its target
 from its start: it acts on a whole replica, traffic path or cache tier, while an infrastructure alert mostly concerns
 one replica behind redundancy, which is why an action causes more application alerts than an infrastructure alert
-does. The store stamps a record on insertion and keeps no start time; the writer is a trailing-edge debounce over a
-memory-only queue that is killed without a flush at the drain. Every generator effect against its real-world range:
+does. The store stamps a record on insertion and keeps no start time (the runbook reports only
+whether the repair succeeded). The alert correlator groups raw alerts into one cluster-wide incident for the record (not paged) that
+stays open until 60 s pass without a new alert (a time-based grouping window); each audit record carries the summary
+of its incident (alerts, affected services), final only at closure, so the writer holds records while an incident is
+open. Its queue lives in memory, and the drain kills the writer without a flush. Every generator effect against its real-world range:
 
 | Effect | Generated (hidden sets, `premise_facts.txt`) | Real-world range | Source |
 |---|---|---|---|
@@ -57,7 +61,7 @@ memory-only queue that is killed without a flush at the drain. Every generator e
 | action -> alert (`g_2`) | median 1.9-7.7 s, 90th percentile 21-97 s, 41-71 % within 5 s | terminated connections fail in-flight requests at once; a replacement fails readiness for about 10-30 s | Kubernetes probe documentation |
 | alert -> alert | same laws as the reaction; 27-55 % within 5 s | overload propagates across dependencies, retries amplify it | Beyer et al. 2016, ch. 22; Huang et al. 2022 |
 | record delay `D` | 35-60 % within 0.5-2 s (traffic shift, cache flush, flag revert); otherwise median 60-145 s, 90th percentile 123-245 s; at most 1.2 % at the 300-s timeout | graceful termination 30 s by default, pod start-up seconds, VM start-up tens of seconds to minutes | Kubernetes documentation; Mao and Humphrey 2012 |
-| debounced writer | holds for 60 s after every alert: holding 17-21 % of the time, 45-55 % of records held, hold periods of median 60 s, 99th percentile 182-215 s, at most 288-531 s | trailing-edge debounce emits only after a quiet period; log shippers pause their output under backpressure | ReactiveX Debounce; Fluent Bit buffering documentation |
+| incident-linked writer | holds while the incident is open, i.e. for 60 s after every alert: holding 17-21 % of the time, 45-55 % of records held, hold periods of median 60 s, 99th percentile 182-215 s, at most 288-531 s | incident tools group alerts into one incident within a time window and close it after a period without new alerts; Alertmanager waits `group_wait` (default 30 s) and `group_interval` (default 5 min) before sending a group; linked alerts and incidents are aggregated before they are handled | PagerDuty time-based alert grouping documentation; Prometheus Alertmanager documentation; Chen et al. 2020 |
 | record lost at the drain | held records of an epoch's last minutes dropped | an in-memory buffer loses its data when the process stops | Fluent Bit buffering documentation |
 | diurnal profile | `1 + amp cos`, `amp` 0.3-0.6 (peak / trough 1.9-4.0), peaks 10:00-15:00 | serving load follows strong daily cycles | Meisner et al. 2011; Rzadca et al. 2020 |
 | load level | mean 1, log-sd 0.55-0.7, correlation time 25-60 min; independent per type (client traffic, platform faults, scheduled work) | load and fault episodes of tens of minutes | stated design (no published law; the instruction leaves the form open) |
@@ -66,7 +70,7 @@ memory-only queue that is killed without a flush at the drain. Every generator e
 
 Idealisations, all stated in the instruction: linear cascades with one delay law per causing type (an alert's
 actions and its follow-on alerts share it), independent load levels per type, a complete alert record, one fixed
-writer rule.
+writer rule, one cluster-wide incident at a time.
 
 **Expert time: about 20 hours** for a statistician who fits Hawkes processes by EM: diagnostics (why the recorded
 action-alert lags are asymmetric and bunched at hold ends) and the choice of the latent structure (3 h), the
@@ -215,7 +219,8 @@ methods stay at or below 0.78.
 References: Hawkes, A. G. (1971). Spectra of some self-exciting and mutually exciting point processes. Biometrika
 58(1), 83-90. Celeux, G. and Diebolt, J. (1985). The SEM algorithm: a probabilistic teacher algorithm derived from the
 EM algorithm for the mixture problem. Computational Statistics Quarterly 2, 73-82. Carter, C. K. and Kohn, R. (1994).
-On Gibbs sampling for state space models. Biometrika 81(3), 541-553. Isard, M. (2007). Autopilot: automatic data
+On Gibbs sampling for state space models. Biometrika 81(3), 541-553. Chen, Z. et al. (2020). Towards intelligent incident management: why we need it and how we make it. ESEC/FSE '20,
+1487-1497. Isard, M. (2007). Autopilot: automatic data
 center management. ACM SIGOPS Operating Systems Review 41(2), 60-67. Beyer, B., Jones, C., Petoff, J. and Murphy, N.
 R. (2016). Site Reliability Engineering, ch. 22 Addressing cascading failures. O'Reilly. Bronson, N., Aghayev, A.,
 Charapko, A. and Zhu, T. (2021). Metastable failures in distributed systems. HotOS '21, 221-227. Huang, L. et al.
@@ -224,7 +229,7 @@ severe alerts for online service systems. IEEE INFOCOM 2020, 2420-2429. Mao, M. 
 performance study on the VM startup time in the cloud. IEEE CLOUD 2012, 423-430. Meisner, D. et al. (2011). Power
 management of online data-intensive services. ISCA '11. Rzadca, K. et al. (2020). Autopilot: workload autoscaling at
 Google. EuroSys '20. Documentation: Kubernetes (liveness, readiness and startup probes; pod termination), Prometheus
-Alertmanager (configuration), ReactiveX (Debounce), Fluent Bit (buffering), Facebook Engineering (Making Facebook
+Alertmanager (configuration, grouping), PagerDuty (time-based alert grouping), Fluent Bit (buffering), Facebook Engineering (Making Facebook
 self-healing, 2011 and 2016).
 
 Not run (author's decision): blind / model trials; difficulty against the roster models is unproven.

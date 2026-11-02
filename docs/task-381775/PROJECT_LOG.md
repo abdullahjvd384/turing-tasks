@@ -255,3 +255,49 @@ Fixed:
   Zip built: uploads/task-381775.zip (48 files). Recorded as NOT uploaded.
 - Open: not run (author's decision): blind / model trials. The smoother controls fail by only 1.20x on their best
   file. Instruction drafted by Claude (§5): disclose.
+
+## 7. Auto Review FAIL (2026-11-02) and fix (v1.0.1)
+
+Auto Review 4.3 FAILED on two items:
+- **Writing quality, check 1:** the instruction opened with scenario background ("A production web service, one
+  regional cluster of several hundred container replicas, is watched by an alert pipeline and repaired by an
+  automated remediation controller.") before the objective.
+- **Scientific validity, criterion 1 (real workflow):** "an audit writer that deliberately withholds remediation
+  records whenever alerts fire is a designed component with no operational reason given".
+
+Everything else passed, including check 10 (physical premise).
+
+Fix. The writer rule, data, tests and estimator are unchanged, so no re-validation was run. Instruction edits,
+drafted by Claude, to disclose:
+1. Paragraph 1 replaced by an objective-first opening: "Estimate how strongly the alerts of a web service and the
+   actions of its automated remediation controller trigger one another: the cascade matrix of a three-type Hawkes
+   process and the share of each type's events that have a parent event, from event logs in which each action is
+   timed by the insertion of its audit record, not by its start. Three development datasets from one regional
+   cluster are in ...; their true parameters are not supplied."
+2. The "writer debounces against alerts" sentence is replaced by an operational reason. The writer links every
+   record to the incident the alert correlator forms. The correlator keeps the cluster's current incident open
+   until 60 s pass without an alert. Records handed over while an incident is open are held, so that they are not
+   linked to a group that is merged away later, and are inserted when the incident closes. The rule is identical.
+3. "Its queue" became "The writer's queue".
+
+A read-only strict-review subagent found a hole in edit 2: with one cluster-wide incident nothing is ever merged
+away. Edit 2 was replaced, and further cuts were made:
+2'. "The alert correlator groups the raw alerts of the cluster into incidents for the record (incidents are not
+    paged): an incident opens with an alert of type 0 or 1, takes in every further such alert, and closes when 60
+    seconds pass without one. Each audit record carries the summary of the incident it falls in (its alerts and
+    affected services), which is final only when the incident closes, so the writer holds a record handed over while
+    an incident is open, ... and inserts it when the incident closes, ...". The rule is unchanged.
+4. "the writer is stopped without a flush at the drain" became "the drain kills the writer without a flush".
+5. "(the runbook reports only whether the repair succeeded)" was added after "Nothing in the files tells when an action began".
+6. Deleted as restatement or background: "The store stamps a record on insertion, and a record has no field for the
+   start of its action." and "The sources differ by type: client traffic and dependencies for type 0, platform
+   faults for type 1, and metric thresholds and maintenance schedules that do not appear in the file for type 2."
+   README keeps both facts.
+task.toml version 1.0.1.
+
+README: the summary, the Difficulty and Physical premise text, the writer table row (incident grouping windows:
+PagerDuty time-based grouping, Alertmanager group_wait/group_interval, Chen et al. 2020) and the idealisation "one
+cluster-wide incident at a time". task.toml: the description and the subcategory.
+
+Audit of the other tasks for the same defect: every other instruction opens with the data locations, an input
+contract that earlier reviews only noted and never failed, so none opens with backstory.
