@@ -235,3 +235,13 @@ final_validation A (oracle + det 1-3), B (controls, probes, isolation, regenerat
 - Instruction unchanged (the caps were already stated). Not run (author's decision): blind / model trials.
 - Upload: the rebuilt zip, then `python tools/make_upload.py --mark-uploaded 392708`; ask for a rework of the
   2026-10-31 copy.
+
+## 11. Platform Run Checks refusal: re-skin of #393534 (2026-11-02)
+
+Submitting v1.1.0 failed Run Checks: "instruction.md is 99% similar to task 393534; solution code is 88% similar to
+task 393534 ... this task may duplicate or re-skin it." The author was penalised. Do NOT upload `uploads/task-392708.zip`
+(it is refused by `make_upload.py` now). The only new idea is the storage-limited recorder; the model, scored
+quantities, most of the instruction and the start of the estimator are #393534's. Options given to the author:
+rebuild the ID as a genuinely different problem (keep only the storage-selection idea, if any) or reuse the ID slot
+for a new idea. Repo-wide rule added (CLAUDE.md, REVIEW_CHECKS A7, TASK_DESIGN_PROMPT, `tools/similarity.py`,
+`make_upload.py` refusal above 50 %). Waiting for the author's choice.

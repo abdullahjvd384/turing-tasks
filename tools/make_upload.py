@@ -57,6 +57,8 @@ Checks (each one comes from a validator or reviewer finding on this project):
     /root/estimator held __pycache__/estimate.cpython-311.pyc): environment/Dockerfile sets
     ENV PYTHONDONTWRITEBYTECODE=1, ENV PYTHONPYCACHEPREFIX=/tmp/pycache and ENV NUMBA_CACHE_DIR=<dir outside
     every artifact source>
+  * instruction.md and solution code are not too similar to any other task folder or platform copy
+    (tools/similarity.py; Run Checks 2026-11-02 refused #392708 as a re-skin of #393534, author penalised)
 """
 import os
 import re
@@ -96,6 +98,11 @@ class Refused(Exception):
 # first-refusal-only report showed one defect per run and hid the rest (the duplicate-key lint never ran
 # on #392739/#392762 either: they stopped at the offline-probe refusal).
 PROBLEMS = []
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import similarity  # noqa: E402
+
+_SIM_CORPUS = None  # every task folder and platform copy, read once per invocation
 
 
 def fail(msg, fatal=False):
@@ -825,6 +832,15 @@ def main(task_id, write=True, src=None):
     if not re.search(r"(?i)second correct alternative|two correct alternatives", readme):
         fail("README.md must report at least two correct alternatives that differ from the oracle and score 1 in the "
              "real verifier (Data Quality check 25 Positive variants; L2 review of #393448)")
+
+    # Run Checks 2026-11-02 refused #392708: "instruction.md is 99% similar to task 393534; solution code is 88%
+    # similar ... this task may duplicate or re-skin it" (author penalised). Every other task folder and platform
+    # copy is compared with tools/similarity.py (maximum of three scores; 95 % / 82 % on the refused pair).
+    global _SIM_CORPUS
+    if _SIM_CORPUS is None:
+        _SIM_CORPUS = similarity.corpus()
+    for msg in similarity.violations(task_id, src, _SIM_CORPUS):
+        fail(msg)
 
     if PROBLEMS or not write:
         return

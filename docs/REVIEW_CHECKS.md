@@ -268,6 +268,13 @@ Applies when the verifier runs submitted code.
 ### A7. Similarity
 No public duplicate (official TB-Science repo, web, GitHub).
 
+No duplicate of our OWN tasks (Run Checks refused #392708 on 2026-11-02: "instruction.md is 99% similar to task
+393534; solution code is 88% similar ... may duplicate or re-skin it"; author penalised). `python tools/similarity.py
+<id>` shows at most 50 % instruction and 50 % solution code against every other task folder and platform copy
+(`make_upload.py` refuses above). The model, scored quantities, data files and estimator differ from every other
+task, not just one added crux; instruction and code were written fresh, not edited from another task.
+
+
 ## B. Task-level dimensions
 
 ### B1. Scientific validity

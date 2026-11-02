@@ -19,6 +19,16 @@ Tasks **#382828, #382838, #392871** were never accepted. Never port, copy, adapt
 estimators, READMEs or instructions. Copy verifier code from `dev/shared/verifier_template/`.
 Never base a task on a public TB-Science task (Similarity hard gate).
 
+**Never derive a task from another task of ours (CRITICAL, author penalised).** Run Checks refused #392708 on
+2026-11-02 as a re-skin of #393534 (instruction 99 %, solution code 88 % similar): same model plus one new crux.
+Every new task needs its own model, scored quantities, data files and estimator; write `instruction.md`, generator
+and solution from scratch, never copy-and-edit another task's files. Only the verifier template and the required
+boilerplate sentences may be shared. "One more twist on task X" is a re-skin: when a brief asks for "a task like #X",
+warn the author and propose a distinct design. Run `python tools/similarity.py <id>` after the first draft of the
+instruction and the estimator, and fix anything above 50 % before going further; `make_upload.py` refuses above 50 %
+against every task folder and platform copy (independent tasks score about 35 %).
+
+
 ## Repo convention
 
 - `tasks/task-<id>/` holds exactly the upload contents: `environment/ tests/ solution/ task.toml instruction.md README.md`.
