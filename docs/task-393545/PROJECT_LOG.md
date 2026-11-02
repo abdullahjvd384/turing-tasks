@@ -342,3 +342,14 @@ check run in parallel with two verifier sessions reported cpu_widen FAIL (CPU-ti
 widened probe could not get more than 2 CPUs of time; `logs/final/isolation_check_under_load.log`); re-run alone:
 ALL PASS (cpu_widen stopped at 20.4 s CPU in 5.4 s). determinism.log lost the run-3 line to a concurrent append; it was
 restored from the stream log (`logs_v12c_A.txt`).
+
+## 16. Similarity gate waived by the author (2026-11-02)
+
+The new re-skin gate (commit 6f35efc, after the #392708 Run Checks refusal) refuses v1.2.0: solution code 72 % to
+#393534 (all code under solution/, evidence scripts from the shared templates included), estimate.py 84 % to
+#381730's (this task is the brief's cross-domain adaptation of #381730), instruction 53 % to #393534. Options put to
+the author: rewrite estimator / evidence / instruction text (5-7 h), retire the task, or upload as is. Author's
+decision: upload as is. Zip built with only `similarity.violations` waived (scratchpad wrapper around
+make_upload.py; every other check passes): uploads/task-393545.zip, 68 files, sha256 cf086188...c1cfd. Risk stated
+to the author: a Run Checks refusal as a re-skin, with a penalty like #392708's.
+Disclose on upload: instruction items 1-29 (sections 6, 9, 13, 14, 15), all drafted by Claude.
