@@ -5,9 +5,9 @@ never uses but the stated class allows:
   latest: e = 1 - U (1 - a / T) with a the age of the neuron's latest earlier spike (1 if a >= T): only the latest
           spike matters (adding an older spike changes nothing, a newer one lowers e; e rises between spikes).
 edge_1: resource form at the depth and horizon edges (U 0.85-0.9, T 470-499 ms, so e = 1 only just after 500 ms
-        of silence), kernel scales at both bounds (c = 1, 5, 1) and gamma at both bounds (1, 2, 2), level
-        correlation exactly at the stated bound (dwell 420 ms), supercritical rho(A) about 1.3.
-edge_2: latest-spike form (U 0.7-0.8, T 450-499), c = (5, 1, 3), gamma = (2, 1, 1.4), dwell 420 ms, a
+        of silence), latency and time constant at both bounds (d = 2, 4, 2 ms; tau = 1.5, 6, 6 ms), level
+        correlation exactly at the stated bound (dwell 420 ms), self-coupling at its 0.8 bound, supercritical rho(A) 1.17.
+edge_2: latest-spike form (U 0.7-0.8, T 450-499), d = (4, 2, 3) ms, tau = (6, 1.5, 3.3) ms, dwell 420 ms, a
         feed-forward A with zero entries.
 usage: python edge_specs.py <task_dir> <dev_dir>
 """
@@ -37,11 +37,11 @@ def at_spike(self, t):
 gd.Efficacy.at_spike = at_spike
 
 EDGE = {
-    "edge_1": dict(seed=901, lev_sd=0.7, dwell=420, A=[[1.05, .20, .00], [.20, .95, .15], [.10, .25, 1.00]],
-                   c=[1, 5, 1], g=[1, 2, 2], m=[0.8, 0.8, 0.8], depth=[3, 3, 3], skew=[.5, -.5, 0], art_frac=.08,
+    "edge_1": dict(seed=901, lev_sd=0.7, dwell=420, A=[[.80, .30, .00], [.25, .75, .20], [.10, .30, .80]],
+                   lat=[2, 4, 2], tau=[1.5, 6, 6], m=[0.8, 0.8, 0.8], depth=[3, 3, 3], skew=[.5, -.5, 0], art_frac=.08,
                    form="resource", dep=[dict(U=.9, T=499), dict(U=.85, T=470), dict(U=.9, T=490)]),
     "edge_2": dict(seed=902, lev_sd=0.7, dwell=420, A=[[.60, .00, .00], [.45, .55, .00], [.00, .40, .50]],
-                   c=[5, 1, 3], g=[2, 1, 1.4], m=[1.6, 1.2, 1.2], depth=[2, 4, 3], skew=[0, .6, -.6], art_frac=.06,
+                   lat=[4, 2, 3], tau=[6, 1.5, 3.3], m=[1.6, 1.2, 1.2], depth=[2, 4, 3], skew=[0, .6, -.6], art_frac=.06,
                    form="latest", dep=[dict(U=.8, T=499), dict(U=.8, T=499), dict(U=.7, T=450)]),
 }
 truth = {}

@@ -13,15 +13,16 @@ from numba import njit
 
 @njit
 def kernel(s,c,g):
-    z=(1.+s/c)**(-g)
-    norm=1.-(1.+100./c)**(-g)
-    return (g/c)*(1.+s/c)**(-1.-g)/norm
+    if s<c or s>100.: return 0.
+    x=(100.-c)/g; z=1.-np.exp(-x)*(1.+x); y=(s-c)/g
+    return y*np.exp(-y)/(g*z)
 
 @njit
 def cumkernel(s,c,g):
-    if s<=0.: return 0.
+    if s<=c: return 0.
     if s>=100.: return 1.
-    return (1.-(1.+s/c)**(-g))/(1.-(1.+100./c)**(-g))
+    x=(100.-c)/g; z=1.-np.exp(-x)*(1.+x); y=(s-c)/g
+    return (1.-np.exp(-y)*(1.+y))/z
 
 @njit
 def evaluate(t, ch, dayid, safe_idx, base, A, cc, gg, winstart, winend, win_day, getposterior):
@@ -55,26 +56,23 @@ def evaluate(t, ch, dayid, safe_idx, base, A, cc, gg, winstart, winend, win_day,
 
 @njit
 def density_and_derivatives(s,c,g):
-    h=np.log1p(s/c); H=np.log1p(100./c)
-    q=np.exp(-g*h); Q=np.exp(-g*H); N=1.-Q
-    v=(g/c)*np.exp(-(1.+g)*h)/N
-    Nc=-g*100.*Q/(c*(c+100.))
-    Ng=H*Q
-    vc=v*(-1./c+(1.+g)*s/(c*(c+s))-Nc/N)
-    vg=v*(1./g-h-Ng/N)
+    if s<c or s>100.: return 0.,0.,0.
+    x=(100.-c)/g; ex=np.exp(-x); z=1.-ex*(1.+x); y=(s-c)/g; ey=np.exp(-y)
+    v=y*ey/(g*z)
+    dz_dc=x*ex*(-1./g); dz_dg=x*ex*(-x/g)
+    vc=(1.-y)*ey*(-1./g)/(g*z)-v*dz_dc/z
+    vg=(1.-y)*ey*(-y/g)/(g*z)-v/g-v*dz_dg/z
     return v,vc,vg
 
 @njit
 def distribution_and_derivatives(s,c,g):
-    if s<=0.: return 0.,0.,0.
+    if s<=c: return 0.,0.,0.
     if s>=100.: return 1.,0.,0.
-    h=np.log1p(s/c); H=np.log1p(100./c)
-    q=np.exp(-g*h); Q=np.exp(-g*H); N=1.-Q
-    Nc=-g*100.*Q/(c*(c+100.)); Ng=H*Q
-    qc=q*g*s/(c*(c+s))
-    F=(1.-q)/N
-    Fc=-qc/N-F*Nc/N
-    Fg=q*h/N-F*Ng/N
+    x=(100.-c)/g; ex=np.exp(-x); z=1.-ex*(1.+x); y=(s-c)/g; ey=np.exp(-y)
+    F=(1.-ey*(1.+y))/z
+    dz_dc=x*ex*(-1./g); dz_dg=x*ex*(-x/g)
+    Fc=(y*ey/z)*(-1./g)-F*dz_dc/z
+    Fg=(y*ey/z)*(-y/g)-F*dz_dg/z
     return F,Fc,Fg
 
 @njit
@@ -202,7 +200,7 @@ def run(datadir, override=False, fixed=None):
     idx=np.flatnonzero(safe).astype(np.int32)
     base,shape,level=baseline_fit(t,ch,dayid,idx,np.ones(len(idx)),days,ws,we,wd,smooth=smooth,prior=prior)
     A=np.array([[.13,.05,.05],[.05,.14,.05],[.05,.05,.13]])
-    cc=np.full(3,2.5); gg=np.full(3,1.5)
+    cc=np.full(3,3.0); gg=np.full(3,3.0)
     start=time.time()
     for outer in range(30):
         def objective(x):
@@ -210,7 +208,7 @@ def run(datadir, override=False, fixed=None):
             val,grad=objective_gradient(t,ch,dayid,idx,base,mat,c,g,ws,we,wd)
             return val,grad
         x=np.r_[A.ravel(),cc,gg]
-        res=minimize(objective,x,method='L-BFGS-B',jac=True,bounds=[(0.,1.5)]*9+[(1.,5.)]*3+[(1.,2.)]*3,options={'maxiter':75,'ftol':2.e-9,'maxls':15})
+        res=minimize(objective,x,method='L-BFGS-B',jac=True,bounds=[(0.,1.5)]*9+[(2.,4.)]*3+[(1.5,6.)]*3,options={'maxiter':75,'ftol':2.e-9,'maxls':15})
         A=res.x[:9].reshape((3,3)); cc=res.x[9:12]; gg=res.x[12:15]
         _,weight=evaluate(t,ch,dayid,idx,base,A,cc,gg,ws,we,wd,True)
         base,shape,level=baseline_fit(t,ch,dayid,idx,weight,days,ws,we,wd,smooth=smooth,prior=prior)

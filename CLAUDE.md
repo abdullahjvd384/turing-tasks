@@ -28,7 +28,6 @@ warn the author and propose a distinct design. Run `python tools/similarity.py <
 instruction and the estimator, and fix anything above 50 % before going further; `make_upload.py` refuses above 50 %
 against every task folder and platform copy (independent tasks score about 35 %).
 
-
 ## Repo convention
 
 - `tasks/task-<id>/` holds exactly the upload contents: `environment/ tests/ solution/ task.toml instruction.md README.md`.
@@ -158,7 +157,10 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   rate, magnitude and range must be physically plausible for the mechanism the story names. README gets a
   **Physical premise** table (quantity | generated range | real-world range | citation) covering every generator
   effect. When porting a model to a new domain, RESCALE kernels and rates to the new physics, never just the
-  units (order-flow delays of minutes became a 600-ms 'monosynaptic' tail: FAIL). REVIEW_CHECKS B1.9.
+  units (order-flow delays of minutes became a 600-ms 'monosynaptic' tail: FAIL). Model the WHOLE mechanism the
+  story names, not just its time scale: the second #393545 FAIL was a filter with no transmission latency and no
+  refractoriness ('calling it an idealisation does not make it negligible'). Before generating data, let a
+  read-only subagent play the strict check-10 reviewer on the generator + premise table. REVIEW_CHECKS B1.9.
 - Hardening (`docs/HARDENING_PRINCIPLES.md`): traps inside a fully stated model fail; difficulty survives only when
   the agent's own checks cannot see the error; combine a long-diagnostic crux with a default-attractor crux; state the
   metric and threshold, hide only the form of the structure. Solved crux families: see memory `solved-crux-families`.

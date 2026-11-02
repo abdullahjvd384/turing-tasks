@@ -37,5 +37,8 @@ lines += ["", "== exit-path isolation check"] + (L / "isolation_check.log").read
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 print("\n".join(lines[:40]))
 # no personal paths in the shipped record
-_t = OUT.read_text(encoding="utf-8").replace("/mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks", "$REPO").replace("/home/abdul", "~")
-OUT.write_text(_t, encoding="utf-8", newline="\n")
+import re as _re
+_t = OUT.read_text(encoding="utf-8")
+_t = _re.sub(r"/mnt/c/Users/[^/]+/OneDrive/Desktop/Turing-tasks", "$REPO", _t)
+_t = _re.sub(r"/home/[^/\s]+", "~", _t)
+OUT.write_text(_t, encoding="utf-8", newline=chr(10))

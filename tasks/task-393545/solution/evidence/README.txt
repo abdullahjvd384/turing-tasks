@@ -25,7 +25,7 @@ normalize_outputs.py, stale_check.py
                         "entries below 0.01 reported as 0" to stored estimates; stale_check.py guards the regenerated
                         hidden_3 / hidden_5)
 isolation_check.py      exit-path isolation check (run as root inside the verifier image)
-final_validation.sh, build_images.sh, regen_check.sh
+final_validation.sh, build_images.sh, regen_check.sh, time_ref.sh
                         the final-version Docker runs (stream A: offline oracle + five verifier runs; stream B: controls,
                         fault probes, isolation, regeneration; regen_check.sh: regeneration only, run after the
                         last generator change; all three need REPO set to the repository root)

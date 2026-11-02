@@ -1,4 +1,4 @@
-"""Switchable EM for the stated model (hidden Markov or log-AR(1) level by forward-backward; truncated Lomax kernels;
+"""Switchable EM for the stated model (hidden Markov or log-AR(1) level by forward-backward; alpha-function filters with latency;
 recorded time only) + presynaptic efficacy classes (time unit: ms).
 
 Efficacy of a recorded spike l of neuron j = eff[class_l]; class from j's own recorded spikes in the
@@ -19,6 +19,8 @@ numba.set_num_threads(min(int(os.environ.get("NTHREADS", "2")), numba.config.NUM
 
 D = 3
 L_CUT = 100.0
+REFR = 2.0                                       # absolute refractory period (ms), stated
+RECOV = 5.0                                      # excitability back to 1 at 5 ms (linear from 2 ms), stated
 DT = float(os.environ.get("DT", "50"))
 K = 24
 Q = int(os.environ.get("QGRID", "41"))
@@ -156,7 +158,10 @@ def prep(data_dir, dt=DT):
     lagbin = np.minimum(np.searchsorted(LAG_EDGES, lag, side="right") - 1, NB - 1)
     cls = renewal_classes(t, c, outs) if MODE == "renewal" else eff_classes(t, c, outs, op)
     F = prod_features(t, c, outs) if MODE == "product" else None
-    return dict(t=t, c=c, binidx=binidx, step=step, expo=expo, sbin=sbin, nst=nst, nsteps=S * nst,
+    _bk = np.searchsorted(op, t, side="right") - 1
+    wend = recov_windows(t, c, cl[_bk])
+    expo2 = expo_refr(t, c, wend, op[_bk], expo, nst, L / nst, _bk)
+    return dict(t=t, c=c, binidx=binidx, step=step, expo=expo, expo2=expo2, wend=wend, sbin=sbin, nst=nst, nsteps=S * nst,
                 ca=ca, cb=cb, cn=cn, kptr=kptr, pl=pl, lag=lag, lagbin=lagbin, cls=cls, F=F)
 
 
@@ -185,18 +190,110 @@ def make_pairs(t, sess):
 
 @njit(cache=False)
 def gdens(s, cc, gg):
-    z = 1.0 - (1.0 + L_CUT / cc) ** (-gg)
-    return (gg / cc) * (1.0 + s / cc) ** (-(1.0 + gg)) / z
+    """Alpha-function transmission filter with latency cc (ms) and time constant gg (ms), truncated at L_CUT."""
+    if s < cc or s > L_CUT:
+        return 0.0
+    x = (L_CUT - cc) / gg
+    z = 1.0 - np.exp(-x) * (1.0 + x)
+    y = (s - cc) / gg
+    return y * np.exp(-y) / (gg * z)
 
 
 @njit(cache=False)
 def gcdf(s, cc, gg):
+    if s <= cc:
+        return 0.0
     if s >= L_CUT:
         return 1.0
-    if s <= 0.0:
+    x = (L_CUT - cc) / gg
+    z = 1.0 - np.exp(-x) * (1.0 + x)
+    y = (s - cc) / gg
+    return (1.0 - np.exp(-y) * (1.0 + y)) / z
+
+
+@njit(cache=False)
+def wloss(u):
+    """1 - excitability at time u after the neuron's own latest spike (stated refractory recovery)."""
+    if u < REFR:
+        return 1.0
+    if u < RECOV:
+        return 1.0 - (u - REFR) / (RECOV - REFR)
+    return 0.0
+
+
+@njit(cache=False)
+def wcum(x):
+    """Integral of wloss over [0, x]."""
+    if x <= 0.0:
         return 0.0
-    z = 1.0 - (1.0 + L_CUT / cc) ** (-gg)
-    return (1.0 - (1.0 + s / cc) ** (-gg)) / z
+    if x <= REFR:
+        return x
+    if x <= RECOV:
+        y = x - REFR
+        return REFR + y - y * y / (2.0 * (RECOV - REFR))
+    return REFR + 0.5 * (RECOV - REFR)
+
+
+@njit(cache=False)
+def recov_windows(t, c, bend):
+    """End of each spike's recovery window: min(t + RECOV, the neuron's next spike, the block end)."""
+    N = t.shape[0]; wend = np.empty(N); nxt = np.full(D, 1e300)
+    for k in range(N - 1, -1, -1):
+        j = c[k]
+        wend[k] = min(t[k] + RECOV, nxt[j], bend[k])
+        nxt[j] = t[k]
+    return wend
+
+
+@njit(cache=False)
+def expo_refr(t, c, wend, bstart, expo, nst, dts, bk):
+    """Per-neuron background exposure: the recorded exposure of each level step minus the integral of 1 - h over the
+    neuron's recovery windows (clipped at zero)."""
+    N = t.shape[0]; S = expo.shape[0]
+    expo2 = np.empty((D, S))
+    for i in range(D):
+        expo2[i, :] = expo
+    for k in range(N):
+        i = c[k]; a = t[k] - bstart[k]; b = wend[k] - bstart[k]
+        if b <= a:
+            continue
+        s0 = int(a // dts); s1 = min(int((b - 1e-9) // dts), nst - 1)
+        for s in range(s0, s1 + 1):
+            lo = max(a, s * dts); hi = min(b, (s + 1) * dts)
+            if hi > lo:
+                idx = bk[k] * nst + s
+                expo2[i, idx] = max(0.0, expo2[i, idx] - (wcum(hi - a) - wcum(lo - a)))
+    return expo2
+
+
+@njit(cache=False)
+def refr_loss(t, c, kptr, pl, lag, wend, cpar, gpar):
+    """Lm[l, i] = integral over neuron i's recovery windows of (1 - h_i) g_j(. - t_l), for every source spike l."""
+    N = t.shape[0]; Lm = np.zeros((N, D)); nq = 12
+    for k in range(N):
+        i = c[k]; wk = wend[k] - t[k]
+        if wk <= 0.0:
+            continue
+        h = wk / nq
+        for p in range(kptr[k], kptr[k + 1]):          # earlier spikes (lag = t_k - t_l)
+            l = pl[p]; j = c[l]; lg = lag[p]
+            v = wloss(0.0) * gdens(lg, cpar[j], gpar[j]) + wloss(wk) * gdens(lg + wk, cpar[j], gpar[j])
+            for q in range(1, nq):
+                u = q * h
+                v += (4.0 if q % 2 == 1 else 2.0) * wloss(u) * gdens(lg + u, cpar[j], gpar[j])
+            Lm[l, i] += v * h / 3.0
+        m = k
+        while m < N and t[m] < wend[k]:                # the window owner itself and later spikes inside the window
+            j = c[m]; off = t[m] - t[k]; span = wk - off
+            if span > 0.0:
+                hh = span / nq
+                v = wloss(off) * gdens(0.0, cpar[j], gpar[j]) + wloss(wk) * gdens(span, cpar[j], gpar[j])
+                for q in range(1, nq):
+                    u = q * hh
+                    v += (4.0 if q % 2 == 1 else 2.0) * wloss(off + u) * gdens(u, cpar[j], gpar[j])
+                Lm[m, i] += v * hh / 3.0
+            m += 1
+    return Lm
 
 
 @njit(cache=False)
@@ -261,6 +358,68 @@ def tm_eff(t, c, U, tau):
     return e
 
 
+@njit(cache=False, parallel=True)
+def refr_loss_j(dj, tj, jsel, t, c, kptr, pl, lag, wend, A, effl):
+    """sum over source spikes l of neuron jsel of e_l sum_i A[i, jsel] Lm[l, i] for the candidate kernel (dj, tj)."""
+    N = t.shape[0]; out = np.zeros(N); nq = 12
+    for k in prange(N):
+        i = c[k]; wk = wend[k] - t[k]
+        if wk <= 0.0:
+            continue
+        h = wk / nq; acc = 0.0
+        for p in range(kptr[k], kptr[k + 1]):
+            l = pl[p]
+            if c[l] != jsel:
+                continue
+            lg = lag[p]
+            v = wloss(0.0) * gdens(lg, dj, tj) + wloss(wk) * gdens(lg + wk, dj, tj)
+            for q in range(1, nq):
+                u = q * h
+                v += (4.0 if q % 2 == 1 else 2.0) * wloss(u) * gdens(lg + u, dj, tj)
+            acc += A[i, jsel] * effl[l] * v * h / 3.0
+        m = np.int64(k)
+        while m < N and t[m] < wend[k]:
+            if c[m] == jsel:
+                off = t[m] - t[k]; span = wk - off
+                if span > 0.0:
+                    hh = span / nq
+                    v = wloss(off) * gdens(0.0, dj, tj) + wloss(wk) * gdens(span, dj, tj)
+                    for q in range(1, nq):
+                        u = q * hh
+                        v += (4.0 if q % 2 == 1 else 2.0) * wloss(off + u) * gdens(u, dj, tj)
+                    acc += A[i, jsel] * effl[m] * v * hh / 3.0
+            m += np.int64(1)
+        out[k] = acc
+    return out.sum()
+
+
+@njit(cache=False, parallel=True)
+def kernel_obs_obj(dj, tj, jsel, c, kptr, pl, lag, A, cpar, gpar, effl, bk, ca, cb, cn):
+    """Negative observed log-likelihood in the kernel parameters of presynaptic neuron jsel (others fixed)."""
+    N = c.shape[0]
+    terms = np.zeros(N)
+    for k in prange(N):
+        i = c[k]; v = bk[k]
+        for p in range(kptr[k], kptr[k + 1]):
+            l = pl[p]; j = c[l]
+            if j == jsel:
+                v += A[i, j] * effl[l] * gdens(lag[p], dj, tj)
+            else:
+                v += A[i, j] * effl[l] * gdens(lag[p], cpar[j], gpar[j])
+        terms[k] = np.log(max(v, 1e-300))
+    colA = 0.0
+    for i in range(D):
+        colA += A[i, jsel]
+    comp = 0.0
+    for l in range(N):
+        if c[l] == jsel:
+            mm = 0.0
+            for w in range(cn[l]):
+                mm += gcdf(cb[l, w], dj, tj) - gcdf(ca[l, w], dj, tj)
+            comp += effl[l] * mm
+    return -(terms.sum() - colA * comp)
+
+
 @njit(cache=False)
 def kernel_obj(x, hist, lagmean, Tj, j_sel, c, ca, cb, cn, effl):
     cc = np.exp(x[0]); gg = np.exp(x[1])
@@ -279,7 +438,7 @@ def kernel_obj(x, hist, lagmean, Tj, j_sel, c, ca, cb, cn, effl):
 
 
 @njit(cache=False, parallel=True)
-def level_posterior(c, binidx, step, e, phi, expo, sbin, nst, nsteps, Lq, lw, p):
+def level_posterior(c, binidx, step, e, phi, expo2, sbin, nst, nsteps, Lq, lw, p):
     N = c.shape[0]; Qn = Lq.shape[0]; S = nsteps // nst
     pri = np.exp(lw); logL = np.log(Lq)
     logem = np.zeros((D, nsteps, Qn))
@@ -294,7 +453,7 @@ def level_posterior(c, binidx, step, e, phi, expo, sbin, nst, nsteps, Lq, lw, p)
         em = np.zeros((nst, Qn)); al = np.zeros((nst, Qn)); be = np.zeros((nst, Qn))
         ll = 0.0; jumps = 0.0; ss2 = 0.0
         for t in range(nst):
-            Ph = phi[i, sbin[o + t]] * expo[o + t]
+            Ph = phi[i, sbin[o + t]] * expo2[i, o + t]
             mx = -1e300
             for q in range(Qn):
                 v = logem[i, o + t, q] - Lq[q] * Ph
@@ -362,7 +521,7 @@ LEVELMODE = os.environ.get("LEVELMODE", "jump")
 
 
 @njit(cache=False, parallel=True)
-def level_posterior_mat(c, binidx, step, e, phi, expo, sbin, nst, nsteps, Lq, Tm, pri):
+def level_posterior_mat(c, binidx, step, e, phi, expo2, sbin, nst, nsteps, Lq, Tm, pri):
     """Forward-backward with a general transition matrix Tm (AR(1) on log level); fresh draw from pri at each
     block start. Returns r, zeta, EL, expected transition counts XI (Q x Q), expected initial counts, ll."""
     N = c.shape[0]; Qn = Lq.shape[0]; S = nsteps // nst
@@ -379,7 +538,7 @@ def level_posterior_mat(c, binidx, step, e, phi, expo, sbin, nst, nsteps, Lq, Tm
         tmp = np.zeros(Qn)
         ll = 0.0
         for t in range(nst):
-            Ph = phi[i, sbin[o + t]] * expo[o + t]
+            Ph = phi[i, sbin[o + t]] * expo2[i, o + t]
             mx = -1e300
             for q in range(Qn):
                 v = logem[i, o + t, q] - Lq[q] * Ph
@@ -478,9 +637,10 @@ def prod_mstep(F, wl, al_, phi_prod, n_newton=8):
 
 def fit(P, use_eff=True, iters=300, tol=0.05, sigma0=0.4, dwell0=600.0):
     t, c, binidx, step, expo, sbin, nst, nsteps = (P[k] for k in ("t", "c", "binidx", "step", "expo", "sbin", "nst", "nsteps"))
+    expo2, wend = P["expo2"], P["wend"]
     ca, cb, cn, kptr, pl, lag, lagbin, cls = (P[k] for k in ("ca", "cb", "cn", "kptr", "pl", "lag", "lagbin", "cls"))
     n = np.bincount(c, minlength=D).astype(float)
-    A = np.full((D, D), 0.1); cpar = np.full(D, 3.0); gpar = np.full(D, 0.6)
+    A = np.full((D, D), 0.1); cpar = np.full(D, 4.0); gpar = np.full(D, 3.0)  # latency starts at its stated upper bound
     phi_prod = np.zeros((D, NPF)); Fm = P["F"]; ar_a = np.exp(-DT / dwell0)
     eff = np.ones((D, NCLS)); tmU = np.full(D, 0.3); tmT = np.full(D, 200.0)
     phi = np.repeat((0.5 * n / expo.sum())[:, None], K, 1)
@@ -499,11 +659,12 @@ def fit(P, use_eff=True, iters=300, tol=0.05, sigma0=0.4, dwell0=600.0):
         lw = -0.5 * (logL / sigma) ** 2; lw -= np.log(np.sum(np.exp(lw)))
         if LEVELMODE == "ar1":
             Tm, pri = ar1_mats(logL, ar_a, sigma)
-            r, zeta, EL, XI, INI, ll = level_posterior_mat(c, binidx, step, e, phi, expo, sbin, nst, nsteps, Lq, Tm, pri)
+            r, zeta, EL, XI, INI, ll = level_posterior_mat(c, binidx, step, e, phi, expo2, sbin, nst, nsteps, Lq, Tm, pri)
         else:
-            r, zeta, EL, jumps, ss2, ndraw, ll = level_posterior(c, binidx, step, e, phi, expo, sbin, nst, nsteps, Lq, lw, p)
+            r, zeta, EL, jumps, ss2, ndraw, ll = level_posterior(c, binidx, step, e, phi, expo2, sbin, nst, nsteps, Lq, lw, p)
         ml = masses_each(c, ca, cb, cn, cpar, gpar)
-        ll -= np.sum(A[:, c].sum(axis=0) * effl * ml)
+        mlm = ml[:, None] - refr_loss(t, c, kptr, pl, lag, wend, cpar, gpar)
+        ll -= np.sum(effl * (A[:, c].T * mlm).sum(axis=1))
         T, hist, lagsum, Wcls = pair_stats(c, cls, kptr, pl, lag, lagbin, A, cpar, gpar, zeta, effl, NCLS)
         if LEVELMODE == "ar1":
             ar_a, sigma = ar1_mstep(logL, XI, INI, ar_a, sigma)
@@ -514,18 +675,23 @@ def fit(P, use_eff=True, iters=300, tol=0.05, sigma0=0.4, dwell0=600.0):
         num = np.zeros((D, K)); np.add.at(num, (c, binidx), r)
         den = np.zeros((D, K))
         for i in range(D):
-            np.add.at(den[i], sbin, EL[i] * expo)
+            np.add.at(den[i], sbin, EL[i] * expo2[i])
         phi = np.maximum(num / np.maximum(den, 1e-12), 1e-12)
         for j in range(D):
             Tj = T[:, j].sum()
-            if Tj <= 1e-9:
+            if Tj <= 1e-9 or (it >= 15 and it % 5 != 0):   # filter step: every iteration first, then every 5th
                 continue
-            lagmean = np.where(hist[j] > 0, lagsum[j] / np.maximum(hist[j], 1e-300), 0.5 * (LAG_EDGES[:-1] + LAG_EDGES[1:]))
-            res = minimize(kernel_obj, np.array([np.log(cpar[j]), np.log(gpar[j])]),
-                           args=(hist[j], lagmean, Tj, j, c, ca, cb, cn, effl), method="L-BFGS-B",
-                           bounds=[(np.log(0.05), np.log(300.0)), (np.log(0.05), np.log(5.0))], options={"maxiter": 50})
+            bk = EL[c, step] * phi[c, binidx]          # posterior-mean background intensity at every spike
+            def f_obj(x, j=j, bk=bk):
+                dj = min(max(np.exp(x[0]), 1.0), 6.0); tj = min(max(np.exp(x[1]), 0.3), 30.0)
+                return (kernel_obs_obj(dj, tj, j, c, kptr, pl, lag, A, cpar, gpar, effl, bk, ca, cb, cn)
+                        - refr_loss_j(dj, tj, j, t, c, kptr, pl, lag, wend, A, effl))
+            res = minimize(f_obj, np.array([np.log(cpar[j]), np.log(gpar[j])]), method="Nelder-Mead",
+                           options={"maxiter": 40, "xatol": 1e-4, "fatol": 1e-3})
+            res.x = np.array([np.log(min(max(np.exp(res.x[0]), 1.0), 6.0)), np.log(min(max(np.exp(res.x[1]), 0.3), 30.0))])
             cpar[j], gpar[j] = np.exp(res.x)
         ml = masses_each(c, ca, cb, cn, cpar, gpar)
+        mlm = ml[:, None] - refr_loss(t, c, kptr, pl, lag, wend, cpar, gpar)
         # coordinate ascent on (A, eff): both closed form given the other
         if use_eff and MODE == "tm":
             wl = parent_w(c, kptr, pl, lag, A, cpar, gpar, zeta, effl)
@@ -537,7 +703,7 @@ def fit(P, use_eff=True, iters=300, tol=0.05, sigma0=0.4, dwell0=600.0):
                     Uj = min(max(x[0], 0.0), 0.95); tj = min(max(x[1], 5.0), 3000.0)
                     UU = tmU.copy(); TT = tmT.copy(); UU[j] = Uj; TT[j] = tj
                     ee = tm_eff(t, c, UU, TT)[sel]
-                    return -(np.sum(wl[sel] * np.log(np.maximum(ee, 1e-12))) - Tj * np.log(np.sum(ee * ml[sel])))
+                    return -(np.sum(wl[sel] * np.log(np.maximum(ee, 1e-12))) - Tj * np.log(np.sum(ee * (A[:, j][None, :] * mlm[sel]).sum(axis=1)) / max(A[:, j].sum(), 1e-12)))
                 if it < 3:
                     grid = [(u, tt) for u in (0.1, 0.3, 0.5, 0.7) for tt in (50.0, 150.0, 400.0, 1000.0)]
                     x0 = min(grid, key=negq)
@@ -548,24 +714,24 @@ def fit(P, use_eff=True, iters=300, tol=0.05, sigma0=0.4, dwell0=600.0):
                 tmU[j] = min(max(res.x[0], 0.0), 0.95); tmT[j] = min(max(res.x[1], 5.0), 3000.0)
             effl = tm_eff(t, c, tmU, tmT)
             for _ in range(5):
-                Mj = np.bincount(c, weights=effl * ml, minlength=D)
-                A = T / np.maximum(Mj[None, :], 1e-12)
+                MjT = np.zeros((D, D)); np.add.at(MjT, c, effl[:, None] * mlm)
+                A = T / np.maximum(MjT.T, 1e-12)
         if use_eff and MODE == "product":
             wl = parent_w(c, kptr, pl, lag, A, cpar, gpar, zeta, effl)
             for _ in range(4):
                 colA = A.sum(axis=0)
                 for j in range(D):
                     sel = c == j
-                    phi_prod[j] = prod_mstep(Fm[sel], wl[sel], colA[j] * ml[sel], phi_prod[j])
+                    phi_prod[j] = prod_mstep(Fm[sel], wl[sel], (A[:, j][None, :] * mlm[sel]).sum(axis=1), phi_prod[j])
                 effl = np.exp(np.clip(np.einsum("nb,nb->n", Fm, phi_prod[c]), -30, 5))
-                Mj = np.bincount(c, weights=effl * ml, minlength=D)
-                A = T / np.maximum(Mj[None, :], 1e-12)
+                MjT = np.zeros((D, D)); np.add.at(MjT, c, effl[:, None] * mlm)
+                A = T / np.maximum(MjT.T, 1e-12)
         for _ in range(0 if (use_eff and MODE in ("tm", "product")) else 20):
-            Mj = np.bincount(c, weights=effl * ml, minlength=D)
-            A = T / np.maximum(Mj[None, :], 1e-12)
+            MjT = np.zeros((D, D)); np.add.at(MjT, c, effl[:, None] * mlm)
+            A = T / np.maximum(MjT.T, 1e-12)
             if use_eff:
                 colA = A.sum(axis=0)
-                den = np.zeros((D, NCLS)); np.add.at(den, (c, cls), colA[c] * ml)
+                den = np.zeros((D, NCLS)); np.add.at(den, (c, cls), (A[:, c].T * mlm).sum(axis=1))
                 eff = np.where(den > 1e-9, Wcls / np.maximum(den, 1e-12), 1.0)
                 eff[:, 0] = 1.0
                 eff = np.clip(eff, 1e-3, 5.0)

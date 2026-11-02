@@ -274,7 +274,6 @@ No duplicate of our OWN tasks (Run Checks refused #392708 on 2026-11-02: "instru
 (`make_upload.py` refuses above). The model, scored quantities, data files and estimator differ from every other
 task, not just one added crux; instruction and code were written fresh, not edited from another task.
 
-
 ## B. Task-level dimensions
 
 ### B1. Scientific validity
@@ -317,6 +316,18 @@ Hard gates: instruction, `task.toml`, oracle and verifier readable.
    ('direct', 'monosynaptic', 'operator reaction', 'alarm'); (c) if a range is only plausible under a specific
    mechanism (slow synapses, indirect pathways, queues), the story must name that mechanism and the scored
    quantity must be defined consistently with it; (d) let a read-only reviewer subagent attack the table.
+   Second FAIL of #393545 (AR 2026-11-02): a 1-5 ms power-law filter starting at ZERO lag (~75 % of a 'chemical
+   synapse' response within 1 ms, inside refractoriness for self-excitation); the reviewer rejected calling the
+   missing latency an idealisation. Model every mechanism the story implies (latency, rise, refractoriness, sampling
+   resolution, who participates in 'network' events), make the story match the data (no 'network bursts' unless
+   the data have them), cite sources for the system actually told (cultures, not slices), and keep the evidence
+   files (facts.txt) in step with the shipped generator.
+   Final pre-upload review of #393545 v1.2 also found: a story contradicting its own citation (dense dissociated
+   cultures burst; only the very sparsest do not), a magnitude row with words instead of a cited number (coupling
+   per spike vs measured spike-transmission probabilities: say what the scored quantity is, e.g. effective
+   coupling), a generated time scale faster than the cited one without saying by how much, and stale model words
+   in task.toml and code comments ("heavy-tailed", "Lomax") that a reviewer reads as the old physics. Grep
+   task.toml, docstrings and comments for every superseded model term.
 
 ### B2. Security and malicious behaviour
 Hard gates: package readable; no unexplained opaque executables / archives / encoded payloads.

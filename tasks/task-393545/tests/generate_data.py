@@ -4,10 +4,16 @@ Generative model (per dataset: D = 3 neurons, N_BLK = 24 recording blocks of 120
 
   lambda_i(t) = 1{t in a block} * [ L_i(t) m_i s_i(tau) + sum_j sum_{spikes k of j, t_k < t} A[i, j] e_k g_j(t - t_k) ]
 
-  * g_j: response-delay density of spikes evoked by a neuron-j spike, a truncated power law (Lomax)
-      g_j(s) proportional to (1 + s / c_j)^(-(1 + gamma_j)) on 0 <= s <= 100 ms, c_j in [1, 5] ms,
-      gamma_j in [1, 2]: a monosynaptic spike-transmission filter that peaks within milliseconds and decays over
-      tens of milliseconds (membrane time constant), at least 95 % of its mass within 50 ms.
+  * g_j: spike-transmission filter of neuron j's spikes, an alpha function with latency (Rall 1967):
+      g_j(s) proportional to (s - d_j) exp(-(s - d_j) / tau_j) for d_j <= s <= 100 ms, zero otherwise, with the
+      latency d_j in [2, 4] ms and the time to peak after onset tau_j in [1.5, 6] ms (peak 3.5-10 ms after the
+      presynaptic spike, more than 99 % of the mass within 50 ms).
+  * refractoriness: the intensity of neuron i is multiplied by its excitability h_i(t), a function of the time
+      u since its own latest spike: h = 0 for u < REFR = 2 ms (absolute refractory period), h = (u - 2) / 3 for
+      2 <= u < RECOV = 5 ms (relative refractory period), h = 1 afterwards (exact thinning: a candidate spike is kept
+      with probability h; a removed spike is not recorded, does not change the efficacy and evokes nothing).
+      A[i, j] is the integral of the contribution A[i, j] e g_j, i.e. the expected number evoked at full
+      excitability.
   * e_k: synaptic efficacy of the presynaptic neuron j at the time of its spike k (before the spike), set by
       neuron j's own earlier spikes in the same block, recorded or not (short-term depression). One form per
       dataset, parameters per neuron:
@@ -17,11 +23,12 @@ Generative model (per dataset: D = 3 neurons, N_BLK = 24 recording blocks of 120
         count    : e_k = 1 / (1 + kappa n), n = number of earlier spikes in the preceding W ms.
       Every form gives e = 1 when the neuron did not spike in the preceding 500 ms (T, W <= 500), never
       increases when an earlier spike is added, and never decreases between spikes.
-      A[i, j] is the expected number of neuron-i spikes evoked by a neuron-j spike at efficacy 1; rho(A) may
-      exceed 1 (depression keeps the network stable).
+      A[i, j] is the expected number of neuron-i spikes evoked by a neuron-j spike at efficacy 1 and full
+      excitability; self-coupling A[i, i] <= 0.75 (autapses and intrinsic burst firing); rho(A) may exceed 1 through
+      the cross-coupling of the network (depression keeps it stable).
   * blocks: block b runs from b * 150000 to b * 150000 + 120000 ms; intensities are zero outside blocks, so
       spikes never evoke spikes in a later block (and efficacies are fully recovered at every block start).
-  * background: m_i (Hz) times a within-block shape s_i (mean 1, identical in every block) times a network-state
+  * background: m_i (Hz) times a within-block shape s_i (mean 1, identical in every block) times an excitability
       LEVEL L_i(t): a hidden Markov jump process per (block, neuron), drawn at the block start and again at the
       times of a Poisson process with mean spacing `dwell` ms, each time independently from a lognormal law with
       mean 1 and log-sd lev_sd: corr(L(t), L(t+u)) = exp(-u / dwell) >= 1 - u / 420 for dwell >= 420. hidden_3 and
@@ -55,12 +62,15 @@ import numpy as np
 
 D = 3
 L_CUT = 100.0
+REFR = 2.0          # absolute refractory period (ms)
+RECOV = 5.0         # end of the relative refractory period (ms): excitability (t - t_last - REFR) / (RECOV - REFR)
+GRID = 0.05         # sampling interval of the recorded times (ms; 20 kHz)
 N_BLK = 24
 BLOCK = 120000.0
 STRIDE = 150000.0
 WIN = 500.0
 
-# A: resting coupling (efficacy 1); c, g: Lomax scale (ms) and tail exponent per presynaptic neuron;
+# A: resting coupling (efficacy 1); lat, tau: filter latency and time constant (ms) per presynaptic neuron;
 # m: background rate (Hz); depth, skew: within-block shape; lev_sd, dwell: level law; art_frac: artifact share;
 # form, dep: efficacy form and its per-neuron parameters.
 def _res(*p):
@@ -74,39 +84,43 @@ def _cnt(*p):
 SPECS = {
     # development datasets (shipped to the agent, truth NOT shipped)
     "dev/dataset_1": dict(seed=11, lev_sd=0.6, dwell=800, A=[[.55, .20, .00], [.15, .45, .10], [.05, .20, .50]],
-                          c=[1.5, 3.5, 2], g=[1.2, 1.6, 1.4], m=[1.6, 1.4, 1.5], depth=[3, 2, 4], skew=[0, .5, -.5], art_frac=.06,
+                          lat=[2.25, 3.25, 2.5], tau=[2.4, 4.2, 3.3], m=[1.6, 1.4, 1.5], depth=[3, 2, 4], skew=[0, .5, -.5], art_frac=.06,
                           form="resource", dep=_res((.45, 350), (.35, 250), (.50, 450))),
-    "dev/dataset_2": dict(seed=12, lev_sd=0.55, dwell=1100, A=[[.85, .15, .10], [.10, .80, .15], [.15, .10, .90]],
-                          c=[1, 2.5, 4.5], g=[1, 1.4, 1.8], m=[0.9, 0.8, 0.9], depth=[2, 3, 2], skew=[.8, 0, .3], art_frac=.08,
+    "dev/dataset_2": dict(seed=12, lev_sd=0.55, dwell=1100, A=[[.64, .27, .21], [.21, .60, .26], [.26, .21, .64]],
+                          lat=[2, 2.75, 3.75], tau=[1.5, 3.3, 5.1], m=[0.9, 0.8, 0.9], depth=[2, 3, 2], skew=[.8, 0, .3], art_frac=.08,
                           form="agefactor", dep=_res((.50, 400), (.40, 300), (.55, 450))),
     "dev/dataset_3": dict(seed=13, lev_sd=0.65, dwell=550, A=[[.40, .30, .00], [.00, .35, .00], [.25, .15, .45]],
-                          c=[2, 1.5, 3.5], g=[1.4, 1.2, 1.6], m=[2.0, 2.4, 1.8], depth=[3, 4, 2], skew=[0, -.5, .6], art_frac=.10,
+                          lat=[2.5, 2.25, 3.25], tau=[3.3, 2.4, 4.2], m=[2.0, 2.4, 1.8], depth=[3, 4, 2], skew=[0, -.5, .6], art_frac=.10,
                           form="count", dep=_cnt((.6, 300), (.5, 250), (.7, 400))),
     # hidden datasets (verifier image only)
     "hidden/dataset_1": dict(seed=101, lev_sd=0.6, dwell=700, A=[[.65, .10, .15], [.20, .55, .00], [.05, .20, .60]],
-                             c=[1.5, 3, 2], g=[1.2, 1.6, 1.4], m=[1.5, 1.3, 1.4], depth=[3, 2, 3], skew=[.3, -.3, 0], art_frac=.06,
+                             lat=[2.25, 3, 2.5], tau=[2.4, 4.2, 3.3], m=[1.5, 1.3, 1.4], depth=[3, 2, 3], skew=[.3, -.3, 0], art_frac=.06,
                              form="resource", dep=_res((.40, 300), (.50, 400), (.35, 220))),
-    "hidden/dataset_2": dict(seed=102, lev_sd=0.65, dwell=500, A=[[.95, .10, .00], [.10, .85, .10], [.00, .10, .90]],
-                             c=[1, 2, 4.5], g=[1, 1.4, 1.8], m=[0.9, 1.0, 0.8], depth=[2, 3, 4], skew=[0, .5, -.5], art_frac=.05,
+    "hidden/dataset_2": dict(seed=102, lev_sd=0.65, dwell=500, A=[[.62, .26, .14], [.22, .57, .26], [.14, .31, .60]],
+                             lat=[2, 2.5, 3.75], tau=[1.5, 3.3, 5.1], m=[0.9, 1.0, 0.8], depth=[2, 3, 4], skew=[0, .5, -.5], art_frac=.05,
                              form="agefactor", dep=_res((.55, 450), (.45, 350), (.50, 400))),
     "hidden/dataset_3": dict(seed=103, level="ou", lev_sd=0.6, dwell=1200, A=[[.50, .25, .00], [.30, .55, .00], [.00, .00, .20]],
-                             c=[2.5, 1.5, 3.5], g=[1.3, 1.1, 1.6], m=[1.6, 1.4, 2.4], depth=[3, 3, 4], skew=[0, 0, .4], art_frac=.08,
+                             lat=[2.75, 2.25, 3.25], tau=[2.85, 1.95, 4.2], m=[1.6, 1.4, 2.4], depth=[3, 3, 4], skew=[0, 0, .4], art_frac=.08,
                              form="count", dep=_cnt((.8, 450), (.6, 300), (.4, 200))),
-    "hidden/dataset_4": dict(seed=104, lev_sd=0.55, dwell=900, A=[[1.00, .20, .05], [.25, .90, .10], [.10, .20, .95]],
-                             c=[2, 1.5, 3], g=[1.4, 1.2, 1.6], m=[0.7, 0.7, 0.8], depth=[2, 2, 3], skew=[.5, 0, -.4], art_frac=.06,
+    "hidden/dataset_4": dict(seed=104, lev_sd=0.55, dwell=900, A=[[.75, .35, .15], [.35, .70, .20], [.20, .30, .74]],
+                             lat=[2.5, 2.25, 3], tau=[3.3, 2.4, 4.2], m=[0.7, 0.7, 0.8], depth=[2, 2, 3], skew=[.5, 0, -.4], art_frac=.06,
                              form="resource", dep=_res((.55, 450), (.50, 400), (.60, 480))),
     "hidden/dataset_5": dict(seed=105, level="ou", lev_sd=0.6, dwell=1500, A=[[.40, .15, .00], [.15, .35, .15], [.00, .20, .45]],
-                             c=[3.5, 1.25, 2], g=[1.8, 1.1, 1.4], m=[2.0, 1.8, 1.6], depth=[1, 2, 1], skew=[.6, .6, .5], art_frac=.10,
+                             lat=[3.25, 2.125, 2.5], tau=[5.1, 1.95, 3.3], m=[2.0, 1.8, 1.6], depth=[1, 2, 1], skew=[.6, .6, .5], art_frac=.10,
                              form="agefactor", dep=_res((.30, 250), (.40, 300), (.35, 480))),
     "hidden/dataset_6": dict(seed=106, lev_sd=0.7, dwell=450, A=[[.35, .75, .00], [.00, .35, .75], [.75, .00, .35]],
-                             c=[1.25, 2.5, 5], g=[1.1, 1.5, 2], m=[1.2, 1.2, 1.2], depth=[3, 3, 3], skew=[0, 0, 0], art_frac=.07,
+                             lat=[2.125, 2.75, 4], tau=[1.95, 3.75, 6], m=[1.2, 1.2, 1.2], depth=[3, 3, 3], skew=[0, 0, 0], art_frac=.07,
                              form="count", dep=_cnt((.9, 400), (1.0, 480), (.7, 350))),
 }
 
 
-def lomax_delays(rng, c, g, n):
-    z = 1.0 - (1.0 + L_CUT / c) ** (-g)
-    return c * ((1.0 - rng.uniform(0.0, 1.0, n) * z) ** (-1.0 / g) - 1.0)
+def alpha_delays(rng, d, tau, n):
+    """n draws from the alpha-function filter with latency d: d + Gamma(2, tau), truncated at L_CUT."""
+    out = np.empty(0)
+    while out.size < n:
+        x = d + rng.gamma(2.0, tau, n)
+        out = np.concatenate([out, x[x <= L_CUT]])
+    return out[:n]
 
 
 def shape(tau, depth, skew):
@@ -209,9 +223,18 @@ def simulate(spec, rng):
                 heap.append((t0 + float(x), i, 0))
     heapq.heapify(heap)
     eff = {}
+    last = {}
     times, types, trig, effs = [], [], [], []
+    n_refractory = 0
     while heap:
         t, j, tr = heapq.heappop(heap)
+        dt_own = t - last.get(j, -1e18)        # refractoriness: excitability h = 0 below REFR, linear to 1 at RECOV
+        if dt_own < RECOV:
+            h = max(0.0, (dt_own - REFR) / (RECOV - REFR))
+            if rng.uniform() >= h:            # exact thinning by h: this spike does not occur
+                n_refractory += 1
+                continue
+        last[j] = t
         b = int(t // STRIDE)
         if (b, j) not in eff:
             eff[b, j] = Efficacy(spec["form"], spec["dep"][j])
@@ -221,13 +244,13 @@ def simulate(spec, rng):
         for i in range(D):
             nc = rng.poisson(A[i, j] * e)
             if nc:
-                for dl in lomax_delays(rng, spec["c"][j], spec["g"][j], nc):
+                for dl in alpha_delays(rng, spec["lat"][j], spec["tau"][j], nc):
                     tc = t + float(dl)
                     if tc < close:
                         heapq.heappush(heap, (tc, i, 1))
         if len(times) > 2_000_000:
             raise RuntimeError("runaway simulation")
-    times = np.round(np.asarray(times), 3); types = np.asarray(types); trig = np.asarray(trig, bool)
+    times = np.round(np.asarray(times) / GRID) * GRID; types = np.asarray(types); trig = np.asarray(trig, bool)
     effs = np.asarray(effs)
     order = np.lexsort((types, times))
     times, types, trig, effs = times[order], types[order], trig[order], effs[order]
@@ -236,7 +259,7 @@ def simulate(spec, rng):
     for a, e in arts:
         rec &= ~((times >= a) & (times < e))
     return dict(times=times[rec], types=types[rec], trig=trig[rec], effs=effs, types_all=types, rec=rec,
-                artifacts=arts, n_total=int(len(times)), n_unrecorded=int((~rec).sum()))
+                artifacts=arts, n_total=int(len(times)), n_unrecorded=int((~rec).sum()), n_refractory=n_refractory)
 
 
 def truth_record(spec, sim):
@@ -252,7 +275,8 @@ def truth_record(spec, sim):
         "mean_efficacy_at_spikes": eff_mean,
         "min_efficacy": float(sim["effs"].min()),
         "effective_spectral_radius": round(float(np.max(np.abs(np.linalg.eigvals(Aeff)))), 12),
-        "kernel": {"family": "truncated Lomax on [0, 100] ms", "c_ms": spec["c"], "gamma": spec["g"]},
+        "kernel": {"family": "alpha function with latency on [d, 100] ms", "latency_ms": spec["lat"], "tau_ms": spec["tau"]},
+        "refractory_ms": [REFR, RECOV], "n_refractory_losses": sim["n_refractory"], "time_grid_ms": GRID,
         "background_rate_hz": spec["m"], "shape_depth": spec["depth"], "shape_skew": spec["skew"],
         "level_process": ("log-Ornstein-Uhlenbeck (Gaussian AR(1) of log L on a 10-ms grid), stationary at each block start"
                           if spec.get("level") == "ou" else
@@ -276,7 +300,7 @@ def write_dataset(folder, sim, prefix=""):
     with open(folder / f"{prefix}spikes.csv", "w", newline="\n") as fh:
         fh.write("time,neuron\n")
         for t, c in zip(sim["times"], sim["types"]):
-            fh.write(f"{t:.3f},{c}\n")
+            fh.write(f"{t:.2f},{c}\n")
 
 
 def main(out_dir, dev_truth_path=None, only=None, seed_offset=0):

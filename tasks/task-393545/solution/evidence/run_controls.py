@@ -1,7 +1,7 @@
 """Grade every control/variant of task 393545 with the real verifier image (stdlib only; needs docker).
 
 usage: python3 run_controls.py <task_dir> [control ...]
-Writes control_results.json next to this script (the shipped copy is solution/evidence/control_results.json).
+Writes control_results.json next to this script (dev/task-<id>/evidence/, never uploaded).
 """
 import json
 import os

@@ -260,3 +260,85 @@ Instruction edits in v1.1.0 (Claude, for disclosure):
     17,132-25,859; largest development dataset 26,596).
 20. Tolerances: 0.070 / 0.050 / 0.050 -> 0.075 / 0.070 / 0.020 (recalibrated).
 task.toml version 1.1.0.
+
+## 14. Second Task Data Validation AR (2026-11-02, score 4.7): Scientific validity FAIL, check 10 again -> v1.2.0
+
+Reviewer: "the specified chemical-synaptic response begins at zero lag. For c = 1 ms, gamma = 2, about 75 % of its
+mass falls within 1 ms, before ordinary chemical transmission and, for self-excitation, during neuronal
+refractoriness. Calling the omitted delay an idealisation does not make that much immediate evoked activity
+negligible." Everything else PASS (coupling, depression, rates, levels, shape, artifacts). One AR attempt left.
+
+v1.2.0 (same seeds; data regenerated; full recalibration and Docker validation):
+- Filter: alpha function after a latency, g_j(s) ∝ (s - d_j) exp(-(s - d_j)/tau_j), d_j in [2, 4] ms, tau_j in
+  [1.5, 6] ms, support to 100 ms (peak 3.5-10 ms, half-width 3.7-14.7 ms, >= 99.6 % within 50 ms). Per-neuron values
+  mapped from v1.1 (d = 2 + (c - 1)/2, tau = 1.5 + 4.5 (gamma - 1); `dev/task-393545/v12_physics.py`).
+- Refractoriness (stated): excitability h = 0 for 2 ms after a neuron's own spike, linear to 1 at 5 ms (exact
+  thinning in the generator; 5.5-11.4 % of candidate spikes removed; minimum recorded interval 2.0 ms).
+- Self-coupling capped at 0.75 (0.80 on the class edge); the supercritical sets (dev_2, hidden_2, hidden_4) now reach
+  rho > 1 through cross-coupling (new A for those three; radii kept: 1.10, 1.04, 1.25). Suggested by a read-only
+  strict-premise subagent (risk: rho > 1 from the diagonal alone reads as independent self-exciting units).
+- Times on a 20-kHz grid (multiples of 0.05 ms).
+- Estimators (reference and variants): alpha filter; refractoriness enters the compensator exactly (per-neuron
+  background exposure, evoked mass in recovery windows incl. the window owner's own self term, Simpson quadrature over
+  the pair lists); filter parameters updated on the observed-data likelihood (the lag-histogram M-step could not move
+  a latency below zero-weight lags: hidden_1 latency 2.63 vs 2.25 ms, diagonal -0.067), every iteration for 15, then
+  every 5th; a first refr_loss missed the window owner itself (fixed). Reference alone 110 s on hidden_4.
+- Smoother control: the stated filter family with analytic derivatives (checked against finite differences).
+- Story / premise (after a second read-only strict review): three spike-sorted single neurons of a dissociated
+  cortical culture, coupling absent to strong, short cascades outside network bursts (no network-wide bursts in the
+  blocks); the level re-described as a per-neuron slowly varying excitability (Gal et al. 2010); depression recovery
+  numbers and Varela et al. 1997; citations for cultures (Pasquale et al. 2008, Ito et al. 2014); facts.py rewritten.
+
+Instruction edits in v1.2.0 (Claude, for disclosure):
+21. Time stamps: "recorded to 0.001 ms resolution" -> "sampled at a 0.05 ms interval (every time is a multiple of 0.05 ms)".
+22. Intensity: lambda_i(t) = h_i(t) ( L_i(t) s_i(t) + sum ... ) (excitability factor added).
+23. Filter sentence: alpha function (s - d_j) e^{-(s - d_j)/tau_j} for d_j <= s <= 100, zero otherwise, latency d_j and
+    time constant tau_j with 2 <= d_j <= 4 and 1.5 <= tau_j <= 6 (replaces the truncated power law).
+24. New sentence: the excitability h_i(t) (0 below 2 ms since the neuron's own latest spike, recorded or not; (u - 2)/3
+    between 2 and 5 ms; 1 afterwards or before its first spike in the block; acts on the true times before sampling).
+25. A[i][j] defined "at full excitability (h_i = 1)".
+26. Spike-count range: "between 16,000 and 24,000 recorded spikes" (generated 16,435-23,377; dev maximum 25,170).
+27. "a network-state level" -> "a slowly varying excitability level".
+28. Tolerances: set from the v1.2 calibration (section 15).
+task.toml version 1.2.0.
+
+## 15. v1.2.0 calibration, final reviews, re-validation and delivery (2026-11-02)
+
+Calibration (30 fits, `solution/evidence/calibration_table.txt`): worst errors reference 0.0592 / 0.0491 / 0.0102,
+comparator 0.0523 / 0.0388 / 0.0106, AR-level variant 0.0423 / 0.0170 / 0.0057 -> TOL_A 0.075, TOL_RHO 0.065,
+TOL_F 0.015 (1.25 x worst, rounded up to 0.005). Control margins and edge sets: README Verification.
+
+Final read-only consistency review (10 findings) and a third strict check-10 review (subagents), all text-only fixes
+(no data change; `dev/task-393545/text_v12c.py`, `text_v12d.py`):
+- Story: a VERY SPARSE dissociated culture (Wagenaar et al. 2006: "Except for the very sparsest cultures, all
+  cultures exhibited globally synchronized bursts"), so the burst-free blocks agree with the cited source.
+- A described as effective coupling (direct plus relayed through unrecorded neurons; Pernice et al. 2011), with the
+  monosynaptic comparison (a few percent per spike in vivo), activity-weighted A e at most 0.48 (hidden_6), sparse
+  cultures' stronger pair connections (Ivenshitz and Segal 2010; Biffi et al. 2013); units taken as excitatory,
+  shared depression justified (Markram, Wang and Tsodyks 1998).
+- Depression numbers corrected: the resource form refills a single spike's deficit U in U T = 77-288 ms (the README
+  had T/2 for both gradual forms); age factors 250-480 ms; count form a step at W = 200-480 ms, disclosed with its
+  integrated-deficit equivalent; faster than the cortical fits (half 38-240 ms vs about 260-550 ms), stated as the
+  price of the 500-ms rule; slow components as a tonic factor. facts.py fixed (per-form single-spike recovery).
+- The level is a background level (it scales the background only; Gal et al. 2010 cited for slow fluctuations only).
+- Artifact gaps: amplifier saturation after noise or baseline excursions (no stimulation in the story).
+- Citation scopes: Ito (organotypic), Berry and Meister (retina), Dittman/Regehr and Wang/Kaczmarek (non-cortical),
+  Rall cited for the alpha function; Gray and McCormick and Eytan and Marom dropped.
+- Stale words removed: task.toml "heavy-tailed", "network-state"; estimate.py docstring (lag histogram, refractory
+  loss, 19-50 %), unused kernel_obj deleted; generate_data.py "Lomax" comment; make_smoother.py version comment.
+- README numbers matched to facts.txt (jump regimes 0.45-0.9 s on hidden files, 21-32 % on the hidden files,
+  0.26-0.78, artifacts 5.0-10.1 %, edge self-coupling 0.8 "above every graded set", v1.0 edge numbers dropped).
+
+Instruction edit (Claude, for disclosure):
+29. "a slowly varying excitability level" -> "a slowly varying background level" (the level scales the background
+    only; "excitability" is the refractoriness factor h_i).
+
+Because estimate.py and generate_data.py changed (comments / unused function only), the Docker validation was re-run
+on the final files (`dev/task-393545/evidence/logs/final/`, previous run in `logs/v12a_final/`).
+Re-validation results (final files): offline oracle exit 0 (363 s, sha256 identical); five verifier runs reward 1,
+28/28 checks, byte-identical diagnostics.json (862-1106 s per session, two at once); 29 controls exactly as before
+(same rewards and failed-check counts); fault probes leave reward.txt = 0; regeneration identical. The isolation
+check run in parallel with two verifier sessions reported cpu_widen FAIL (CPU-time watchdog: under contention the
+widened probe could not get more than 2 CPUs of time; `logs/final/isolation_check_under_load.log`); re-run alone:
+ALL PASS (cpu_widen stopped at 20.4 s CPU in 5.4 s). determinism.log lost the run-3 line to a concurrent append; it was
+restored from the stream log (`logs_v12c_A.txt`).

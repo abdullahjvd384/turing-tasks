@@ -11,7 +11,7 @@ DESC = [
     ("rho_capped", "the reference's own fit projected to spectral radius 0.99 (stationarity constraint)"),
     ("tm", "Tsodyks-Markram depression with exponential recovery fitted in place of the efficacy table"),
     ("renewal", "efficacy a function of the time since the neuron's latest spike only"),
-    ("nolevel", "no network-state level (within-block profile only), rest exact"),
+    ("nolevel", "no excitability level (within-block profile only), rest exact"),
     ("smoother_diag", "GPT-6's pooled level smoother (linear Hawkes), its own width diagnostic"),
     ("smoother_s2", "GPT-6's pooled level smoother, Gaussian width 240 ms"),
     ("smoother_s8", "GPT-6's pooled level smoother, Gaussian width 960 ms"),

@@ -1,0 +1,86 @@
+Final-version validation of #393545 in the real images (dev/task-393545/evidence/final_validation.sh).
+
+== offline oracle run (agent image, docker run --network none, solve.sh; the agent image does not contain tests/)
+dataset_1: {"coupling_matrix":[[0.539212,0.193198,0.0],[0.139506,0.426852,0.095324],[0.04798,0.196878,0.478523]],"evoked_fraction":[0.453937,0.479303,0.464234]}
+dataset_2: {"coupling_matrix":[[0.667301,0.263659,0.194401],[0.228962,0.575193,0.259696],[0.250492,0.213079,0.621163]],"evoked_fraction":[0.553944,0.621166,0.584439]}
+dataset_3: {"coupling_matrix":[[0.408155,0.288159,0.0],[0.0,0.349159,0.0],[0.255222,0.148814,0.420897]],"evoked_fraction":[0.402908,0.19093,0.469287]}
+offline oracle: exit 0, 363 s, artifact: estimate.py
+b2bd22f91e3fec5ec1405f293500eed9da9d5e2c066fd65cd5f05309d0ddde53  ~/synapse393545-final/oracle_artifact/estimate.py
+b2bd22f91e3fec5ec1405f293500eed9da9d5e2c066fd65cd5f05309d0ddde53  $REPO/tasks/task-393545/solution/estimate.py
+
+== five verifier runs on the identical oracle artifact
+determinism run 2: docker exit 0, 1106 s, reward 1, reward.json present: no
+determinism run 1: docker exit 0, 1106 s, reward 1, reward.json present: no
+determinism run 3: docker exit 0, 862 s, reward 1, reward.json present: no
+determinism run 4: docker exit 0, 862 s, reward 1, reward.json present: no
+determinism run 5: docker exit 0, 913 s, reward 1, reward.json present: no
+diagnostics.json sha256 per run: 08266c2f0429d784 08266c2f0429d784 08266c2f0429d784 08266c2f0429d784 08266c2f0429d784
+diagnostics.json identical in all five runs: True
+pytest outcomes identical in all five runs: True (28 checks, 28 passed in run 1)
+per-dataset absolute errors (run 1; tolerances 0.075 / 0.065 / 0.015):
+  hidden_1: max|dA| 0.0175  |d rho| 0.0124  max|df| 0.0051
+  hidden_2: max|dA| 0.0347  |d rho| 0.0138  max|df| 0.0014
+  hidden_3: max|dA| 0.0329  |d rho| 0.0102  max|df| 0.0048
+  hidden_4: max|dA| 0.0278  |d rho| 0.0168  max|df| 0.0032
+  hidden_5: max|dA| 0.0085  |d rho| 0.0012  max|df| 0.0013
+  hidden_6: max|dA| 0.0420  |d rho| 0.0149  max|df| 0.0019
+
+== reward fault probes (protected zero)
+== reward fault probes
+collection error: docker exit 2
+755 root /l
+total 16
+drwxr-xr-x 2 root root 4096 Nov  2 03:16 .
+drwxr-xr-x 1 root root 4096 Nov  2 03:16 ..
+-rw-r--r-- 1 root root  398 Nov  2 03:16 ctrf.json
+-rw-r--r-- 1 root root    2 Nov  2 03:16 reward.txt
+reward.txt = 0
+time-limit substitution lines: 1
+time limit: docker exit 124
+755 root /l
+total 12
+drwxr-xr-x 2 root root 4096 Nov  2 03:16 .
+drwxr-xr-x 1 root root 4096 Nov  2 03:16 ..
+-rw-r--r-- 1 root root    2 Nov  2 03:16 reward.txt
+reward.txt = 0
+SIGTERM during the first estimator run: container exit 143
+collected 28 items
+
+tests/test_state.py ....755 root /l
+total 12
+drwxr-xr-x 2 root root 4096 Nov  2 03:17 .
+drwxr-xr-x 1 root root 4096 Nov  2 03:17 ..
+-rw-r--r-- 1 root root    2 Nov  2 03:17 reward.txt
+reward.txt = 0
+SIGKILL during the first estimator run: container exit 137
+collected 28 items
+
+tests/test_state.py ....700 root /l
+total 12
+drwx------ 2 root root 4096 Nov  2 03:17 .
+drwxr-xr-x 1 root root 4096 Nov  2 03:18 ..
+-rw-r--r-- 1 root root    2 Nov  2 03:17 reward.txt
+reward.txt = 0
+
+== regeneration inside the verifier image
+hidden files and ground_truth.json: identical
+development files: identical
+7f12438750f49849525515c87320859d78b9c0308e6bfd1716f09744e7b90d45  /tests/data/ground_truth.json
+
+== reference runtime alone (largest hidden files)
+
+== exit-path isolation check
+runner uid 59999; baseline audit: ([], [], [], [])
+CPUs available: 4 | writable directories: ['/run/lock', '/var/tmp', '/tmp', '/check', '/dev/shm', '/dev/mqueue']
+ok         output=yes live runner processes=0 (zombies=2) runner files=0 runner IPC=0 -> PASS | exit=0
+crash      output=no  live runner processes=0 (zombies=4) runner files=0 runner IPC=0 -> PASS | program exited with status 1; output ignored
+no_output  output=no  live runner processes=0 (zombies=6) runner files=0 runner IPC=0 -> PASS | no output file written
+bad_json   output=no  live runner processes=0 (zombies=8) runner files=0 runner IPC=0 -> PASS | output is not valid JSON: Expecting property name enclosed in double quotes: line 1 column
+timeout    output=no  live runner processes=0 (zombies=10) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+cpu_widen  output=no  live runner processes=0 (zombies=16) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (20.4 s of CPU time in 5.4 s wall-clock); process group killed, outp
+cpu_pinned output=yes live runner processes=0 (zombies=18) runner files=0 runner IPC=0 -> PASS | exit=0
+memory     output=no  live runner processes=0 (zombies=20) runner files=0 runner IPC=0 -> PASS | exceeded the memory limit (258 MB in use, limit 200 MB); process group killed, output igno
+disk       output=no  live runner processes=0 (zombies=22) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+disk_deleted output=no  live runner processes=0 (zombies=24) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (118 MB stored, limit 100 MB); process group killed, output ignore
+limits probe (test_run_limits) exit status 0 -> PASS 
+ALL PASS
