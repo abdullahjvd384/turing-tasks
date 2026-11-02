@@ -175,3 +175,15 @@ Audit of every task (CLAUDE.md): the same sentence is in 381774, 392708, 392739,
 one count and delay law per dataset); 393492 and 394683 already use the narrowed form. `make_upload.py` now refuses the
 old sentence (REVIEW_CHECKS C2.0); those five show it (PLATFORM COPY AT RISK for the uploaded ones). Reported to the
 author; not edited here (other sessions' tasks).
+
+## 9. Platform result and cleanup (2026-11-02)
+
+v1.1.0 uploaded 2026-11-02 (register: sha256 8094325fefdb, seeded by hand and confirmed with `--mark-uploaded`).
+Author: every platform check passed and both models failed pass5. Task done.
+Cleanup: the 52 untracked regenerable data files (dev/task-404444/cal/**/calls.csv, record.csv; proto/bench/**/*.csv,
+*.npy; 19 MB) deleted; regenerate with tests/generate_data.py (--only / --seed-offset) and proto/gen.py. WSL
+validation folders (~/motiv404444-final, ~/motiv404444-controls) and the images motiv404444-agent/-verifier removed.
+Committed evidence (dev/task-404444/evidence, logs, stored estimates) kept.
+Note: the re-skin gate added on 2026-11-02 (`make_upload.py`, after #392708's Run Checks refusal) now flags this task
+against #393534 (instruction 95 %, code 89 %) and its siblings; the platform accepted it before the gate existed. A
+rework would mean a new task written from scratch; author's decision.
