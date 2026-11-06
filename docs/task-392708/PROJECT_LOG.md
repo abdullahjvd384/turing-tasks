@@ -70,3 +70,21 @@ habitat and 20-m block-CV smoothness, est.py / run*.py controls). 8 realisations
 - Verdict: every generic smoothing family has a bias that changes sign with its bandwidth, so a tuned member passes;
   the reference has no structural advantage. Killed by the kill-fast rule (probe 2). Do not rebuild this family
   (spatial Gibbs inhibition + latent habitat field, scored on interaction / competition share / habitat variance).
+
+## 4. Merged machine logs: probes (author chose this concept, 2026-11-07)
+
+Probe code: `dev/task-392708/probe2/`. Model: K identical compressors; start -> fixed anti-short-cycle timer tau (wall
+clock) -> Gamma(a, scale) excess in operational time of a shared exogenous load (regime jumps x time-of-day shape). The
+meter logs one unlabelled stream: each start detected with probability det, plus spurious starts of other equipment at
+rate nu.
+
+- Without meter errors the largest count in a window of length tau equals K on every test log: a trivial answer.
+  With det 0.82-0.92 and a 6-28 % spurious share it reads 7, 8, 10, 12 for K = 4, 6, 8, 10.
+- Pair deficit below tau, normalised by a kernel rate of any width: K too high at every width (6.4, 11.4, 19, 30).
+  Rate x first peak lag: K too low (2.8, 3.8, 6.2, 7.5). One-directional, unlike the tree design.
+- Filter debugging: likelihood first favoured the wrong settings. Particle count was NOT the cause (converged from 400
+  to 6400 particles). The cause was a filter bug: an unrecorded start was charged survival for the whole step. After the
+  exact competing-risks draw the true setting wins with a coarse grid and true a, tau.
+- Strong generic control, full second-order fit of the pair-lag histogram (timer, gamma renewal, load correlation, meter
+  errors) with free nuisance parameters: picks K correctly on 9 of 20 logs (K 3-7); the fit error is nearly flat in K.
+- Open: reference with all nuisance parameters estimated (p6.py, 12 logs).
