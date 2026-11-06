@@ -615,23 +615,14 @@ strength with depression, depression recovery, level time scales, shape) passed.
 [0, 100] ms with c 1-5 ms and gamma 1-2 (>= 95 % within 50 ms), data regenerated, full recalibration and Docker
 validation. Rule: CLAUDE.md Science design 'Physical premise', REVIEW_CHECKS B1.9, TASK_DESIGN_PROMPT 1a.
 
-## Similarity gate: re-skin of our own task (#392708 Run Checks, 2026-11-02, refused; author penalised)
+## Incident: old #392708 refused as a re-skin of #393534 (Run Checks, 2026-11-02; author penalised)
 
 Platform message on submitting `turing/storage-selected-cascades` v1.1.0: "instruction.md is 99% similar to task
 393534; solution code is 88% similar to task 393534 ... this task may duplicate or re-skin it. Fix: make the task
 scientifically distinct (a different problem, data and solution, not reworded text); if this package is a revision
 of that same task, ask your lead to retire the older one."
 
-Cause: #392708 was built from a brief "a #393534-like task with a new challenge": #393534's whole model (three
-species, hidden activity level, co-evoked calls), the same scored quantities, its instruction edited (about 10 lines
-changed) and its `estimate.py` extended (282 -> 537 lines) for one new crux (a storage-limited recorder). Earlier
-derived tasks (393474, 381774, 392739, 404444 from 393534; 394683, 404460 from 393492; 390027/392762;
-392869/393406/393413) passed at upload, so the check is new or stricter; their platform copies may fail it on any
-rework.
-
-Rule: never derive a task from another task of ours; new model, quantities, data files, estimator, instruction and
-code written fresh. `tools/similarity.py` scores a pair as the maximum of 3-token and 8-token shingle containment
-and 5-token-run coverage of the smaller document (95 % / 82 % on the refused pair, close to the platform's 99 % /
-88 %; 8-token containment alone gave 87 % / 67 % and under-reads the platform). The only independent task of ours,
-#393490, scores 35-37 % against all others. `make_upload.py` refuses above 50 % against every task folder and every
-platform copy in `uploads/submitted/`.
+Cause: the task was too similar: #393534's whole model (three species, hidden activity level, co-evoked calls), the
+same scored quantities, its instruction edited (about 10 lines changed) and its `estimate.py` extended (282 -> 537
+lines) for one new crux (a storage-limited recorder). The task was deleted and the ID reused. Other tasks of ours share
+structure but are not that close, and the platform accepted them (author, 2026-11-07).

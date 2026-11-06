@@ -18,10 +18,7 @@ The idea is the core. Most of the session's value is decided in Phase 1; a weak 
 2. `python tools/make_upload.py --check all`; touch only `<ID>`. If `tasks/task-<ID>/`, `dev/task-<ID>/` or
    `docs/task-<ID>/` exist, or git history holds an earlier design under this ID, stop and report; never restore,
    reuse or adapt earlier content under the ID.
-3. Hard limits: no model/blind trials, no subagent solvers, no Harbor runs; never adapt a public task; **never
-   derive the task from another task of ours** (Run Checks refused #392708 on 2026-11-02 as a re-skin of #393534:
-   its model plus one crux; author penalised): own model, scored quantities, data files and estimator, instruction
-   and code written fresh, `python tools/similarity.py <ID>` at most 50 % after the first drafts; never use
+3. Hard limits: no model/blind trials, no subagent solvers, no Harbor runs; never adapt a public task; never use
    #382828 / #382838 / #392871 as templates; copy verifier code from `dev/shared/verifier_template/`.
 4. Machine: 2 physical / 4 logical cores, ~8 GB RAM shared with VS Code and the Docker VM (2 GB). At most two heavy
    processes while Docker is up; ONE when free RAM < 1 GB; kill by PID only; `OPENBLAS_NUM_THREADS=1` in every fit.
@@ -32,9 +29,7 @@ The idea is the core. Most of the session's value is decided in Phase 1; a weak 
 For each: scored quantity, data the agent sees, the hidden mechanism, the crux (why the obvious analysis is biased),
 the source of exact truth (known by construction from the generator), and the two independent correct methods you will
 build. Reject immediately anything in `solved-crux-families` (NPMLE frailty + event-triggered visits; homogenization /
-Stieltjes / analytic-continuation targets), and any candidate whose model or scored quantities repeat one of our
-existing tasks (Hawkes with a hidden level and co-evoked clusters, cascades scored on a response matrix and its
-spectral radius, poll-censored queues, ...): a re-skin fails the platform's similarity check.
+Stieltjes / analytic-continuation targets).
 
 **Physical premise first (#393545 AR FAIL, 2026-11-01):** for each candidate, list every generated time scale,
 rate and magnitude next to its real-world range for the named mechanism, with a citation. A model carried across

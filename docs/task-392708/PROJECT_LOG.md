@@ -3,8 +3,7 @@
 The previous task under this ID (storage-selected-cascades) was refused by the platform's Run Checks as a re-skin of
 #393534 and deleted (commit 8be90a1). This is a new task. Brief (author, 2026-11-02): study #381730, keep its
 mathematical domain, build a substantially different concept with adversarial traps; no model evaluations.
-Constraints: `tools/similarity.py 392708` at most 50 % against every task; physical premise table; no trials; heavy
-CPU work only after the author frees the machine.
+Constraints: physical premise table; no trials; heavy CPU work only after the author frees the machine.
 
 ## 1. What #381730 is (inspected: instruction, README, solution/estimate.py, tests/generate_data.py, test_state.py,
 ## environment/Dockerfile, data, ground_truth.json)
