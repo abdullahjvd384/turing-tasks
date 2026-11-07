@@ -24,9 +24,20 @@ def load_path(rng, days, dwell, lsd, diurnal):
     return m
 
 
+def start_rate(m, duty):
+    """Thermostat hysteresis: start rate proportional to x (1 - x) at duty x = duty * m, below 50 % duty."""
+    x = duty * m
+    if x.max() >= 0.5:
+        m = np.minimum(m, 0.4999 / duty)
+        x = duty * m
+    return m * (1 - x) / (1 - duty)
+
+
 def simulate(spec, seed):
     rng = np.random.default_rng(seed)
     m = load_path(rng, spec["days"], spec["dwell"], spec["lsd"], spec["diurnal"])
+    if spec.get("duty"):
+        m = start_rate(m, spec["duty"])
     O = np.r_[0.0, np.cumsum(m) * DT]
     T = np.arange(len(O)) * DT
     out = []

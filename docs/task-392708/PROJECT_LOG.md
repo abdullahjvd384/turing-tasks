@@ -88,3 +88,19 @@ rate nu.
 - Strong generic control, full second-order fit of the pair-lag histogram (timer, gamma renewal, load correlation, meter
   errors) with free nuisance parameters: picks K correctly on 9 of 20 logs (K 3-7); the fit error is nearly flat in K.
 - Open: reference with all nuisance parameters estimated (p6.py, 12 logs).
+
+### 4.1 Physical-premise review of the first story (subagent, 2026-11-07) and corrected specification
+
+A staged rack failed: compressors in a rack are staged on suction pressure, so they are not independent, and the shared
+regime could not be door openings or defrost (those are per room). Corrections: K chill rooms, each with its own single-
+compressor condensing unit, thermostat and suction line; shared load from store-wide dock activity, shift pattern and
+ambient; duty below 50 %, start rate proportional to x(1 - x) at duty x (the generator applies this map); start-to-start
+timer 240-360 s; excess mean 450-900 s; regime log-sd 0.15-0.30; spurious sources fans and pumps (defrost dropped);
+compressor stops not logged. 90 days of data.
+
+### 4.2 Reference on the corrected specification (p10.py, 16 fresh logs, candidates K = 2-9)
+
+SAEM with path sufficient statistics of the particle filter, timer on a grid. K correct on 15 of 16 logs (K 3-5: 12 of
+12, smallest log-likelihood gap 13; K = 6: 3 of 4). Strong second-order fit: 9 of 16 (K 5-6: 2 of 8). Timer and shape
+trade off along a ridge, and so do detection and cycle; spurious share and mean cycle are recovered well.
+Candidate scores: K exact, spurious share, mean cycle.
