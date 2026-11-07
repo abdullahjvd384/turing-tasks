@@ -104,3 +104,21 @@ SAEM with path sufficient statistics of the particle filter, timer on a grid. K 
 12, smallest log-likelihood gap 13; K = 6: 3 of 4). Strong second-order fit: 9 of 16 (K 5-6: 2 of 8). Timer and shape
 trade off along a ridge, and so do detection and cycle; spurious share and mean cycle are recovered well.
 Candidate scores: K exact, spurious share, mean cycle.
+
+### 4.3 Six-machine miss diagnosed; PAUSED by the author (2026-11-07), resume from here
+
+p11.py on log #11 (K = 6): best K = 6 fit -282565.6, best K = 7 fit -282574.2, truth -282574.2. Right count wins by 8.6,
+thin. Different starts differ by up to 75, so the search needs several starts. On log #5 a fit with timer 301 beats the
+truth (timer 256) by 21: the timer is not pinned down, do not score it.
+
+Nothing built yet in `tasks/task-392708/`. Next, in order:
+1. `tests/generate_data.py` (fresh): 3 dev + 6 hidden specs, pre-registered seeds, K mostly <= 5 (planned hidden K 4, 4, 5, 5,
+   5, 6), duty 0.10-0.15, truth = K, realised spurious share, realised mean cycle (T K / all true starts). Files
+   `starts.csv`, `log_info.csv`; hidden copies `hidden_<name>` (template hands them over under the documented names).
+2. `solution/estimate.py` (fresh, 2 processes, under 600 s): screen K 2-8 on a quarter of the log; refine the top 3 with 2
+   starts on half the log; full-log likelihood at about 600 particles, 2 seeds; final SAEM on the winner. Clip timer to
+   [200, 400], shape to [2, 10]. Current probe code is too slow (8-18 min on one CPU).
+3. Validate each spec on fresh replicates, calibrate tolerances (heavy CPU), then verifier from
+   `dev/shared/verifier_template/` (one `_DatasetChecks` subclass per dataset, no parametrize), instruction (Claude drafts,
+   disclose every sentence), README with the Physical premise table from section 4.1, controls, structurally independent
+   comparator (try synthetic likelihood on higher-order window statistics), Docker validation.
