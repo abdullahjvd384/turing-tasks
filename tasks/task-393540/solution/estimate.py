@@ -7,7 +7,7 @@
     the three types. Its form is not given, so it is modelled by a hidden Markov chain that contains the
     usual forms of a persistent random level: in each 30-s step the log level either jumps to a fresh
     draw from a free distribution (regime switching, including a few discrete values) or moves locally by
-    an AR(1) step (a continuous log-Gaussian diffusion); the jump probability, the AR coefficient and
+    an AR(1) step (a grid approximation of a log-Gaussian diffusion); the jump probability, the AR coefficient and
     innovation, and the jump distribution are estimated (LevelHMM). The level path of every night is
     integrated out by a forward-backward recursion on a 30-s grid and a 61-point log grid, with the
     errors of all three types in one chain;
@@ -417,8 +417,9 @@ class LevelHMM:
     level: a Markov chain on a 61-point log-level grid in which, in each 30-s step, the level either jumps
     (probability p) to a fresh draw from a FREE distribution w over the grid, or moves locally by a
     discretised AR(1) step log L' = a log L + N(0, sl^2). Pure regime switching (a = 1, sl -> 0, any jump
-    distribution, including a few discrete values), a continuous log-Gaussian diffusion (p = 0) and mixtures
-    of the two are all members; p, a, sl and w (also the distribution at the window start) are estimated
+    distribution, including a few discrete values) is a member, p = 0 is a grid approximation of a
+    log-Gaussian diffusion, and mixtures of the two are members too; the level is held constant within a
+    30-s step, so a change inside a step is not resolved; p, a, sl and w (also the distribution at the window start) are estimated
     by EM from the expected transitions. fixed_p freezes p and removes the local moves (fixed_p ~ 0: one
     level per night; used only by a negative control)."""
     def __init__(self, fixed_p=None):

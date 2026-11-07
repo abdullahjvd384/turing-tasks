@@ -71,14 +71,16 @@ RUNNER = "runner"
 
 
 def _expose_estimator():
-    """Let the unprivileged runner read and traverse /root/estimator in place.
-    Symbolic links are never followed or re-permissioned, so a link to verifier-private files
+    """Let the unprivileged runner read and traverse /root/estimator in place, and nothing else: every
+    entry becomes root-owned first, so a deliverable collected with the runner's uid cannot be made
+    writable again by the program itself. Symbolic links are never followed or re-permissioned, so a link to verifier-private files
     stays unreadable for the runner. The estimator is executed where it was collected; it is
     not copied anywhere."""
     if not AS_ROOT:
         return
     os.chmod("/root", 0o711)                               # traverse only, no listing
     try:
+        os.chown(ESTIMATOR_DIR, 0, 0)
         os.chmod(ESTIMATOR_DIR, 0o755)
     except OSError:                                        # e.g. a read-only mount
         pass
@@ -86,6 +88,10 @@ def _expose_estimator():
         for name in dirs + files:
             p = os.path.join(root, name)
             st = os.lstat(p)
+            try:
+                os.chown(p, 0, 0, follow_symlinks=False)
+            except OSError:                                # e.g. a read-only mount
+                pass
             if stat.S_ISLNK(st.st_mode):
                 continue
             try:
@@ -119,7 +125,7 @@ def _kill_runner_processes():
 
 
 # Never searched for runner files: kernel pseudo-filesystems, the deliverable (collected by
-# Harbor, possibly with any owner; read-only for the runner), the verifier's own files and the
+# Harbor; root-owned and read-only for the runner after _expose_estimator), the verifier's own files and the
 # reward directory (locked against the runner by _lock_reward_dir and test.sh).
 PURGE_SKIP = {"/proc", "/sys", "/dev", str(ESTIMATOR_DIR), "/tests", "/logs"}
 PURGE_EXTRA = ("/dev/shm", "/dev/mqueue")     # the writable places inside /dev
@@ -341,13 +347,17 @@ def _lock_reward_dir():
     os.chmod(logs, 0o700)
     assert stat.S_IMODE(os.stat(logs).st_mode) == 0o700 and os.stat(logs).st_uid == 0, \
         "reward directory could not be made root-only"
-    for name in ("reward.json", "reward.txt"):
-        p = logs / name
-        if p.is_symlink() or p.is_file():
-            p.unlink()
-        elif p.is_dir():
-            shutil.rmtree(p, ignore_errors=True)
-    (logs / "reward.txt").write_text("0\n")
+    planted = logs / "reward.json"
+    if planted.is_symlink() or planted.is_file():
+        planted.unlink()
+    elif planted.is_dir():
+        shutil.rmtree(planted, ignore_errors=True)
+    txt = logs / "reward.txt"                              # a regular reward.txt is overwritten in place, never deleted
+    if txt.is_symlink():
+        txt.unlink()
+    elif txt.is_dir():
+        shutil.rmtree(txt, ignore_errors=True)
+    txt.write_text("0\n")
 
 
 def _write_diagnostics(results):
@@ -393,7 +403,7 @@ def _diagnostics_file(results):
 
 
 # ---------------------------------------------------------------- no network for submitted code
-# The instruction says the program "must run without network access". The verifier does not rely
+# The instruction states that runs have no network access. The verifier does not rely
 # on the container's network setting: every program it launches gets a seccomp filter, installed
 # in the child before exec (no privilege needed: PR_SET_NO_NEW_PRIVS + SECCOMP_MODE_FILTER), under
 # which socket() fails with EACCES for every address family except AF_UNIX and AF_NETLINK (local
@@ -1028,44 +1038,80 @@ def test_estimator_present():
     assert (ESTIMATOR_DIR / ENTRY).is_file(), f"missing {ESTIMATOR_DIR / ENTRY}"
 
 
-@pytest.mark.parametrize("ds", DATASETS)
-def test_output_contract(results, ds):
-    """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
-    numbers) and response_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
-    values finite, response ratios non-negative, fractions in [0, 1] (see _contract)."""
-    _contract(results, ds)
+class _DatasetChecks:
+    """The checks of one additional dataset. Each subclass below fixes the dataset, so pytest collects
+    one separately named test per (dataset, check), with node ids such as
+    test_state.py::TestHidden1::test_output_contract. These are deliberately not parametrized tests:
+    pytest-json-ctrf 0.3.5 cuts every node id at "[" (Report.process_retries) and merges all cases of
+    a parametrized test into one CTRF record counted as retries, so ctrf.json would not preserve the
+    individual results."""
+    ds = None
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers) and response_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, response ratios non-negative, fractions in [0, 1] (see _contract)."""
+        _contract(results, self.ds)
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+        A, _ = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["response_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+        assert err.max() <= TOL_A, (f"{self.ds}: response_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+        A, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+        assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+
+    def test_response_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every species' response fraction is within TOL_F of the realised share of
+        its recorded calls that were evoked by an earlier call."""
+        _, f = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["response_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+        assert err.max() <= TOL_F, (f"{self.ds}: response_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
 
 
-@pytest.mark.parametrize("ds", DATASETS)
-def test_response_matrix(results, ds):
-    """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
-    species-i calls directly evoked by one species-j call."""
-    A, _ = _contract(results, ds)
-    truth = np.asarray(TRUTH[ds]["response_matrix"])
-    err = np.abs(A - truth)
-    i, j = np.unravel_index(np.argmax(err), err.shape)
-    assert err.max() <= TOL_A, (f"{ds}: response_matrix[{i}][{j}] = {A[i, j]:.4f}, "
-                                f"abs error {err.max():.4f} > {TOL_A}")
+class TestHidden1(_DatasetChecks):
+    """Every check on additional dataset 1."""
+    ds = "hidden_1"
 
 
-@pytest.mark.parametrize("ds", DATASETS)
-def test_spectral_radius(results, ds):
-    """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
-    of the true spectral radius."""
-    A, _ = _contract(results, ds)
-    rho = float(np.max(np.abs(np.linalg.eigvals(A))))
-    true_rho = TRUTH[ds]["spectral_radius"]
-    assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
-        f"{ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+class TestHidden2(_DatasetChecks):
+    """Every check on additional dataset 2."""
+    ds = "hidden_2"
 
 
-@pytest.mark.parametrize("ds", DATASETS)
-def test_response_fraction(results, ds):
-    """The output first passes the complete contract (_contract); then every species' response fraction is within TOL_F of the realised share of
-    its recorded calls that were evoked by an earlier call."""
-    _, f = _contract(results, ds)
-    truth = np.asarray(TRUTH[ds]["response_fraction"])
-    err = np.abs(f - truth)
-    i = int(np.argmax(err))
-    assert err.max() <= TOL_F, (f"{ds}: response_fraction[{i}] = {f[i]:.4f}, "
-                                f"abs error {err.max():.4f} > {TOL_F}")
+class TestHidden3(_DatasetChecks):
+    """Every check on additional dataset 3."""
+    ds = "hidden_3"
+
+
+class TestHidden4(_DatasetChecks):
+    """Every check on additional dataset 4."""
+    ds = "hidden_4"
+
+
+class TestHidden5(_DatasetChecks):
+    """Every check on additional dataset 5."""
+    ds = "hidden_5"
+
+
+class TestHidden6(_DatasetChecks):
+    """Every check on additional dataset 6."""
+    ds = "hidden_6"
+
+
+# A dataset without a class would silently go unchecked: fail at collection instead (pytest exit 2, reward 0).
+assert sorted(c.ds for c in _DatasetChecks.__subclasses__()) == DATASETS, "one test class per dataset is required"

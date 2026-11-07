@@ -1,22 +1,22 @@
 """Reference estimator (v1): multivariate Hawkes EM with
   * the stated kernel family: A[i, j] * g_j(s), g_j a truncated Lomax (power law) on [0, 600] s
     with unknown (c_j, gamma_j), fitted exactly;
-  * a doubly stochastic background  mu_i(t) = L(t) * profile_i(time of day): a per-instrument
-    time-of-day profile shared by all sessions (piecewise constant, 15-min bins) times ONE
-    market-wide activity LEVEL L(t), shared by the three instruments, modelled as a hidden
-    Markov jump process: it is redrawn at every session open and at the times of a Poisson
-    process (unknown rate), each time independently from one lognormal distribution (unknown
-    log-sd). The level path of every session is integrated out of the likelihood by a
-    forward-backward recursion on a 30-s time grid and a 61-point log grid of levels, with the
-    events of all three instruments in the emission of the one chain. Treating the levels as
-    independent per instrument reads the common swings as cross-excitation; treating them as
+  * a doubly stochastic background  mu_i(t) = L(t) * profile_i(time in the shift): a per-station
+    shift profile shared by all shifts (piecewise constant, 15-min bins) times ONE line-condition
+    LEVEL L(t), shared by the three stations, modelled as a hidden Markov jump process: it is
+    redrawn at every shift start and at the times of a Poisson process (unknown rate), each time
+    independently from one lognormal distribution (unknown log-sd). The level path of every shift
+    is integrated out of the likelihood by a forward-backward recursion on a 30-s time grid and a
+    61-point log grid of levels, with the stops of all three stations in the emission of the one
+    chain (in the code below, instrument means station and session means shift). Treating the levels as
+    independent per station reads the common swings as cross-excitation; treating them as
     independent per fixed block (random or fixed effects on 15- or 5-minute blocks) ignores
     that a regime persists across block boundaries, so the persistence is read as
     self-excitation, while free levels absorb part of the excitation (Neyman-Scott);
-  * the likelihood restricted to recorded time (sessions minus outages), excitation reset at
-    every close.
+  * the likelihood restricted to recorded time (shifts minus outages), excitation reset at
+    every shift end.
 
-EM: E-step = posterior over each session's level path (forward-backward) and over each event's
+EM: E-step = posterior over each shift's level path (forward-backward) and over each event's
 parent (stochastic declustering); M-step = closed form for the profiles, the switching
 probability, the level log-sd and the branching matrix, and a 2-parameter numerical
 maximisation per triggering instrument for (c_j, gamma_j) using a weighted lag histogram as the

@@ -65,7 +65,10 @@ can be dropped is the expensive WAY we produce them and the long prose.
    reviewers check: the tolerances (equal to the `TOL_*` constants) with their one-line rule, an Identifiability
    paragraph, and a compact controls table (one row per control, including the `independent` comparator row). Put
    every long record in `solution/evidence/*.txt|json` and cite it by name.
-2. **Science controls by replay, not live.** Compute each shortcut's estimates ONCE outside the verifier (all cores,
+2. **Correct alternatives always run LIVE in the real verifier** (L2 review of #393474, 2026-11-07, Correctness 1: "validated
+   using stored-output replay, so their successful execution under the actual verifier conditions remains unverified").
+   They must fit the task's per-run limit. The rest of this item applies to negative controls only.
+   **Negative science controls by replay, not live.** Compute each shortcut's estimates ONCE outside the verifier (all cores,
    reusing design-sweep results whenever the code is unchanged), store them keyed by dataset fingerprint, and grade
    them in the real verifier image with a replay program that writes the stored answer (as the exploit controls
    already do with `oracle_answers.json`). That gives "the script that produced it, the verifier output, and the

@@ -1,4 +1,4 @@
-"""Structurally independent comparator for the tolerance rationale (graded by the real verifier as
+"""Comparator with an independent level model for the tolerance rationale (graded by the real verifier as
 the control `mmpp`; see the README's Controls and Calibration tables).
 
 The platform-load level is modelled as a FINITE-STATE Markov-modulated Poisson process: K = 14

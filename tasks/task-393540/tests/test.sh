@@ -2,24 +2,35 @@
 set -euo pipefail
 mkdir -p /logs/verifier
 
+# A planted reward.json goes, and so does anything at reward.txt that is not a regular file. A regular reward.txt is
+# overwritten in place and never deleted, so from the first write below a reward file exists at every instant.
+clear_planted() {
+    rm -rf /logs/verifier/reward.json
+    if [ -L /logs/verifier/reward.txt ] || { [ -e /logs/verifier/reward.txt ] && [ ! -f /logs/verifier/reward.txt ]; }; then
+        rm -rf /logs/verifier/reward.txt
+    fi
+}
+
+# Protected zero, before anything else can fail: from here on a reward of 0 is in place on every path until the single
+# final write below replaces it. If anything ends this script early (an error under set -e, a signal, the verifier's
+# own time limit), the reward read is 0.
+clear_planted
+echo 0 > /logs/verifier/reward.txt
+
 # The submitted estimator runs as the unprivileged user "runner". Harbor creates the log
 # directory world-writable and reads reward.json before reward.txt. Before any submitted code
 # runs, make the directory root-only (owner root, mode 0700: the runner can neither list, read,
-# write nor traverse it) and clear anything already in it. It stays root-only for the whole of
+# write nor traverse it), with the zero already inside. It stays root-only for the whole of
 # pytest, i.e. while any submitted code can run (tests/test_state.py, _lock_reward_dir, does the
 # same before the first run).
 chown root:root /logs/verifier 2>/dev/null || true    # owner and mode are asserted by _lock_reward_dir
 chmod 0700 /logs/verifier
-rm -rf /logs/verifier/reward.json /logs/verifier/reward.txt /logs/verifier/ctrf.json
+rm -rf /logs/verifier/ctrf.json /logs/verifier/diagnostics.json
 
-set +e
-pytest -rA --ctrf /logs/verifier/ctrf.json /tests/test_state.py
-status=$?
-set -e
-
-# pytest kills every runner process after each run; make sure none is left (the image has no
-# pkill), so that no submitted code is alive when the directory is reopened below.
-python3 - <<'PY'
+kill_runner() {
+    # pytest kills every runner process after each run; make sure none is left (the image has no
+    # pkill), so that no submitted code is alive when the directory is reopened.
+    python3 - <<'PY' || true
 import os, pwd, signal, time
 uid = pwd.getpwnam("runner").pw_uid
 for _ in range(5):
@@ -37,20 +48,53 @@ for _ in range(5):
         break
     time.sleep(0.2)
 PY
+}
+
+PYTEST_PID=
+on_abort() {
+    # Any exit before the final write: stop pytest and the runner, keep (re-write) the protected zero,
+    # reopen the directory for reading only.
+    [ -n "$PYTEST_PID" ] && kill -TERM "$PYTEST_PID" 2>/dev/null
+    kill_runner
+    clear_planted
+    echo 0 > /logs/verifier/reward.txt
+    chmod 0755 /logs/verifier
+}
+trap on_abort EXIT
+trap 'exit 143' TERM INT HUP
+
+# Backstop on the whole test session, so that the verdict is always written by this script (pytest runs in
+# the background and the script waits for it, so a stop signal reaches the trap at once). It can never cut
+# off a program that keeps the stated limits: the longest possible session of such a program is the
+# network probe (at most 120 s) + the package and limits probes (at most 300 s each) + six runs of at most
+# 600 s each = 4320 s, plus cleanup between runs (a few seconds per run). The bound is 4800 s, and
+# [verifier].timeout_sec = 5400 lies above it. The instruction states that no limit applies to the
+# combined time of the runs beyond the 600 s of each run.
+set +e
+timeout --kill-after=20 4800 pytest -rA --ctrf /logs/verifier/ctrf.json /tests/test_state.py &
+PYTEST_PID=$!
+wait "$PYTEST_PID"
+status=$?
+PYTEST_PID=
+set -e
 
 # No submitted code is running any more. Discard anything planted at the reward paths (files,
 # directories or symlinks), then reopen the directory for reading only (still owned by root and
 # writable by root alone) so that Harbor can collect the reward, and write the only reward.
-rm -rf /logs/verifier/reward.json /logs/verifier/reward.txt
+kill_runner
+clear_planted
 chmod 0755 /logs/verifier
 
 case "$status" in
     0) echo 1 > /logs/verifier/reward.txt ;;    # every check passed
     1) echo 0 > /logs/verifier/reward.txt ;;    # the tests ran and at least one check failed
     *)
-        # collection error, internal error, interrupted run or usage error: a verifier fault,
-        # not a failed solution. Write no reward and fail loudly.
-        echo "verifier error: pytest exited with status $status; no reward written" >&2
+        # collection error, internal error, interrupted or timed-out run, usage error: a verifier
+        # fault, never a pass. Keep the protected zero and fail loudly.
+        echo 0 > /logs/verifier/reward.txt
+        trap - EXIT
+        echo "verifier error: pytest exited with status $status; reward 0 written" >&2
         exit "$status"
         ;;
 esac
+trap - EXIT

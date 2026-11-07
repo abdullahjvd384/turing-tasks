@@ -771,6 +771,15 @@ def main(task_id, write=True, src=None):
                     "echo 0 > /logs/verifier/reward.txt"):
         if literal not in test_sh:
             fail(f"tests/test.sh must contain the literal '{literal}'")
+    # L2 review of #393540 (2026-11-07, tests - Structure 1, computed score 4.73): "the CTRF files aggregate 27 collected
+    # pytest cases into seven records, representing parametrized cases as retries rather than preserving individual
+    # case results". pytest-json-ctrf 0.3.5 (required by the script validation) cuts every node id at "["
+    # (Report.process_retries), so parametrized cases can never get their own CTRF record. One test class per dataset
+    # gives each (dataset, check) its own bracket-free node id (dev/shared/verifier_template/test_state.py, _DatasetChecks).
+    if re.search(r"\.parametrize\(|pytest_generate_tests|\.fixture\([^)]*params\s*=", test_code):
+        fail("tests/test_state.py uses pytest parametrize: pytest-json-ctrf 0.3.5 merges parametrized cases into one CTRF "
+             "record counted as retries (L2 review of #393540). Use one test class per dataset, as _DatasetChecks in "
+             "dev/shared/verifier_template/test_state.py")
     # Reference-Object Anti-Cheat, Isolation (#393490 Task Data Validation AR 2026-10-21, FAIL 4.7): "the reward
     # directory is set to 0755, not root-only, both in test.sh and test_state.py ... fails the stated pre-execution
     # reward-directory requirement". Make /logs/verifier root-only (0700) before any submitted code runs and keep it
@@ -825,6 +834,12 @@ def main(task_id, write=True, src=None):
     if not re.search(r"(?i)second correct alternative|two correct alternatives", readme):
         fail("README.md must report at least two correct alternatives that differ from the oracle and score 1 in the "
              "real verifier (Data Quality check 25 Positive variants; L2 review of #393448)")
+    if not re.search(r"(?i)synthetic[- ]data[^\n]{0,60}(plot|comparison)", readme):
+        fail("README.md must document a synthetic-data plot and its comparison with the reference (L2 review of #392762, "
+             "2026-11-07): text plots in the README plus the reference's estimates against the truth")
+    if re.search(r"(?i)correct (alternatives|methods)\s+computed\s+once|(correct\s+(alternatives?|methods?)|comparator)[^.|]{0,200}graded\s+(in\s+the\s+verifier\s+image\s+)?by\s+replay", readme):
+        fail("README.md says the correct alternatives were graded by replay of stored outputs: they must run LIVE in the real "
+             "verifier, within the per-run limit (L2 review of #393474, 2026-11-07, Correctness 1)")
 
     if PROBLEMS or not write:
         return

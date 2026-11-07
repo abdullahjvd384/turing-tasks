@@ -39,13 +39,16 @@ Do not submit a near-copy of another task of ours.
 README short, official style (~40-90 lines: Difficulty / Reference solution / Verification). Required since the
 L2 review of #393448 (template `dev/shared/readme_example/README.md`): a justified **expert-time estimate** with a breakdown,
 **external scientific references**, **data-generation details** (forward model, parameter ranges, noise, every
-injected confound, seeds), an **offline oracle run** (agent image, `--network none`, `solve.sh`), **five verifier
+injected confound, seeds), a **synthetic-data plot and comparison with the reference** (L2 review of #392762; text plots, the upload holds no images), an **offline oracle run** (agent image, `--network none`, `solve.sh`), **five verifier
 runs** on the identical oracle artifact with identical rewards and `diagnostics.json`, and **two correct
 alternatives** that differ from the oracle and score 1 in the real verifier, all on the final version. Never claim
 something the data contradict (e.g. "correlation beyond the kernel support can only come from the level": multi-
 generation cascades also reach there); state every approximation of the reference with its measured size. Science controls are
-computed once outside the verifier and graded in the verifier image by replay; live verifier runs only for the oracle
-and cheap probes; no local Harbor runs, no trials. Minimal control set: nop, constant, permuted, exploits (>= 3),
+computed once outside the verifier and graded in the verifier image by replay; live verifier runs for the oracle, cheap
+probes and **the correct alternatives: never replay those** (L2 review of #393474: "validated using stored-output replay ...
+provide executable validation evidence"). Each alternative must finish within the task's time limit in the real verifier and
+keep its own calibration fits; the README says how independent each one is and what it shares with the reference. No local
+Harbor runs, no trials. Minimal control set: nop, constant, permuted, exploits (>= 3),
 isolation probes, one per crux, generic smoother at two widths, independent comparator. Skip fresh-seed replicates
 and per-file profile scans by default. Ship the evidence the README cites in `solution/evidence/` (`.txt`, never `.md`).
 
@@ -124,6 +127,8 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   uid 59999. `--data-dir` in a root-owned read-only directory outside the empty working directory.
 - `preexec_fn=_disable_network` (seccomp) + `test_graded_offline`; never abort on network.
   `ALLOWLIST_GUARD` (sitecustomize via `PYTHONPATH`) + `test_package_allowlist`.
+- **No `pytest.mark.parametrize`:** pytest-json-ctrf 0.3.5 merges parametrized cases into one CTRF record (L2 review of
+  #393540). Use the template's `_DatasetChecks` with one subclass per dataset; `ctrf.json` must have one record per check.
 - `_lock_reward_dir`: `os.chmod(logs, 0o700)`, assert owner root + mode 0700.
 - Output contract: parse JSON with `parse_float=decimal.Decimal`, check types (no bool/str numbers, exact shapes) and
   signs/bounds on exact values before converting.

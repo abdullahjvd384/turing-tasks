@@ -164,3 +164,32 @@ Sentences, in order (all Claude-written):
   more trigger dependence than the generator uses: one count law and one delay law per dataset, with only the
   species mix depending on the trigger. If a reviewer flags it: narrow the sentence as in #404444, rebuild, ask
   for a rework.
+
+## 10. L2 review, 2026-11-07: REJECTED, score 4.2 (tests - Structure 1, Scientific validity 1, Correctness 1) -> fixed (v1.1.0)
+
+**Review.** (1) CTRF: 28 parametrized cases in 8 records. (2) "tests/generate_data.py:131-153,181-188 produces log-OU intensities with deterministic 10-second
+discontinuities, violating the correlation lower bound explicitly required by instruction.md:9" (corr(L(t), L(t+u)) >= 1 - u/1200 for ANY two times: across a grid
+point the correlation drops at u -> 0). (3) The correct alternatives were graded by replay. "Regeneration, renewed calibration, and actual alternative-program validation."
+
+**Root cause of (2).** `level_path` sampled the log-OU level on a fixed 10-s grid and held it constant; the bound in the docstring and the instruction is for the
+continuous process. **The same code and bound are in 381775, 392739, 393474, 393492, 393534, 394683, 404444, 404460** (reported to the author; not changed here).
+
+**Fix.**
+- Generator: the log-OU level is simulated exactly in continuous time (`logou_exogenous`: Lewis-Shedler thinning at a 7-sd bound, the OU drawn at every candidate
+  time from its exact transition law, asserted under the bound). The jump and semi-Markov paths keep their exact random draws: only dev_2, hidden_2 and hidden_5
+  (the log-OU sets) and the edge_2 class-edge files changed; the six others are byte-identical (checked). Regeneration in the image byte for byte.
+- Re-derived for the changed files: reference on shipped + 3 fresh realisations, comparator on shipped + 1, ar_level and exact_variant on shipped, 7 science controls,
+  edge_2 (2 realisations): 33 fits (`jobs_v11.txt`); in-image reference from the verifier runs. Tolerance rule unchanged; it now gives TOL_A 0.035 (ar_level hidden_2
+  0.0269), TOL_RHO 0.030 (comparator hidden_5 0.0212), TOL_F 0.055 (comparator k1 hidden_5 0.0432): the continuous level is the hardest form for the correct methods.
+  Every crux control still fails every file (1.5-10.4 times; nolevel 5/6, was 4/6).
+- Verifier from the template (one class per dataset, 28 records; zero first; deliverable root-owned); `tests/isolation_check.py`.
+- Alternatives run live from their original files (`run_controls.py` LIVE staging); comparator 318 s on the largest file in the image; all three reward 1.
+- README: placeholders `ORACLE_REWARD` / `ORACLE_FAILED` (left unfilled in the v1.0.0 upload) and the broken comparator row fixed; tolerances, numbers, plots,
+  independence of each alternative, reward path, test report.
+- `instruction.md` (minimal AI edits, DISCLOSE): size range "between 31,400 and 47,900 calls" (hidden_5 now 31,463; was 32,100); the co-evoked law sentence replaced by
+  #404444's wording (matches cm_count / cm_delays); tolerances "0.035 for each matrix entry, 0.030 for the spectral radius, and 0.055 for each response fraction".
+
+**Results (final image).** Offline oracle exit 0 (354 s); five verifier runs reward 1, 28/28, byte-identical diagnostics (60958c0ef4957c5d), 547-694 s; alternatives
+live: independent 1614 s, ar_level 1560 s, exact_variant 1469 s, all reward 1; 26 other controls as expected; fault probes, read-only probe, isolation, regeneration pass.
+NOT yet uploaded: after the upload run `python tools/make_upload.py --mark-uploaded 381774`. Not committed.
+

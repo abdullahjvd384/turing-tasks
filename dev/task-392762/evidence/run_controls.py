@@ -15,7 +15,7 @@ from pathlib import Path
 TASK = Path(sys.argv[1]).resolve()
 EVID = Path(__file__).resolve().parent
 IMAGE = "stops-verifier:local"
-EXPECT = {"oracle": 1, "hmm_coarse": 1, "shared_ar1": None,
+EXPECT = {"oracle": 1, "hmm_coarse": 1, "shared_ar1": 0,
           "nop": 0, "indep_hmm": 0, "indep_ar1": 0, "shared_blocks": 0, "blocks_re15": 0, "blocks_re5": 0,
           "fixed_effects": 0, "fixed_effects_60": 0, "session_level": 0, "shared_profile": 0,
           "const": 0, "poisson_only": 0, "fixed_answer": 0,
@@ -65,11 +65,13 @@ def grade(est_dir, logs_dir):
         reward = "missing"
     ctrf = json.loads((logs_dir / "ctrf.json").read_text()) if (logs_dir / "ctrf.json").exists() else {}
     summary = ctrf.get("results", {}).get("summary", {})
+    records = [t.get("name") for t in ctrf.get("results", {}).get("tests", [])]
     # pytest -rA short summary: one line per test, with the dataset and the violated quantity
     failed = [ln[len("FAILED "):][:220] for ln in p.stdout.splitlines() if ln.startswith("FAILED ")]
     passed = [ln for ln in p.stdout.splitlines() if ln.startswith("PASSED ")]
     return {"reward": reward, "seconds": round(time.time() - t0, 1),
             "n_passed": len(passed), "n_failed": len(failed), "ctrf_summary": summary,
+            "ctrf_records": len(records), "ctrf_records_unique": len(set(records)),
             "failed": failed[:30], "docker_exit": p.returncode,
             "reward_json_present": rj.exists()}
 
@@ -86,6 +88,10 @@ def main():
         logs = root / f"logs_{name}"; logs.mkdir()
         logs.chmod(0o777)                         # Harbor creates the log directory world-writable
         r = grade(est, logs)
+        if (logs / "diagnostics.json").exists():          # keep the intermediate values of every graded control
+            keep = EVID / "logs" / "final" / "alts" / name
+            keep.mkdir(parents=True, exist_ok=True)
+            shutil.copy(logs / "diagnostics.json", keep / "diagnostics.json")
         r["expected_reward"] = EXPECT.get(name)
         # None = informational control (a milder mistake that may pass on some datasets)
         r["as_expected"] = r["expected_reward"] is None or str(r["expected_reward"]) == r["reward"]

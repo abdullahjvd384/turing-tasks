@@ -1,7 +1,7 @@
 """Collect stored estimates (run_method.py output, main*.jsonl.w*) for the replay controls:
   oracle_answers.json  reference estimates of the six shipped hidden files, keyed by SHA-256 of calls.csv
                        (with "order" = hidden index, for the permuted control)
-  replay_answers.json  {control: {sha256: estimate}} for the science controls and the correct alternatives
+  replay_answers.json  {control: {sha256: estimate}} for the negative science controls
   fixed_answer.json    the reference's estimate of development dataset 1
 The fits ran on dev/task-393474/shipped/<name>/calls.csv; each copy is checked here byte for byte against the
 shipped hidden_calls.csv (handed to the program as calls.csv by the verifier).
@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TASK = HERE.parents[2] / "tasks" / "task-393474"
 CONTROLS = ("plain", "warmstart", "nocm", "nolevel", "hourblocks", "smoother_s1p5",
-            "smoother_s3", "smoother_s15", "independent", "exact_variant")
+            "smoother_s3", "smoother_s15")
 
 sha = {}
 for k in range(1, 7):

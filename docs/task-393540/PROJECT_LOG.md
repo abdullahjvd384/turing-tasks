@@ -86,6 +86,13 @@ type labels). Sentences written or changed by Claude (minimal, factual; the auth
 8. changed (fix of the Output-contract AR, 2026-10-21): binary-outcome clause added to the last sentence (section 9).
 9. changed (third AR, 2026-10-21): that last sentence replaced by the framing judge's own rewrite (section 10).
 10. changed (fourth AR, 2026-10-21): the socket/io_uring sentence names the exact APIs in backticks (section 11).
+11. changed (L2 review 485068, 2026-10-22): binary sentence, variant 8, then 9 (section 12).
+12. new (L2 review, 2026-11-07, section 13): "The six runs are made one after another, and no limit applies to their
+    combined time beyond the 600 seconds of each run."
+13. changed (2026-11-07): last sentence to variant 13, "The task is solved only if the deliverable meets every listed
+    bound on each of the six additional datasets; meeting only some bounds does not satisfy the task."
+14. changed (2026-11-07): "between 8,100 and 11,500 logged errors" to "between 8,100 and 11,050 logged errors", so
+    that it agrees with "at most 1.04 times as many as the largest development dataset" (1.04 x 10,662 = 11,088).
 
 ## 4. Measured facts (`dev/.../logs/facts.txt`)
 
@@ -366,3 +373,67 @@ read_truth 0, crash_after_output 0 (all as expected, no `reward.json` left); iso
 Zip rebuilt with `make_upload.py 393540`. After re-uploading: `python tools/make_upload.py --mark-uploaded 393540`.
 
 **Superseded the same day (variant 9).** Before the push, #393545's AR (2026-10-22) failed Writing quality check 1 on the restating clauses of variant 6 ("... not solved otherwise; satisfying only some bounds is insufficient"); v8 carries two such clauses, and the gate (CLAUDE.md item 9) now allows only the rubric example's own form. **DISCLOSE (section 3 item 11, final text):** line 19's last sentence "Every additional dataset must satisfy every listed bound; satisfying only some bounds is insufficient." -> "The task is solved only if every listed bound holds on each of the six additional datasets." No other change; zip rebuilt, `--check 393540` OK.
+
+## 13. L2 review 2026-11-07: REJECTED, score 4.73, tests - Structure 1 -> fixed (v1.1.0)
+
+**Review.** Everything scored 5 except tests - Structure (1). Demands: (a) `tests/test.sh` must initialise
+`/logs/verifier/reward.txt` to 0 before pytest and keep it on abnormal termination (the old script left no reward for
+exit statuses other than 0/1); (b) CTRF must record individual tests (27 collected cases collapsed into 7 records,
+parametrized cases shown as retries); (c) a second correct alternative, repeated-verifier comparisons of intermediate
+values, explicit offline-oracle evidence; (d) README: scientific references, a realistic expert-time estimate, and
+corrected statements on long-lag Hawkes dependence and on the discretized OU process.
+
+**Root causes.** The graded zip was built 2026-10-22, before the protected-zero rule (L2 of #393448) and without the
+later README requirements. (b) is new: pytest-json-ctrf 0.3.5 `Report.process_retries` cuts node ids at "[" and merges
+parametrized cases, so `@pytest.mark.parametrize` can never keep separate records. `uploads/submitted/register.txt`
+pointed at the wrong copy; the graded zip (sha 03885f912db7) is now registered, the old copy kept as
+`superseded-393540-v2-2026-10-21.zip.bak`.
+
+**Changes.**
+- `tests/test.sh`: template copy; the zero is written first, before anything can fail; `reward.txt` is overwritten in
+  place and never deleted (found by the pre-upload read-only review after the first port; template too).
+- `tests/test_state.py`: from the template (`_sandbox`, `_Limits`, `test_run_limits`, `diagnostics.json`, protected
+  zero); one test class per dataset instead of parametrize, 28 checks = 28 CTRF records; `_expose_estimator` makes every
+  entry of the deliverable root-owned, so "read-only" holds for a deliverable collected with the runner's uid (template
+  too). Tolerances unchanged (0.12 / 0.09 / 0.12); data and ground truth byte-identical (regeneration).
+- `tests/isolation_check.py` moved from evidence to tests/, with resource paths and this task's output format.
+- `solution/estimate.py`: comments only, numerics unchanged (sha256 0e7d45b31915...). Calibration not re-run.
+- `solution/evidence/finer_grid_variant.py`: second correct alternative (15-s level steps, 10-s blocks, 45 burn-in,
+  other seed).
+- README rewritten: expert time 20 h with a breakdown, Physical premise table, references, approximations with measured
+  sizes (including `w` smoothing, bounds on a, s, p, grid range, INNER = 2), data generation, identifiability; long-lag
+  statement corrected (multi-generation cascades also reach beyond 600 s); "discretized OU" stated exactly (sampled exactly
+  on a 5-s grid, held constant between points).
+- `task.toml`: `turing/sampled-error-cascades`, version 1.1.0, `[verifier] timeout_sec = 5400`.
+- `instruction.md`: section 3 items 12-14 (DISCLOSE).
+- `tools/make_upload.py`: refuses parametrize. `CLAUDE.md`, `docs/REVIEW_CHECKS.md` C4.3, `docs/LESSONS_LEARNED.md`: the CTRF
+  rule. Similarity not considered (author's decision, 2026-11-07).
+
+**First validation batch discarded (host load).** Run on the image before the review fixes, with another session's
+#392708 probes (four workers) on the same 2-core laptop: verifier runs 3-5 hit the 600-s limit on three datasets each
+and scored 0; finished datasets were byte-identical to run 1. `session_level` lost three datasets the same way. Records:
+`dev/task-393540/evidence/logs/v11/loaded_first_batch/`; disclosed in the README and in
+`solution/evidence/host_load_timeouts.txt`. All runs and controls were repeated on the final image once the author paused
+that session (07:39). Final runs: 986-1253 s per verifier run with two verifiers side by side, about 160-205 s per estimator
+run on average, so about 3 times below the limit on this laptop; only other CPU-heavy jobs on top of that broke it. A
+per-dataset timing watcher recorded nothing (`docker top -eo` needs a pid column), so it was removed and only the totals are
+reported.
+
+**Pre-upload read-only review** (one subagent, code not conclusions; no solver role). Applied: items above, "credited
+twice" science slip, semi-Markov "lower bound" wrong (correlation = P(no renewal) at a stationary time), 0.79 -> 0.80 of
+the tolerances, realised outage range 25-62 min, development range of m, tolerance arithmetic to five digits.
+Kept on purpose: the "Comparator revision" note in `runs.txt` (a true record already on the platform; the author may move
+it here). Not changed: the two alternatives share kernel, excitation and imputation code with the reference (stated
+in the README).
+
+**Final results (2026-11-07, final image).** Five verifier runs on the oracle artifact: reward 1, 28/28 checks, 28 CTRF
+records, byte-identical `diagnostics.json` (sha256 e18aef1f217dee56...), 986-1253 s. Reference's worst errors 0.042 / 0.053 /
+0.048. Alternatives: `mmpp` and `finer_grid` reward 1. All 26 controls as expected, crux controls through accuracy with no
+timed-out dataset. Fault probes: reward 0 at exit 2, 124, 143, 137. Read-only probe, isolation check, regeneration: pass.
+Zip built 2026-11-07 09:19, sha256 be1553b32b04..., 85 files; `--check 393540` passes. NOT yet uploaded: after the upload run
+`python tools/make_upload.py --mark-uploaded 393540`. Not committed.
+
+Not run (author's decision): blind / model trials. Not run: a local Harbor run of this version.
+
+**After the upload of 2026-11-07 (zip be1553b32b04, registered with `--mark-uploaded`):** the L2 review of #392762 added the rule "synthetic-data plot and comparison with the reference". The folder now has that README section and
+`solution/evidence/synthetic_plots.{py,txt}`, and the zip is rebuilt; verifier, data and estimator unchanged, so no re-run. The copy on the platform lacks the section: ask for a rework or wait for the review (author's decision).

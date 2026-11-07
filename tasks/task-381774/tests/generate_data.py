@@ -8,12 +8,14 @@ record of 30 days, call onset times in seconds from 00:00 of the first day, mill
     (the time-of-day shape has mean 1 and is the same every day) times a hidden ACTIVITY LEVEL L_i(t),
     mean 1, exogenous, independent between species. Its form differs between datasets:
       jump        Markov jump: a fresh log-normal level at the times of a Poisson process (mean spacing tau)
-      logou       exp of a stationary Ornstein-Uhlenbeck process (correlation time tau), exact on a 10-s grid
+      logou       exp of a stationary Ornstein-Uhlenbeck process (correlation time tau), exact in continuous time:
+                  the process is sampled at every candidate time of the thinning, so it has no grid and no steps
       semimarkov  semi-Markov: gamma(shape 3) regimes with mean tau, a fresh log-normal level per regime
     Every form satisfies corr(L_i(t), L_i(t + u)) >= 1 - u / 1200 for all u >= 0 (jump and semimarkov:
     corr = P(no switch in u) >= 1 - u / tau with tau >= 1500; logou: corr is convex in u with slope
     kappa(sigma) / tau at 0, kappa = sigma^2 e^{sigma^2} / (e^{sigma^2} - 1), and tau >= 1200 kappa).
-    The level is simulated from three hours before the record so that it is stationary at time 0.
+    The jump and semi-Markov levels are simulated from three hours before the record so that they are stationary
+    at time 0; the Ornstein-Uhlenbeck process starts from its stationary law at time 0.
   * Co-evoked calls: the stimulus behind every exogenous call (a passing predator, a sudden noise) evokes,
     with probability pcm, n >= 1 further calls at delays in [0.01, 2] s after the exogenous call; the law of
     n (poisson: 1 + Poisson(nu); geom: geometric with mean nmean; fixed: uniform on 1..nmax), the species of
@@ -128,20 +130,39 @@ def shape(hour, amp, peak):
     return 1.0 + amp * np.cos(2.0 * np.pi * (hour - peak) / 24.0)
 
 
+OU_CAP_SD = 7.0      # thinning bound of the log-OU level: log L <= 7 sd - sd^2 / 2 (asserted at every candidate)
+
+
+def logou_exogenous(rng, sd, tau, m, amp, peak):
+    """Exogenous call times of one species under the level exp(X(t) - sd^2/2), X a stationary Ornstein-Uhlenbeck
+    process with standard deviation sd and correlation time tau, simulated exactly in continuous time. Candidate times
+    come from a homogeneous Poisson process at the rate bound; X is drawn at every candidate time from its exact
+    transition law given the previous candidate (X(t+h) | X(t) ~ N(a X(t), sd^2 (1 - a^2)), a = exp(-h/tau)), starting
+    from N(0, sd^2) at time 0; a candidate is kept with probability intensity / bound (Lewis-Shedler thinning)."""
+    cap = np.exp(OU_CAP_SD * sd - 0.5 * sd * sd)
+    lam_max = cap * m * (1.0 + amp) * 1.0001
+    n = rng.poisson(lam_max * T_END)
+    x = np.sort(rng.uniform(0.0, T_END, n))
+    z = rng.normal(0.0, 1.0, n)
+    a = np.exp(-np.diff(np.concatenate([[0.0], x])) / tau)
+    b = sd * np.sqrt(1.0 - a * a)
+    y = np.empty(n)
+    prev = sd * rng.normal()
+    for k in range(n):
+        prev = a[k] * prev + b[k] * z[k]
+        y[k] = prev
+    lv = np.exp(y - 0.5 * sd * sd)
+    assert np.all(lv <= cap), "log-OU level above the thinning bound"
+    lam = lv * m * shape((x % DAY) / 3600.0, amp, peak)
+    keep = rng.uniform(0.0, 1.0, n) < lam / lam_max
+    return x[keep]
+
+
 def level_path(rng, lev):
-    """Piecewise-constant level on [0, T_END): (breakpoints starting at 0, values), mean 1."""
+    """Piecewise-constant level on [0, T_END) of the jump and semi-Markov forms: (breakpoints starting at 0, values),
+    mean 1. The log-OU form is continuous and is simulated in logou_exogenous."""
     sd, tau, form = lev["sd"], lev["tau"], lev["form"]
-    if form == "logou":
-        dt = 10.0
-        n = int((T_END + BURN) / dt)
-        a = np.exp(-dt / tau)
-        x = np.empty(n)
-        x[0] = sd * rng.normal()
-        e = rng.normal(0.0, sd * np.sqrt(1.0 - a * a), n)
-        for k in range(1, n):
-            x[k] = a * x[k - 1] + e[k]
-        skip = int(BURN / dt)
-        return np.arange(n - skip) * dt, np.exp(x[skip:] - 0.5 * sd * sd)
+    assert form in ("jump", "semimarkov"), form
     ts = [-BURN]
     while ts[-1] < T_END:
         ts.append(ts[-1] + (rng.exponential(tau) if form == "jump" else rng.gamma(3.0, tau / 3.0)))
@@ -179,14 +200,18 @@ def simulate(spec, rng):
     # cause: 0 exogenous, 1 co-evoked, 2 response to a recorded call, 3 response to an unrecorded call
     times, species, cause = [], [], []
     for i in range(D):
-        ts, lv = level_path(rng, spec["level"])
-        lam_max = lv.max() * spec["m"][i] * (1.0 + spec["amp"][i]) * 1.0001
-        n = rng.poisson(lam_max * T_END)
-        x = np.sort(rng.uniform(0.0, T_END, n))
-        reg = np.searchsorted(ts, x, side="right") - 1
-        lam = lv[reg] * spec["m"][i] * shape((x % DAY) / 3600.0, spec["amp"][i], spec["peak"][i])
-        keep = rng.uniform(0.0, 1.0, n) < lam / lam_max
-        for t0 in x[keep]:
+        if spec["level"]["form"] == "logou":
+            exo = logou_exogenous(rng, spec["level"]["sd"], spec["level"]["tau"], spec["m"][i], spec["amp"][i], spec["peak"][i])
+        else:
+            ts, lv = level_path(rng, spec["level"])
+            lam_max = lv.max() * spec["m"][i] * (1.0 + spec["amp"][i]) * 1.0001
+            n = rng.poisson(lam_max * T_END)
+            x = np.sort(rng.uniform(0.0, T_END, n))
+            reg = np.searchsorted(ts, x, side="right") - 1
+            lam = lv[reg] * spec["m"][i] * shape((x % DAY) / 3600.0, spec["amp"][i], spec["peak"][i])
+            keep = rng.uniform(0.0, 1.0, n) < lam / lam_max
+            exo = x[keep]
+        for t0 in exo:
             times.append(t0); species.append(i); cause.append(0)
             if rng.uniform() < cm["p"]:
                 nf = cm_count(rng, cm)

@@ -1,4 +1,7 @@
-# Run records (#392762, production-line-stop-cascades), hardened design (2026-10-18)
+# Earlier run records (#392762, line-stop-cascades, then named production-line-stop-cascades), 2026-10-18 and 2026-10-21
+
+The data, ground truth and tolerances below are those of the current version; the verifier has been changed since, so the
+final-version results are in `alternatives_and_runs.txt` and `control_results.json`, not here.
 
 The design was hardened like its sibling #392739 after a frontier model solved that task with a pooled
 nonparametric smoother of the shared level: shorter regimes with large jumps (log-sd 1.1, mean dwell

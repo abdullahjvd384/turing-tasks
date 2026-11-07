@@ -8,8 +8,8 @@ Each control is packaged by run_controls.py as an estimator directory containing
   smoother_core.py   (GPT-6's own estimator for the sibling task #392739)
 and graded by the real verifier image exactly like a submission.
 
-In the data the platform-load level is ONE persistent jump-regime process shared by the three types,
-and the logging agent keeps each error of type i with probability p_i (sampling.csv) outside outages;
+In the data the platform-load level is a persistent random process shared by the three types, whose form
+differs between datasets, and the logging agent keeps each error of type i with probability p_i (sampling.csv) outside outages;
 the errors it drops (and those during outages) still trigger later errors. The crux controls keep
 everything else of the reference and change only the treatment of one crux (or two, for the
 combination).
@@ -35,9 +35,10 @@ Isolation probes (must score 1):
   lingering_process  correct answers + a detached process attacking the other datasets' outputs
   state_carry        correct answers; exits 3 if any state of an earlier run is visible
   empty_workdir      correct answers; exits 3 if the working directory is not empty at start
-Positive variant (must score 1):
-  mmpp            structurally independent comparator: finite-state Markov-modulated level with free
-                  level values and a learned jump distribution (Baum-Welch), same block imputation move
+Positive variants (must score 1):
+  mmpp            comparator with an independent level model: finite-state Markov-modulated level with free
+                  level values and a free transition matrix (Baum-Welch), same block imputation move
+  finer_grid      second correct alternative: the reference with 15-s level steps and 10-s imputation blocks
 """
 import argparse
 import glob
@@ -127,6 +128,12 @@ def m_smoother_6min(d):
 def m_mmpp(d):
     import mmpp_core as M
     r = M.estimate(d)
+    return np.asarray(r["branching_matrix"]), np.asarray(r["endogenous_fraction"])
+
+
+def m_finer_grid(d):
+    import finer_core as F
+    r = F.estimate(d)
     return np.asarray(r["branching_matrix"]), np.asarray(r["endogenous_fraction"])
 
 

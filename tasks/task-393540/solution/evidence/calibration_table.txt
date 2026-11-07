@@ -1,5 +1,5 @@
-correct-estimator worst errors over 36 fits: A 0.0931, |rho| 0.0714, f 0.0947
-rule (smallest multiple of 0.01 >= 1.25 x worst): TOL_A 0.12 (1.25 x 0.0931 = 0.1163), TOL_RHO 0.09 (1.25 x 0.0714 = 0.0892), TOL_F 0.12 (1.25 x 0.0947 = 0.1184)
+correct-estimator worst errors over 36 fits: A 0.09305, |rho| 0.07137, f 0.09475
+rule (smallest multiple of 0.01 >= 1.25 x worst): TOL_A 0.12 (1.25 x 0.09305 = 0.1163), TOL_RHO 0.09 (1.25 x 0.07137 = 0.0892), TOL_F 0.12 (1.25 x 0.09475 = 0.1184)
 
 | Estimator | Fits | Worst A / abs(rho) / f | Datasets passed | All six passed, same replicate |
 |---|---|---|---|---|

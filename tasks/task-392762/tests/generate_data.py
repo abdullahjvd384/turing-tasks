@@ -1,4 +1,4 @@
-"""Synthetic micro-stop generator for production-line-stop-cascades.
+"""Synthetic micro-stop generator for line-stop-cascades.
 
 Generative model (per dataset, D = 3 stations of one production line, 20 shifts):
 
@@ -14,9 +14,9 @@ Generative model (per dataset, D = 3 stations of one production line, 20 shifts)
       s_i(tau) = (1 + depth_i x^2 + skew_i x) / (1 + depth_i / 3),  x = 2 tau / 23400 - 1
     (mean 1 over the shift: start-up and run-down raise the fresh-stop rate; the PROFILE is identical
     in every shift) and a LINE-CONDITION LEVEL L(t), one path per shift shared by all three stations
-    (material batch, ambient conditions, crew): a hidden Markov jump process. A level is drawn at
+    (the condition of the incoming containers, which all three stations handle): a hidden Markov jump process. A level is drawn at
     every shift start and again at the times of a Poisson process with mean spacing `dwell` seconds
-    (4.7-8.5 min by dataset), each time independently from a lognormal distribution with mean 1 and
+    (4.7-8.5 min by dataset, the time a pallet of containers lasts at the line's speed), each time independently from a lognormal distribution with mean 1 and
     log-standard-deviation lev_sd 1.1. Condition regimes therefore persist for
     minutes, move all stations together, and their boundaries are not observed. The instruction
     states that the level is random, shared by the stations, varies within shifts, is not

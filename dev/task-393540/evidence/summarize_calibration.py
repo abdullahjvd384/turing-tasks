@@ -18,10 +18,10 @@ CORRECT = ("oracle", "mmpp")
 worst = {k: max(abs(r[k]) for r in rows if r["method"] in CORRECT) for k in ("maxA", "rho", "maxf")}
 tol = {k: math.ceil(round(1.25 * v, 6) * 100 - 1e-9) / 100 for k, v in worst.items()}
 print(f"correct-estimator worst errors over {sum(r['method'] in CORRECT for r in rows)} fits: "
-      f"A {worst['maxA']:.4f}, |rho| {worst['rho']:.4f}, f {worst['maxf']:.4f}")
-print(f"rule (smallest multiple of 0.01 >= 1.25 x worst): TOL_A {tol['maxA']:.2f} (1.25 x {worst['maxA']:.4f} = "
-      f"{1.25 * worst['maxA']:.4f}), TOL_RHO {tol['rho']:.2f} (1.25 x {worst['rho']:.4f} = {1.25 * worst['rho']:.4f}), "
-      f"TOL_F {tol['maxf']:.2f} (1.25 x {worst['maxf']:.4f} = {1.25 * worst['maxf']:.4f})\n")
+      f"A {worst['maxA']:.5f}, |rho| {worst['rho']:.5f}, f {worst['maxf']:.5f}")
+print(f"rule (smallest multiple of 0.01 >= 1.25 x worst): TOL_A {tol['maxA']:.2f} (1.25 x {worst['maxA']:.5f} = "
+      f"{1.25 * worst['maxA']:.4f}), TOL_RHO {tol['rho']:.2f} (1.25 x {worst['rho']:.5f} = {1.25 * worst['rho']:.4f}), "
+      f"TOL_F {tol['maxf']:.2f} (1.25 x {worst['maxf']:.5f} = {1.25 * worst['maxf']:.4f})\n")
 
 
 def ok(r):

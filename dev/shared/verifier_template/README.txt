@@ -12,3 +12,11 @@ per 5-s window, PSS of all runner processes, runner-owned bytes incl. deleted-op
 CPU_LIMIT / MEMORY_LIMIT_MB / DISK_LIMIT_MB to the instruction's numbers. Tested by the limit paths of
 tasks/task-394683/solution/evidence/isolation_check.py (ALL PASS). _sandbox must call prctl(PR_SET_DUMPABLE, 1) before
 writing oom_score_adj (the child is non-dumpable after the uid switch until exec). When a rule changes, update this template too (python tools/make_upload.py --check all).
+2026-11-07: no parametrized tests (L2 review of #393540: "the CTRF files aggregate 27 collected pytest cases into seven
+records"). pytest-json-ctrf 0.3.5 cuts node ids at "[" and merges parametrized cases as retries. The per-dataset checks
+live in _DatasetChecks with one subclass per dataset (TestHidden1 ...), so ctrf.json has one record per check. Adapt the
+subclass list to the number of datasets; the assert under the classes fails collection (reward 0) if one is missing.
+The session-bound comment in test.sh now counts the limits probe (worst case 4320 s, bound 4800 s).
+2026-11-07: when porting, ADAPT THE FILE LIST IN _run (`for name in ("calls.csv", "record.csv")`) to the task's own data files. #392762's first
+port kept the template's names: every estimator run failed with FileNotFoundError, and every control scored 0 in 8 s with 4 checks. Run one control and
+read the result before trusting a batch. Also: the duplicate-key docstring in _no_duplicate_keys and the keys in _diagnostics_file.

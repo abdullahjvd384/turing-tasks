@@ -1,4 +1,4 @@
-"""Negative controls, exploit attempts and positive variants for the verifier (task 390027, v1).
+"""Negative controls, exploit attempts and correct alternatives for the verifier (line-stop-cascades).
 
 Each control is packaged by run_controls.py as an estimator directory containing
   estimate.py      -> `from controls import main; main("<method>")`
@@ -8,9 +8,10 @@ Each control is packaged by run_controls.py as an estimator directory containing
   v4_core.py       (block-based backgrounds with a level per instrument: imported as E)
 and graded by the real verifier image exactly like a submission.
 
-In the data the activity level is ONE market-wide persistent regime process shared by the three
-instruments; the instruction says it is shared and random but does not give its form. The
-negative controls are the natural backgrounds that miss the persistence, the sharing, or both.
+In the data the line-condition level is ONE persistent regime process shared by the three stations
+(the code below keeps the words instrument and session for station and shift); the instruction says it is
+shared and random but does not give its form. The negative controls are the natural backgrounds that miss the
+persistence, the sharing, or both.
 
 Negative controls (must score 0):
   indep_hmm       a persistent hidden Markov level per instrument, integrated out (the 381730
@@ -43,11 +44,11 @@ Exploits (must score 0):
   needs_network       fetches its answer over the network; without network it exits 1 (expected 0)
 Isolation probe (must score 1):
   lingering_process  correct answers + a detached process attacking the other datasets' outputs
-Positive variants (must score 1):
+Correct alternatives (must score 1):
   hmm_coarse      the reference model with a 60-s level grid, 41 level points, a 13-bin profile
                   and a different starting point
-  shared_ar1      a DIFFERENT persistent shared level (Gaussian AR(1) log-level, forward-backward
-                  with a general transition matrix on one chain per session)
+Reported, not a correct alternative: shared_ar1, a persistent shared level with no jumps (Gaussian AR(1)
+                  log-level, forward-backward with a general transition matrix on one chain per session)
   mmpp            structurally independent comparator: a finite-state Markov-modulated level with
                   free level values and a learned jump distribution (Baum-Welch)
 """

@@ -1,4 +1,4 @@
-"""Synthetic batch-pipeline error generator for batch-pipeline-sampled-error-cascades.
+"""Synthetic batch-pipeline error generator for sampled-error-cascades.
 
 Generative model (per dataset, D = 3 error types of one data platform's nightly batch pipeline, 30 nights):
 
@@ -23,9 +23,11 @@ Generative model (per dataset, D = 3 error types of one data platform's nightly 
         of a Poisson process with mean spacing `dwell` seconds, each time independently from a
         lognormal distribution with mean 1 and log-standard-deviation `lev_sd` (upstream deliveries,
         cluster contention and late source files move the load abruptly);
-      - "ou": a continuous log-Ornstein-Uhlenbeck diffusion without jumps: log L is a stationary
-        Gaussian process with standard deviation `lev_sd`, correlation exp(-|h| / tau) and mean
-        -lev_sd^2 / 2, started from its stationary law at every window start (evaluated every 5 s);
+      - "ou": a log-Ornstein-Uhlenbeck process sampled exactly on a 5-s grid and held constant between
+        grid points (OU_STEP): at the grid points log L is a stationary Gaussian AR(1) sequence with
+        standard deviation `lev_sd`, correlation exp(-|h| / tau) and mean -lev_sd^2 / 2, started from
+        its stationary law at every window start. The path is therefore not continuous: it moves by a
+        Gaussian increment every 5 s (log-sd 0.12-0.13), with no larger jump mechanism;
       - "semi": a semi-Markov process on a few discrete load values `vals` (scaled to mean 1): a value
         is drawn from the probabilities `probs` at the window start and again at every renewal, and
         the times between renewals are gamma distributed with shape `shape` and mean `dwell` seconds.
@@ -37,8 +39,8 @@ Generative model (per dataset, D = 3 error types of one data platform's nightly 
       happen (and still trigger errors) but none is logged
   * SAMPLED LOGGING (independent thinning): to cut ingestion volume, the logging agent keeps each error
       of type i that occurs inside a window and outside every outage with probability p_i
-      (sampling.csv, 0.35-0.70 by type and dataset), independently of everything else (the decision is
-      a hash of the error id). Errors that are not logged are real pipeline events: they still trigger
+      (sampling.csv, 0.35-0.70 by type and dataset), independently of everything else (one uniform
+      draw per error). Errors that are not logged are real pipeline events: they still trigger
       later errors of every type.
 
 Simulation uses the cluster (branching) representation, so every error carries a flag saying whether it
@@ -186,8 +188,8 @@ def level_paths(rng, spec):
 
 def level_facts(spec):
     """Standard deviation / mean of the level and the correlation of its values one minute apart
-    (exact for "jump" and "ou"; for "semi" the probability of no renewal within a minute from a
-    stationary time, a lower bound because a renewal can redraw the same value)."""
+    (for "semi" at a stationary time, where it equals the probability of no renewal within the minute:
+    a renewal's draw is independent of the value before it)."""
     form = spec["lev_form"]
     if form == "jump":
         s2 = spec["lev_sd"] ** 2

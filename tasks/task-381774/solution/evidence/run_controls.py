@@ -1,7 +1,7 @@
 """Grade every control/variant of task 381774 with the real verifier image (stdlib only; needs docker).
 
 usage: python3 run_controls.py <task_dir> [control ...]
-Writes control_results.json next to this script (dev/task-<id>/evidence/, never uploaded).
+Writes CONTROLS_OUT (default control_results.json next to this script; an absolute path is used as given).
 """
 import json
 import os
@@ -31,9 +31,24 @@ except (OSError, ValueError):
     pass
 
 
+# Correct alternatives: never replayed. Their original files run live under the verifier's limits, from a copy of
+# solution/evidence/ (they import the reference and their helpers from there) behind a thin entry point.
+LIVE = {"independent": "mmpp_comparator.py", "ar_level": "ar_level_variant.py", "exact_variant": "exact_variant.py"}
+
+
 def stage(name, root):
     d = root / name
     d.mkdir(parents=True)
+    if name in LIVE:
+        (d / "alt" / "evidence").mkdir(parents=True)
+        shutil.copy(TASK / "solution" / "estimate.py", d / "alt" / "estimate.py")
+        for f in EVID.glob("*.py"):
+            shutil.copy(f, d / "alt" / "evidence" / f.name)
+        (d / "estimate.py").write_text(
+            f'"""Entry point: runs the unmodified correct alternative {LIVE[name]}."""\n'
+            "import runpy\n"
+            f'runpy.run_path("/root/estimator/alt/evidence/{LIVE[name]}", run_name="__main__")\n')
+        return d
     if name == "nop":
         return d
     if name == "oracle":
@@ -68,11 +83,13 @@ def grade(est_dir, logs_dir):
         reward = "missing"
     ctrf = json.loads((logs_dir / "ctrf.json").read_text()) if (logs_dir / "ctrf.json").exists() else {}
     summary = ctrf.get("results", {}).get("summary", {})
+    records = [t.get("name") for t in ctrf.get("results", {}).get("tests", [])]
     # pytest -rA short summary: one line per test, with the dataset and the violated quantity
     failed = [ln[len("FAILED "):][:220] for ln in p.stdout.splitlines() if ln.startswith("FAILED ")]
     passed = [ln for ln in p.stdout.splitlines() if ln.startswith("PASSED ")]
     return {"reward": reward, "seconds": round(time.time() - t0, 1),
             "n_passed": len(passed), "n_failed": len(failed), "ctrf_summary": summary,
+            "ctrf_records": len(records), "ctrf_records_unique": len(set(records)),
             "failed": failed[:30], "docker_exit": p.returncode,
             "reward_json_present": rj.exists()}
 
@@ -89,6 +106,10 @@ def main():
         logs = root / f"logs_{name}"; logs.mkdir()
         logs.chmod(0o777)                         # Harbor creates the log directory world-writable
         r = grade(est, logs)
+        if (logs / "diagnostics.json").exists() and os.environ.get("KEEP_DIR"):   # intermediate values of every control
+            keep = Path(os.environ["KEEP_DIR"]) / name
+            keep.mkdir(parents=True, exist_ok=True)
+            shutil.copy(logs / "diagnostics.json", keep / "diagnostics.json")
         r["expected_reward"] = EXPECT.get(name, 0)
         # None = informational control (a milder mistake that may pass on some datasets)
         r["as_expected"] = r["expected_reward"] is None or str(r["expected_reward"]) == r["reward"]

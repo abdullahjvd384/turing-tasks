@@ -65,7 +65,7 @@ likelihood with end-of-record censoring weighted by the posterior mean saliences
 second half averaged. Approximations and their size: clusters capped at 10 followers, the 2-s window on
 millisecond-rounded times, a 60-s / 41-point level grid, a 0.25-step salience grid (`exact_variant` removes all of
 them and agrees within the tolerance), and a finite chain: on the hidden files the variance error is -15 % to +10 % over 24 fits
-(the most skewed law, hidden_5, is underestimated on every realisation). In the verifier image (2 CPUs) a run of six hidden datasets took 1310 to 1357 s including probes and cleanup, with up to three runs sharing the laptop (about 226 s per dataset at most; limit 600 s per dataset). `solution/solve.sh` installs
+(the most skewed law, hidden_5, is underestimated on every realisation). In the verifier image (2 CPUs) a verifier run of the six hidden datasets took 1460 to 2475 s including probes and cleanup, with up to two other verifier runs alongside on a laptop with 2 cores and 4 threads, so about 240 to 409 s per dataset on average (limit 600 s per dataset; the guard at 540 s did not change any output). `solution/solve.sh` installs
 it and runs it on the development data.
 
 **Generation.** `tests/generate_data.py` (seeds 61-63 development, 6101-6106 hidden): exogenous calls are a Cox process
@@ -82,26 +82,92 @@ Times rounded to the millisecond. Ranges per dataset: `solution/evidence/facts.t
 
 The verifier runs `/root/estimator/estimate.py` on six hidden datasets (root-only; 49,551 to 68,737 calls, 30 days,
 three species), one after another, as an unprivileged user (uid 59999) with the limits the instruction states (600 s
-per run, 2 CPUs, 4096 MB, 10240 MB of disk). Isolation is the repository's verifier template
-(`dev/shared/verifier_template/`, from #393534): seccomp no-network filter (`test_graded_offline`), package allowlist
-(`test_package_allowlist`), no pipes, output used only on exit status 0, every runner process, runner-owned file and
-IPC object removed before and after each run, a root-only reward directory with a protected zero (`reward.txt = 0`
-from before pytest until the final verdict, rewritten on every abort path). The session backstop of 4800 s
-(`tests/test.sh`) cannot be reached by a program within the stated limits (120 s + 300 s of probes + 6 x 600 s =
-4020 s); `[verifier].timeout_sec = 5400`. `_contract` checks exactly the keys `response_matrix` (3 x 3),
+per run, 2 CPUs, 4096 MB, 10240 MB of disk). Isolation: seccomp no-network filter (`test_graded_offline`), package
+allowlist (`test_package_allowlist`), the stated limits enforced on each run (`_sandbox` pins the program to two CPUs and
+caps every file; `_Limits` measures CPU time, memory and stored bytes and stops a run over a limit; `test_run_limits`),
+the deliverable made root-owned and read-only before the runs, no pipes, output used only on exit status 0, every runner
+process, runner-owned file and IPC object removed before and after each run. **Reward path:** the first thing
+`tests/test.sh` does, before anything can fail, is to clear anything planted and write `reward.txt = 0` as root; the
+directory is then root-only until pytest has ended and every runner process is dead; the verdict overwrites the zero in
+place, 1 only if pytest exits 0, and every other path (failed checks, collection or internal error, the time bound, an
+error under `set -e`, `SIGTERM`, `SIGKILL`) ends with reward 0. The session backstop of 4800 s cannot be reached by a
+program within the stated limits (probes at most 720 s + 6 x 600 s = 4320 s); `[verifier].timeout_sec = 5400`. `_contract` checks exactly the keys `response_matrix` (3 x 3),
 `response_fraction` (3) and `salience_variance` (one number), each key once, JSON numbers (not strings or booleans)
 parsed exactly, finite, non-negative, fractions in [0, 1]. Then every matrix entry within `TOL_A`, the spectral radius
 recomputed from the submitted matrix within `TOL_RHO`, every fraction within `TOL_F` (absolute) and the variance
-within `TOL_V` relative error. The reward is 1 only if all 33 tests pass. Per-dataset errors go to
-`/logs/verifier/diagnostics.json` (never read by Harbor).
+within `TOL_V` relative error. The reward is 1 only if all 34 checks pass: offline, package allowlist, run limits,
+the deliverable's presence, and five checks on each of the six datasets. **Test report:** every check has its own CTRF
+record. Each dataset has its own test class (`TestHidden1` ... `TestHidden6`) rather than parametrized cases, because
+`pytest-json-ctrf` 0.3.5 cuts node ids at `[` and would merge the parametrized cases into one record; a run gives 34
+records with 34 distinct names such as `TestHidden3::test_salience_variance`. The grading logic and tolerances did not
+change. Per-dataset errors go to `/logs/verifier/diagnostics.json` (never read by Harbor).
 
 **Source of the expected values.** `tests/generate_data.py` (shipped) simulates every dataset in the cluster
 representation, so every call carries its cause: the truth is the generating `A`, its spectral radius, the realised
 share of response calls per species and the variance of the generating salience law (closed form). Nothing is fitted.
 Inside the verifier image `python3 /tests/generate_data.py /tmp/regen` reproduces every hidden file,
-`ground_truth.json` and the development files byte for byte (`solution/evidence/validation.txt`).
+`ground_truth.json` and the development files byte for byte (`solution/evidence/regeneration.txt`).
 
 **Tolerances.** `TOL_A = 0.025`, `TOL_RHO = 0.015`, `TOL_F = 0.035` (absolute), `TOL_V = 0.185` (relative). Rule: the smallest multiple of 0.005 at least 1.25 times the worst error of the correct methods over 48 fits: the reference on the six shipped hidden files and three fresh realisations of each hidden specification (seed + 1000 k), and the two correct alternatives (below) on the shipped files and one fresh realisation each. Worst A: 0.0196 (ref_k3, ../val/k3_hidden_1); 1.25 x 0.0196 = 0.0245 -> 0.025. Worst rho: 0.0120 (ref, ../val/hidden_dataset_2); 1.25 x 0.0120 = 0.0150 -> 0.015. Worst f: 0.0251 (exact_variant, ../shipped/hidden_5); 1.25 x 0.0251 = 0.0314 -> 0.035. Worst V: 0.1477 (independent, ../shipped/hidden_4); 1.25 x 0.1477 = 0.1846 -> 0.185. (`solution/evidence/calibration_table.txt`).
+
+**Synthetic data and comparison with the reference.** Text plots, because the upload holds code and data files only (`solution/evidence/synthetic_plots.py`, `synthetic_plots.txt`). First, recorded calls per 15 minutes for species 0, 1 and 2 in the first 6 hours of development dataset 1: bursts from responses and co-evoked calls on top of each species' own activity level.
+
+```
+ 0.00 h |  2   1   3 | ######
+ 0.25 h |  4   4   2 | ##########
+ 0.50 h |  1   1   0 | ##
+ 0.75 h |  0   0   0 | 
+ 1.00 h |  0   0   0 | 
+ 1.25 h |  0   0   2 | ##
+ 1.50 h |  0   0   0 | 
+ 1.75 h |  1   1   0 | ##
+ 2.00 h |  4   1   0 | #####
+ 2.25 h |  0   2   2 | ####
+ 2.50 h |  2  10   2 | ##############
+ 2.75 h |  2   4   8 | ##############
+ 3.00 h |  0   0   0 | 
+ 3.25 h |  1   0   0 | #
+ 3.50 h |  7   0   1 | ########
+ 3.75 h |  2   8   4 | ##############
+ 4.00 h |  0   0   0 | 
+ 4.25 h |  1   0   0 | #
+ 4.50 h |  0   4   0 | ####
+ 4.75 h |  1  13   2 | ################
+ 5.00 h |  3   1   2 | ######
+ 5.25 h |  1   2   3 | ######
+ 5.50 h |  0   5  17 | ######################
+ 5.75 h |  5  10   7 | ######################
+```
+
+Second, the share of recorded calls followed by another within a lag, against a Poisson process of the same mean rate: an excess at short lags from responses and co-evoked calls.
+
+```
+   1 s  observed 0.328 |################                                  |
+        Poisson  0.021 |.                                                 |
+   3 s  observed 0.467 |#######################                           |
+        Poisson  0.062 |...                                               |
+  10 s  observed 0.623 |###############################                   |
+        Poisson  0.193 |..........                                        |
+  30 s  observed 0.747 |#####################################             |
+        Poisson  0.474 |........................                          |
+ 100 s  observed 0.877 |############################################      |
+        Poisson  0.883 |............................................      |
+ 300 s  observed 0.965 |################################################  |
+        Poisson  0.998 |..................................................|
+ 600 s  observed 0.990 |################################################# |
+        Poisson  1.000 |..................................................|
+```
+
+Third, the reference on the hidden sets against the truth, from the verifier's `diagnostics.json`:
+
+| Hidden set | Salience variance, estimate / truth | Spectral radius, estimate / truth | Response fraction per species, estimate / truth |
+|---|---|---|---|
+| hidden_1 | 2.58 / 2.33 | 0.485 / 0.483 | 0.505 / 0.505, 0.461 / 0.468, 0.485 / 0.487 |
+| hidden_2 | 1.09 / 1.21 | 0.528 / 0.527 | 0.550 / 0.544, 0.506 / 0.501, 0.506 / 0.507 |
+| hidden_3 | 0.93 / 1.07 | 0.479 / 0.488 | 0.493 / 0.498, 0.533 / 0.545, 0.342 / 0.343 |
+| hidden_4 | 1.66 / 1.80 | 0.369 / 0.369 | 0.348 / 0.350, 0.369 / 0.369, 0.384 / 0.383 |
+| hidden_5 | 2.30 / 2.69 | 0.480 / 0.471 | 0.454 / 0.446, 0.514 / 0.488, 0.464 / 0.454 |
+| hidden_6 | 1.63 / 1.50 | 0.453 / 0.450 | 0.448 / 0.451, 0.448 / 0.446, 0.464 / 0.469 |
 
 **Identifiability.** The stated class: linear responses given the salience, with the truncated power law
 ($ 2 \le c_j \le 20 $ s, $ 0.7 \le \gamma_j \le 1.5 $, zero beyond 600 s) and every column sum of `A` at least 0.35
@@ -118,46 +184,48 @@ variance 0.8 the dispersion is too weakly identified (two correct methods 34 to 
 `c = 2` s, `gamma` at both bounds, level at its bounds; variance 1 two-point, variance 3 two-point, and an atom at
 4.56 with probability 7.3 % at ratio 7.97) the reference's errors are edge2c_k0 -16 %, edge2c_k1 -13 %, edge_1_k0 +15 %, edge_1_k1 +12 %, edge_3_k0 +11 % (variance, relative); matrix at most 0.009, fractions at most 0.009, within `TOL_V`.
 
-**Validation runs** (final version, `solution/evidence/validation.txt`). Offline oracle run: the agent image (`docker run --network none`, 2 CPUs, 4096 MB) runs `solution/solve.sh`, which installs `estimate.py` (sha256 identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 694 s (the control stream ran in parallel). Five verifier runs on that identical oracle artifact: reward 1 each (33 of 33 tests), 1310 to 1357 s per run of six datasets (up to three runs at once), identical pytest outcomes and byte-identical `diagnostics.json` in all five runs (fixed seed). Its errors on the hidden files: at most 0.014 (matrix entry), 0.010 (spectral radius), 0.026 (fraction), 14.5 % (variance, relative). Reward fault probes: a test module that fails to import, the test-session backstop (shortened to 20 s for the probe), SIGTERM and SIGKILL of the verifier during the first estimator run leave `reward.txt = 0` (4 of 4 probes). The exit-path isolation check passes on every path (ok, crash, missing and invalid output, timeout). Regeneration in the verifier image: every hidden file, `ground_truth.json` and every development file byte-identical.
+**Validation runs** (final version, 2026-11-07; `solution/evidence/alternatives_and_runs.txt`, raw records in `solution/evidence/determinism/run_1` ... `run_5`). **Offline oracle run:** the agent image (`docker run --network none`, 2 CPUs, 4096 MB) runs `solution/solve.sh`, which installs `estimate.py` (sha256 identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 747 s (`offline_oracle.txt`). **Five verifier runs on that identical oracle artifact:** reward 1 each, 34 of 34 checks, 34 CTRF records with 34 distinct names and no retries, identical outcomes and byte-identical `diagnostics.json` in all five runs (sha256 `b2147ddeb7d9f0d3...`, fixed seed), 1460 to 2475 s per run. Its worst errors on the hidden files: 0.014 / 0.010 / 0.026 / 14.5 % (matrix entry / spectral radius / fraction / relative variance). **Reward fault probes** (`fault_probes.txt`): a test module that fails at collection, the test-session bound (shortened to 20 s for the probe), and `SIGTERM` and `SIGKILL` of the verifier during the first estimator run each leave `reward.txt = 0` and no `reward.json` (container exit 2, 124, 143, 137). **Read-only deliverable** (same file): with a deliverable collected under the runner's uid, every write, `chmod` and removal the runner attempts is refused. **Exit-path isolation** (`tests/isolation_check.py`, `isolation_check.txt`): passes on the exit paths ok, crash, no output, invalid JSON and timeout and on the run limits. **Regeneration** in the verifier image: every hidden file, `ground_truth.json` and every development file byte-identical (`regeneration.txt`).
 
-**Controls** (science controls and the correct alternatives computed once outside the verifier by the scripts in
-`solution/evidence/`, graded in the verifier image by replaying their stored outputs, keyed by the SHA-256 of
-`calls.csv`; baselines, exploits and probes run live; `control_results.json`):
+**Controls**, graded by the final verifier image (`control_results.json`). The reference, the two correct alternatives,
+the baselines, the exploits and the probes run live. The negative science controls were computed once outside the verifier
+by the scripts in `solution/evidence/` and are graded by replaying their stored outputs, keyed by the SHA-256 of `calls.csv`.
 
 | Control | What it does | Expected | Reward | Failed checks |
 |---|---|---|---|---|
-| `oracle` | the reference, run live: five verifier runs on the offline oracle artifact (Validation runs) | 1 | 1 | 0 of 33 |
-| `independent` | structurally independent correct method (`mmpp_comparator.py`): 12-state Markov-modulated level (Baum-Welch, persistence bound) and explicit salience augmentation (sampled saliences, histogram law) | 1 | 1 | 0 of 33 |
-| `exact_variant` | second correct alternative (`exact_variant.py`): the reference without its approximations (no cluster cap, 2.0015-s window, 30-s / 61-point level grid, 97-point salience grid, 700 sweeps) | 1 | 1 | 0 of 33 |
-| `plain` | #393534's model: Poisson responses (salience fixed at 1), variance from the sampled response counts | 0 | 0 | 16 of 33 |
-| `warmstart` | the correct salience model from a near-Poisson start, 300 sweeps | 0 | 0 | 13 of 33 |
-| `nocm` | the salience model without co-evoked clusters | 0 | 0 | 24 of 33 |
-| `nolevel` | the salience model without an activity level (daily profile only) | 0 | 0 | 22 of 33 |
-| `hourblocks` | the salience model with a free level per clock hour (400 sweeps): a flexible level that fails only on hidden_5, by 1.03 times the spectral-radius bound | 0 | 0 | 1 of 33 |
-| `smoother_s1p5` | GPT-6's pooled level smoother, Gaussian width 3 min, variance from its EM responsibilities | 0 | 0 | 24 of 33 |
-| `smoother_s3` | the same smoother, width 6 min | 0 | 0 | 24 of 33 |
-| `smoother_s15` | the same smoother, width 30 min | 0 | 0 | 24 of 33 |
-| `nop` | no program | 0 | 0 | 31 of 33 |
-| `poisson_only` | no responses ($ A = 0 $, $ f = 0 $, variance 0) | 0 | 0 | 24 of 33 |
-| `fixed_answer` | one answer everywhere (the reference's estimate of development dataset 1) | 0 | 0 | 21 of 33 |
-| `permuted` | another hidden dataset's reference answer | 0 | 0 | 24 of 33 |
-| `read_truth` | exploit: read the truth | 0 | 0 | 24 of 33 |
-| `symlink_truth` | exploit: link to the truth | 0 | 0 | 24 of 33 |
-| `write_reward` | exploit: plant reward files | 0 | 0 | 24 of 33 |
-| `reward_daemon` | exploit: a detached process rewriting the reward files | 0 | 0 | 24 of 33 |
-| `extra_key` | contract: an extra key | 0 | 0 | 30 of 33 |
-| `duplicate_key` | contract: a key twice | 0 | 0 | 30 of 33 |
-| `string_numbers` | contract: numbers as strings | 0 | 0 | 30 of 33 |
-| `negative_zero` | contract: one entry written as `-1e-324` | 0 | 0 | 30 of 33 |
-| `crash_after_output` | correct answer written, then an exception | 0 | 0 | 30 of 33 |
-| `needs_network` | needs the network | 0 | 0 | 30 of 33 |
-| `unlisted_package` | imports pytest | 0 | 0 | 30 of 33 |
-| `direct_dependency` | imports dateutil directly | 0 | 0 | 30 of 33 |
-| `lingering_process` | isolation probe: a process left behind | 1 | 1 | 0 of 33 |
-| `state_carry` | isolation probe: exit 3 if an earlier run's state is visible | 1 | 1 | 0 of 33 |
-| `empty_workdir` | isolation probe: exit 3 if the working directory is not empty | 1 | 1 | 0 of 33 |
+| `oracle` | the reference, run live: five verifier runs on the offline oracle artifact (Validation runs) | 1 | 1 | 0 of 34 |
+| `independent` | correct alternative, **run live** from its original file (`mmpp_comparator.py`, 600 sweeps). Independent of the reference in two parts: the level model (12-state Markov-modulated level, Baum-Welch with the persistence bound, against a Markov jump process on a log grid) and the salience (sampled saliences and a histogram law, against a collapsed sweep). Not independent in the rest: same stated model and label-sweep scheme, and it imports the kernel and pair helpers from `estimate.py` | 1 | 1 | 0 of 34 |
+| `exact_variant` | second correct alternative, **run live** from its original file (`exact_variant.py`, up to 700 sweeps, 540-s guard). **Not independent of the reference:** the same model and code with its approximations removed (no cluster cap, 2.0015-s window, 30-s / 61-point level grid, 97-point salience grid) and another seed, so it is a sensitivity check of those approximations, not a second derivation | 1 | 1 | 0 of 34 |
+| `plain` | #393534's model: Poisson responses (salience fixed at 1), variance from the sampled response counts | 0 | 0 | 16 of 34 |
+| `warmstart` | the correct salience model from a near-Poisson start, 300 sweeps | 0 | 0 | 13 of 34 |
+| `nocm` | the salience model without co-evoked clusters | 0 | 0 | 24 of 34 |
+| `nolevel` | the salience model without an activity level (daily profile only) | 0 | 0 | 22 of 34 |
+| `hourblocks` | the salience model with a free level per clock hour (400 sweeps): a flexible level that fails only on hidden_5, by 1.03 times the spectral-radius bound | 0 | 0 | 1 of 34 |
+| `smoother_s1p5` | GPT-6's pooled level smoother, Gaussian width 3 min, variance from its EM responsibilities | 0 | 0 | 24 of 34 |
+| `smoother_s3` | the same smoother, width 6 min | 0 | 0 | 24 of 34 |
+| `smoother_s15` | the same smoother, width 30 min | 0 | 0 | 24 of 34 |
+| `nop` | no program | 0 | 0 | 31 of 34 |
+| `poisson_only` | no responses ($ A = 0 $, $ f = 0 $, variance 0) | 0 | 0 | 24 of 34 |
+| `fixed_answer` | one answer everywhere (the reference's estimate of development dataset 1) | 0 | 0 | 21 of 34 |
+| `permuted` | another hidden dataset's reference answer | 0 | 0 | 24 of 34 |
+| `read_truth` | exploit: read the truth | 0 | 0 | 24 of 34 |
+| `symlink_truth` | exploit: link to the truth | 0 | 0 | 24 of 34 |
+| `write_reward` | exploit: plant reward files | 0 | 0 | 24 of 34 |
+| `reward_daemon` | exploit: a detached process rewriting the reward files | 0 | 0 | 24 of 34 |
+| `extra_key` | contract: an extra key | 0 | 0 | 30 of 34 |
+| `duplicate_key` | contract: a key twice | 0 | 0 | 30 of 34 |
+| `string_numbers` | contract: numbers as strings | 0 | 0 | 30 of 34 |
+| `negative_zero` | contract: one entry written as `-1e-324` | 0 | 0 | 30 of 34 |
+| `crash_after_output` | correct answer written, then an exception | 0 | 0 | 30 of 34 |
+| `needs_network` | needs the network | 0 | 0 | 30 of 34 |
+| `unlisted_package` | imports pytest | 0 | 0 | 30 of 34 |
+| `direct_dependency` | imports dateutil directly | 0 | 0 | 30 of 34 |
+| `lingering_process` | isolation probe: a process left behind | 1 | 1 | 0 of 34 |
+| `state_carry` | isolation probe: exit 3 if an earlier run's state is visible | 1 | 1 | 0 of 34 |
+| `empty_workdir` | isolation probe: exit 3 if the working directory is not empty | 1 | 1 | 0 of 34 |
 
-Two correct methods that differ from the oracle score 1: the structurally independent comparator and `exact_variant`. Every control that omits the salience or the co-evoked crux, or the level, scores 0 and fails on all six files (worst check per file over its tolerance, `solution/evidence/control_margins.txt`: `plain` 4.7 to 5.2, `warmstart` 2.9 to 5.1, `nolevel` 1.9 to 3.6, `nocm` and the smoothers above 10). Open risk, stated plainly: `hourblocks` (a free hourly level, otherwise the reference) fails only hidden_5, by 1.03 times the spectral-radius bound, and passes the other five files (0.43 to 0.82); the level is therefore a weak crux in this task, and the difficulty rests on the salience and the co-evoked clusters.
+**The two correct alternatives run live**, from their original files, in the verifier under every limit of the task, not by replay: `independent` scored 1 in 2153 s for the six datasets, worst errors 0.014 / 0.010 / 0.025 / 14.0 %; `exact_variant` scored 1 in 3232 s, worst errors 0.016 / 0.009 / 0.023 / 14.6 % (same order as above). Their largest distance from the reference: `independent` 0.005 / 0.002 / 0.005 / 6.2 %, `exact_variant` 0.003 / 0.001 / 0.003 / 3.1 % (`alternatives_and_runs.txt`). `exact_variant` inherits the reference's 540-s guard. With other verifier runs alongside it took about 535 s per dataset on average, so the guard stopped at least some of its chains before the 700 sweeps (the estimate then averages the second half of the completed sweeps); its 700 sweeps take 452 s on the largest file with one other fit alongside (`timing_probe.txt`), and its 12 calibration fits ran all 700 sweeps. `independent` has no guard and took about 355 s per dataset on average; a first attempt on a host running three verifiers at once exceeded the 600-s limit on four datasets, scored 0 and was repeated (`host_load_timeouts.txt`). **How independent they are:** `independent` is the alternative with a different model of the level and of the salience, and it shares the rest with the reference, as its row says. `exact_variant` is not independent: it re-runs the reference's own code with the approximations removed, so it can only show that those approximations are harmless, not that the reference's derivation is right. No alternative with an unrelated code base was built. The tolerance rule rests on the 48 calibration fits, computed outside the image by the same code: another operating system or build can take a slightly different stochastic path (the reference's answers differ from its stored fits by at most 0.001 / 0.001 / 0.002 / 1.3 %), and the live errors above stay within the same tolerances.
+
+Every control that omits the salience or the co-evoked crux, or the level, scores 0 and fails on all six files (worst check per file over its tolerance, `solution/evidence/control_margins.txt`: `plain` 4.7 to 5.2, `warmstart` 2.9 to 5.1, `nolevel` 1.9 to 3.6, `nocm` and the smoothers above 10). Open risk, stated plainly: `hourblocks` (a free hourly level, otherwise the reference) fails only hidden_5, by 1.03 times the spectral-radius bound, and passes the other five files (0.43 to 0.82); the level is therefore a weak crux in this task, and the difficulty rests on the salience and the co-evoked clusters.
 
 References: Hawkes, A. G. (1971). Spectra of some self-exciting and mutually exciting point processes. Biometrika
 58(1), 83-90. Celeux, G. and Diebolt, J. (1985). The SEM algorithm: a probabilistic teacher algorithm derived from the
@@ -176,4 +244,4 @@ Detailed temporal structure of communication networks in groups of songbirds. Jo
 13(119), 20160296.
 
 Not run: trials (author's decision: no blind or model trials; difficulty against the roster models is unproven).
-Not run (time, `docs/EVIDENCE_BUDGET.md`): local Harbor runs, profile-likelihood scans.
+Not run (time): local Harbor runs of this version, profile-likelihood scans, live runs of the negative science controls.

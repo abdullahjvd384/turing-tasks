@@ -198,6 +198,12 @@ before its opening `$$` and after its closing `$$` ("the $$ block lacks the requ
 5. **Specification references clear**: the instruction is self-contained or names its spec file.
 6. **Held-out input structure disclosed**: what stays fixed and what varies in the hidden inputs.
 
+**A single hidden form is an oracle convention (#392762, Task Data Validation AR 2026-11-07, A3.2 hard gate FAIL).** "its form is unspecified" passed when the hidden sets used several forms (jump, log-OU, semi-Markov) and the oracle covered them; with ONE form in every hidden set, the judge named a
+competent alternative inside the stated class (a log-Gaussian AR(1) level) and our own control showing it fails. Either vary the form across the hidden sets with a flexible oracle, or state the structure the generator uses and hide only its parameters and value law.
+
+**Then the same for every law (#392762, AR 2026-11-07, Coverage input domain FAIL):** after the structure was stated, the judge flagged the value law ("form unspecified and may differ", all hidden sets lognormal with the same log-sd).
+Before upload, print every generator parameter across the hidden sets; any parameter with one value and any function family used everywhere must be stated (or varied). Do it once for all of them, not one per review.
+
 ### A4. Contested conventions resolved
 Hard gate: instruction and tests present.
 1. **Enumeration** of conventions competent practitioners could choose differently
@@ -300,6 +306,14 @@ Hard gates: instruction, `task.toml`, oracle and verifier readable.
    from the oracle and score 1, all on the final code; every approximation of the reference is stated with its
    measured size; no claim the model contradicts. Reward handling keeps a protected zero on every verifier
    failure path; the task name has three words at most.
+   **The correct alternatives run LIVE (failed #393474, L2 review 2026-11-07, Correctness 1):** graded by replay of stored
+   outputs they count as unverified. Each one executes under the verifier's limits and scores 1; the README states how
+   independent each is ("clarify the independence of the second alternative"): which model parts and code it shares with the
+   reference. A re-discretisation of the reference is a sensitivity check, and must be called that. `make_upload.py` refuses
+   a README that says the correct alternatives were computed once outside the verifier or graded by replay.
+   **Synthetic-data plot and reference comparison (L2 review of #392762, 2026-11-07):** "The README should also document the
+   synthetic-data plot/reference comparison". Solution files cannot be images, so use text plots in the README with their script and
+   record shipped, plus a table of the reference's estimates against the truth from the verifier's `diagnostics.json`.
 9. **Physical premise (check 10; failed #393545 Task Data Validation AR 2026-11-01, score 4.7).** The reviewer
    lists every generator effect (each time scale, rate, coupling strength, regime duration, shape modulation,
    noise, idealisation) with its generated range and judges it against the real mechanism the instruction and
@@ -325,6 +339,9 @@ Hard gates: instruction, `task.toml`, oracle and verifier readable.
    coupling), a generated time scale faster than the cited one without saying by how much, and stale model words
    in task.toml and code comments ("heavy-tailed", "Lomax") that a reviewer reads as the old physics. Grep
    task.toml, docstrings and comments for every superseded model term.
+
+   **#392762 (AR 2026-11-07, FAIL): name the process behind every hidden confound and compare its RATE.** A level redrawn 7-13 times per hour with 4.7-fold changes failed because the story named conditions but nothing that changes that often. A class-rate comparison
+   fixes this (cans per pallet over line speed), and it must also cover the distribution (exponential regimes are far below the mean), simultaneity across stations, what one logged event is (no latency needs event-level logs, not episodes), and every SPECS oddity (rings, uncoupled stations). Read-only check-10 review first.
 
 ### B2. Security and malicious behaviour
 Hard gates: package readable; no unexplained opaque executables / archives / encoded payloads.
@@ -507,6 +524,12 @@ Hard gates: instruction and verifier present.
 Plus (human review; protected zero since the L2 review of #393448): `test.sh` writes reward 0 first (before
 anything can fail), arms an `EXIT` trap, never deletes `reward.txt` afterwards (only overwrites it), and writes
 1 only for pytest exit 0; every other path leaves 0 (status other than 0/1 also exits non-zero).
+3. **CTRF keeps every individual check (failed #393540, L2 review 2026-11-07, tests - Structure 1):** "the CTRF files
+   aggregate 27 collected pytest cases into seven records, representing parametrized cases as retries". pytest-json-ctrf
+   0.3.5 cuts node ids at "[" (`Report.process_retries`), so `@pytest.mark.parametrize` can never keep separate records;
+   the summary then reads `tests: 7`. Use one test class per dataset (`_DatasetChecks` in the template). Check on the
+   real image: `results.summary.tests` in `ctrf.json` equals the number of collected tests, and every name is unique.
+   `make_upload.py` refuses `parametrize` in `tests/test_state.py`.
 
 ### C5. Environment: clean and complete
 1. **Input-contract consistency**: promised paths exist in the agent image, case-exact;

@@ -121,6 +121,11 @@ in order (all Claude-written):
 10. Packages (#393534 wording).
 11. Accuracy paragraph: #393534's sentence extended by the relative bound for `salience_variance`; tolerances from
     the calibration; variant-13 sentence; closing line.
+12. Changed 2026-11-07 (section 12): the co-evoked law sentence replaced by #404444's wording, which says exactly what
+    may depend on what ("The number of co-evoked calls per stimulus (possibly zero), their species, and their delays ... follow
+    unspecified laws ... Within a dataset, the law of the number is the same for every species ... None of these laws depends on the time
+    of the exogenous call or on the activity levels, and different stimuli are mutually independent."). It matches
+    `tests/generate_data.py` (`cm_count`, `cm_delays` take no species; only `cm["mix"][i]` depends on it). Data unchanged.
 
 ## 7. Calibration (2026-10-31)
 
@@ -227,3 +232,48 @@ backup-window-rate-limited-kernel-errors was deleted from `uploads/submitted/` f
 the author: all checks passed, and both models failed pass5. Untracked regenerable working data (`val/`, `edge/`,
 `edge_diag/`, `shipped/`, `proto/data/`, `proto/vc/`, prototype `res2.*`/`res3.*`) deleted; it can be regenerated
 from the fixed seeds with `tests/generate_data.py` and `solution/evidence/edge_specs.py`.
+
+## 12. L2 review, 2026-11-07: REJECTED, score 4.47 (tests - Structure 1, Correctness 1) -> fixed (v1.1.0)
+
+**Review.** Structure: "the CTRF reports contain only eight test records, whereas pytest reports 33 collected and executed
+checks ... Preserve the existing grading logic". Correctness: "the two claimed correct alternatives were validated using
+stored-output replay, so their successful execution under the actual verifier conditions remains unverified"; "provide live
+verifier evidence for two defensible alternative implementations and clarify the independence of the second alternative".
+
+**Root causes.** (1) `@pytest.mark.parametrize` with pytest-json-ctrf 0.3.5 (same defect as #393540, reviewed the same day). (2) Our
+evidence-budget rule graded the correct alternatives by replay, because their stored timings (exact_variant 640-1118 s,
+comparator 512-892 s, four fits at once) looked over the limit. **Measured under the real limits they fit:** on the largest hidden file
+in the verifier image, 2 CPUs, side by side: comparator 337 s (600 sweeps), exact_variant 452 s (700 sweeps, guard not reached).
+So their numerics, the 48 calibration fits and the tolerances stay as they were.
+
+**Changes.**
+- `tests/test_state.py` from the current template: one test class per dataset, 34 checks = 34 CTRF records (33 + `test_run_limits`);
+  `_sandbox`, `_Limits`, deliverable root-owned. Grading logic, keys and tolerances unchanged.
+- `tests/test.sh` from the template (zero first, `reward.txt` never deleted). `tests/isolation_check.py` moved out of evidence, with
+  resource paths. `task.toml` v1.1.0, comment 4320 s.
+- `run_controls.py`: `independent` and `exact_variant` run live from their original, unmodified files through a thin entry point;
+  their stored answers removed from `replay_answers.json`; `controls.py` and `collect_answers.py` updated. The negative science
+  controls stay on replay (not criticised, and stated in the README).
+- README: independence stated per alternative; `exact_variant` is called what it is, not independent.
+- `instruction.md`: section 6 item 12 (DISCLOSE). It also clears the `--check` refusal of the #404444 rule.
+- Rules: `CLAUDE.md`, `docs/EVIDENCE_BUDGET.md`, `docs/REVIEW_CHECKS.md` B1.8, `docs/LESSONS_LEARNED.md`; `tools/make_upload.py` refuses a README
+  that says the correct alternatives were graded by replay.
+
+Not run (author's decision): blind / model trials. Not run: a local Harbor run of this version.
+
+
+**Final results (2026-11-07, final image).** Offline oracle: exit 0, 747 s. Five verifier runs on that artifact: reward 1, 34/34 checks, 34 CTRF records,
+byte-identical `diagnostics.json` (sha256 b2147ddeb7d9f0d3..., the same as the v1.0.0 runs), 1460-2475 s. Reference's worst errors 0.014 / 0.010 / 0.026 / 14.5 %.
+Live alternatives: `independent` reward 1, 2153 s, worst 0.014 / 0.010 / 0.025 / 14.0 %; `exact_variant` reward 1, 3232 s, worst 0.016 / 0.009 / 0.023 / 14.6 %. All 29
+controls as expected. Fault probes: reward 0 at exit 2, 124, 143, 137. Read-only probe, isolation check, regeneration: pass.
+
+Process error, mine: at the author's request for more parallelism I started a third verifier stream on the 2-core laptop and judged it safe. Runs slowed by
+far more than estimated (each verifier also runs its limits watchdog), `independent` hit the 600-s limit on four datasets and scored 0. Repeated with at most
+one other verifier; disclosed in the README and `host_load_timeouts.txt`. The first `exact_variant` run, also under that load, kept reward 1, but the 540-s guard
+cut at least one chain (README). Rule of thumb: two verifier streams at most on this machine (`CLAUDE.md` already says so; I overrode it).
+Runs 4 and 5 were made by a parallel stream as "6" and "7" and renamed.
+
+Zip built 2026-11-07. NOT yet uploaded: after the upload run `python tools/make_upload.py --mark-uploaded 393474`. Not committed.
+
+**After the upload of 2026-11-07 (zip 104202b7831f, registered with `--mark-uploaded`):** the L2 review of #392762 added the rule "synthetic-data plot and comparison with the reference". The folder now has that README section and
+`solution/evidence/synthetic_plots.{py,txt}`, and the zip is rebuilt; verifier, data and estimator unchanged, so no re-run. The copy on the platform lacks the section: ask for a rework or wait for the review (author's decision).

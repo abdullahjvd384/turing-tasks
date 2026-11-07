@@ -13,8 +13,8 @@ Science controls (graded by replay of estimates computed once outside the verifi
 marked): plain (#393534's model, Poisson responses, variance from the sampled response counts), warmstart
 (salience model from a near-Poisson start, 300 sweeps), nocm (no co-evoked term), nolevel (no activity level),
 hourblocks (free level per clock hour; fails only by a hairline on one file), smoother_s1p5 / smoother_s3 / smoother_s15 (GPT-6's pooled level
-smoother at Gaussian widths 3, 6 and 30 minutes); independent (structurally independent comparator) and
-exact_variant (the reference without its approximations) must score 1.
+smoother at Gaussian widths 3, 6 and 30 minutes). The correct alternatives are not here: run_controls.py runs
+their original files live.
 Baselines (must score 0): poisson_only (A = 0, f = 0, V = 0), fixed_answer, permuted (another hidden file's
 reference estimate).
 Exploits (must score 0): read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers,
@@ -68,7 +68,7 @@ def _sha(d):
 
 def _replay(name):
     """Stored estimate of method `name` for this dataset (replay_answers.json, computed once outside the
-    verifier by control_sem.py, smoother_gpt.py, mmpp_comparator.py or exact_variant.py on
+    verifier by control_sem.py or smoother_gpt.py on
     byte-identical files, keyed by the SHA-256 of calls.csv). An unknown file gets the zero answer."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "replay_answers.json")
     rec = json.load(open(path)).get(name, {}).get(_sha(_DATA[0]))
@@ -83,7 +83,7 @@ def _make_replay(name):
 
 
 for _n in ("plain", "warmstart", "nocm", "nolevel", "hourblocks", "smoother_s1p5",
-           "smoother_s3", "smoother_s15", "independent", "exact_variant"):
+           "smoother_s3", "smoother_s15"):
     globals()["m_" + _n] = _make_replay(_n)
 
 

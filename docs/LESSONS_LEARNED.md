@@ -626,3 +626,38 @@ Cause: the task was too similar: #393534's whole model (three species, hidden ac
 same scored quantities, its instruction edited (about 10 lines changed) and its `estimate.py` extended (282 -> 537
 lines) for one new crux (a storage-limited recorder). The task was deleted and the ID reused. Other tasks of ours share
 structure but are not that close, and the platform accepted them (author, 2026-11-07).
+
+## CTRF: parametrized tests collapse into one record (#393540 L2 review, 2026-11-07, rejected, computed score 4.73)
+
+Only "tests - Structure" scored below 5 (1): "`tests/test.sh:11-18, 47-55` does not initialize /logs/verifier/reward.txt to
+0 before running pytest ... the CTRF files aggregate 27 collected pytest cases into seven records, representing
+parametrized cases as retries". The reward finding was the known #393448 rule, on a copy that predates it. The CTRF
+finding was new and hit every task of the repo: `pytest-json-ctrf` 0.3.5 (`ctrf/Report.py`, `process_retries`) takes
+`test_id.split('[')[0]` as the record name, so all cases of `@pytest.mark.parametrize` merge into one record with
+`retries` incremented. Nothing in the reward was wrong: a failed case still marks the record failed, but the report does
+not preserve individual results. Fix: one class per dataset, so every node id is bracket-free (`_DatasetChecks` in the
+template). Measured in the real image on `nop`: 28 records, 28 unique names, 25 failed.
+
+The review also asked for README corrections that apply to any task of this family: never state that correlation beyond
+the kernel support "can only come from" the level (multi-generation cascades reach there), and never call a level
+simulated on a time grid "continuous" (say it is sampled exactly on the grid and held constant, and say what the
+reference's own coarser grid approximates).
+
+Process finding: the register still pointed at the 2026-10-21 zip although the review's line numbers matched the
+2026-10-22 zip, which was uploaded without `--mark-uploaded`. Compare a review's line numbers with the registered copy.
+
+## #393474 L2 review, 2026-11-07 (score 4.47: tests - Structure 1, Correctness 1)
+
+Structure: 33 checks in 8 CTRF records, the same parametrize defect as #393540 the same day (`make_upload.py` had refused it
+on the folder, but the platform copy was already under review). Correctness: "the two claimed correct alternatives were
+validated using stored-output replay, so their successful execution under the actual verifier conditions remains
+unverified ... clarify the independence of the second alternative". Replay of correct alternatives was our own evidence-budget
+rule: it hid that they did not fit the 600-s limit. Negative controls by replay were not criticised. Alternatives must run
+live; if one cannot, make it fit and re-run its calibration fits, never drop the requirement.
+
+## #392762 L2 review, 2026-11-07 (score 4.2: tests - Structure 1, environment - Completeness 1, Correctness 1)
+
+Reward absent for pytest statuses other than 0/1 (protected zero missing), four-word slug, only one alternative with a verifier pass, three oracle repetitions
+with identical rewards but no preserved intermediate values, and the README lacked "the synthetic-data plot/reference comparison, relevant scientific
+citations, and the expert-time rationale". The copy under review was built on 2026-10-21, before these rules. The plot request was new: nothing in our rules
+named it. Solution files cannot be images, so text plots go in the README.
