@@ -1,4 +1,10 @@
-# Run records (#392869, live-stream-engagement-cascades), 2026-10-19
+# Earlier run records (#392869, then named live-stream-engagement-cascades), 2026-10-19
+
+These records are from the first version. The data, ground truth and tolerances are those of the current version; the verifier has
+been changed since, so the final-version results are in `alternatives_and_runs.txt` and `control_results.json`, not here. The first
+version told the same data with other labels for the three event types and the shared level, and named the files `engagement.csv` and
+`broadcasts.csv`; the current version tells them as the trades of one stock on three venues (`events.csv`, `sessions.csv`). Every
+number is unchanged.
 
 - **Calibration** (3 replicates x 6 hidden sets, 5 estimators; `calibration_runs.jsonl`, `calibration_table.txt`):
   reference 18/18, 3/3 joint (worst 0.070 / 0.079 / 0.098); independent MMPP comparator 18/18, 3/3 joint

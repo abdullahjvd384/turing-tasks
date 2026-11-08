@@ -1,11 +1,11 @@
 """Structurally independent comparator for the tolerance rationale (graded by the real verifier as
 the control `mmpp`; see the README's Controls and Calibration tables).
 
-The audience level is modelled as a FINITE-STATE Markov-modulated Poisson process: K = 14 free
+The shared level is modelled as a FINITE-STATE Markov-modulated Poisson process: K = 14 free
 level values (learned), one switching probability per 30-s step and a learned jump distribution
 over the K levels, estimated by Baum-Welch. This is a different model class from the reference,
 which places a continuous lognormal prior on the level (log-sd fitted) on a fixed 61-point grid.
-The latent tip times are imputed with the reference's Metropolis-within-Gibbs move, given a level
+The latent type-2 times are imputed with the reference's Metropolis-within-Gibbs move, given a level
 path drawn from THIS model's posterior; excitation, kernel and profile M-steps are shared with
 the reference (imported from ../estimate.py), so the comparison isolates the model of the level.
 
@@ -25,7 +25,7 @@ import estimate as O              # noqa: E402  the reference: data, excitation,
 
 @njit(cache=False, parallel=True)
 def _mmpp_posterior(c, binidx, step, e, phi, expo, sbin, nst, nsteps, Lk, pi0, T, unif):
-    """Forward-backward of a K-state Markov-modulated level (one chain per broadcast, shared by all
+    """Forward-backward of a K-state Markov-modulated level (one chain per session, shared by all
     types; K x K transition matrix T per step, initial distribution pi0), plus one state path drawn
     by backward sampling (returned as level values)."""
     N = c.shape[0]; K = Lk.shape[0]; S = nsteps // nst

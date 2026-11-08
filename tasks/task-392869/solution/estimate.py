@@ -2,22 +2,22 @@
   * the stated kernel family: A[i, j] * g_j(s), g_j a truncated Lomax (power law) on [0, 600] s with
     unknown (c_j, gamma_j) inside the stated ranges (3 <= c_j <= 30 s, 0.4 <= gamma_j <= 0.9);
   * a doubly stochastic background mu_i(t) = L(t) * profile_i(time of day): a per-type daily profile
-    shared by all broadcasts (piecewise constant, 15-min bins) times ONE audience LEVEL L(t) shared by
+    shared by all sessions (piecewise constant, 15-min bins) times ONE shared LEVEL L(t) common to
     the three types, modelled as a hidden Markov jump process (redrawn at every start and at the
     times of a Poisson process, each time from one lognormal distribution; switching rate and log-sd
-    estimated). The level path of every broadcast is integrated out by a forward-backward recursion
+    estimated). The level path of every session is integrated out by a forward-backward recursion
     on a 30-s grid and a 61-point log grid, with the events of all three types in one chain;
-  * LATENT TIP TIMES: a tip is recorded rounded down to its minute, so its true time is a latent
-    variable on that minute. Taking the recorded (or the mid-minute) time as exact turns same-minute
-    tips into instantaneous self-excitation; drawing the time uniformly in the minute (ignoring the
-    other events) loses the order of tips relative to the chat messages and reactions that trigger
-    them or that they trigger. Here the times are imputed from their full conditional distribution
+  * LATENT TYPE-2 TIMES: a type-2 event is recorded rounded down to its minute, so its true time is a
+    latent variable on that minute. Taking the recorded (or the mid-minute) time as exact turns
+    same-minute type-2 events into instantaneous self-excitation; drawing the time uniformly in the
+    minute (ignoring the other events) loses their position relative to the type-0 and type-1
+    events that trigger them or that they trigger. Here the times are imputed from their full conditional distribution
     by Metropolis-within-Gibbs moves (uniform proposal on the minute; target = the Hawkes likelihood
     given every other event, the parameters and a level path drawn by forward-filtering backward-
     sampling), alternated with EM updates (stochastic EM); the final estimate averages the last AVG
     iterations;
-  * the likelihood restricted to recorded time (broadcasts minus outages), excitation reset at every
-    end of broadcast.
+  * the likelihood restricted to recorded time (sessions minus outages), excitation reset at every
+    end of session.
 
 usage: python3 estimate.py --data-dir DIR --output FILE.json
 """
@@ -43,7 +43,7 @@ CT = 2                          # the coarsened type
 LAG_EDGES = np.concatenate([[0.0], np.logspace(np.log10(0.005), np.log10(L_CUT), 300)])
 NB = len(LAG_EDGES) - 1
 NCHUNK = 64
-FILES = {"events": "engagement.csv", "type": "type", "sessions": "broadcasts.csv", "outages": "outages.csv"}
+FILES = {"events": "events.csv", "type": "type", "sessions": "sessions.csv", "outages": "outages.csv"}
 WARM, BURN, AVG = 30, 30, 40     # plain EM iterations, stochastic-EM burn-in, averaged iterations
 MH_STEPS = 2
 
@@ -414,9 +414,9 @@ def gibbs_sweep(ts, cur, c, sess, isbin, bstart, opens, win, win_sess, A, cpar, 
 
 # ----------------------------------------------------------------------------- stochastic EM
 def estimate(data_dir, seed=20261019, warm=WARM, burn=BURN, avg=AVG, impute=True, offset=None, verbose=False):
-    """impute=False keeps the starting tip times fixed (no latent-time moves); offset=None starts every
-    tip at a uniform draw on its minute, offset=x at the recorded time + x (both used only by the
-    verifier's negative controls, which reuse this code to isolate the treatment of tip times)."""
+    """impute=False keeps the starting type-2 times fixed (no latent-time moves); offset=None starts every
+    type-2 event at a uniform draw on its minute, offset=x at the recorded time + x (both used only by the
+    verifier's negative controls, which reuse this code to isolate the treatment of type-2 times)."""
     t_rec, c0, opens, closes, win, win_sess = load(data_dir)
     st = Static(opens, closes, win, win_sess)
     rng = np.random.default_rng(seed)

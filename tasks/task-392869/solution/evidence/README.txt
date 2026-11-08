@@ -1,13 +1,17 @@
 # Evidence records
 
-These files are the raw records behind the README's Verification section. They are shipped with the
-solution for reviewers; agents never see `solution/`.
+The raw records behind the README's Verification section. Shipped for reviewers; agents never see `solution/`.
 
 | File | What it records |
 |---|---|
-| `calibration_table.txt` | Tolerance rule with its numbers, and per-estimator / per-dataset errors and pass rates at 0.11 / 0.10 / 0.13 |
-| `calibration_runs.jsonl` | One row per (parameter set, replicate, estimator): errors against that replicate's truth and the estimates |
-| `control_results.json` | Every control graded by the real verifier image: reward, failed checks, runtime, whether a `reward.json` was left |
-| `runs.txt` | Isolation, network block, regeneration check, offline oracle run, Harbor oracle and nop |
-| `isolation_check.py`, `isolation_check.txt` | The verifier's run isolation on every exit path (ok, crash, no output, invalid JSON, timeout) |
-| `mmpp_comparator.py` | The structurally independent comparator (finite-state Markov-modulated level + latent tip times), graded as the control `mmpp` |
+| `calibration_table.txt`, `calibration_runs.jsonl` | Tolerance rule and per-estimator / per-dataset errors; one row per (parameter set, replicate, estimator) |
+| `premise_facts.txt` | Numbers behind the Physical premise table and the data-generation section, and the text plots of the synthetic data |
+| `control_results.json` | Every control graded by the final verifier image: reward, failed checks, CTRF record counts, runtime, whether a `reward.json` was left |
+| `alternatives_and_runs.txt` | The five verifier runs on the identical oracle artifact, the reference's errors, the two correct alternatives and their distance from the reference |
+| `determinism/run_1` ... `run_5` | Raw `reward.txt`, `ctrf.json` and `diagnostics.json` of those five runs |
+| `offline_oracle.txt`, `regeneration.txt` | Offline oracle run (agent image, no network, `solve.sh`); byte-for-byte regeneration |
+| `fault_probes.txt` | The reward file after a collection error, the time bound, `SIGTERM` and `SIGKILL`; the read-only deliverable probe |
+| `isolation_check.txt` | `tests/isolation_check.py` on every exit path and run limit |
+| `mmpp_comparator.py`, `finer_grid_variant.py`, `controls.py` | The two correct alternatives and every control, as graded |
+| `runs.txt` | Earlier run records, on the earlier verifier |
+| `scripts/` | The scripts that produced the controls, the comparison, the facts and the calibration |

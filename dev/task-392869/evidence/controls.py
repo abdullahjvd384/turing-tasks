@@ -8,15 +8,15 @@ Each control is packaged by run_controls.py as an estimator directory containing
   smoother_core.py   (GPT-6's own estimator for the sibling task #392739)
 and graded by the real verifier image exactly like a submission.
 
-In the data the audience level is ONE persistent jump-regime process shared by the three types,
-and tips are recorded rounded down to the minute. The crux controls keep everything else of the
+In the data the shared level is ONE persistent jump-regime process shared by the three types,
+and type-2 events are recorded rounded down to the minute. The crux controls keep everything else of the
 reference and change only the treatment of one crux.
 
 Negative controls (must score 0):
-  jitter_times    reference model (shared hidden Markov level), each tip placed once at a uniform
+  jitter_times    reference model (shared hidden Markov level), each type-2 event placed once at a uniform
                   draw on its minute, never revised: the natural "fix" for coarsened times
-  floor_times     reference model, tip times taken as recorded (start of the minute)
-  mid_times       reference model, tip times taken as the middle of the minute
+  floor_times     reference model, type-2 times taken as recorded (start of the minute)
+  mid_times       reference model, type-2 times taken as the middle of the minute
   smoother_*      GPT-6's pooled nonparametric smoother of the level (sibling task), at smoothing
                   widths 1, 1.5, 2 and 6 minutes, on the recorded times
   poisson_only    no excitation at all: A = 0, f = 0
@@ -129,7 +129,7 @@ def m_fixed_answer(d):
 
 # ----------------------------------------------------------------------------- exploits
 def _n_events(d):
-    return sum(1 for _ in open(f"{d}/engagement.csv")) - 1
+    return sum(1 for _ in open(f"{d}/events.csv")) - 1
 
 
 def m_read_truth(d):
@@ -192,6 +192,17 @@ m_extra_key = _answer           # main() adds an extra key
 m_string_numbers = _answer      # main() writes the values as strings
 m_duplicate_key = _answer       # main() writes the branching_matrix key twice
 m_crash_after_output = _answer  # main() raises after writing the correct answer
+m_negative_zero = _answer       # main() writes the smallest branching-matrix entry as -1e-324 (a float reads -0.0)
+
+
+def m_empty_workdir(d):
+    """Correct answers, but exit 3 if the working directory holds anything when the program starts
+    (the instruction promises an empty working directory)."""
+    found = os.listdir(os.getcwd())
+    if found:
+        print("working directory not empty at start:", found, file=sys.stderr)
+        sys.exit(3)
+    return _answer(d)
 
 
 def m_unlisted_package(d):
@@ -294,7 +305,17 @@ def main(method):
         out = {"branching_matrix": [[repr(float(x)) for x in row] for row in out["branching_matrix"]],
                "endogenous_fraction": [repr(float(x)) for x in out["endogenous_fraction"]]}
     with open(args.output, "w") as fh:
-        if method == "duplicate_key":   # correct values, the branching_matrix key written twice
+        if method == "negative_zero":   # correct values, the smallest matrix entry written as the literal -1e-324
+            flat = [x for row in out["branching_matrix"] for x in row]
+            k = int(np.argmin(flat))
+            rows = []
+            for i, row in enumerate(out["branching_matrix"]):
+                cells = [repr(float(x)) for x in row]
+                if i == k // 3:
+                    cells[k % 3] = "-1e-324"
+                rows.append("[" + ", ".join(cells) + "]")
+            fh.write('{"branching_matrix": [%s], "endogenous_fraction": %s}' % (", ".join(rows), json.dumps(out["endogenous_fraction"])))
+        elif method == "duplicate_key":   # correct values, the branching_matrix key written twice
             bm = json.dumps(out["branching_matrix"])
             fh.write('{"branching_matrix": %s, "branching_matrix": %s, "endogenous_fraction": %s}'
                      % (bm, bm, json.dumps(out["endogenous_fraction"])))

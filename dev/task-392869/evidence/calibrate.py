@@ -1,13 +1,13 @@
 """Tolerance calibration by Monte Carlo (task 392869).
 
 For every hidden parameter set in tests/generate_data.SPECS, re-simulate replicates with fresh seeds
-(same parameters, same recording: tips rounded down to the minute) and record, for each estimator,
+(same parameters, same recording: type-2 times rounded down to the minute) and record, for each estimator,
 the errors against the realised truth: max_ij |A_hat - A|, rho(A_hat) - rho(A) (signed),
 max_i |f_hat_i - f_i|. Estimators are those of controls.py (the same code the real-verifier controls
 run), so calibration and controls cannot drift:
   oracle            solution/estimate.py
   mmpp              structurally independent comparator (solution/evidence/mmpp_comparator.py)
-  jitter_times      reference model, tip times drawn once uniformly on their minute
+  jitter_times      reference model, type-2 times drawn once uniformly on their minute
   smoother_1p5min   GPT-6's pooled smoother of the level (sibling task), width 1.5 min
   smoother_1min     the same, width 1 min
 

@@ -185,7 +185,7 @@ def demand_diagnostic(t,ch,days,outages):
     return prior,smooth,(float(c2),float(c15))
 
 def run(datadir, override=False):
-    days=pd.read_csv(datadir+'/broadcasts.csv').rename(columns={'start':'open','end':'close'}); outs=pd.read_csv(datadir+'/outages.csv'); contacts=pd.read_csv(datadir+'/engagement.csv')
+    days=pd.read_csv(datadir+'/sessions.csv').rename(columns={'start':'open','end':'close'}); outs=pd.read_csv(datadir+'/outages.csv'); contacts=pd.read_csv(datadir+'/events.csv')
     t=contacts.time.to_numpy(dtype=np.float64); ch=contacts.type.to_numpy(dtype=np.int32)
     dayid=np.searchsorted(days.open.to_numpy(),t,side='right').astype(np.int32)-1
     ws,we,wd=windows(days,outs)

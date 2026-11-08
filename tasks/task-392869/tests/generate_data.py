@@ -1,32 +1,30 @@
-"""Synthetic live-stream engagement generator for live-stream-engagement-cascades.
+"""Synthetic event-log generator for venue-trade-cascades.
 
-Generative model (per dataset, D = 3 engagement types of one live channel, 20 daily broadcasts):
+Generative model (per dataset, D = 3 event types, 20 daily sessions):
 
-  lambda_i(t) = 1{t in a broadcast} * [ mu_i(t) + sum_j sum_{t_k^j < t} A[i, j] * g_j(t - t_k^j) ]
+  lambda_i(t) = 1{t in a session} * [ mu_i(t) + sum_j sum_{t_k^j < t} A[i, j] * g_j(t - t_k^j) ]
 
-  * types: 0 = chat messages, 1 = reactions, 2 = tips
-  * g_j: delay density of the engagement of any type triggered by a type-j event, a truncated power
+  * types 0, 1, 2 (the story is in instruction.md and README.md)
+  * g_j: delay density of an event of any type triggered by a type-j event, a truncated power
       law (Lomax) g_j(s) proportional to (1 + s / c_j)^(-(1 + gamma_j)) on 0 <= s <= 600 s
-      (c_j = 3-30 s, gamma_j = 0.4-0.9): replies, reactions and tips mostly follow within seconds to a
+      (c_j = 3-30 s, gamma_j = 0.4-0.9): triggered events mostly follow within seconds to a
       minute, with a heavy tail out to 10 minutes.
-  * broadcasts: day d starts at d*86400 + 34200 s (09:30) and ends 23400 s later (16:00); nothing
-      happens outside broadcasts and nothing carries over to the next day
+  * sessions: day d starts at d*86400 + 34200 s (09:30) and ends 23400 s later (16:00); nothing
+      happens outside sessions and nothing carries over to the next day
   * mu_i(t) = L(t) * m[i] * s_i(tau), tau = time since the start, with the daily profile
       s_i(tau) = (1 + depth_i x^2 + skew_i x) / (1 + depth_i / 3),  x = 2 tau / 23400 - 1
-    (mean 1 over the broadcast; identical every day) and an AUDIENCE LEVEL L(t), one path per day
+    (mean 1 over the session; identical every day) and a shared LEVEL L(t), one path per day
     shared by all three types: a hidden Markov jump process. A level is drawn at every start and
     again at the times of a Poisson process with mean spacing `dwell` seconds (4.7-8.5 min by
     dataset), each time independently from a lognormal distribution with mean 1 and log-standard-
-    deviation 1.1 (raids, referrals and front-page features move the audience abruptly). The
-    instruction states that the level is random, shared, exogenous, independent across days, has a
-    standard deviation at most 1.6 times its mean and a one-minute correlation of at least 0.8
-    (exp(-60 / dwell) >= 0.807 here); its form (persistent jump regimes) is not stated.
-  * outages: whole-minute intervals inside broadcasts where the event log is down: events still
+    deviation 1.1. The instruction states this structure and law; only the jump rate (one-minute correlation
+    exp(-60 / dwell) >= 0.807 here, stated bound 0.8) is left open.
+  * outages: whole-minute intervals inside sessions where the event log is down: events still
       happen (and still trigger events) but are not recorded
-  * TIMESTAMP COARSENING: tips are confirmed by an external payment service whose records keep only
-      the minute, so the recorded time of a tip is its true time rounded down to a multiple of 60 s.
-      Chat messages and reactions are recorded to the millisecond. Outages and broadcasts start and
-      end on whole minutes, so a tip is recorded exactly when its true time is recorded.
+  * TIMESTAMP COARSENING: type-2 events carry only the minute, so the recorded time of a type-2
+      event is its true time rounded down to a multiple of 60 s. Types 0 and 1 are recorded to the
+      millisecond. Outages and sessions start and end on whole minutes, so a type-2 event is
+      recorded exactly when its true time is recorded.
 
 Simulation uses the cluster (branching) representation, so every event carries a flag saying
 whether it is a background (immigrant) or a triggered event. The ground-truth endogenous fraction
@@ -57,13 +55,13 @@ N_DAYS = 20
 DAY = 86400.0
 OPEN = 34200.0
 SESSION = 23400.0
-BIN = 60.0          # tips are recorded rounded down to a multiple of BIN seconds
-CT = 2              # the coarsened type (tips)
+BIN = 60.0          # type-2 events are recorded rounded down to a multiple of BIN seconds
+CT = 2              # the coarsened type
 
 # ----------------------------------------------------------------------------- parameter specs
 # c, g: Lomax scale (s) and tail exponent of the delay density of each triggering type.
-# lev_sd: log-standard-deviation of the shared audience level; dwell: mean regime length (s).
-# m: mean background rate (events per second); outage_frac: share of broadcast time with the log down.
+# lev_sd: log-standard-deviation of the shared level; dwell: mean regime length (s).
+# m: mean background rate (events per second); outage_frac: share of session time with the log down.
 SPECS = {
     # development datasets (shipped to the agent, truth NOT shipped)
     "dev/dataset_1": dict(seed=911, lev_sd=1.1, dwell=350, A=[[.32, .06, .10], [.08, .28, .06], [.12, .06, .30]], c=[7.5, 12, 4.5], g=[.5, .65, .5],
@@ -110,8 +108,8 @@ def shape(tau, depth, skew):
 
 
 def make_outages(rng, frac):
-    """Non-overlapping outages of 10-40 whole minutes inside broadcasts, starting on whole minutes,
-    totalling about frac of the broadcast time."""
+    """Non-overlapping outages of 10-40 whole minutes inside sessions, starting on whole minutes,
+    totalling about frac of the session time."""
     target = frac * N_DAYS * SESSION
     out, total = [], 0.0
     while total < target:
@@ -126,7 +124,7 @@ def make_outages(rng, frac):
 
 
 def level_paths(rng, sd, dwell):
-    """Shared audience level of every day: regime start times (offsets from the start, the first
+    """Shared level of every day: regime start times (offsets from the start, the first
     is 0) and the level of each regime (lognormal, mean 1)."""
     paths = {}
     for d in range(N_DAYS):
@@ -185,10 +183,10 @@ def simulate(spec, rng):
 
 
 def recorded_times(sim):
-    """Recorded timestamps: tips rounded down to the whole minute, the other types unchanged."""
+    """Recorded timestamps: type-2 events rounded down to the whole minute, the other types unchanged."""
     t = sim["times"].copy()
-    tip = sim["types"] == CT
-    t[tip] = np.floor(t[tip] / BIN) * BIN
+    coarse = sim["types"] == CT
+    t[coarse] = np.floor(t[coarse] / BIN) * BIN
     return t
 
 
@@ -206,7 +204,7 @@ def truth_record(spec, sim):
         "level_sd": spec["lev_sd"], "level_mean_dwell_s": spec["dwell"], "n_regimes": sim["n_regimes"],
         "n_recorded": int(len(sim["times"])), "n_recorded_by_type": np.bincount(sim["types"], minlength=D).tolist(),
         "n_unrecorded": sim["n_unrecorded"], "outage_frac": spec["outage_frac"], "seed": spec["seed"],
-        "tip_time_resolution_s": BIN,
+        "type2_time_resolution_s": BIN,
     }
 
 
@@ -214,15 +212,15 @@ def write_dataset(folder, sim, prefix=""):
     folder.mkdir(parents=True, exist_ok=True)
     t, c = recorded_times(sim), sim["types"]
     order = np.lexsort((c, t))
-    with open(folder / f"{prefix}broadcasts.csv", "w", newline="\n") as fh:
-        fh.write("broadcast,start,end\n")
+    with open(folder / f"{prefix}sessions.csv", "w", newline="\n") as fh:
+        fh.write("session,start,end\n")
         for d in range(N_DAYS):
             fh.write(f"{d},{d * DAY + OPEN:.3f},{d * DAY + OPEN + SESSION:.3f}\n")
     with open(folder / f"{prefix}outages.csv", "w", newline="\n") as fh:
         fh.write("start,end\n")
         for a, b in sim["outages"]:
             fh.write(f"{a:.3f},{b:.3f}\n")
-    with open(folder / f"{prefix}engagement.csv", "w", newline="\n") as fh:
+    with open(folder / f"{prefix}events.csv", "w", newline="\n") as fh:
         fh.write("time,type\n")
         for k in order:
             fh.write(f"{t[k]:.3f},{c[k]}\n")
