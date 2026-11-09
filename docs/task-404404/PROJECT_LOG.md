@@ -344,3 +344,23 @@ probe_readonly.py 100 %; estimate.py 42 %, independent.py 44 %). Informational.
 Not run (author's decision): blind / model trials; difficulty against the roster models is unproven.
 Not run (time): local Harbor runs, fresh-seed replicates of the hidden specifications, live runs of the negative science
 controls.
+
+## 16. Auto Review FAIL (2026-11-10, score 4.7) on Writing quality check 1; fix (v1.0.1)
+
+Task Data Validation Auto Review: every dimension passed except "instruction.md - Writing quality and form", check 1
+alone: "It opens with scenario/backstory rather than the objective; the first sentence is removable scaffolding"
+(the sentence "An autonomous recorder in the early breeding season logged the songs of three congeneric songbird
+species that defend territories against each other."). The judge classified the invocation, sandbox, socket and package
+sentences as contract (exempt) and found no other defect. Same failure and same fix as #381775 (section 7 of its log).
+
+Fix, drafted by Claude, to disclose: paragraph 1 now opens with the objective. New sentence 1: "Estimate how the songs
+of three congeneric songbird species that defend territories against each other draw answers: the realised answer
+matrix between the species, the share of answers among each species' songs, and the variance of the unrecorded
+salience that scales each song's chance of being answered." Sentence 2 now reads "...; each is the log of one autonomous
+recorder at one site over 6 consecutive days early in the breeding season." (was "each covers one site for 6
+consecutive days"; the recorder and the breeding season moved here from the deleted sentence). "No ground truth is
+provided." unchanged. Nothing else changed: data, tests, solution, evidence and README are unaffected, so no
+re-validation was run. task.toml version 1.0.1.
+
+Audit of every other task for the same defect: each other instruction opens with the data locations or (#381775)
+with the objective; none opens with a backstory sentence.
