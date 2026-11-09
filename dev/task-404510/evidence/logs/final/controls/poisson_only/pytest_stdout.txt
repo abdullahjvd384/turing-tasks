@@ -1,0 +1,523 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 40 items
+
+tests/test_state.py .....FFFFF.FFFFF.FFFFF.FFFF..F.FFF.FFFFF             [100%]
+
+=================================== FAILURES ===================================
+____________________________ TestHidden1.test_alpha ____________________________
+
+self = <test_state.TestHidden1 object at 0x7703c1fd4210>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+        v = _contract(results, self.ds)["alpha"]
+        true = TRUTH[self.ds]["alpha"]
+>       assert abs(v - true) <= TOL_ALPHA, f"{self.ds}: alpha = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_ALPHA}"
+E       AssertionError: hidden_1: alpha = 0.0000, abs error 1.7000 > 0.085
+E       assert 1.7 <= 0.085
+E        +  where 1.7 = abs((0.0 - 1.7))
+
+tests/test_state.py:1067: AssertionError
+___________________________ TestHidden1.test_b_value ___________________________
+
+self = <test_state.TestHidden1 object at 0x7703c1fd4950>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+        v = _contract(results, self.ds)["b_value"]
+        true = TRUTH[self.ds]["b_value"]
+>       assert abs(v - true) <= TOL_B, f"{self.ds}: b_value = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_B}"
+E       AssertionError: hidden_1: b_value = 1.0000, abs error 0.0200 > 0.015
+E       assert 0.020000000000000018 <= 0.015
+E        +  where 0.020000000000000018 = abs((1.0 - 0.98))
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden1.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden1 object at 0x7703c1fd50d0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+        v = _contract(results, self.ds)["triggered_fraction"]
+        true = TRUTH[self.ds]["triggered_fraction"]
+>       assert abs(v - true) <= TOL_F, (f"{self.ds}: triggered_fraction = {v:.4f}, "
+                                        f"abs error {abs(v - true):.4f} > {TOL_F}")
+E       AssertionError: hidden_1: triggered_fraction = 0.0000, abs error 0.6247 > 0.08
+E       assert 0.624695399163 <= 0.08
+E        +  where 0.624695399163 = abs((0.0 - 0.624695399163))
+
+tests/test_state.py:1081: AssertionError
+________________________ TestHidden1.test_missed_events ________________________
+
+self = <test_state.TestHidden1 object at 0x7703c1fd5810>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+        v = _contract(results, self.ds)["missed_events"]
+        true = TRUTH[self.ds]["missed_events"]
+        assert true > 0, f"{self.ds}: ground truth missed_events must be positive"
+>       assert abs(v - true) <= TOL_M * true, (f"{self.ds}: missed_events = {v:.1f}, relative error "
+                                               f"{abs(v - true) / true:.4f} > {TOL_M}")
+E       AssertionError: hidden_1: missed_events = 0.0, relative error 1.0000 > 0.145
+E       assert 2116.0 <= (0.145 * 2116)
+E        +  where 2116.0 = abs((0.0 - 2116))
+
+tests/test_state.py:1090: AssertionError
+___________________ TestHidden1.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden1 object at 0x7703c1fd5f50>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+        v = _contract(results, self.ds)["hidden_parent_fraction"]
+        true = TRUTH[self.ds]["hidden_parent_fraction"]
+>       assert abs(v - true) <= TOL_H, (f"{self.ds}: hidden_parent_fraction = {v:.5f}, "
+                                        f"abs error {abs(v - true):.5f} > {TOL_H}")
+E       AssertionError: hidden_1: hidden_parent_fraction = 0.00000, abs error 0.01296 > 0.005
+E       assert 0.012963473738 <= 0.005
+E        +  where 0.012963473738 = abs((0.0 - 0.012963473738))
+
+tests/test_state.py:1098: AssertionError
+____________________________ TestHidden2.test_alpha ____________________________
+
+self = <test_state.TestHidden2 object at 0x7703c1fd6d10>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+        v = _contract(results, self.ds)["alpha"]
+        true = TRUTH[self.ds]["alpha"]
+>       assert abs(v - true) <= TOL_ALPHA, f"{self.ds}: alpha = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_ALPHA}"
+E       AssertionError: hidden_2: alpha = 0.0000, abs error 1.5500 > 0.085
+E       assert 1.55 <= 0.085
+E        +  where 1.55 = abs((0.0 - 1.55))
+
+tests/test_state.py:1067: AssertionError
+___________________________ TestHidden2.test_b_value ___________________________
+
+self = <test_state.TestHidden2 object at 0x7703c1fd7410>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+        v = _contract(results, self.ds)["b_value"]
+        true = TRUTH[self.ds]["b_value"]
+>       assert abs(v - true) <= TOL_B, f"{self.ds}: b_value = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_B}"
+E       AssertionError: hidden_2: b_value = 1.0000, abs error 0.0300 > 0.015
+E       assert 0.030000000000000027 <= 0.015
+E        +  where 0.030000000000000027 = abs((1.0 - 1.03))
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden2.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden2 object at 0x7703c1fd6250>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+        v = _contract(results, self.ds)["triggered_fraction"]
+        true = TRUTH[self.ds]["triggered_fraction"]
+>       assert abs(v - true) <= TOL_F, (f"{self.ds}: triggered_fraction = {v:.4f}, "
+                                        f"abs error {abs(v - true):.4f} > {TOL_F}")
+E       AssertionError: hidden_2: triggered_fraction = 0.0000, abs error 0.5954 > 0.08
+E       assert 0.595352304401 <= 0.08
+E        +  where 0.595352304401 = abs((0.0 - 0.595352304401))
+
+tests/test_state.py:1081: AssertionError
+________________________ TestHidden2.test_missed_events ________________________
+
+self = <test_state.TestHidden2 object at 0x7703c1fd75d0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+        v = _contract(results, self.ds)["missed_events"]
+        true = TRUTH[self.ds]["missed_events"]
+        assert true > 0, f"{self.ds}: ground truth missed_events must be positive"
+>       assert abs(v - true) <= TOL_M * true, (f"{self.ds}: missed_events = {v:.1f}, relative error "
+                                               f"{abs(v - true) / true:.4f} > {TOL_M}")
+E       AssertionError: hidden_2: missed_events = 0.0, relative error 1.0000 > 0.145
+E       assert 1926.0 <= (0.145 * 1926)
+E        +  where 1926.0 = abs((0.0 - 1926))
+
+tests/test_state.py:1090: AssertionError
+___________________ TestHidden2.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden2 object at 0x7703c1fd7990>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+        v = _contract(results, self.ds)["hidden_parent_fraction"]
+        true = TRUTH[self.ds]["hidden_parent_fraction"]
+>       assert abs(v - true) <= TOL_H, (f"{self.ds}: hidden_parent_fraction = {v:.5f}, "
+                                        f"abs error {abs(v - true):.5f} > {TOL_H}")
+E       AssertionError: hidden_2: hidden_parent_fraction = 0.00000, abs error 0.00982 > 0.005
+E       assert 0.009817477876 <= 0.005
+E        +  where 0.009817477876 = abs((0.0 - 0.009817477876))
+
+tests/test_state.py:1098: AssertionError
+____________________________ TestHidden3.test_alpha ____________________________
+
+self = <test_state.TestHidden3 object at 0x7703c1fe02d0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+        v = _contract(results, self.ds)["alpha"]
+        true = TRUTH[self.ds]["alpha"]
+>       assert abs(v - true) <= TOL_ALPHA, f"{self.ds}: alpha = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_ALPHA}"
+E       AssertionError: hidden_3: alpha = 0.0000, abs error 1.8500 > 0.085
+E       assert 1.85 <= 0.085
+E        +  where 1.85 = abs((0.0 - 1.85))
+
+tests/test_state.py:1067: AssertionError
+___________________________ TestHidden3.test_b_value ___________________________
+
+self = <test_state.TestHidden3 object at 0x7703c1fe0690>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+        v = _contract(results, self.ds)["b_value"]
+        true = TRUTH[self.ds]["b_value"]
+>       assert abs(v - true) <= TOL_B, f"{self.ds}: b_value = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_B}"
+E       AssertionError: hidden_3: b_value = 1.0000, abs error 0.0800 > 0.015
+E       assert 0.07999999999999996 <= 0.015
+E        +  where 0.07999999999999996 = abs((1.0 - 0.92))
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden3.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden3 object at 0x7703c1fe0bd0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+        v = _contract(results, self.ds)["triggered_fraction"]
+        true = TRUTH[self.ds]["triggered_fraction"]
+>       assert abs(v - true) <= TOL_F, (f"{self.ds}: triggered_fraction = {v:.4f}, "
+                                        f"abs error {abs(v - true):.4f} > {TOL_F}")
+E       AssertionError: hidden_3: triggered_fraction = 0.0000, abs error 0.4603 > 0.08
+E       assert 0.460332171721 <= 0.08
+E        +  where 0.460332171721 = abs((0.0 - 0.460332171721))
+
+tests/test_state.py:1081: AssertionError
+________________________ TestHidden3.test_missed_events ________________________
+
+self = <test_state.TestHidden3 object at 0x7703c1fe11d0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+        v = _contract(results, self.ds)["missed_events"]
+        true = TRUTH[self.ds]["missed_events"]
+        assert true > 0, f"{self.ds}: ground truth missed_events must be positive"
+>       assert abs(v - true) <= TOL_M * true, (f"{self.ds}: missed_events = {v:.1f}, relative error "
+                                               f"{abs(v - true) / true:.4f} > {TOL_M}")
+E       AssertionError: hidden_3: missed_events = 0.0, relative error 1.0000 > 0.145
+E       assert 1790.0 <= (0.145 * 1790)
+E        +  where 1790.0 = abs((0.0 - 1790))
+
+tests/test_state.py:1090: AssertionError
+___________________ TestHidden3.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden3 object at 0x7703c1fe17d0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+        v = _contract(results, self.ds)["hidden_parent_fraction"]
+        true = TRUTH[self.ds]["hidden_parent_fraction"]
+>       assert abs(v - true) <= TOL_H, (f"{self.ds}: hidden_parent_fraction = {v:.5f}, "
+                                        f"abs error {abs(v - true):.5f} > {TOL_H}")
+E       AssertionError: hidden_3: hidden_parent_fraction = 0.00000, abs error 0.00743 > 0.005
+E       assert 0.007425349428 <= 0.005
+E        +  where 0.007425349428 = abs((0.0 - 0.007425349428))
+
+tests/test_state.py:1098: AssertionError
+____________________________ TestHidden4.test_alpha ____________________________
+
+self = <test_state.TestHidden4 object at 0x7703c1fe2550>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+        v = _contract(results, self.ds)["alpha"]
+        true = TRUTH[self.ds]["alpha"]
+>       assert abs(v - true) <= TOL_ALPHA, f"{self.ds}: alpha = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_ALPHA}"
+E       AssertionError: hidden_4: alpha = 0.0000, abs error 1.3800 > 0.085
+E       assert 1.38 <= 0.085
+E        +  where 1.38 = abs((0.0 - 1.38))
+
+tests/test_state.py:1067: AssertionError
+___________________________ TestHidden4.test_b_value ___________________________
+
+self = <test_state.TestHidden4 object at 0x7703c1fe2b50>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+        v = _contract(results, self.ds)["b_value"]
+        true = TRUTH[self.ds]["b_value"]
+>       assert abs(v - true) <= TOL_B, f"{self.ds}: b_value = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_B}"
+E       AssertionError: hidden_4: b_value = 1.0000, abs error 0.0800 > 0.015
+E       assert 0.08000000000000007 <= 0.015
+E        +  where 0.08000000000000007 = abs((1.0 - 1.08))
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden4.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden4 object at 0x7703c1fe3190>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+        v = _contract(results, self.ds)["triggered_fraction"]
+        true = TRUTH[self.ds]["triggered_fraction"]
+>       assert abs(v - true) <= TOL_F, (f"{self.ds}: triggered_fraction = {v:.4f}, "
+                                        f"abs error {abs(v - true):.4f} > {TOL_F}")
+E       AssertionError: hidden_4: triggered_fraction = 0.0000, abs error 0.6492 > 0.08
+E       assert 0.6491870946 <= 0.08
+E        +  where 0.6491870946 = abs((0.0 - 0.6491870946))
+
+tests/test_state.py:1081: AssertionError
+________________________ TestHidden4.test_missed_events ________________________
+
+self = <test_state.TestHidden4 object at 0x7703c1fe3790>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+        v = _contract(results, self.ds)["missed_events"]
+        true = TRUTH[self.ds]["missed_events"]
+        assert true > 0, f"{self.ds}: ground truth missed_events must be positive"
+>       assert abs(v - true) <= TOL_M * true, (f"{self.ds}: missed_events = {v:.1f}, relative error "
+                                               f"{abs(v - true) / true:.4f} > {TOL_M}")
+E       AssertionError: hidden_4: missed_events = 0.0, relative error 1.0000 > 0.145
+E       assert 167.0 <= (0.145 * 167)
+E        +  where 167.0 = abs((0.0 - 167))
+
+tests/test_state.py:1090: AssertionError
+____________________________ TestHidden5.test_alpha ____________________________
+
+self = <test_state.TestHidden5 object at 0x7703c1ff09d0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+        v = _contract(results, self.ds)["alpha"]
+        true = TRUTH[self.ds]["alpha"]
+>       assert abs(v - true) <= TOL_ALPHA, f"{self.ds}: alpha = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_ALPHA}"
+E       AssertionError: hidden_5: alpha = 0.0000, abs error 1.7500 > 0.085
+E       assert 1.75 <= 0.085
+E        +  where 1.75 = abs((0.0 - 1.75))
+
+tests/test_state.py:1067: AssertionError
+_____________________ TestHidden5.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden5 object at 0x7703c1ff1790>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+        v = _contract(results, self.ds)["triggered_fraction"]
+        true = TRUTH[self.ds]["triggered_fraction"]
+>       assert abs(v - true) <= TOL_F, (f"{self.ds}: triggered_fraction = {v:.4f}, "
+                                        f"abs error {abs(v - true):.4f} > {TOL_F}")
+E       AssertionError: hidden_5: triggered_fraction = 0.0000, abs error 0.6179 > 0.08
+E       assert 0.61785873275 <= 0.08
+E        +  where 0.61785873275 = abs((0.0 - 0.61785873275))
+
+tests/test_state.py:1081: AssertionError
+________________________ TestHidden5.test_missed_events ________________________
+
+self = <test_state.TestHidden5 object at 0x7703c1ff1e50>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+        v = _contract(results, self.ds)["missed_events"]
+        true = TRUTH[self.ds]["missed_events"]
+        assert true > 0, f"{self.ds}: ground truth missed_events must be positive"
+>       assert abs(v - true) <= TOL_M * true, (f"{self.ds}: missed_events = {v:.1f}, relative error "
+                                               f"{abs(v - true) / true:.4f} > {TOL_M}")
+E       AssertionError: hidden_5: missed_events = 0.0, relative error 1.0000 > 0.145
+E       assert 2505.0 <= (0.145 * 2505)
+E        +  where 2505.0 = abs((0.0 - 2505))
+
+tests/test_state.py:1090: AssertionError
+___________________ TestHidden5.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden5 object at 0x7703c1ff2510>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+        v = _contract(results, self.ds)["hidden_parent_fraction"]
+        true = TRUTH[self.ds]["hidden_parent_fraction"]
+>       assert abs(v - true) <= TOL_H, (f"{self.ds}: hidden_parent_fraction = {v:.5f}, "
+                                        f"abs error {abs(v - true):.5f} > {TOL_H}")
+E       AssertionError: hidden_5: hidden_parent_fraction = 0.00000, abs error 0.01411 > 0.005
+E       assert 0.014109852358 <= 0.005
+E        +  where 0.014109852358 = abs((0.0 - 0.014109852358))
+
+tests/test_state.py:1098: AssertionError
+____________________________ TestHidden6.test_alpha ____________________________
+
+self = <test_state.TestHidden6 object at 0x7703c1fb3a10>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+        v = _contract(results, self.ds)["alpha"]
+        true = TRUTH[self.ds]["alpha"]
+>       assert abs(v - true) <= TOL_ALPHA, f"{self.ds}: alpha = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_ALPHA}"
+E       AssertionError: hidden_6: alpha = 0.0000, abs error 1.6200 > 0.085
+E       assert 1.62 <= 0.085
+E        +  where 1.62 = abs((0.0 - 1.62))
+
+tests/test_state.py:1067: AssertionError
+___________________________ TestHidden6.test_b_value ___________________________
+
+self = <test_state.TestHidden6 object at 0x7703c1fe15d0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+        v = _contract(results, self.ds)["b_value"]
+        true = TRUTH[self.ds]["b_value"]
+>       assert abs(v - true) <= TOL_B, f"{self.ds}: b_value = {v:.4f}, abs error {abs(v - true):.4f} > {TOL_B}"
+E       AssertionError: hidden_6: b_value = 1.0000, abs error 0.0400 > 0.015
+E       assert 0.040000000000000036 <= 0.015
+E        +  where 0.040000000000000036 = abs((1.0 - 0.96))
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden6.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden6 object at 0x7703c1fe03d0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+        v = _contract(results, self.ds)["triggered_fraction"]
+        true = TRUTH[self.ds]["triggered_fraction"]
+>       assert abs(v - true) <= TOL_F, (f"{self.ds}: triggered_fraction = {v:.4f}, "
+                                        f"abs error {abs(v - true):.4f} > {TOL_F}")
+E       AssertionError: hidden_6: triggered_fraction = 0.0000, abs error 0.6284 > 0.08
+E       assert 0.628424035457 <= 0.08
+E        +  where 0.628424035457 = abs((0.0 - 0.628424035457))
+
+tests/test_state.py:1081: AssertionError
+________________________ TestHidden6.test_missed_events ________________________
+
+self = <test_state.TestHidden6 object at 0x7703c1fe3fd0>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+        v = _contract(results, self.ds)["missed_events"]
+        true = TRUTH[self.ds]["missed_events"]
+        assert true > 0, f"{self.ds}: ground truth missed_events must be positive"
+>       assert abs(v - true) <= TOL_M * true, (f"{self.ds}: missed_events = {v:.1f}, relative error "
+                                               f"{abs(v - true) / true:.4f} > {TOL_M}")
+E       AssertionError: hidden_6: missed_events = 0.0, relative error 1.0000 > 0.145
+E       assert 1321.0 <= (0.145 * 1321)
+E        +  where 1321.0 = abs((0.0 - 1321))
+
+tests/test_state.py:1090: AssertionError
+___________________ TestHidden6.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden6 object at 0x7703c1fe0190>
+results = {'hidden_1': ({'alpha': Decimal('0.0'), 'b_value': Decimal('1.0'), 'hidden_parent_fraction': Decimal('0.0'), 'missed_e...n_parent_fraction': Decimal('0.0'), 'missed_events': Decimal('0.0'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+        v = _contract(results, self.ds)["hidden_parent_fraction"]
+        true = TRUTH[self.ds]["hidden_parent_fraction"]
+>       assert abs(v - true) <= TOL_H, (f"{self.ds}: hidden_parent_fraction = {v:.5f}, "
+                                        f"abs error {abs(v - true):.5f} > {TOL_H}")
+E       AssertionError: hidden_6: hidden_parent_fraction = 0.00000, abs error 0.00985 > 0.005
+E       assert 0.009845449342 <= 0.005
+E        +  where 0.009845449342 = abs((0.0 - 0.009845449342))
+
+tests/test_state.py:1098: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+PASSED tests/test_state.py::TestHidden1::test_output_contract
+PASSED tests/test_state.py::TestHidden2::test_output_contract
+PASSED tests/test_state.py::TestHidden3::test_output_contract
+PASSED tests/test_state.py::TestHidden4::test_output_contract
+PASSED tests/test_state.py::TestHidden4::test_hidden_parent_fraction
+PASSED tests/test_state.py::TestHidden5::test_output_contract
+PASSED tests/test_state.py::TestHidden5::test_b_value
+PASSED tests/test_state.py::TestHidden6::test_output_contract
+FAILED tests/test_state.py::TestHidden1::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden1::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden1::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden1::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden1::test_hidden_parent_fraction - Assert...
+FAILED tests/test_state.py::TestHidden2::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden2::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden2::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden2::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden2::test_hidden_parent_fraction - Assert...
+FAILED tests/test_state.py::TestHidden3::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden3::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden3::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden3::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden3::test_hidden_parent_fraction - Assert...
+FAILED tests/test_state.py::TestHidden4::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden4::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden4::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden4::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden5::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden5::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden5::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden5::test_hidden_parent_fraction - Assert...
+FAILED tests/test_state.py::TestHidden6::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden6::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden6::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden6::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden6::test_hidden_parent_fraction - Assert...
+======================== 28 failed, 12 passed in 10.34s ========================

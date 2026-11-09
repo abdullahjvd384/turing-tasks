@@ -1,0 +1,1606 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 40 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF             [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x7af6d63b79d0>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each one JSON number; strings, booleans, lists and null are rejected; values finite,
+        alpha >= 0, b_value > 0, triggered_fraction and hidden_parent_fraction in [0, 1],
+        missed_events >= 0 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1060: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_1: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+____________________________ TestHidden1.test_alpha ____________________________
+
+self = <test_state.TestHidden1 object at 0x7af6d63c4150>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+>       v = _contract(results, self.ds)["alpha"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1065: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_1: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________________ TestHidden1.test_b_value ___________________________
+
+self = <test_state.TestHidden1 object at 0x7af6d63c4890>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+>       v = _contract(results, self.ds)["b_value"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1072: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_1: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_____________________ TestHidden1.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden1 object at 0x7af6d63c5010>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+>       v = _contract(results, self.ds)["triggered_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1079: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_1: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+________________________ TestHidden1.test_missed_events ________________________
+
+self = <test_state.TestHidden1 object at 0x7af6d63c5750>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+>       v = _contract(results, self.ds)["missed_events"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1087: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_1: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________ TestHidden1.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden1 object at 0x7af6d63c5e90>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+>       v = _contract(results, self.ds)["hidden_parent_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_1: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x7af6d63c65d0>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each one JSON number; strings, booleans, lists and null are rejected; values finite,
+        alpha >= 0, b_value > 0, triggered_fraction and hidden_parent_fraction in [0, 1],
+        missed_events >= 0 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1060: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_2: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+____________________________ TestHidden2.test_alpha ____________________________
+
+self = <test_state.TestHidden2 object at 0x7af6d63c6c10>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+>       v = _contract(results, self.ds)["alpha"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1065: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_2: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________________ TestHidden2.test_b_value ___________________________
+
+self = <test_state.TestHidden2 object at 0x7af6d63c7310>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+>       v = _contract(results, self.ds)["b_value"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1072: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_2: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_____________________ TestHidden2.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden2 object at 0x7af6d63c6150>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+>       v = _contract(results, self.ds)["triggered_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1079: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_2: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+________________________ TestHidden2.test_missed_events ________________________
+
+self = <test_state.TestHidden2 object at 0x7af6d63c74d0>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+>       v = _contract(results, self.ds)["missed_events"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1087: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_2: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________ TestHidden2.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden2 object at 0x7af6d63c7890>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+>       v = _contract(results, self.ds)["hidden_parent_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_2: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x7af6d63c7d50>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each one JSON number; strings, booleans, lists and null are rejected; values finite,
+        alpha >= 0, b_value > 0, triggered_fraction and hidden_parent_fraction in [0, 1],
+        missed_events >= 0 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1060: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_3: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+____________________________ TestHidden3.test_alpha ____________________________
+
+self = <test_state.TestHidden3 object at 0x7af6d63d0150>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+>       v = _contract(results, self.ds)["alpha"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1065: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_3: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________________ TestHidden3.test_b_value ___________________________
+
+self = <test_state.TestHidden3 object at 0x7af6d63d0510>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+>       v = _contract(results, self.ds)["b_value"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1072: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_3: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_____________________ TestHidden3.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden3 object at 0x7af6d63d0a50>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+>       v = _contract(results, self.ds)["triggered_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1079: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_3: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+________________________ TestHidden3.test_missed_events ________________________
+
+self = <test_state.TestHidden3 object at 0x7af6d63d1050>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+>       v = _contract(results, self.ds)["missed_events"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1087: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_3: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________ TestHidden3.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden3 object at 0x7af6d63d1650>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+>       v = _contract(results, self.ds)["hidden_parent_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_3: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x7af6d63d1dd0>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each one JSON number; strings, booleans, lists and null are rejected; values finite,
+        alpha >= 0, b_value > 0, triggered_fraction and hidden_parent_fraction in [0, 1],
+        missed_events >= 0 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1060: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_4: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+____________________________ TestHidden4.test_alpha ____________________________
+
+self = <test_state.TestHidden4 object at 0x7af6d63d23d0>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+>       v = _contract(results, self.ds)["alpha"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1065: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_4: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________________ TestHidden4.test_b_value ___________________________
+
+self = <test_state.TestHidden4 object at 0x7af6d63d29d0>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+>       v = _contract(results, self.ds)["b_value"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1072: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_4: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_____________________ TestHidden4.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden4 object at 0x7af6d63d3010>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+>       v = _contract(results, self.ds)["triggered_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1079: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_4: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+________________________ TestHidden4.test_missed_events ________________________
+
+self = <test_state.TestHidden4 object at 0x7af6d63d3610>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+>       v = _contract(results, self.ds)["missed_events"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1087: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_4: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________ TestHidden4.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden4 object at 0x7af6d63d3c10>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+>       v = _contract(results, self.ds)["hidden_parent_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_4: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x7af6d63e0310>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each one JSON number; strings, booleans, lists and null are rejected; values finite,
+        alpha >= 0, b_value > 0, triggered_fraction and hidden_parent_fraction in [0, 1],
+        missed_events >= 0 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1060: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_5: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+____________________________ TestHidden5.test_alpha ____________________________
+
+self = <test_state.TestHidden5 object at 0x7af6d63e0910>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+>       v = _contract(results, self.ds)["alpha"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1065: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_5: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________________ TestHidden5.test_b_value ___________________________
+
+self = <test_state.TestHidden5 object at 0x7af6d63e0fd0>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+>       v = _contract(results, self.ds)["b_value"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1072: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_5: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_____________________ TestHidden5.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden5 object at 0x7af6d63e16d0>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+>       v = _contract(results, self.ds)["triggered_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1079: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_5: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+________________________ TestHidden5.test_missed_events ________________________
+
+self = <test_state.TestHidden5 object at 0x7af6d63e1d90>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+>       v = _contract(results, self.ds)["missed_events"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1087: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_5: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________ TestHidden5.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden5 object at 0x7af6d63e2450>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+>       v = _contract(results, self.ds)["hidden_parent_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_5: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x7af6d63b7790>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each one JSON number; strings, booleans, lists and null are rejected; values finite,
+        alpha >= 0, b_value > 0, triggered_fraction and hidden_parent_fraction in [0, 1],
+        missed_events >= 0 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1060: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_6: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+____________________________ TestHidden6.test_alpha ____________________________
+
+self = <test_state.TestHidden6 object at 0x7af6d63b4f50>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_alpha(self, results):
+        """The output first passes the complete contract (_contract); then the productivity exponent alpha
+        is within TOL_ALPHA (absolute) of the true exponent."""
+>       v = _contract(results, self.ds)["alpha"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1065: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_6: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________________ TestHidden6.test_b_value ___________________________
+
+self = <test_state.TestHidden6 object at 0x7af6defb5710>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_b_value(self, results):
+        """The output first passes the complete contract (_contract); then the Gutenberg-Richter b-value is
+        within TOL_B (absolute) of the true b-value."""
+>       v = _contract(results, self.ds)["b_value"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1072: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_6: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+_____________________ TestHidden6.test_triggered_fraction ______________________
+
+self = <test_state.TestHidden6 object at 0x7af6d6319b50>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_triggered_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the triggered fraction is within
+        TOL_F (absolute) of the true value."""
+>       v = _contract(results, self.ds)["triggered_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1079: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_6: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+________________________ TestHidden6.test_missed_events ________________________
+
+self = <test_state.TestHidden6 object at 0x7af6d63d1210>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_missed_events(self, results):
+        """The output first passes the complete contract (_contract); then the number of missed events is
+        within TOL_M relative error of the true number: |M - M_true| <= TOL_M x M_true."""
+>       v = _contract(results, self.ds)["missed_events"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1087: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_6: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+___________________ TestHidden6.test_hidden_parent_fraction ____________________
+
+self = <test_state.TestHidden6 object at 0x7af6d63d3410>
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_hidden_parent_fraction(self, results):
+        """The output first passes the complete contract (_contract); then the share of catalog events whose
+        direct trigger is missing from the catalog is within TOL_H (absolute) of the true share."""
+>       v = _contract(results, self.ds)["hidden_parent_fraction"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'alpha': Decimal('-1E-324'), 'b_value': Decimal('0.980957'), 'hidden_parent_fraction': Decimal('0.01453..._fraction': Decimal('0.002678'), 'missed_events': Decimal('183.21'), ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys alpha, b_value, triggered_fraction,
+        missed_events and hidden_parent_fraction, each once; every value is one JSON number (an integer or a decimal literal, never a
+        string, a boolean, a list or null, checked before any conversion); every value is finite; alpha >= 0,
+        b_value > 0, 0 <= triggered_fraction <= 1, missed_events >= 0 and 0 <= hidden_parent_fraction <= 1, all checked on the
+        exact written value (so -1e-324, which a float would round to -0.0, is negative, and
+        0.99999999999999999, which a float would round to 1.0, is below 1). Returns {key: float} only if every
+        check holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs
+        on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = set(KEYS)
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        for k in KEYS:
+            assert _is_number(res[k]), f"{ds}: {k} must be a JSON number"
+        for k in KEYS:
+            assert _finite(res[k]), f"{ds}: {k} is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert res["alpha"] >= 0, f"{ds}: alpha is negative"
+E       AssertionError: hidden_6: alpha is negative
+E       assert Decimal('-1E-324') >= 0
+
+tests/test_state.py:987: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden1::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden1::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden1::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden1::test_hidden_parent_fraction - Assert...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden2::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden2::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden2::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden2::test_hidden_parent_fraction - Assert...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden3::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden3::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden3::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden3::test_hidden_parent_fraction - Assert...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden4::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden4::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden4::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden4::test_hidden_parent_fraction - Assert...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden5::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden5::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden5::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden5::test_hidden_parent_fraction - Assert...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_alpha - AssertionError: hidden_...
+FAILED tests/test_state.py::TestHidden6::test_b_value - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden6::test_triggered_fraction - AssertionE...
+FAILED tests/test_state.py::TestHidden6::test_missed_events - AssertionError:...
+FAILED tests/test_state.py::TestHidden6::test_hidden_parent_fraction - Assert...
+======================== 36 failed, 4 passed in 10.04s =========================
