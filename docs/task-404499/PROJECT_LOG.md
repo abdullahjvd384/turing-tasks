@@ -237,3 +237,47 @@ level F M U_i with its laws and ranges), the outage sentence, the deliverable an
 contract (dataset sizes 400,000-455,000, limits, sandbox, reset, exit status, read-only paths), the package sentence,
 the tolerance sentence (0.15 / 0.13 / 0.17), the pass/fail sentence (variant 13) and the last line. Wording fixes from
 make_upload: "hidden activity level" -> "unobserved activity level", "US" -> "United States".
+
+### 4e. Self-review fixes and the hidden_5 / hidden_6 redesign (2026-11-09)
+
+- Self-review (REVIEW_CHECKS pass before upload) found that one constant answer (0.15 everywhere, f = 0.45) met every
+  bound of the old hidden_5 and the spectral-radius bound on every hidden file. Fix decided on the constant answer only,
+  not on an estimator result: hidden_5 and hidden_6 re-specified (`tests/generate_data.py`, same seeds 4905 / 4906):
+  hidden_5 A = [[.50,.10,0],[.35,.30,0],[0,.30,.25]] (rho 0.612), hidden_6 A = [[.10,0,.25],[.05,.12,0],[0,.20,.06]]
+  (rho 0.231). The constant answer now fails every hidden file (`evidence/spec_check.txt`: entry error >= 0.25 on
+  hidden_1-5, radius error 0.219 on hidden_6). The old calibration rows of hidden_5 / hidden_6 are archived in
+  `calib/*_old_h5h6_specs.jsonl` and no longer used; old science-control parts in `evidence/science_parts_old_h5h6/`.
+- Recalibration of the two new specs: 8 reference + 3 comparator fits each (4 processes x 2 threads on 4 cores; 5 of
+  16 reference and 1 of 6 comparator fits hit the 480-s guard, all within the tolerances). Rule over the 66 hidden-spec
+  fits: A 1.25 x 0.1192 -> 0.15, **rho 1.25 x 0.0824 -> 0.11** (was 0.13; the old hidden_5 set it), f 1.25 x 0.1356 ->
+  0.17. TOL_RHO, the instruction, the README and the docstring rule updated.
+- Data regenerated inside the verifier image (`dev/task-404499/regen_ship.sh`): only hidden_5, hidden_6 and
+  `ground_truth.json` changed (dev files byte-identical); regeneration byte for byte, ground_truth sha256 ab60b4cb...
+  New hidden sizes 403,642-458,225 recorded errors.
+- Other review fixes: the instruction now states every entry of A <= 0.6 and the spectral radius <= 0.7 (input-domain
+  coverage), rows sorted by session and minute, outages at least 3 minutes apart; README premise rows (fast-fail
+  sub-second retries), session-bootstrap standard errors in `data_plots.txt`; the event-time controls (#381730 EM on
+  jittered times, pooled smoother w2 / w6) now graded live in the verifier image instead of "not graded".
+- Instruction sentences changed in this step (all drafted by Claude, to disclose): the tolerance sentence (0.13 -> 0.11),
+  the size sentence (455,000 -> 460,000), the bounds sentence on A and its spectral radius, the sorted-rows clause, the
+  outage-spacing clause.
+
+### 4f. Final validation on the final images (2026-11-09)
+
+- Controls (30, `evidence/control_results.json`, merged by `merge_controls.py`): every one gives its expected reward.
+  Live event-time controls score 0 (#381730 EM: killed by the Docker VM's OOM killer at about 40 s per file; smoother w2:
+  600-s timeout on 5 files, OOM on hidden_2; smoother w6: timeout on all 6).
+- **Docker VM caveat:** the WSL VM here has 4 CPUs but only 1.9 GB of memory (below the task's 4096 MB). The first `twoexp`
+  run was OOM-killed on hidden_1 (exit -9) while the EM ran in the other stream; rerun alone next to the low-memory
+  smoother: reward 1 in 1361 s. The failed run is kept in `evidence/logs/controls/twoexp_first_run_vm_oom/` and disclosed
+  in the README. Never pair a memory-hungry control with an alternative or a determinism run on this machine.
+- Alternatives live: twoexp reward 1 (worst 0.062 / 0.037 / 0.094), wide_block reward 1 (1920 s).
+- Offline oracle: exit 0 in 795 s, artifact identical to `solution/estimate.py`.
+- Five verifier runs (stream A, sequential): reward 1 in all five, 28/28 CTRF records each, 1097-1482 s.
+  `diagnostics.json` byte-identical in runs 1, 2, 3, 5 (sha256 50853a262be6e598...); run 4 differs on hidden_2 only, by at
+  most 3.4e-5, because the reference stops at its 480-s time guard there (481 s in `oracle_answers.json`). Stated in the
+  README; not fixed (a deterministic stopping rule would need recalibration and new runs). **Author decision pending**:
+  CLAUDE.md asks for identical `diagnostics.json`; the rewards and CTRF outcomes are identical.
+- Isolation check C on the final image: ALL PASS. Fault probes and regeneration: unchanged, pass.
+- `compare_runs.py` fixed (alternative names twoexp / wide_block, oracle_answers path, per-run difference report).
+- `python tools/make_upload.py --check 404499`: OK. Zip built after this entry; not uploaded.

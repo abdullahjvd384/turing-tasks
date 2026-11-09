@@ -1,6 +1,6 @@
 """GPT-6's own estimator for the sibling task #392739 (pooled nonparametric smoother of the shared level).
-Negative control (smoother_*) for minute-bar-cascades, run on jittered event times (each minute's trades spread
-uniformly over the minute: shortcuts.write_jittered_events, files errors.csv / nights.csv / outages.csv).
+Negative control (smoother_*) for binned-error-cascades, run on jittered event times (each minute's errors spread
+uniformly over the minute: shortcuts.write_jittered_events, files errors.csv / nights.csv / outages.csv, the smoother's own input names).
 Changes from dev/shared/smoother_core.py: this docstring, and the kernel bounds and start set to the stated class
 of this task (c in [1, 5] s, gamma in [0.5, 0.9], start c = 3 s; the original searched c in [3, 30] s from 12 s).
 """

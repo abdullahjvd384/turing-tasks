@@ -12,7 +12,7 @@ Tolerance rule (README.md, Verification): each tolerance is the smallest multipl
 least 1.25 x the worst absolute error of the two correct estimators (the reference and the comparator with a free
 level covariance) over 66 Monte Carlo fits of the six hidden parameter sets (fresh seeds;
 solution/evidence/calibration_table.txt):
-A 1.25 x 0.1192 = 0.1491 -> 0.15; spectral radius 1.25 x 0.0968 = 0.1210 -> 0.13;
+A 1.25 x 0.1192 = 0.1491 -> 0.15; spectral radius 1.25 x 0.0824 = 0.1029 -> 0.11;
 endogenous fraction 1.25 x 0.1356 = 0.1695 -> 0.17.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
@@ -61,7 +61,7 @@ CPU_SLACK_SEC = 0.5
 D = 3
 
 TOL_A = 0.15
-TOL_RHO = 0.13
+TOL_RHO = 0.11
 TOL_F = 0.17
 
 

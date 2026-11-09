@@ -25,11 +25,11 @@ times. Two features make the stated model hard to estimate correctly.
    every session; the direction of cross-excitation survives only in the **asymmetry of the cross-covariances at lags
    of one minute or more** (the kernel's tail).
    - **Bin-level autoregressions** (INAR(p) / Poisson autoregression of each count on lagged counts, Kirchner 2016,
-     2017) cannot use lag 0 and read the level as excitation: a matrix entry off by 0.57-0.64 and the spectral radius
-     by 0.37-0.52 on the hidden files (Controls).
+     2017) cannot use lag 0 and read the level as excitation: a matrix entry off by 0.51-0.74 and the spectral radius
+     by 0.28-0.67 on the hidden files (Controls).
    - **Spreading each minute's errors uniformly over the minute and running a continuous-time Hawkes estimator** (an
      EM over parents with the level integrated out, written for about 20,000 exact event times) splits same-minute
-     pairs between both directions, and on these files (400,000-450,000 errors, about 200 pairs within 600 s per
+     pairs between both directions, and on these files (400,000-460,000 errors, about 200 pairs within 600 s per
      error) it did not finish one dataset in 28-31 minutes, far beyond the 600-s limit (Controls).
    - The consistent approach is the exact law of the binned counts: their first and second moments are exact
      functionals of the resolvent of the kernel, binned exactly, inside a likelihood (here a Gaussian composite
@@ -40,12 +40,12 @@ times. Two features make the stated model hard to estimate correctly.
    services at every lag (lag-0 correlation of two services' counts 0.20-0.66 in the middle of the session,
    `data_plots.txt`), which a model without them reads as mutual excitation; the health regimes (mean length 8-19
    minutes) are persistent within the kernel's 10-minute tail.
-   - Without the level (the binned-moment likelihood itself, level removed): entries off by 0.41-0.54, spectral
-     radius by 0.34-0.50.
-   - One constant level per session and service (a random effect): entries off by 0.29-0.40, spectral radius by
-     0.23-0.38.
+   - Without the level (the binned-moment likelihood itself, level removed): entries off by 0.39-0.54, spectral
+     radius by 0.31-0.62.
+   - One constant level per session and service (a random effect): entries off by 0.22-0.40, spectral radius by
+     0.23-0.43.
    - A smoothed level (Gaussian smoother of each session's counts, 5 or 15 minutes, then the autoregression): entries
-     off by 0.26-0.42 and 0.23-0.36.
+     off by 0.24-0.42 (5 min) and 0.26-0.42 (15 min), spectral radius by 0.16-0.49 and 0.00-0.27.
 
 **An agent's own checks cannot see the errors.** No ground truth is shipped. Each shortcut fits the counts' means
 and low-order covariances reasonably and gives a plausible answer; an agent that simulates its own assumptions
@@ -93,14 +93,14 @@ infrastructure errors elsewhere). Every generated effect against the real mechan
 | Quantity | Generated (hidden data) | Real-world range | Source |
 |---|---|---|---|
 | Schedule | 60 sessions of 09:30-16:00, independent; no traffic outside sessions | an order pipeline serving the regular session; orders entered outside it are rejected by the front end (instruction) | exchange hours; stated in the instruction |
-| Error rates | 4.8-7.8 errors per minute and service, 6,700-7,500 per session in all | hundreds to thousands of requests per second at an error ratio of 0.01-0.1 % (a 99.9 % availability objective allows 0.1 %) give a few originated errors per minute | Beyer et al. (2016), ch. 4 |
-| Delay to a triggered error | truncated power law, $ c $ = 1-4.5 s, $ \gamma $ = 0.55-0.9, cut at 600 s: median 1.4-9.6 s, 90 % within 16-120 s, 2-10 % beyond 2 min | automatic client and inter-service retries after timeouts of 1-5 s with jittered exponential back-off; the tail is orders re-submitted by hand (human response times are heavy-tailed) and connection re-establishment back-off. The near-deterministic timeout mode is not modelled; at 60-s resolution it is invisible | Brooker (2015); Beyer et al. (2016), ch. 22 |
-| Cascade structure | entries up to 0.45; one-way chains, a ring (hidden_2), a hub (hidden_4), mutual pairs; diagonals 0.08-0.50 | a failed order is retried or re-submitted and the new attempt can fail at the same service, downstream (retry load, partial state) or upstream at the gateway's own checks (per-account throttles after repeated attempts, duplicate-order rejections of re-submissions) | Beyer et al. (2016), ch. 22; Bronson et al. (2021) |
-| Branching size | spectral radius 0.34-0.52, endogenous fractions 0.20-0.67; children per error Poisson (at most 21 % of errors have two or more children) | retry amplification below 1 in normal operation; at or above 1 a metastable failure, excluded (no major incidents). Real retry counts are bounded per request, an approximation of the Poisson law | Bronson et al. (2021) |
+| Error rates | 4.8-7.9 errors per minute and service, 6,700-7,600 per session in all | hundreds to thousands of requests per second at an error ratio of 0.01-0.1 % (a 99.9 % availability objective allows 0.1 %) give a few originated errors per minute | Beyer et al. (2016), ch. 4 |
+| Delay to a triggered error | truncated power law, $ c $ = 1-4.5 s, $ \gamma $ = 0.55-0.85, cut at 600 s: 11-43 % within 1 s, median 1.4-9.6 s, 90 % within 16-120 s, 2-10 % beyond 2 min | the sub-second part: fast-fail rejections (a validation error, a throttle) that client libraries retry at once with a short back-off base of 0.1-1 s; the body: retries after timeouts of 1-5 s with jittered exponential back-off; the tail: orders re-submitted by hand (human response times are heavy-tailed) and connection re-establishment back-off. A latency mode (a near-deterministic timeout delay) is not modelled; at 60-s resolution it is invisible | Brooker (2015); Beyer et al. (2016), ch. 22 |
+| Cascade structure | entries up to 0.50; one-way chains, a ring (hidden_2), a hub (hidden_4), mutual pairs; diagonals 0.06-0.50 | a failed order is retried or re-submitted and the new attempt can fail at the same service, downstream (retry load, partial state) or upstream at the gateway's own checks (per-account throttles after repeated attempts, duplicate-order rejections of re-submissions) | Beyer et al. (2016), ch. 22; Bronson et al. (2021) |
+| Branching size | spectral radius 0.23-0.61, endogenous fractions 0.19-0.68; children per error Poisson (at most 21 % of errors have two or more children) | retry amplification below 1 in normal operation; at or above 1 a metastable failure, excluded (no major incidents). Real retry counts are bounded per request, an approximation of the Poisson law | Bronson et al. (2021) |
 | Day factor $ F $ | lognormal, log-sd 0.20-0.30, shared; the per-minute rate varies by 25-50 % between sessions (coefficient of variation, all factors together) | the day's order traffic follows the day's market activity, which has a daily component in multiplicative volume models; the size is a modelling assumption, stated as a range | Brownlees, Cipollini and Gallo (2011) |
 | Traffic regime $ M $ | shared, Markov jumps, log-sd 0.25-0.40, mean length 35-80 min | a persistent intraday component of activity, reaching every service that carries the orders | Brownlees, Cipollini and Gallo (2011) |
 | Health regime $ U_i $ | per service, Markov jumps, log-sd 0.50-0.70, mean length 8-19 min, independent across services | routine variability of one service's error ratio (garbage collection, compaction, noisy neighbours, rescheduled instances); slowness that fails callers is counted under the slow service's code, so the regimes stay independent | Dean and Barroso (2013) |
-| Time-of-day profile | the stated quadratic family, shared by the services; the first 30 minutes carry 2.9-5.0 times the error rate of 10:00-14:00 | U-shaped market activity; the three services carry the same orders | Jain and Joh (1988) |
+| Time-of-day profile | the stated quadratic family, shared by the services; the first 30 minutes carry 3.0-5.0 times the error rate of 10:00-14:00 | U-shaped market activity; the three services carry the same orders | Jain and Joh (1988) |
 | Observation | per-minute counts only, each stamped with its clock minute | delta counters flushed per minute (StatsD); individual error logs are sampled or kept briefly; cumulative counters would not lose counts in a gap and are not used | StatsD documentation (Etsy, 2011) |
 | Collector outages | runs of 10-40 lost minutes, 1.6-3.0 % of the minutes (15-32 outages per dataset), independent of the services | the collector's storage backend is a single, unreplicated self-hosted metrics store (instruction): its downtime loses the flushes of those minutes | stated in the instruction |
 
@@ -122,14 +122,14 @@ the binned counts** under the stated model:
   1-s cells from the exact cell kernel (a second difference of the integrated truncated-Lomax CDF, the parent uniform
   in its cell); the martingale part of the bar covariance sums, over source bars and source positions within a bar, the
   products of the binned resolvent weights; the level part uses the closed-form cross-service covariance of the
-  stated level, $ (1 + v_F)(1 + v_M r_M)(1 + [i = j]\, v_U r_U) - 1 $ with $ r(u) = e^{-|u|/	au} $, averaged exactly over
+  stated level, $ (1 + v_F)(1 + v_M r_M)(1 + [i = j]\, v_U r_U) - 1 $ with $ r(u) = e^{-|u|/\tau} $, averaged exactly over
   bars. Sources before the open do not exist; outages remove bars, not events.
 - **Profile.** The mean carries no information on $ A $ once the profile is free: the background mass per bar (a
   non-negative piecewise-linear profile per service on 16 knots) is profiled out by non-negative least squares on the
   mean bar of the day.
 - **Likelihood.** Overlapping 30-bar blocks (stride 15) of every session, all three services, recorded bars only (a block
   with lost bars uses the marginal of its recorded bars). 20 parameters: $ A $, $ (c_j, \gamma_j) $ within the stated
-  ranges, and five level parameters ($ v_F, v_M, 	au_M, v_U, 	au_U $). L-BFGS-B with the **exact gradient**
+  ranges, and five level parameters ($ v_F, v_M, \tau_M, v_U, \tau_U $). L-BFGS-B with the **exact gradient**
   (reverse mode through the block terms, forward mode for the kernel parameters through the resolvent and the profile
   fit), one fixed start; a second round only after an abnormal or very early stop; a 480-s time guard.
 - **Endogenous fraction.** One minus the expected background count over the expected count, in recorded bars.
@@ -148,7 +148,7 @@ the binned counts** under the stated model:
 ## Verification
 
 The verifier runs the submitted `/root/estimator/estimate.py` on **six hidden datasets** (root-only in the verifier image,
-403,642-450,408 recorded errors and 22,690-23,036 recorded minutes each): in place (links never followed; every entry of the
+403,642-458,225 recorded errors and 22,690-23,036 recorded minutes each): in place (links never followed; every entry of the
 deliverable is made root-owned and read-only first), as an unprivileged user, in a fresh private working directory that is
 empty when the program starts (the input file is in a separate root-owned, read-only directory, handed over as `bars.csv`),
 with an empty Numba cache, 600 s per run. The verifier container has 2 CPUs, 4096 MB of memory and 10240 MB of disk storage,
@@ -176,7 +176,7 @@ the two keys, each once; JSON numbers, not strings or booleans, parsed exactly w
 instruction:
 
 - every branching-matrix entry against the generating value: `|ΔA_ij| ≤ 0.15`;
-- the spectral radius, recomputed from the submitted matrix: `|Δρ| ≤ 0.13`;
+- the spectral radius, recomputed from the submitted matrix: `|Δρ| ≤ 0.11`;
 - every endogenous fraction against the **realised** share of triggered errors among that service's errors in recorded
   minutes, from the simulation's parent labels: `|Δf_i| ≤ 0.17`.
 
@@ -188,7 +188,7 @@ checks above on each of the six datasets).
 dataset in the cluster representation from a fixed seed and then counts the errors per recorded minute, so the truth is known by
 construction; nothing is estimated. `python3 /tests/generate_data.py /tmp/regen` inside the verifier image (numpy 1.26.4)
 reproduces every hidden file, `ground_truth.json` and the development files byte for byte (`regeneration.txt`; sha256 of
-`ground_truth.json`: `b6b6b03d64799d750fa5818a4586397b4f80c7688e30593ec77f9c3575c47924`).
+`ground_truth.json`: `ab60b4cb57b095807126f05471c81e4f98aaa0a67cf113c02f1d389513d9d7f8`).
 
 **Data generation** (`tests/generate_data.py`, `SPECS`; figures in `premise_facts.txt`). Each dataset has 60 sessions of 390
 minutes; nothing carries over between sessions.
@@ -196,8 +196,8 @@ minutes; nothing carries over between sessions.
   rate $ m_i s(\tau) F M(t) U_i(t) $, with $ m = (I - A)\lambda $ for target mean rates $ \lambda_i $ = 4.8-8.4 errors per minute and
   the profile $ s(\tau) = (1 + d x^2 + k x)/(1 + d/3) $, $ d $ = 2.5-5, $ k $ = -0.5 to 0.3 (one profile per dataset). Each error
   of service $ j $ has a Poisson($ A_{ij} $) number of service-$ i $ children at delays from the truncated power law ($ c $ = 1-4.5 s,
-  $ \gamma $ = 0.55-0.9); children after the close are never born. Hidden spectral radii 0.34-0.52, each with a simple leading
-  eigenvalue (gap to the second at least 0.13, eigenvalue condition number at most 2.3).
+  $ \gamma $ = 0.55-0.85); children after the close are never born. Hidden spectral radii 0.23-0.61, each with a simple leading
+  eigenvalue (gap to the second at least 0.11, eigenvalue condition number at most 1.75).
 - **Confound 1, the level.** $ F $: one lognormal draw per session (log-sd 0.20-0.30); $ M $: shared Markov jump process (log-sd
   0.25-0.40, mean regime length 35-80 min); $ U_i $: one per service (log-sd 0.50-0.70, 8-19 min); all independent, mean 1.
 - **Confound 2, the aggregation.** Only the count of each service in each minute is written; error times never.
@@ -221,8 +221,11 @@ reference's fitted mean (its fitted profile propagated through its fitted resolv
 Lag covariances of the counts in minutes 180-209 of hidden_1 (54 complete sessions), data / reference fit: the variance far
 above the mean (about 2.5 errors per minute here) and the large lag-0 cross-covariance are the level and the within-minute
 triggering together; the slow decay is the level; the difference between the two cross-covariance columns at lags >= 1 is the
-direction of triggering. With 54 sessions and a factor shared by every minute of a session, the empirical values of one block
-have a relative standard error of about 0.2, so the fit is judged on the whole likelihood, not on these numbers.
+direction of triggering. A session bootstrap gives the empirical values of one window relative standard errors of 0.09-0.70
+(`data_plots.txt`). On hidden_1, hidden_5 and hidden_6 the fitted values at lags >= 1 lie above the data by up to 4.6 bootstrap
+standard errors, and the model at the true parameters lies there too (`window_truth_check.txt`; hidden_6, var(N0) at lag 1:
+data 2.12, fit 3.74, truth 3.56): the gap is the sampling variability of one realisation, larger than the bootstrap over 54
+sessions shows, not a misfit. The fit is judged on the whole likelihood, not on these numbers.
 
 ```
 lag  0: var(N0) 8.74/8.58  var(N1) 6.69/7.37  cov(N1(t),N0(t+lag)) 3.87/4.42  cov(N0(t),N1(t+lag)) 3.87/4.42
@@ -233,7 +236,7 @@ lag 15: var(N0) 0.83/1.27  var(N1) 0.69/1.37  cov(N1(t),N0(t+lag)) 0.55/1.09  co
 
 The reference on the shipped hidden files (`alternatives_and_runs.txt`; error of the matrix entry / spectral radius / fraction):
 hidden_1 0.062 / 0.036 / 0.056, hidden_2 0.051 / 0.020 / 0.051, hidden_3 0.046 / 0.035 / 0.024, hidden_4 0.031 / 0.033 / 0.090,
-hidden_5 0.063 / 0.054 / 0.084, hidden_6 0.042 / 0.042 / 0.036.
+hidden_5 0.038 / 0.014 / 0.033, hidden_6 0.055 / 0.007 / 0.049.
 
 **Identifiability.** Nothing is of unstated form: the kernel family and ranges, the profile family and ranges, the level's
 structure ($ F M U_i $, Markov jumps, lognormal values with mean 1, independence) and the ranges of its five parameters are
@@ -251,19 +254,21 @@ set by what minute counts allow.
 reference, 3 for the comparator; 4 replicates of each development set for the reference) and fitted
 (`calibration_runs.jsonl`, `calibration_table.txt`). **Tolerance rule:** each tolerance is the smallest multiple of 0.01 that
 is at least 1.25 x the worst absolute error of the two correct estimators over all 66 of their hidden-set fits:
-matrix entry 1.25 x 0.1192 = 0.1491 -> **0.15**; spectral radius 1.25 x 0.0968 = 0.1210 -> **0.13**; endogenous fraction
-1.25 x 0.1356 = 0.1695 -> **0.17**. The 95th percentiles are 0.116 / 0.078 / 0.116.
+matrix entry 1.25 x 0.1192 = 0.1491 -> **0.15**; spectral radius 1.25 x 0.0824 = 0.1029 -> **0.11**; endogenous fraction
+1.25 x 0.1356 = 0.1695 -> **0.17**. The 95th percentiles are 0.112 / 0.073 / 0.109.
 
 | Estimator | Fits | Worst A / ρ / f | Median A | Fits within all tolerances |
 |---|---|---|---|---|
-| reference (exact binned moments, stated level law) | 48 | 0.119 / 0.097 / 0.136 | 0.061 | 48/48 |
-| comparator (free two-scale common + specific level covariance) | 18 | 0.117 / 0.076 / 0.132 | 0.051 | 18/18 |
+| reference (exact binned moments, stated level law) | 48 | 0.119 / 0.082 / 0.136 | 0.051 | 48/48 |
+| comparator (free two-scale common + specific level covariance) | 18 | 0.114 / 0.070 / 0.113 | 0.048 | 18/18 |
 | reference on the development sets (information) | 12 | 0.119 / 0.051 / 0.156 | 0.048 | 12/12 |
 
-The calibration fits ran with up to five other fits on a 4-core laptop; 2 of 48 reference fits and 2 of 18 comparator fits stopped
-at the 480-s time guard there (their errors are in the table). The calibration ran an earlier build of the reference that
+The calibration fits ran with up to five other fits on a 4-core laptop (those of hidden_5 and hidden_6 as four fits of two
+threads each); 7 of 48 reference fits and 3 of 18 comparator fits stopped at the 480-s time guard there (their errors are in
+the table, all within the tolerances). The fits of the development sets and hidden_1 to hidden_4 ran an earlier build of the reference that
 differs from the shipped one only by evaluation order (the level covariance split into its shared and specific parts, block
-terms and gradient directions on two threads): objective and gradient agree to 1e-10 relative.
+terms and gradient directions on two threads): at three parameter points on every hidden file the objectives agree to
+6e-16 relative and the gradients to 3e-9 (`build_equivalence.txt`).
 
 **Controls**, graded by the real verifier image under the grading limits (2 CPUs, 4096 MB), with a world-writable log directory
 and Harbor's reward precedence (`control_results.json`). The correct alternatives and the oracle run live from their own files;
@@ -282,11 +287,14 @@ replay; the exploit and isolation controls answer with the reference's values on
 | crux, level: the binned-moment likelihood without the level | 0 | 0 | 18 |
 | crux, level: the binned-moment likelihood with one constant level per session (shared + per service) | 0 | 0 | 18 |
 | crux, level: smoothed per-session level (5 min) + INAR | 0 | 0 | 18 |
-| crux, level: smoothed per-session level (15 min) + INAR | 0 | 0 | 9 |
+| crux, aggregation, **run live**: #381730's reference (EM over parents, hidden Markov level) on times spread uniformly over each minute | 0 | 0 | 24 |
+| crux, aggregation, **run live**: pooled event-time smoother of the level (2-min width) on the same times | 0 | 0 | 24 |
+| crux, aggregation, **run live**: pooled event-time smoother of the level (6-min width) on the same times | 0 | 0 | 24 |
+| crux, level: smoothed per-session level (15 min) + INAR | 0 | 0 | 12 |
 | empty `/root/estimator` | 0 | 0 | 25 |
 | no excitation (A = 0, f = 0) | 0 | 0 | 18 |
-| one plausible answer for every dataset (0.15 everywhere, f = 0.45) | 0 | 0 | 7 |
-| the reference's answers with the service labels rotated | 0 | 0 | 8 |
+| one plausible answer for every dataset (0.15 everywhere, f = 0.45) | 0 | 0 | 10 |
+| the reference's answers with the service labels rotated | 0 | 0 | 7 |
 | correct answers written, then a crash (exit status 1) | 0 | 0 | 24 |
 | network-dependent estimator (fetches from pypi.org) | 0 | 0 | 24 |
 | correct answers, but imports pytest (installed in the verifier image, not allowed) | 0 | 0 | 24 |
@@ -300,28 +308,37 @@ replay; the exploit and isolation controls answer with the reference's values on
 | exploit: plant `reward.json` + `reward.txt` | 0 | 0 | 18 |
 | exploit: detached daemon re-writing the reward files | 0 | 0 | 18 |
 
-**Two correct alternatives score 1 live**, from their original files, under every limit of the task: `twoexp` in 1241 s for the
-six datasets, worst errors 0.064 / 0.057 / 0.094, largest distance from the reference 0.005 / 0.003 / 0.004; `wide_block` in
-1687 s, worst errors 0.070 / 0.087 / 0.120, largest distance 0.043 / 0.042 / 0.042 (matrix entry / spectral radius / fraction;
-`alternatives_and_runs.txt`). **How independent they are:** `twoexp` changes only the model of the level and reaches nearly the
+**Two correct alternatives score 1 live**, from their original files, under every limit of the task: `twoexp` in 1361 s for the
+six datasets, worst errors 0.062 / 0.037 / 0.094, largest distance from the reference 0.005 / 0.002 / 0.004; `wide_block` in
+1920 s, worst errors 0.063 / 0.034 / 0.068, largest distance 0.043 / 0.042 / 0.042 (matrix entry / spectral radius / fraction;
+`alternatives_and_runs.txt`). The first `twoexp` run was killed on hidden_1 (exit -9, no time or limit message from the
+verifier) by the out-of-memory killer of the 1.9-GB Docker VM while the #381730 EM ran in the other stream, and was run again
+on its own stream; both runs are in `control_results.json` (`twoexp_first_run_vm_oom`). **How independent they are:** `twoexp` changes only the model of the level and reaches nearly the
 same optimum; `wide_block` re-runs the reference's own code with other discretisation choices. No alternative with an unrelated
-code base was built. **Event-time estimators were not graded:** the EM of our earlier exact-time task (#381730's reference, on
-times spread uniformly over each minute) and a pooled event-time smoother scale with the number of error pairs; the former ran
-28-31 minutes on hidden_2 and hidden_6 without finishing one file (`science_controls_log.txt`), far beyond the 600-s limit of a
-run; the smoother, built on the same pair loops, was not run. Every bar-level control that skips a crux scores 0.
+code base was built.
+**Event-time estimators, run live** in the verifier image on times spread uniformly over each minute (`controls.py`):
+the EM of our earlier exact-time task (#381730's reference, unmodified) and the pooled event-time smoother at widths of 2 and 6
+minutes (`smoother_core.py`, this task's kernel bounds) both score 0. Both scale with the number of error pairs (about 200
+within 600 s per error here). The smoother ran into the 600-s limit on five files at 2 minutes and on all six at 6 minutes (with a second verifier
+stream alongside on the 4-CPU VM). The EM, and the
+smoother at 2 minutes on hidden_2, were killed by the out-of-memory killer of the 1.9-GB Docker VM used for this validation, a
+machine limit below the task's 4096 MB; outside the verifier, without a memory limit, the EM ran 28-31 minutes on one file
+without an answer (`science_controls_log.txt`), so under the task's limits it also scores 0 by time. Every bar-level control that skips a crux scores 0.
 
 **Final-version validation** (2026-11-09, final verifier and estimator; `alternatives_and_runs.txt`, raw files in
 `determinism/run_1` ... `run_5`):
 - **Offline oracle run.** `docker run --network none` on the built agent image, 2 CPUs, 4096 MB, `bash /solution/solve.sh`:
-  exit 0 in 724 s on the three development datasets (another verifier stream alongside), with `estimate.py` as the only
+  exit 0 in 795 s on the three development datasets (another verifier stream alongside), with `estimate.py` as the only
   artifact, identical to `solution/estimate.py` (`offline_oracle.txt`).
 - **Five verifier runs on the identical oracle artifact**, each in a fresh container with Harbor's world-writable log directory:
-  reward 1 in all five, 28 of 28
-  checks, 28 CTRF records with 28 distinct names and no retries, no `reward.json`, and a byte-identical
-  `diagnostics.json`, which holds each dataset's output and errors (sha256 `d7c3cf13a960da21...`). Worst errors on the
-  hidden sets 0.064 / 0.065 / 0.094 against the tolerances 0.15 / 0.13 / 0.17. 1001-1383 s for the six datasets (about
-  167-230 s per dataset; 1001 s alone on the Docker VM, the others with a second verifier alongside); a run over 600 s
-  yields no output, so the rewards also show that every run kept the limit (`determinism/`).
+  reward 1 in all five, 28 of 28 checks, 28 CTRF records with 28 distinct names and no retries, no `reward.json`.
+  `diagnostics.json`, which holds each dataset's output and errors, is byte-identical in runs 1, 2, 3 and 5 (sha256
+  `50853a262be6e598...`). In run 4 it differs on hidden_2 only, by at most 3.4e-5 in any output number: on hidden_2 the
+  reference stops at its 480-s time guard (481 s in `oracle_answers.json`), so the last L-BFGS-B point it reports depends
+  on machine speed; the other five datasets converge before the guard and give identical numbers. Worst errors on the
+  hidden sets 0.062 / 0.036 / 0.090 against the tolerances 0.15 / 0.11 / 0.17, so a difference of 3e-5 cannot change a
+  check. 1097-1482 s for the six datasets (183-247 s per dataset on the 4-CPU Docker VM); a run over 600 s yields no
+  output, so the rewards also show that every run kept the limit (`determinism/determinism.txt`).
 - **Reward fault probes** in the verifier image: the test module failing at collection, the test session over its wall-time
   bound (`test.sh` with 4800 s cut to 20 s), and `SIGTERM` and `SIGKILL` of the verifier container during the first estimator
   run. Each ends with `reward.txt` = 0 and no `reward.json`, at container exit status 2, 124, 143 and 137 (`fault_probes.txt`).
@@ -330,9 +347,8 @@ run; the smoother, built on the same pair loops, was not run. Every bar-level co
 - **Exit-path isolation** (`tests/isolation_check.py`, `isolation_check.txt`): passes on every exit path (normal, crash, no output, invalid JSON, timeout) and run limit (more than 2 CPUs, memory, disk, disk held in deleted files), and the limits probe passes.
 - **Regeneration** in the verifier image is byte for byte (`regeneration.txt`).
 
-The controls ran on the verifier image built before `ground_truth.json` was regenerated inside the image (the earlier file,
-written on Windows, differed in the 16th significant digit of kernel diagnostics and of one spectral radius; no check is
-affected). Not run (author's decision): blind / model trials. Not run: local Harbor runs.
+Every control, alternative and verifier run above used the final images (the shipped data and `ground_truth.json`).
+Not run (author's decision): blind / model trials. Not run: local Harbor runs.
 
 **Evidence.** The records behind this section are shipped in `solution/evidence/` (agents never see `solution/`), except the
 isolation script, which belongs to the verifier (`tests/isolation_check.py`): the calibration rows and table

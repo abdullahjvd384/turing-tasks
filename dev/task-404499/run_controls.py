@@ -3,8 +3,9 @@
 usage: python3 run_controls.py <task_dir> [control ...]
 Writes control_results.json into dev/task-404499/evidence/ (never uploaded; the shipped copy goes to
 solution/evidence/).
-Science controls replay stored outputs (replay_answers.json, run_science_controls.py); the oracle and the two correct
-alternatives run live from their original files; exploits and isolation probes run live (controls.py).
+Science controls on bars replay stored outputs (replay_answers.json, run_science_controls.py); the event-time
+estimators (jitter381730, smoother_w2, smoother_w6), the oracle and the two correct alternatives run live from their
+original files; exploits and isolation probes run live (controls.py).
 """
 import json
 import os
@@ -22,6 +23,7 @@ IMAGE = os.environ.get("VERIFIER_IMAGE", "bars404499-verifier:local")
 EXPECT = {"oracle": 1, "twoexp": 1, "wide_block": 1,
           "lingering_process": 1, "state_carry": 1, "empty_workdir": 1,
           "inar": 0, "smoother_inar_w5": 0, "smoother_inar_w15": 0, "nolevel": 0, "session_level": 0,
+          "jitter381730": 0, "smoother_w2": 0, "smoother_w6": 0,
           "nop": 0, "poisson_only": 0, "constant": 0, "permuted": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_numbers": 0, "duplicate_key": 0, "crash_after_output": 0, "needs_network": 0,
@@ -44,6 +46,10 @@ def stage(name, root):
         shutil.copy(SOL_EVID / LIVE[name], d / "estimate.py")      # the alternative's own file, unmodified
         return d
     shutil.copy(SOL_EVID / "controls.py", d / "controls.py")
+    if name == "jitter381730":                    # #381730's reference, unmodified, run live on jittered times
+        shutil.copy(TASK.parent / "task-381730" / "solution" / "estimate.py", d / "est381730.py")
+    if name.startswith("smoother_w"):             # GPT-6's event-time smoother with this task's kernel bounds
+        shutil.copy(SOL_EVID / "smoother_core.py", d / "smoother_core.py")
     shutil.copy(EVID / "oracle_answers.json", d / "oracle_answers.json")
     shutil.copy(EVID / "replay_answers.json", d / "replay_answers.json")
     (d / "estimate.py").write_text(f'from controls import main\nmain("{name}")\n')

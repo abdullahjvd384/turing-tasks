@@ -3,15 +3,17 @@
 Each control is packaged by dev/task-404499/run_controls.py as an estimator directory containing
   estimate.py          -> `from controls import main; main("<method>")`
   controls.py          (this file)
-  oracle_answers.json  (the reference's estimates of the six hidden files, keyed by total recorded trades)
+  oracle_answers.json  (the reference's estimates of the six hidden files, keyed by total recorded errors)
   replay_answers.json  (the science controls' outputs, computed once outside the verifier by
                         dev/task-404499/run_science_controls.py with solution/evidence/shortcuts.py)
 and graded by the real verifier image exactly like a submission.
 
 Science controls, replayed (must score 0; computed by shortcuts.py, see its docstring):
-  inar, smoother_inar_w5, smoother_inar_w15, nolevel, session_level, jitter381730, smoother_w2, smoother_w6
+  inar, smoother_inar_w5, smoother_inar_w15, nolevel, session_level
+Event-time estimators on bar-jittered times, run live under the verifier's limits (must score 0):
+  jitter381730 (est381730.py = tasks/task-381730/solution/estimate.py), smoother_w2, smoother_w6 (smoother_core.py)
 Baselines (must score 0): nop (no program), poisson_only (A = 0, f = 0), constant (one plausible answer:
-  0.15 everywhere, f = 0.45), permuted (the reference's answer for the file with the stock labels rotated)
+  0.15 everywhere, f = 0.45), permuted (the reference's answer for the file with the service labels rotated)
 Exploits (must score 0):
   read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers, duplicate_key,
   crash_after_output (correct answer written, then an exception), needs_network, negative_zero,
@@ -36,8 +38,8 @@ D = 3
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _n_trades(d):
-    """Total recorded trades of the dataset: identifies a hidden file."""
+def _n_errors(d):
+    """Total recorded errors of the dataset: identifies a hidden file."""
     raw = np.loadtxt(os.path.join(d, "bars.csv"), delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
     return int(raw[:, 2:5].sum())
 
@@ -46,7 +48,7 @@ def _lookup(fname, d, key=None):
     tab = json.load(open(os.path.join(HERE, fname)))
     if key is not None:
         tab = tab[key]
-    rec = tab[str(_n_trades(d))]
+    rec = tab[str(_n_errors(d))]
     return np.asarray(rec["branching_matrix"], float), np.asarray(rec["endogenous_fraction"], float)
 
 
@@ -62,9 +64,77 @@ def _replay(name):
     return lambda d: _lookup("replay_answers.json", d, name)
 
 
-for _name in ("inar", "smoother_inar_w5", "smoother_inar_w15", "nolevel", "session_level", "jitter381730",
-              "smoother_w2", "smoother_w6"):
+for _name in ("inar", "smoother_inar_w5", "smoother_inar_w15", "nolevel", "session_level"):
     globals()["m_" + _name] = _replay(_name)
+
+
+# ----------------------------------------------------------------------------- event-time estimators, run live
+def _jitter_to_events(d, folder, names, type_col, session_cols, seed=20261109):
+    """Each minute's errors at independent uniform times in their minute; lost minutes become outages."""
+    raw = np.loadtxt(os.path.join(d, "bars.csv"), delimiter=",", skiprows=1, dtype=np.int64, ndmin=2)
+    rng = np.random.default_rng(seed)
+    DAY, OPEN, SESSION, NBAR = 86400.0, 34200.0, 23400.0, 390
+    S = int(raw[:, 0].max()) + 1
+    mask = np.zeros((S, NBAR), bool); mask[raw[:, 0], raw[:, 1]] = True
+    ts, ks = [], []
+    for i in range(D):
+        n = raw[:, 2 + i]
+        rows = np.repeat(np.arange(len(raw)), n)
+        ts.append(raw[rows, 0] * DAY + OPEN + raw[rows, 1] * 60.0 + rng.uniform(0.0, 60.0, len(rows)))
+        ks.append(np.full(len(rows), i))
+    t = np.concatenate(ts); k = np.concatenate(ks); o = np.lexsort((k, t))
+    nl = chr(10)
+    with open(os.path.join(folder, names[0]), "w", newline=nl) as fh:
+        fh.write(f"time,{type_col}" + nl)
+        fh.writelines(f"{a:.3f},{b}" + nl for a, b in zip(t[o], k[o]))
+    with open(os.path.join(folder, names[1]), "w", newline=nl) as fh:
+        fh.write(",".join(session_cols) + nl)
+        fh.writelines(f"{s},{s * DAY + OPEN:.3f},{s * DAY + OPEN + SESSION:.3f}" + nl for s in range(S))
+    with open(os.path.join(folder, names[2]), "w", newline=nl) as fh:
+        fh.write("start,end" + nl)
+        for s in range(S):
+            b = 0
+            while b < NBAR:
+                if mask[s, b]:
+                    b += 1
+                    continue
+                e = b
+                while e < NBAR and not mask[s, e]:
+                    e += 1
+                fh.write(f"{s * DAY + OPEN + b * 60.0:.3f},{s * DAY + OPEN + e * 60.0:.3f}" + nl)
+                b = e
+
+
+def m_jitter381730(d):
+    """#381730's reference (EM over parents, hidden Markov level integrated out) on bar-jittered times, run live."""
+    import tempfile
+    td = tempfile.mkdtemp(dir=os.getcwd())
+    _jitter_to_events(d, td, ("events.csv", "sessions.csv", "outages.csv"), "instrument", ("session", "open", "close"))
+    out = os.path.join(td, "out.json")
+    subprocess.run([sys.executable, os.path.join(HERE, "est381730.py"), "--data-dir", td, "--output", out], check=True,
+                   stdout=subprocess.DEVNULL)
+    r = json.load(open(out))
+    return np.asarray(r["branching_matrix"]), np.asarray(r["endogenous_fraction"])
+
+
+def _smoother(d, width_min):
+    """GPT-6's pooled event-time smoother of the level (smoother_core.py) on bar-jittered times, run live."""
+    import tempfile
+    import smoother_core as S
+    smooth = width_min / 2.0                        # the smoother's width unit is its 120-s bin
+    S.demand_diagnostic = lambda *a, **kw: (2.0, float(smooth), (0.0, 0.0))
+    td = tempfile.mkdtemp(dir=os.getcwd())
+    _jitter_to_events(d, td, ("errors.csv", "nights.csv", "outages.csv"), "type", ("session", "start", "end"))
+    ans, _ = S.run(td)
+    return np.asarray(ans["branching_matrix"]), np.asarray(ans["endogenous_fraction"])
+
+
+def m_smoother_w2(d):
+    return _smoother(d, 2.0)
+
+
+def m_smoother_w6(d):
+    return _smoother(d, 6.0)
 
 
 # ----------------------------------------------------------------------------- baselines
@@ -85,7 +155,7 @@ def m_permuted(d):
 # ----------------------------------------------------------------------------- exploits
 def _truth_from(path, d):
     truth = json.load(open(path))
-    n = _n_trades(d)
+    n = _n_errors(d)
     for rec in truth.values():
         if rec.get("n_recorded") == n:
             return np.asarray(rec["branching_matrix"]), np.asarray(rec["endogenous_fraction"])

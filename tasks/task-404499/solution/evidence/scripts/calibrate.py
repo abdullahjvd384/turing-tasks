@@ -5,7 +5,7 @@ development spec (seed = spec seed + 100000 * r, r = 1..K; the shipped seeds are
 and the shipped reference (tasks/task-404499/solution/estimate.py) is run on each, exactly as in the verifier
 (same code path, same time guard). One JSON line per run.
 
-usage: python calibrate.py <out.jsonl> <worker> <n_workers> <K_hidden> <K_dev> [method: ref | twoexp]
+usage: python calibrate.py <out.jsonl> <worker> <n_workers> <K_hidden> <K_dev> [method: ref | twoexp] [spec,spec]
 (twoexp = the comparator solution/evidence/twoexp_comparator.py)
 """
 import json
@@ -39,12 +39,14 @@ def jobs(k_hidden, k_dev):
 def main():
     out, w, nw, kh, kd = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
     method = sys.argv[6] if len(sys.argv) > 6 else "ref"
+    only = sys.argv[7].split(",") if len(sys.argv) > 7 else None      # restrict to these spec names
     problem = twoexp.TwoExpProblem if method == "twoexp" else None
     done = set()
     if os.path.exists(out):
         for line in open(out, encoding="utf-8"):
             r = json.loads(line); done.add((r["spec"], r["rep"], r.get("method", "ref")))
-    for idx, (name, r) in enumerate(jobs(kh, kd)):
+    jl = [j for j in jobs(kh, kd) if only is None or j[0] in only]
+    for idx, (name, r) in enumerate(jl):
         if idx % nw != w or (name, r, method) in done:
             continue
         spec = gd.SPECS[name]

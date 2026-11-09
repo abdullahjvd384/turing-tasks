@@ -5,7 +5,7 @@ usage: .venv/Scripts/python.exe run_science_controls.py <control> <hidden_k,...>
        .venv/Scripts/python.exe run_science_controls.py merge
 controls: oracle inar smoother_inar_w5 smoother_inar_w15 nolevel session_level jitter381730 smoother_w2 smoother_w6
 One JSON file per (control, file) in evidence/science_parts/; `merge` writes evidence/replay_answers.json and
-evidence/oracle_answers.json, keyed by the file's total recorded trades.
+evidence/oracle_answers.json, keyed by the file's total recorded errors (field n_trades).
 """
 import json
 import os

@@ -2,7 +2,7 @@
 Computed once outside the verifier (dev/task-404499/run_science_controls.py) and graded by the real verifier by replay.
 
 Bar-level shortcuts (this file):
-  inar          linear Poisson autoregression of each stock's bar count on 10 lagged bars of all stocks plus
+  inar          linear Poisson autoregression of each service's bar count on 10 lagged bars of all services plus
                 half-hour time-of-day effects: the INAR(p) approximation of a binned Hawkes process (Kirchner 2016,
                 2017). Lag 0 cannot enter, so triggering inside a minute is lost; no level.
   smoother_inar_w5, smoother_inar_w15
@@ -12,7 +12,7 @@ Bar-level shortcuts (this file):
                 is read as excitation.
   session_level the reference with one constant level per session (a random effect, shared and per service), the
                 default attractor of #381730's crux.
-Event-time shortcuts (bars converted to times first, each minute's trades spread uniformly over the minute,
+Event-time shortcuts (bars converted to times first, each minute's errors spread uniformly over the minute,
 write_jittered_events below):
   jitter381730  #381730's reference (EM over parents, hidden Markov level integrated out) on the jittered times.
   smoother_w*   GPT-6's pooled nonparametric smoother of the level (dev/shared/smoother_core.py), its kernel bounds
@@ -42,7 +42,7 @@ def _design(counts, mask, p):
         for b in range(p, NBAR):
             if not mask[s, b - p:b + 1].all():
                 continue
-            rows_y.append(counts[s, b]); rows_x.append(counts[s, b - p:b][::-1].ravel())   # lag 1..p, all stocks
+            rows_y.append(counts[s, b]); rows_x.append(counts[s, b - p:b][::-1].ravel())   # lag 1..p, all services
             rows_b.append(b // TOD); rows_s.append(s); rows_t.append(b)
     return (np.array(rows_y, float), np.array(rows_x, float), np.array(rows_b), np.array(rows_s), np.array(rows_t))
 
@@ -123,7 +123,7 @@ def reference_variant(counts, mask, problem, deadline):
 # ----------------------------------------------------------------------------- bars -> event times
 def write_jittered_events(counts, mask, folder, rng, names=("events.csv", "sessions.csv", "outages.csv"),
                           type_col="instrument", session_cols=("session", "open", "close")):
-    """Each minute's trades placed at independent uniform times in their minute; lost minutes become outages
+    """Each minute's errors placed at independent uniform times in their minute; lost minutes become outages
     (whole minutes). Writes the event-time format of #381730 (or, with other names, of the smoother)."""
     os.makedirs(folder, exist_ok=True)
     S = counts.shape[0]

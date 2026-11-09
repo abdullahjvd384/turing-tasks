@@ -44,8 +44,24 @@ def table(label, rec):
 
 
 ref = runs[1]
-table("reference (run 1; every run is identical)", ref)
-for name in ("mmpp", "finer_grid"):
+table("reference (run 1)", ref)
+print("\nlargest difference of each run's output and errors from run 1 (every output number, every hidden set):")
+import numpy as np
+
+
+def flat(rec):
+    return {f"{k}/{part}/{q}/{i}": float(x) for k in rec for part in ("output", "abs_error") if part in rec[k]
+            for q, v in rec[k][part].items() for i, x in enumerate(np.ravel(np.array(v, dtype=float)))}
+
+
+
+f1 = flat(ref)
+for r in range(2, 6):
+    fr = flat(runs[r]); diff = {key: abs(fr[key] - f1[key]) for key in f1}
+    worst_key = max(diff, key=diff.get)
+    sets = sorted({key.split("/")[0] for key, d in diff.items() if d > 0})
+    print(f"  run {r}: largest {diff[worst_key]:.2e} ({worst_key}); hidden sets that differ: {sets or 'none'}")
+for name in ("twoexp", "wide_block"):
     p = ALT / name / "diagnostics.json" if ALT else None
     if not p or not p.exists():
         print(f"\n{name}: no diagnostics found")
@@ -69,7 +85,7 @@ TASK = Path(sys.argv[3]) if len(sys.argv) > 3 else None
 if TASK:
     import numpy as np
     truth = json.loads((TASK / "tests/data/ground_truth.json").read_text())
-    local = json.loads((Path(__file__).parent / "oracle_answers.json").read_text())
+    local = json.loads((TASK / "solution/evidence/oracle_answers.json").read_text())
     rho = lambda M: float(np.max(np.abs(np.linalg.eigvals(M))))
     W = np.zeros(3)
     print("\nreference, verifier image vs the same code and seed outside the image: max |A difference| / |rho difference| / max |f difference|")

@@ -5,7 +5,7 @@ usage: python data_plots.py <task_dir> <oracle_parts_dir> > data_plots.txt
 For each hidden file: (1) mean errors per minute by half-hour, data vs the reference's fitted mean (its fitted
 profile propagated through its fitted resolvent), service 0; (2) lag covariances of the bar counts in the middle of
 the session (bars 180-209), data (across sessions) vs the reference's fitted model, for the diagonal and for the
-pairs (1, 0) and (0, 1) at lags 0, 1, 2, 5 and 15: the asymmetry of the cross-covariance at lags >= 1 is the
+pairs (1, 0) and (0, 1) at lags 0, 1, 2, 5 and 15, with the session-bootstrap standard error of the data values: the asymmetry of the cross-covariance at lags >= 1 is the
 directional information that bar data still carry.
 """
 import json
@@ -50,12 +50,20 @@ def main():
         r = yb - yb.mean(0)
         Ce = np.einsum("sbi,scj->bicj", r, r) / (full.sum() - 1)
         print(f"  lag covariances, bars {b0}-{b0 + R.BLK - 1} ({full.sum()} complete sessions): data / reference fit")
+        rng = np.random.default_rng(1)
+        boot = []
+        for _ in range(400):                      # session bootstrap of the empirical lag covariances
+            idx = rng.integers(0, yb.shape[0], yb.shape[0])
+            rb = yb[idx] - yb[idx].mean(0)
+            boot.append(np.einsum("sbi,scj->bicj", rb, rb) / (len(idx) - 1))
         for lag in (0, 1, 2, 5, 15):
             bb = np.arange(0, R.BLK - lag)
             m_ = np.mean([C[b, :, b + lag, :] for b in bb], 0); e_ = np.mean([Ce[b, :, b + lag, :] for b in bb], 0)
+            se = np.std([np.mean([Cb[b, :, b + lag, :] for b in bb], 0) for Cb in boot], 0)
             diag = " ".join(f"{e_[i, i]:5.2f}/{m_[i, i]:5.2f}" for i in range(3))
             print(f"    lag {lag:2d}: diag {diag}   cov(N1(t), N0(t+lag)) {e_[1, 0]:5.2f}/{m_[1, 0]:5.2f}"
-                  f"   cov(N0(t), N1(t+lag)) {e_[0, 1]:5.2f}/{m_[0, 1]:5.2f}")
+                  f"   cov(N0(t), N1(t+lag)) {e_[0, 1]:5.2f}/{m_[0, 1]:5.2f}   bootstrap s.e. of the data: "
+                  f"var(N0) {se[0, 0]:.2f}, cov {se[1, 0]:.2f}")
 
 
 if __name__ == "__main__":
