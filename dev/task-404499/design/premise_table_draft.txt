@@ -1,0 +1,38 @@
+Physical premise table, DRAFT 4 for the check-10 review of #404499 (binned-error-cascades), before the shipped data
+are generated. Draft 1 (three thinly traded stocks, one-minute vendor bars) FAILED a strict review: no common activity
+factor, cross-excitation among comparable thin stocks too strong, vendor bars cannot merge prints and are backfilled,
+no day-to-day variation. Re-storied (cross-domain adaptation) and the level model extended (shared day factor and
+shared traffic regime added). Draft 2 FAILED on: counting semantics, outage frequency (5-10 % of minutes) and
+mechanism, delay tail beyond 2 min unexplained, per-service profiles and strong profile depth, 24/7 brokerages,
+citations. Draft 3 changes: outages 1.5-3 % (backend downtime, independent of the services), one shared profile per
+dataset with depth 2.5-5, counting rule and schedule stated in the instruction, tail re-told, citations replaced. Draft 4 (round 3 fixes): timeouts counted under the called service's code,
+upstream excitation through the gateway's own checks, orders outside the session rejected (no queue), unreplicated
+metrics store, clock-minute stamps. Round 4: PASS (minor wording items applied). Figures with ~ are from the specs; exact values will be computed on the shipped files.
+
+Story: errors originated by three services of an online brokerage's order pipeline (0 order gateway, 1 risk
+check, 2 order router) during the regular US equity session (09:30-16:00). The pipeline handles only regular-session
+orders (orders entered outside it are rejected by the front end); 60 non-consecutive trading days without major
+incidents or scheduled macro announcements; deployments and configuration changes only outside sessions; load well
+below capacity. Only per-minute error counters are kept: the services send counts to a collector that stamps each
+count with its clock minute (StatsD-style delta counters); individual error times are not retained. A counter
+counts only errors its service originates: an error returned by another service and a timeout on a call to another
+service carry that service's code and are counted there; infrastructure errors are counted elsewhere. The
+collector's storage backend, a single, unreplicated self-hosted metrics store, is down for 10-40 minutes about once
+every two to four sessions, independently of the services; the counts of those minutes are lost. An error makes
+clients retry automatically within seconds or re-submit by hand within minutes; the retries and re-submissions fail
+again at the same service or another one (e.g. the gateway's per-account throttles and duplicate-order checks).
+
+| Quantity | Generated | Real-world | Source |
+|---|---|---|---|
+| Schedule | 60 sessions of 09:30-16:00, independent | the pipeline handles only regular-session orders; orders entered outside the session are rejected by the front end (instruction); deployments and configuration changes only outside sessions; days without major incidents or macro releases | stated in the instruction |
+| Error rates | 4.8-8.4 errors per minute per service (mean), ~1,900-3,300 per session | a service handling hundreds to thousands of requests per second at an error ratio of 0.01-0.1 % (a 99.9 % availability SLO allows 0.1 %) originates a few errors per minute | Beyer et al. (2016), Site Reliability Engineering, ch. 4 |
+| Counting rule | each counter counts only errors its service originates; errors returned by another service and timeouts on calls to another service carry that service's code; infrastructure errors excluded (instruction) | error-code taxonomies separate originated from propagated errors; without the rule one failed request would be counted at every hop, and one service's slowness would show up as its callers' errors at the same moment (correlated health regimes) | stated in the instruction |
+| Delay to a triggered error | Lomax c = 1-4.5 s, gamma = 0.55-0.9 (stated 1-5 s, 0.5-0.9), cut 600 s; median 1.4-9.6 s, p90 16-120 s, 3-18 % beyond 60 s, 2-10 % beyond 120 s | body: automatic client and inter-service retries after timeouts of 1-5 s with jittered exponential back-off; tail: customers re-submitting a rejected order by hand (human response times are heavy-tailed) and connection re-establishment back-off (gRPC connection back-off grows to 120 s). The timeout mode (a near-deterministic delay) is invisible at 60-s resolution and is not modelled (approximation, stated in the README) | Brooker (2015) AWS Architecture Blog "Exponential Backoff and Jitter"; gRPC connection-backoff specification; Barabasi (2005) Nature 435 |
+| Cascade structure | A entries up to 0.45; directional chains, one ring, mutual pairs; diagonals 0.08-0.5 | a failed order is retried or re-submitted, and the new attempt can fail at any service: at the same one (self-excitation), downstream (retry load, partial state), or upstream at the gateway's own checks (per-account throttles after repeated attempts, duplicate-order / idempotency-key rejections of re-submissions) | Beyer et al. (2016) ch. 22; Bronson et al. (2021) HotOS |
+| Branching size | spectral radius 0.34-0.52 (subcritical), endogenous fractions 0.2-0.67 | retry amplification below 1 in normal operation, load well below capacity so that A does not depend on load (instruction); at or above 1 a metastable failure, excluded (no major incidents). Children per error are Poisson (P(>= 2) about 9 % at 0.5), an approximation | Bronson et al. (2021); Huang et al. (2022) OSDI |
+| Day factor F | lognormal log-sd 0.20-0.30 per session, shared (day-to-day variation of the order traffic, 20-31 % as a coefficient of variation) | the day's order traffic follows the day's market activity, which has a daily component in multiplicative volume models; the size of the day-to-day variation is a modelling assumption of this task, stated as a range in the instruction | Brownlees, Cipollini & Gallo (2011) J. Financial Econometrics (daily component; no figure quoted from it) |
+| Traffic regime M | shared, Markov jumps, log-sd 0.25-0.40, mean dwell 30-80 min | a persistent intraday component of activity, reaching every service that carries the orders | Brownlees, Cipollini & Gallo (2011) |
+| Health regime U_i | per service, Markov jumps, log-sd 0.50-0.70, mean dwell 8-19 min, independent across services | routine background variability of one service's error ratio: garbage collection, compaction, noisy neighbours, rescheduled instances, cache warm-up; variability of this kind at the minute scale is the norm in shared clusters | Dean & Barroso (2013) "The Tail at Scale", CACM 56(2) |
+| Time-of-day profile | shared within a dataset, (1 + d x^2 + k x)/(1 + d/3), d = 2.5-5, k = -0.5-0.3; first 30 min / midday ratio about 3-5 | U-shaped market activity; the three services carry the same orders, so one profile per dataset | Jain & Joh (1988) |
+| Observation | per-minute counts only, each stamped with its clock minute | delta counters flushed per clock minute (individual error logs sampled or kept briefly); cumulative counters (Prometheus) would not lose counts in a gap and are not used | StatsD (Etsy, 2011) documentation |
+| Collector outages | runs of 10-40 lost minutes, 1.5-3 % of the minutes (14-28 outages per dataset, about one every two to four sessions); independent of the services | the collector's storage backend is a single, unreplicated self-hosted metrics store (instruction): its downtime loses the flushes of those minutes; availability 97-98.5 % is low but the store is unreplicated | StatsD documentation (backend flush); stated in the instruction |
