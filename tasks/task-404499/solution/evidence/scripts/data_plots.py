@@ -32,8 +32,8 @@ def main():
         x = np.asarray(rec["diag"]["x"])
         P = R.Problem(counts, mask)
         md = P.model(x)
-        K, _ = P.level_cov(x[15:])
-        cb = R.Cov(md["W"], md["Wbar"], md["B"], md["mean"], K)
+        Kc, Ko, _ = P.level_terms(x[15:])
+        cb = R.Cov(md["W"], md["Wbar"], md["B"], md["mean"], Kc, Ko)
         y = counts.astype(float)
         print(f"\n=== {ds}: mean errors per minute of service 0 by half-hour (data '#', reference fit 'o' column)")
         m = mask[:, :, None]

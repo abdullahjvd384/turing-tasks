@@ -30,6 +30,7 @@ Outputs: the fitted A; endogenous fraction of service i = 1 - (expected backgrou
 """
 import argparse
 import json
+from concurrent.futures import ThreadPoolExecutor
 import os
 import sys
 import time
@@ -53,6 +54,7 @@ KQ = KC + BLK
 KNOTS = np.array([0, 15, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 375, 390], float)
 TAU_MIN = 420.0
 TIME_GUARD = 480.0  # seconds: stop the optimiser and report the best point found so far
+POOL = ThreadPoolExecutor(max_workers=2)   # the stated 2 CPUs: block terms and gradient directions in two threads
 
 
 # ----------------------------------------------------------------------------- kernel and resolvent
@@ -269,20 +271,15 @@ class Problem:
         mean = (X @ theta).reshape(NBAR, D)
         return dict(A=A, c=c, g=g, Ph=Ph, qh=qh, W=W, Wbar=Wbar, X=X, theta=theta, B=B, mean=mean)
 
-    def nll_grad(self, x, h=1e-5):
-        A, c, g = unpack(x)
-        if not np.all(np.isfinite(x)) or np.max(np.abs(np.linalg.eigvals(A))) >= 0.98:
-            return 1e12, np.zeros_like(x)
-        md = self.model(x)
-        W, Wbar, X, theta, B, mean, Ph, qh = (md[k] for k in ("W", "Wbar", "X", "theta", "B", "mean", "Ph", "qh"))
-        Kc, Ko, dK = self.level_terms(x[15:])
-        cb = Cov(W, Wbar, B, mean, Kc, Ko)
+    def _block_terms(self, idx, cb, mean, B, Kc, Ko):
+        """Value and adjoints (band, T, Kc, Ko, B, mean) of the block terms with indices idx."""
         band_b = np.zeros_like(cb.band); T_b = np.zeros_like(cb.T)
         Kc_b = np.zeros_like(Kc); Ko_b = np.zeros_like(Ko)
         B_b = np.zeros_like(B); mean_b = np.zeros_like(mean)
         tot = 0.0
         nb = BLK
-        for b0, (mb, full, part) in zip(self.blocks, self.block_sets):
+        for k in idx:
+            b0, (mb, full, part) = self.blocks[k], self.block_sets[k]
             C = cb.block(b0)
             mu = mean[b0:b0 + nb].ravel()
             yb = self.y[:, b0:b0 + nb, :].reshape(self.y.shape[0], -1)
@@ -328,6 +325,23 @@ class Problem:
                 Bj = B[j, srcs]
                 T_b[:, :, s0:, j] += (TBj_b * Bj[None, :]).reshape(nb, D, -1)
                 B_b[j, srcs] += (TBj_b * Tj).sum(0)
+        return tot, band_b, T_b, Kc_b, Ko_b, B_b, mean_b
+
+    def nll_grad(self, x, h=1e-5):
+        A, c, g = unpack(x)
+        if not np.all(np.isfinite(x)) or np.max(np.abs(np.linalg.eigvals(A))) >= 0.98:
+            return 1e12, np.zeros_like(x)
+        md = self.model(x)
+        W, Wbar, X, theta, B, mean, Ph, qh = (md[k] for k in ("W", "Wbar", "X", "theta", "B", "mean", "Ph", "qh"))
+        Kc, Ko, dK = self.level_terms(x[15:])
+        cb = Cov(W, Wbar, B, mean, Kc, Ko)
+        # block terms on two threads (LAPACK / BLAS release the GIL), summed in a fixed order: deterministic
+        nbk = len(self.blocks)
+        parts = list(POOL.map(lambda idx: self._block_terms(idx, cb, mean, B, Kc, Ko),
+                              [range(0, nbk, 2), range(1, nbk, 2)]))
+        tot = parts[0][0] + parts[1][0]
+        band_b, T_b, Kc_b, Ko_b, B_b, mean_b = (parts[0][i] + parts[1][i] for i in range(1, 7))
+        nb = BLK
         # reverse through the martingale band
         R_b = np.einsum("bkj,bdim->dkimj", cb.Lam, band_b, optimize=True)
         Lam_b = np.einsum("bdim,dkimj->bkj", band_b, cb.R, optimize=True)
@@ -367,21 +381,22 @@ class Problem:
             dmean = (dX @ theta + X @ dth).reshape(NBAR, D)
             return ((Wk_b * dW[:KQ]).sum() + (Wbar_b * dWbar).sum() + (B_b * dB).sum() + (mean_b * dmean).sum())
 
-        for i in range(D):
-            for j in range(D):
-                dPh = qh[j][:, None, None] * Ph[:, :, i][:, :, None] * Ph[:, j, :][:, None, :]
-                grad[3 * i + j] = through(dPh)
-        for j in range(D):
-            for off in (9, 12):
-                xp = x.copy(); xp[off + j] += h
-                xm = x.copy(); xm[off + j] -= h
-                _, cp, gp = unpack(xp); _, cm, gm = unpack(xm)
-                dq = np.zeros(NFFT)
-                kp = cell_kernel(cp[j], gp[j]); km = cell_kernel(cm[j], gm[j])
-                dq[:len(kp)] = (kp - km) / (2 * h)
-                dqh = np.fft.rfft(dq)
-                dG = np.zeros((len(dqh), D, D), complex); dG[:, :, j] = A[None, :, j] * dqh[:, None]
-                grad[off + j] = through(Ph @ dG @ Ph)
+        def direction(k):
+            if k < 9:
+                i, j = divmod(k, D)
+                return through(qh[j][:, None, None] * Ph[:, :, i][:, :, None] * Ph[:, j, :][:, None, :])
+            off, j = (9, k - 9) if k < 12 else (12, k - 12)
+            xp = x.copy(); xp[off + j] += h
+            xm = x.copy(); xm[off + j] -= h
+            _, cp, gp = unpack(xp); _, cm, gm = unpack(xm)
+            dq = np.zeros(NFFT)
+            kp = cell_kernel(cp[j], gp[j]); km = cell_kernel(cm[j], gm[j])
+            dq[:len(kp)] = (kp - km) / (2 * h)
+            dqh = np.fft.rfft(dq)
+            dG = np.zeros((len(dqh), D, D), complex); dG[:, :, j] = A[None, :, j] * dqh[:, None]
+            return through(Ph @ dG @ Ph)
+
+        grad[:15] = list(POOL.map(direction, range(15)))
         for k, (dc, do) in enumerate(dK):
             grad[15 + k] = (Kc_b * dc).sum() + (Ko_b * do).sum()
         return tot, grad

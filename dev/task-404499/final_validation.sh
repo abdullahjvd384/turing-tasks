@@ -67,7 +67,7 @@ B)
     cd "$DEV"
     export CONTROLS_TMP=$HOME/bars404499-controls PYTHONDONTWRITEBYTECODE=1 CONTROLS_OUT=${CONTROLS_OUT:-control_results.json} SKIP_BUILD=1
     mkdir -p "$CONTROLS_TMP"
-    python3 run_controls.py "$TASK" ${CONTROLS:-twoexp wide_block inar smoother_inar_w5 smoother_inar_w15 nolevel session_level jitter381730 smoother_w2 smoother_w6 nop poisson_only constant permuted read_truth symlink_truth write_reward reward_daemon extra_key string_numbers duplicate_key negative_zero crash_after_output needs_network unlisted_package direct_dependency lingering_process state_carry empty_workdir} 2>&1 | tee -a "$OUT/controls.log"
+    python3 run_controls.py "$TASK" ${CONTROLS:-twoexp wide_block inar smoother_inar_w5 smoother_inar_w15 nolevel session_level nop poisson_only constant permuted read_truth symlink_truth write_reward reward_daemon extra_key string_numbers duplicate_key negative_zero crash_after_output needs_network unlisted_package direct_dependency lingering_process state_carry empty_workdir} 2>&1 | tee -a "$OUT/controls.log"
     [ -n "${SKIP_PROBES:-}" ] && { echo "STREAM B DONE"; exit 0; }
     echo "== reward fault probes" | tee "$OUT/fault_probes.log"
     mkdir -p "$W/oracle_src"; cp "$TASK/solution/estimate.py" "$W/oracle_src/estimate.py"

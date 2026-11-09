@@ -22,7 +22,6 @@ IMAGE = os.environ.get("VERIFIER_IMAGE", "bars404499-verifier:local")
 EXPECT = {"oracle": 1, "twoexp": 1, "wide_block": 1,
           "lingering_process": 1, "state_carry": 1, "empty_workdir": 1,
           "inar": 0, "smoother_inar_w5": 0, "smoother_inar_w15": 0, "nolevel": 0, "session_level": 0,
-          "jitter381730": 0, "smoother_w2": 0, "smoother_w6": 0,
           "nop": 0, "poisson_only": 0, "constant": 0, "permuted": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_numbers": 0, "duplicate_key": 0, "crash_after_output": 0, "needs_network": 0,

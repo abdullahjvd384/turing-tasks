@@ -197,3 +197,43 @@ fixed wording of CLAUDE.md and of the template tasks; the data, model and output
   the README table must quote the figures measured on the shipped files and state the approximations (no timeout
   mode, Poisson children, back-off independent of the retry generation) with their sizes.
 - The calibration was restarted after each data change (rounds 1 and 2); only the final round is used.
+
+### 4c. Calibration, controls, validation (2026-11-09)
+
+- Fit rule fixed before the final calibration: a second L-BFGS-B round only after an abnormal or very early (< 50
+  iterations) stop; later rounds only crawled along the flat day-factor / slow-regime direction (trace of one fit:
+  392 extra iterations for 0.43 in the objective, A moved < 0.004; `dev/task-404499/design/trace_d2r4.txt`).
+- Comparator reduced to two free time scales without a constant (6 level parameters): the 10-parameter version ran into
+  the 480-s guard.
+- Final calibration (`dev/task-404499/calib/calib_runs*.jsonl`, `calib_table.py`): 48 reference + 18 comparator fits of
+  the hidden specs, 12 reference fits of the dev specs, all within the tolerances. Rule: smallest multiple of 0.01 >=
+  1.25 x worst error of the two correct estimators over the 66 hidden-spec fits: **A 0.15, rho 0.13, f 0.17**.
+  The worst errors (0.12 / 0.10 / 0.14) are the information limit of minute counts at 60 sessions (refits from the
+  truth reach the same optimum, `design/refit_from_truth.py`); more sessions would not fit the 600-s limit.
+- After the calibration the reference was restructured twice without changing its arithmetic (level covariance as
+  shared + specific parts: objective identical, gradient 1e-10; block terms and gradient directions on two threads:
+  objective 6e-11, gradient 3e-15, deterministic). The calibration is reported for the earlier build (README says so).
+- Shipped data generated after the calibration, from the pre-registered seeds; `ground_truth.json` then regenerated
+  inside the verifier image (the Windows numpy build differed in the last bit of one spectral radius and in the 16th
+  digit of kernel diagnostics); regeneration in the image is now byte for byte (sha256 b6b6b03d...).
+- Science controls on the shipped files (computed once, replayed): inar 0.57-0.64 / rho 0.37-0.52; smoother + INAR w5
+  0.26-0.42, w15 0.23-0.36; nolevel 0.41-0.54; session_level 0.29-0.40. The #381730 reference on jittered times did not
+  finish one file in 28-31 minutes (two attempts, `evidence/science_controls_log.txt`); the event-time smoother was not
+  run (same pair loops). Reference on the shipped files: worst 0.063 / 0.054 / 0.090.
+- Real verifier image (2 CPUs, 4096 MB), 26 controls all as expected (`control_results.json`), each 28 CTRF records with
+  28 distinct names; correct alternatives live: twoexp reward 1 in 1241 s (distance from the reference 0.005), wide_block
+  reward 1 in 1687 s (distance 0.043); fault probes (exit 2 / 124 / 143 / 137, reward 0), read-only probe PASS,
+  offline oracle exit 0 in 724 s with the artifact identical to solution/estimate.py.
+- Not run (author's decision): blind / model trials.
+
+### 4d. instruction.md disclosure (all drafted by Claude, 2026-11-09)
+
+Every sentence of `tasks/task-404499/instruction.md` was drafted by Claude (memory `claude-drafts-instructions`):
+the data paragraph (sessions, schedule, regular-session-only pipeline, deployments outside sessions, load below
+capacity), the file paragraph (columns, minute convention, counting rule with returned errors and timeouts, outages
+of the unreplicated metrics store), the model paragraph (Hawkes kernel, retries and re-submissions, stated kernel
+ranges 1-5 s / 0.5-0.9), the background paragraph (shared profile family with ranges 2-6 / -0.7-0.5, the three-factor
+level F M U_i with its laws and ranges), the outage sentence, the deliverable and output paragraph, the execution
+contract (dataset sizes 400,000-455,000, limits, sandbox, reset, exit status, read-only paths), the package sentence,
+the tolerance sentence (0.15 / 0.13 / 0.17), the pass/fail sentence (variant 13) and the last line. Wording fixes from
+make_upload: "hidden activity level" -> "unobserved activity level", "US" -> "United States".

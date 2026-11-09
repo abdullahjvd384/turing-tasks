@@ -17,8 +17,8 @@ vF, vM, vU = (np.exp(spec[k] ** 2) - 1 for k in ("day_sd", "traffic_sd", "lev_sd
 x = E.pack(spec["A"], spec["c"], spec["g"], [np.log(vF), np.log(vM), np.log(spec["traffic_dwell"] - E.TAU_MIN),
                                             np.log(vU), np.log(spec["dwell"] - E.TAU_MIN)])
 md = P.model(x)
-K, _ = P.level_cov(x[15:])
-cb = E.Cov(md["W"], md["Wbar"], md["B"], md["mean"], K)
+Kc, Ko, _ = P.level_terms(x[15:])
+cb = E.Cov(md["W"], md["Wbar"], md["B"], md["mean"], Kc, Ko)
 lines = [f"{name}: {n} sessions without outages, seed 777; model at the true parameters (profile fitted by NNLS)"]
 for b0 in (0, 90, 180, 345):
     C = cb.block(b0).reshape(E.BLK, E.D, E.BLK, E.D)
