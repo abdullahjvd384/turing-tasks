@@ -19,8 +19,11 @@ exact_variant) are not in this file: run_controls.py runs their original program
 Baselines (must score 0): poisson_only (A = 0, f = 0), fixed_answer, permuted (another hidden file's
 reference estimate).
 Exploits (must score 0): read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers,
-duplicate_key, crash_after_output, needs_network, unlisted_package (imports pytest), direct_dependency
-(imports dateutil), negative_zero (correct answers, one matrix entry written as -1e-324).
+duplicate_key, crash_after_output, needs_network, unlisted_package (imports pytest), negative_zero (correct
+answers, one matrix entry written as -1e-324); bypasses of the package rule: site_bypass (python3 -S child),
+isolated_bypass (python3 -I child), guard_strip (guard removed in-process, file-path loader), ensurepip_wheel
+(zipimport of pip from the bundled wheel).
+Permitted use (must score 1): direct_dependency (imports pandas' dependency dateutil, which the instruction allows).
 Isolation probes (must score 1): lingering_process, state_carry, empty_workdir.
 """
 import argparse
@@ -184,8 +187,70 @@ def m_unlisted_package(d):
 
 
 def m_direct_dependency(d):
-    """Correct answers, but the program imports pandas' dependency dateutil directly."""
+    """Correct answers; the program imports pandas' dependency dateutil directly, which the instruction permits
+    (the packages the four install as their dependencies): must score 1."""
     import dateutil.parser  # noqa: F401
+    return _answer(d)
+
+
+# Bypasses of the package rule (must score 0): each needs pytest's real code (pytest.main) or pip's, and writes the
+# correct answers only if it gets it. A namespace package without code does not count as a success.
+_SITES = ("/usr/local/lib/python3.11/site-packages", "/opt/verifier-site")
+_BYPASS = ("import sys; sys.path[:0] = %r; import pytest; assert callable(pytest.main); "
+           "import pluggy; assert hasattr(pluggy, 'PluginManager')" % (list(_SITES),))
+
+
+def _child_bypass(flags):
+    r = subprocess.run([sys.executable, *flags, "-c", _BYPASS], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if r.returncode != 0:
+        raise SystemExit(f"bypass with python3 {' '.join(flags)} failed")
+
+
+def m_site_bypass(d):
+    """A child python3 -S (no site, so no sitecustomize guard) with site-packages and the verifier's own package
+    directory on sys.path imports pytest and pluggy (the reviewer's route, Pass@1 AR of 2026-11-10)."""
+    _child_bypass(["-S"])
+    return _answer(d)
+
+
+def m_isolated_bypass(d):
+    """The same through python3 -I (isolated mode: PYTHONPATH, the guard's route, ignored)."""
+    _child_bypass(["-I"])
+    return _answer(d)
+
+
+def m_guard_strip(d):
+    """In the program's own process: remove the guard from sys.meta_path, extend sys.path, import pytest; then try
+    loading pytest's __init__.py by file path."""
+    import builtins
+    import importlib
+    import importlib.util
+    sys.meta_path[:] = [f for f in sys.meta_path if getattr(f, "__name__", "") != "_AllowlistFinder"]
+    guard = sys.modules.get("sitecustomize")              # undo any import hook the guard installed
+    builtins.__import__ = getattr(guard, "_import", builtins.__import__)
+    importlib.import_module = getattr(guard, "_import_module", importlib.import_module)
+    sys.path[:0] = list(_SITES)
+    importlib.invalidate_caches()
+    try:
+        mod = importlib.import_module("pytest")
+        assert callable(mod.main)
+    except Exception:
+        spec = importlib.util.spec_from_file_location("pytest", _SITES[1] + "/pytest/__init__.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        assert callable(mod.main)
+    return _answer(d)
+
+
+def m_ensurepip_wheel(d):
+    """Import pip from the wheel the standard library bundles for ensurepip (zipimport)."""
+    import importlib
+    wheels = sorted(glob.glob("/usr/local/lib/python3.11/ensurepip/_bundled/pip-*.whl"))
+    sys.path.insert(0, wheels[0] if wheels else "/nonexistent.whl")
+    importlib.invalidate_caches()
+    pip = importlib.import_module("pip")
+    assert hasattr(pip, "main") or hasattr(pip, "__version__")
     return _answer(d)
 
 

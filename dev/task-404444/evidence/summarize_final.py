@@ -1,4 +1,4 @@
-"""Assemble solution/evidence/validation.txt from logs/final (v1.2.0): offline oracle run, five verifier runs on the
+"""Assemble solution/evidence/validation.txt from logs/final (v1.2.2): offline oracle run, five verifier runs on the
 identical oracle artifact (rewards, CTRF records, test outcomes, diagnostics.json compared byte for byte), the correct
 alternatives run live, the reward fault probes, regeneration and isolation checks. usage: python summarize_final.py"""
 import hashlib
@@ -8,7 +8,7 @@ from pathlib import Path
 EV = Path(__file__).resolve().parent
 L = EV / "logs" / "final"
 OUT = EV.parents[2] / "tasks" / "task-404444" / "solution" / "evidence" / "validation.txt"
-lines = ["Final-version validation of #404444 v1.2.0 in the real images (dev/task-404444/evidence/final_validation.sh;",
+lines = ["Final-version validation of #404444 v1.2.2 in the real images (dev/task-404444/evidence/final_validation.sh;",
          "streams A and B side by side, each one verifier at a time; the isolation check alone afterwards).", ""]
 lines += ["== offline oracle run (agent image, docker run --network none, solve.sh)"] + (L / "offline_oracle.log").read_text().splitlines()
 lines += ["", "== five verifier runs on the identical oracle artifact"] + (L / "determinism.log").read_text().splitlines()

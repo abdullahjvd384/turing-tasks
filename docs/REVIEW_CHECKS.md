@@ -616,6 +616,18 @@ pandas, numba") failed because the verifier image also holds pytest, so an estim
 passed. Fix (`tools/make_upload.py` refuses without it): launch every program with `_runner_env` →
 `ALLOWLIST_GUARD` as sitecustomize, add `test_package_allowlist`, and the controls `unlisted_package` /
 `direct_dependency` (expected 0). Reference: `tasks/task-392871/tests/test_state.py`.
+**Superseded (Test Accuracy FAIL on #404444, Pass@1 Reward Validation AR 2026-11-10, score 4.5):** "submitted code
+can launch python3 -S, add the installed site-packages path, and import an otherwise forbidden package ... a
+numerically passing submission can violate an explicit dependency requirement and still receive reward 1". Any
+in-process guard can be skipped (`-S`, `-I`, `sys.meta_path` edits, file-path loaders, zipimport); and removing read
+permission is not enough (an untraversable directory still imports as an empty namespace package). The enforcement is
+now the kernel: `tests/isolate_packages.py` (template) moves every distribution outside the Requires-Dist closure of
+numpy / scipy / pandas / numba into root-only `/opt/verifier-site` at image build, makes the bundled `ensurepip`
+wheels root-only, and root's pytest finds them through `PYTHONPATH`. The dependencies (`llvmlite`,
+`python-dateutil`, `six`, `pytz`, `tzdata`) must stay readable, so the instruction permits them by name and
+`direct_dependency` expects 1. The probe checks that the runner sees exactly the permitted distributions and tries
+every bypass; controls `site_bypass`, `isolated_bypass`, `guard_strip`, `ensurepip_wheel` (expected 0) scored 1 on
+the old verifier. `make_upload.py` refuses the old layout.
 
 ### D3b. Test accuracy (calibration of the gates; #392871 FAIL x2, 2026-10-19)
 

@@ -574,6 +574,27 @@ def main(task_id, write=True, src=None):
              "verifier image also has pytest, pip, setuptools, ...): launch every program under ALLOWLIST_GUARD "
              "and add test_package_allowlist (copy from tasks/task-392871/tests/test_state.py), plus the "
              "unlisted_package / direct_dependency controls (expected 0)")
+    # Test Accuracy, #404444 Pass@1 Reward Validation AR 2026-11-10 (FAIL 4.5): "submitted code can launch python3 -S,
+    # add the installed site-packages path, and import an otherwise forbidden package". An in-process guard
+    # (sitecustomize) can always be skipped (-S, -I, meta_path edits, file-path loaders). The enforcement must be the
+    # kernel: tests/isolate_packages.py moves every non-permitted distribution into a root-only directory at image
+    # build, the probe tries the bypasses, and the instruction names the dependencies the permitted packages need
+    # (they must stay readable, so their direct use cannot be refused and is permitted).
+    if re.search(r"standard library", flat, re.I) and re.search(r"\bonly\b|available packages", flat, re.I):
+        dockerfile = (src / "tests" / "Dockerfile").read_text(encoding="utf-8") if (src / "tests" / "Dockerfile").is_file() else ""
+        if not ((src / "tests" / "isolate_packages.py").is_file()
+                and "RUN python3 /tests/isolate_packages.py" in dockerfile
+                and "ENV PYTHONPATH=/opt/verifier-site" in dockerfile
+                and "export PYTHONPATH=/opt/verifier-site" in (src / "tests" / "test.sh").read_text(encoding="utf-8")
+                and "_hidden_packages" in code and '["-S"], ["-I"]' in code):
+            fail("the package rule is enforced only inside the program's process (Test Accuracy FAIL on #404444, "
+                 "2026-11-10: python3 -S bypassed sitecustomize and imported pytest). Copy isolate_packages.py, "
+                 "Dockerfile, test.sh and the allowlist block of test_state.py from dev/shared/verifier_template/, and "
+                 "add the site_bypass / isolated_bypass / guard_strip / ensurepip_wheel controls (expected 0)")
+        if "python-dateutil" in code and "`python-dateutil`" not in instruction:
+            fail("the verifier permits the dependencies of numpy/scipy/pandas/numba (they must stay readable), but "
+                 "instruction.md does not name them: add 'together with the packages these four install as their "
+                 "own dependencies (`llvmlite`, `python-dateutil`, `six`, `pytz`, and `tzdata`)' (#404444, 2026-11-10)")
     # Writing quality check 6 (two readings), #381730 auto review 2026-10-17: "independent of event
     # arrivals" cannot hold for a level that drives the arrival rate; say "not influenced by the events"
     if re.search(r"independent of (the )?(event|arrival)", flat, re.I):

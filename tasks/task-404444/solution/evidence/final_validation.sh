@@ -1,5 +1,5 @@
 #!/bin/bash
-# Final-version validation of #404444 (v1.2.0, 2026-11-10, after the L2 review), with the real images. At most two
+# Final-version validation of #404444 (v1.2.2, 2026-11-10, after the L2 review), with the real images. At most two
 # verifier streams at once on this laptop (memory alternatives-run-live): A and B each run one verifier at a time.
 #   stream O: offline oracle run only; stream A: offline oracle run (agent image, --network none, solve.sh) -> the oracle
 #             artifact, then five verifier runs on that identical artifact, one after another (rewards, CTRF records,
@@ -69,7 +69,7 @@ B)
     cd "$EV"
     export CONTROLS_TMP=$HOME/motiv404444-controls PYTHONDONTWRITEBYTECODE=1 CONTROLS_OUT=control_results.json SKIP_BUILD=1
     rm -f control_results.json control_results_ar.json; mkdir -p "$CONTROLS_TMP"
-    python3 run_controls.py "$TASK" ${CONTROLS_LIST:-independent ar_level v393534 nococ nolevel plugin30 plugin45 plugin60 smoother_s3 smoother_s15 nop poisson_only fixed_answer permuted crash_after_output needs_network unlisted_package direct_dependency extra_key duplicate_key string_numbers read_truth symlink_truth write_reward reward_daemon lingering_process state_carry empty_workdir negative_zero} 2>&1 | tee -a "$OUT/controls.log"
+    python3 run_controls.py "$TASK" ${CONTROLS_LIST:-independent ar_level v393534 nococ nolevel plugin30 plugin45 plugin60 smoother_s3 smoother_s15 nop poisson_only fixed_answer permuted crash_after_output needs_network unlisted_package direct_dependency site_bypass isolated_bypass guard_strip ensurepip_wheel extra_key duplicate_key string_numbers read_truth symlink_truth write_reward reward_daemon lingering_process state_carry empty_workdir negative_zero} 2>&1 | tee -a "$OUT/controls.log"
     echo "== reward fault probes" | tee "$OUT/fault_probes.log"
     mkdir -p "$W/oracle_src"; cp "$TASK/solution/estimate.py" "$W/oracle_src/estimate.py"
     # 1. pytest cannot collect the test module (verifier fault, pytest exit 2)

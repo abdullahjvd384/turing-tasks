@@ -271,3 +271,37 @@ regex metacharacter inside any code span; `make_upload.py` now refuses them (REV
    working directory.)
 tests/, solution/, data unchanged, so the v1.2.0 validation (section 11) stands. task.toml 1.2.1. Zip rebuilt
 (sha256 3a8ef6e9d860...), `--check 404444` OK. Author: upload it, then `--mark-uploaded 404444`.
+
+## 13. Pass@1 Reward Validation auto review FAIL (2026-11-10, score 4.5, Test Accuracy) and v1.2.2
+
+Every dimension PASS except Test Accuracy: "submitted code can launch python3 -S, add the installed site-packages
+path, and import an otherwise forbidden package ... tests/Dockerfile installs pytest and its dependencies in that
+image ... a numerically passing submission can violate an explicit dependency requirement and still receive reward 1."
+Correct. Reproduced on the v1.2.1 verifier (dev/task-404444/evidence/logs/bypass_check/old_verifier_v1.2.1.json):
+`site_bypass` and `guard_strip` scored reward 1.
+
+Fix (template first, then this task):
+- tests/isolate_packages.py (new, run at image build by tests/Dockerfile): every distribution outside the
+  Requires-Dist closure of numpy/scipy/pandas/numba (code and metadata) moves into root-only /opt/verifier-site;
+  ensurepip's bundled pip/setuptools wheels become root-only. Build log: permitted llvmlite, numba, numpy, pandas,
+  python-dateutil, pytz, scipy, six, tzdata; moved iniconfig, packaging, pip, pluggy, pygments, py.py, _pytest,
+  pytest, ctrf (pytest-json-ctrf), _distutils_hack, distutils-precedence.pth, pkg_resources, setuptools, wheel (with
+  dist-info). Root's pytest finds them through ENV PYTHONPATH (Dockerfile) and `export PYTHONPATH` (test.sh).
+  Moving, not chmod: an untraversable directory still imports as an empty namespace package.
+- test_state.py: ALLOWLIST_GUARD simplified (second layer; dependencies permitted); ALLOWLIST_PROBE now also checks
+  that the runner sees exactly the permitted distributions, that /opt/verifier-site and the wheels can be neither
+  listed, stat-ed nor opened, and that no hidden package imports by plain import, python3 -S / -I / -S -E -s with an
+  extended sys.path, without the guard, by file path or by zipimport of a wheel.
+- Controls: direct_dependency now expected 1; new site_bypass, isolated_bypass, guard_strip, ensurepip_wheel
+  (expected 0). Smoke run on the new verifier: nop 0, unlisted_package 0, direct_dependency 1, site_bypass 0,
+  isolated_bypass 0, guard_strip 0, ensurepip_wheel 0, empty_workdir 1 (28 CTRF records each).
+- make_upload.py refuses the in-process-only layout and an instruction that does not name the dependencies.
+
+**instruction.md edit to disclose (Claude, minimal):**
+4. "Use only Python 3.11's standard library and `numpy==1.26.4`, `scipy==1.13.1`, `pandas==2.2.2`, and
+   `numba==0.60.0`." -> "... `numba==0.60.0`, together with the packages these four install as their own
+   dependencies (`llvmlite`, `python-dateutil`, `six`, `pytz`, and `tzdata`)." Reason: these files must stay
+   readable for pandas and numba, so their direct use cannot be refused; the stated rule now equals what the kernel
+   enforces.
+task.toml 1.2.2. The verifier changed, so the final-version validation (offline oracle, five verifier runs,
+alternatives live, every control, fault probes, isolation) must be re-run: PENDING the author's go-ahead (heavy CPU).

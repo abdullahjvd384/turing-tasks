@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 mkdir -p /logs/verifier
+# The test tooling lives in a directory only root can enter (tests/isolate_packages.py, tests/Dockerfile)
+export PYTHONPATH=/opt/verifier-site
 
 # Every reward is published by an atomic replacement: the value is written to a fresh file next to reward.txt and
 # renamed onto it (rename(2) within one directory). From the first publish below, reward.txt therefore exists at

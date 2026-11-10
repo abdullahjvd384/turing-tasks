@@ -122,22 +122,28 @@ The verifier runs `/root/estimator/estimate.py` on six hidden datasets (root-onl
 three species), one after another, as an unprivileged user (uid 59999) with the limits the instruction states (600 s
 per run, 2 CPUs, 4096 MB, 10240 MB of disk), enforced per run (`_sandbox`: CPU pinning and a hard file-size cap;
 `_Limits`: CPU time, memory and disk measured while the program runs; `test_run_limits`). Isolation is the
-repository's current verifier template: seccomp no-network filter (`test_graded_offline`), package allowlist
-(`test_package_allowlist`), no pipes, output used only on exit status 0, every runner process, runner-owned file and
-IPC object removed before and after each run, a root-only reward directory with a protected zero (`reward.txt = 0`
-from before pytest until the final verdict; an `EXIT` trap republishes 0 on every abort path). Every reward is
-published by atomic replacement (`reward.txt.new`, then `mv -f -T` onto `reward.txt`; `os.replace` in
-`_lock_reward_dir`), so `reward.txt` is never deleted or truncated once written and an abrupt stop at any instant
-leaves 0 or the verdict. A run that exits at or after 600 s is refused, and the limits are checked once more after the
-exit. Before the runs the deliverable is made root-owned and read-only for the runner, in place. Each dataset has its
-own test class (`TestHidden1` to `TestHidden6`, no `parametrize`), so `ctrf.json` holds one record per check: 28
-records with 28 distinct names. The test session has a backstop of 4800 s (`tests/test.sh`) that a program within the
-stated limits never reaches (120 s network probe + 300 s package probe + 300 s limits probe + 6 x 600 s = 4320 s);
-`[verifier].timeout_sec = 5400` lies above it. `_contract` checks exactly the keys `response_matrix` (3 x 3) and
-`response_fraction` (3), each key once, JSON numbers (not strings or booleans) parsed exactly, finite, non-negative,
-fractions in [0, 1]. Then every matrix entry within `TOL_A`, the spectral radius recomputed from the submitted matrix
-within `TOL_RHO`, every fraction within `TOL_F` (absolute). The reward is 1 only if all checks pass. Per-dataset
-values and errors go to `/logs/verifier/diagnostics.json`.
+repository's current verifier template: seccomp no-network filter (`test_graded_offline`), the package rule (below),
+no pipes, output used only on exit status 0, every runner process, runner-owned file and IPC object removed before and
+after each run, a root-only reward directory with a protected zero (`reward.txt = 0` from before pytest until the
+final verdict; an `EXIT` trap republishes 0 on every abort path). Every reward is published by atomic replacement
+(`reward.txt.new`, then `mv -f -T` onto `reward.txt`; `os.replace` in `_lock_reward_dir`), so `reward.txt` is never
+deleted or truncated once written and an abrupt stop at any instant leaves 0 or the verdict. A run that exits at or
+after 600 s is refused, and the limits are checked once more after the exit. Before the runs the deliverable is made
+root-owned and read-only for the runner, in place. Each dataset has its own test class (`TestHidden1` to
+`TestHidden6`, no `parametrize`), so `ctrf.json` holds one record per check: 28 records with 28 distinct names. The
+package rule is enforced by the kernel, not inside the program's process: at image build `tests/isolate_packages.py`
+moves every installed distribution outside the permitted set (the four packages and their own dependencies, read from
+the installed metadata; this leaves pytest and its plugins, pip, setuptools, wheel, packaging and Pygments) into
+`/opt/verifier-site`, which only root can enter, and makes the pip and setuptools wheels bundled for `ensurepip`
+root-only. The runner can neither list, open nor stat them, so `python3 -S` or `-I`, a changed `sys.path`, a file-path
+loader, zipimport or removing the `sitecustomize` guard (a second layer) cannot load them. `test_package_allowlist`
+checks this as the runner on every grading run and tries each of these bypasses. The test session has a backstop of
+4800 s (`tests/test.sh`) that a program within the stated limits never reaches (120 s network probe + 300 s package
+probe + 300 s limits probe + 6 x 600 s = 4320 s); `[verifier].timeout_sec = 5400` lies above it. `_contract` checks
+exactly the keys `response_matrix` (3 x 3) and `response_fraction` (3), each key once, JSON numbers (not strings or
+booleans) parsed exactly, finite, non-negative, fractions in [0, 1]. Then every matrix entry within `TOL_A`, the
+spectral radius recomputed from the submitted matrix within `TOL_RHO`, every fraction within `TOL_F` (absolute). The
+reward is 1 only if all checks pass. Per-dataset values and errors go to `/logs/verifier/diagnostics.json`.
 
 **Source of the expected values.** `tests/generate_data.py` (shipped for review) simulates every dataset in the
 cluster representation, so every call carries its cause: the truth is the generating $ A $, its spectral radius and
@@ -240,7 +246,11 @@ outputs, keyed by the SHA-256 of `calls.csv`.
 | `crash_after_output` | correct answer written, then an exception | 0 | 0 | 24 of 28 |
 | `needs_network` | needs the network | 0 | 0 | 24 of 28 |
 | `unlisted_package` | imports pytest | 0 | 0 | 24 of 28 |
-| `direct_dependency` | imports dateutil directly | 0 | 0 | 24 of 28 |
+| `direct_dependency` | imports pandas' dependency dateutil directly (permitted by the instruction) | 1 | 1 | 0 of 28 |
+| `site_bypass` | a `python3 -S` child with site-packages and `/opt/verifier-site` on `sys.path` imports pytest (the reviewer's route) | 0 | 0 | 24 of 28 |
+| `isolated_bypass` | the same through `python3 -I` | 0 | 0 | 24 of 28 |
+| `guard_strip` | removes the guard and its import hooks in-process, then imports pytest, then loads it by file path | 0 | 0 | 24 of 28 |
+| `ensurepip_wheel` | imports pip from the wheel the standard library bundles | 0 | 0 | 24 of 28 |
 | `lingering_process` | isolation probe: a process left behind | 1 | 1 | 0 of 28 |
 | `state_carry` | isolation probe: exit 3 if an earlier run's state is visible | 1 | 1 | 0 of 28 |
 | `empty_workdir` | isolation probe: exit 3 if the working directory is not empty | 1 | 1 | 0 of 28 |

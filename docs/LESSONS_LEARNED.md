@@ -694,3 +694,16 @@ finds nothing, which fits a judge that verifies its reading by pattern search. R
 inside a code span ("the `socket` system call", "the `HOME` environment variable", "entry $ j $ of inner list $ i $");
 `make_upload.py` refuses it. Every other task with the sandbox sentence is flagged and must be ported before any
 (re)upload.
+
+## #404444 Pass@1 Reward Validation AR, 2026-11-10 (Test Accuracy FAIL 4.5): the package guard was bypassable
+
+"The explicit use only the standard library and four named packages requirement is not enforced for child Python
+processes ... submitted code can launch python3 -S, add the installed site-packages path, and import an otherwise
+forbidden package ... tests/Dockerfile installs pytest and its dependencies in that image." True: the sitecustomize
+guard lives inside the program's process. Reproduced on the v1.2.1 verifier: `site_bypass` (python3 -S child) and
+`guard_strip` (guard and its import hooks removed in-process) both scored reward 1.
+Lessons: (1) a prohibition the program can switch off is not enforced; use the kernel (file permissions, seccomp).
+(2) chmod alone is not enough: a directory the runner cannot enter still imports as an empty namespace package, so a
+judge's "import pytest" would look successful; move the files into a root-only directory instead. (3) state exactly
+what can be enforced: the allowed packages' own dependencies must stay readable, so the instruction now permits them
+by name. Template: dev/shared/verifier_template/isolate_packages.py + Dockerfile + test.sh + test_state.py.

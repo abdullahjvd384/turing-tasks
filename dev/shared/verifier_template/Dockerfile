@@ -17,3 +17,9 @@ RUN mkdir -p /root/estimator /logs/verifier
 COPY . /tests/
 # Hidden datasets and ground truth are readable by root only
 RUN chmod -R go-rwx /tests
+
+# Every installed package the submitted program may not use (the test tooling, pip, setuptools, wheel and their
+# dependencies) moves to /opt/verifier-site, which only root can enter; the verifier's own Python finds it through
+# PYTHONPATH, the program (run as the runner) cannot see it at all (isolate_packages.py)
+RUN python3 /tests/isolate_packages.py
+ENV PYTHONPATH=/opt/verifier-site

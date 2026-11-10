@@ -21,7 +21,8 @@ EXPECT = {"oracle": 1, "independent": 1, "ar_level": 1, "exact_variant": 1, "lin
           "nop": 0, "poisson_only": 0, "fixed_answer": 0, "permuted": 0, "negative_zero": 0,
           "read_truth": 0, "write_reward": 0, "reward_daemon": 0, "symlink_truth": 0, "extra_key": 0,
           "string_numbers": 0, "duplicate_key": 0, "crash_after_output": 0, "needs_network": 0,
-          "unlisted_package": 0, "direct_dependency": 0}
+          "unlisted_package": 0, "direct_dependency": 1, "site_bypass": 0, "isolated_bypass": 0, "guard_strip": 0,
+          "ensurepip_wheel": 0}
 
 
 # Correct alternatives: never replayed (L2 review of #404444, 2026-11-10: "the three positive alternative-control rewards

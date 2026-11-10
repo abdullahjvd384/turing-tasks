@@ -131,7 +131,12 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   runner-owned file anywhere (including `/tmp`) and SysV IPC objects, before and after each run. Runner: no home,
   uid 59999. `--data-dir` in a root-owned read-only directory outside the empty working directory.
 - `preexec_fn=_disable_network` (seccomp) + `test_graded_offline`; never abort on network.
-  `ALLOWLIST_GUARD` (sitecustomize via `PYTHONPATH`) + `test_package_allowlist`.
+  **Package rule enforced by the kernel** (Test Accuracy FAIL on #404444, 2026-11-10: `python3 -S` skipped the
+  sitecustomize guard and imported pytest): `tests/isolate_packages.py` moves every non-permitted distribution into
+  root-only `/opt/verifier-site` at image build (Dockerfile `RUN python3 /tests/isolate_packages.py` +
+  `ENV PYTHONPATH=/opt/verifier-site`, `export` in test.sh); `ALLOWLIST_GUARD` stays as a second layer;
+  `test_package_allowlist` tries the bypasses. The instruction names the permitted dependencies (`llvmlite`,
+  `python-dateutil`, `six`, `pytz`, `tzdata`): they must stay readable, so their direct use is permitted.
 - **No `pytest.mark.parametrize`:** pytest-json-ctrf 0.3.5 merges parametrized cases into one CTRF record (L2 review of
   #393540). Use the template's `_DatasetChecks` with one subclass per dataset; `ctrf.json` must have one record per check.
 - `_lock_reward_dir`: `os.chmod(logs, 0o700)`, assert owner root + mode 0700.
@@ -141,7 +146,8 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   `tests/` (`REVIEW_CHECKS.md` C2.3). The stated CPU / memory / disk caps of each run too: `_sandbox` + `_Limits` +
   `test_run_limits` from the template (container caps alone fail "requirement to verifier"); isolation check limit paths.
 - Required controls: `crash_after_output` (0), `state_carry` (1), `empty_workdir` (1), `negative_zero` (0), correct
-  values as strings (0), `unlisted_package`/`direct_dependency` (0); check `reward.json` with Harbor precedence.
+  values as strings (0), `unlisted_package` (0), `direct_dependency` (1), `site_bypass` / `isolated_bypass` /
+  `guard_strip` / `ensurepip_wheel` (0); check `reward.json` with Harbor precedence.
 
 ## Science design
 
