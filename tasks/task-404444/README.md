@@ -60,8 +60,8 @@ parameters. The reported matrix is scaled by the time average of the sampled lev
 Approximations and their size: clusters capped at 10 followers, the 2-s window on millisecond-rounded times, a 60-s
 41-point level grid, and the kernel-shape M-step uses the level at the parent's step in its compensator
 (`exact_variant` below removes the first three and halves the step; it agrees within the tolerance). 127 to 184 s
-per file on this laptop with four fits at once; in the verifier image each of the five validation runs took 522 to
-563 s for all six files together (limit 600 s per file). `solution/solve.sh` installs it and runs it on the
+per file on this laptop with four fits at once; in the verifier image each of the five validation runs took 507 to
+523 s for all six files together (limit 600 s per file). `solution/solve.sh` installs it and runs it on the
 development data.
 
 **Generation.** `tests/generate_data.py` (seeds 51-53 development, 4101-4106 hidden): three species, 30
@@ -196,10 +196,10 @@ co-evoked delays piled up at the end of the window, the level at the correlation
 (`edge_stress.txt`), inside the tolerances. Attainability on every hidden file: three correct methods with different
 level models and numerics land within the tolerances on every fit.
 
-**Validation runs** (final version 1.2.0, `solution/evidence/validation.txt`). Offline oracle run: the agent image
+**Validation runs** (final version 1.2.2, `solution/evidence/validation.txt`). Offline oracle run: the agent image
 (`docker run --network none`, 2 CPUs, 4096 MB) runs `solution/solve.sh`, which installs `estimate.py` (sha256
-identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 298 s. Five verifier runs
-on that identical oracle artifact: reward 1 each (28 of 28 checks), 522 to 563 s per run of six datasets, identical
+identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 257 s. Five verifier runs
+on that identical oracle artifact: reward 1 each (28 of 28 checks), 507 to 523 s per run of six datasets, identical
 pytest outcomes, byte-identical `diagnostics.json` (the reference uses a fixed seed), and in every run a `ctrf.json`
 with 28 records, 28 distinct names and 0 retries. Its errors on the hidden files: at most 0.020 (matrix entry), 0.017
 (spectral radius), 0.014 (fraction). Reward fault probes all leave `reward.txt = 0`: a test module that fails to
@@ -212,7 +212,7 @@ VM.
 **Controls** (`solution/evidence/control_results.json`; worst-error-to-tolerance ratios per file in
 `control_margins.txt`). The reference, the three correct alternatives, the baselines, the exploits and the probes run
 live in the real verifier. Each alternative runs from its original file in `solution/evidence/` behind a thin
-`estimate.py` entry point, with its own calibration fits. Its estimator runs took 197 to 335 s each, all below the
+`estimate.py` entry point, with its own calibration fits. Its estimator runs took 193 to 316 s each, all below the
 600-s limit. The negative science controls (`v393534` to `smoother_s15`) were computed once outside the verifier by
 the scripts in `solution/evidence/` through `run_queue.py`. The verifier image grades them by replaying their stored
 outputs, keyed by the SHA-256 of `calls.csv`.
@@ -220,9 +220,9 @@ outputs, keyed by the SHA-256 of `calls.csv`.
 | Control | What it does | Expected | Reward | Failed checks |
 |---|---|---|---|---|
 | `oracle` | the reference, run live: five verifier runs on the offline oracle artifact (Validation runs) | 1 | 1 | 0 of 28 |
-| `independent` | structurally independent model of the level (`mmpp_comparator.py`, run live): a different model class, a 12-state Markov-modulated level with free values and transitions (Baum-Welch, persistence bound), emissions from exogenous and response calls; shares the reference's label sweep and kernel, matrix and cluster M-steps, so it isolates the level model (the crux); runs 197 to 259 s | 1 | 1 | 0 of 28 |
-| `exact_variant` | sensitivity check of the reference's approximations (`exact_variant.py`, run live): no cluster cap, 2.0015-s window, 30-s steps, 61-point grid, another seed; not independent of the reference; runs 182 to 219 s | 1 | 1 | 0 of 28 |
-| `ar_level` | correct alternative with a log-AR(1) level (`ar_level_variant.py`, run live): gradual drift on an 81-point grid, banded forward filter; everything else is the reference's; runs 283 to 335 s | 1 | 1 | 0 of 28 |
+| `independent` | structurally independent model of the level (`mmpp_comparator.py`, run live): a different model class, a 12-state Markov-modulated level with free values and transitions (Baum-Welch, persistence bound), emissions from exogenous and response calls; shares the reference's label sweep and kernel, matrix and cluster M-steps, so it isolates the level model (the crux); runs 195 to 241 s | 1 | 1 | 0 of 28 |
+| `exact_variant` | sensitivity check of the reference's approximations (`exact_variant.py`, run live): no cluster cap, 2.0015-s window, 30-s steps, 61-point grid, another seed; not independent of the reference; runs 193 to 230 s | 1 | 1 | 0 of 28 |
+| `ar_level` | correct alternative with a log-AR(1) level (`ar_level_variant.py`, run live): gradual drift on an 81-point grid, banded forward filter; everything else is the reference's; runs 276 to 316 s | 1 | 1 | 0 of 28 |
 | `v393534` | #393534's reference, unchanged: level on the exogenous calls only, constant responses | 0 | 0 | 12 of 28 |
 | `nococ` | the reference's model without a co-evoked term | 0 | 0 | 18 of 28 |
 | `nolevel` | the reference's model with the level fixed at 1 | 0 | 0 | 18 of 28 |

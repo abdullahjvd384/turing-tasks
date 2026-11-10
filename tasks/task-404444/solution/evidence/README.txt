@@ -20,7 +20,8 @@ science_controls.py     v393534, nococ, nolevel, plugin30/45/60 controls; contro
                         the reference with the switches they use; control_v393534.py is #393534's reference, unchanged
 smoother_gpt.py         GPT-6's pooled level smoother (from #392739 via #393474 and #393534), input as #393534
 controls.py             the control programs packaged for the verifier (replay of stored estimates, baselines,
-                        exploits, isolation probes)
+                        exploits, isolation probes, and the package-rule bypasses: python3 -S / -I with an extended
+                        sys.path, a stripped import guard, zipimport of ensurepip's bundled wheels)
 replay_answers.json     stored estimates of the negative science controls on the six hidden files, keyed by
                         SHA-256 of calls.csv (replayed by controls.py)
 oracle_answers.json     the reference's stored estimates (exploit / isolation controls); fixed_answer.json: dev set 1

@@ -304,4 +304,14 @@ Fix (template first, then this task):
    readable for pandas and numba, so their direct use cannot be refused; the stated rule now equals what the kernel
    enforces.
 task.toml 1.2.2. The verifier changed, so the final-version validation (offline oracle, five verifier runs,
-alternatives live, every control, fault probes, isolation) must be re-run: PENDING the author's go-ahead (heavy CPU).
+alternatives live, every control, fault probes, isolation) must be re-run.
+
+**v1.2.2 final validation (2026-11-11, author's go-ahead; logs `dev/task-404444/evidence/logs/final`, v1.2.0 logs
+moved to `logs/final_v1.2.0`):** offline oracle exit 0, 257 s, estimate.py sha256 identical; five verifier runs
+reward 1, 507 to 523 s, 28/28/0 CTRF records each, identical outcomes and byte-identical diagnostics.json (also
+identical to v1.2.0: the verifier change does not touch the science); oracle errors at most 0.020 / 0.017 / 0.014.
+Alternatives live: independent 195-241 s, ar_level 276-316 s, exact_variant 193-230 s, reward 1 each. All 34
+controls as expected (direct_dependency 1; unlisted_package, site_bypass, isolated_bypass, guard_strip,
+ensurepip_wheel 0). Fault probes reward 0; regeneration identical; isolation check ALL PASS (alone). README
+Validation numbers updated; synthetic plots unchanged (oracle output identical). `--check 404444` OK; zip rebuilt
+(60 files, sha256 5f0c55e413951c8d...). Next: author uploads, then `--mark-uploaded 404444`; disclose edits 1-4.
