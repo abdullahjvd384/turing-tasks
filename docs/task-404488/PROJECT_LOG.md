@@ -206,3 +206,18 @@ sentence 61,000-77,000 calls / 1.15 x, limits, sandbox, reset sentences); the Ac
 0.09, 0.29, relative 0.535; the variant-13 pass/fail sentence); the fixed last line. Late edits: `\ne` repaired in
 the column-sum sentence; the variance bound rephrased as "Relative error ... must not exceed 0.535" (make_upload
 requires the literal constant).
+
+## 8. Auto Review FAIL, instruction writing quality (2026-11-10) -> v1.0.1
+
+Auto Review (score 4.7): every dimension PASS except "instruction.md - Writing quality and form", check 1 (padding):
+the sentence "So $ x $ sets how strongly the call engages its own species (for example, a rival answering a
+territorial song) and $ y $ how strongly it engages the other two species (for example, members of a mixed-species
+group answering an alarm or contact call)" repeats the displayed equation (kappa = x for i = j, y for i != j) without
+adding a contract condition. Root cause: an explanatory paraphrase of an equation kept in the instruction.
+Changes (Claude-drafted, for disclosure):
+1. Removed that sentence.
+2. Removed the lead-in "No animal replies at once:" (same kind of restatement); the sentence now begins "A response
+   comes at least $ d_{ij} $ seconds after the call it answers".
+No grading, data or solution change; the validation evidence (README) stays valid. task.toml version 1.0.1.
+Audit of every other task's instruction.md for the same defect ("So ..." restatements, equation paraphrases with
+examples, "in other words" / "that is" sentences): none found.
