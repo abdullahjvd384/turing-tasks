@@ -14,7 +14,6 @@ judgement against typical literature values, not reviewer verdicts.
 | 393534, 381774, 392739, 392708, 404444 | animal counter-calling | c 2.2-16 s, gamma .42-.88, cut 600 s: median 4-18 s, 9-14 % of responses after 100 s | QUESTIONABLE | 393534, 381774, 392739, 392708 uploaded |
 | 393474 | counter-calling, salience dispersion | c 2.2-16 s, gamma 0.80-1.35: median 2-11 s, 1-16 % after 100 s | questionable (lower risk) | 10-31 |
 | 392762 | production-line stop cascades | level x e^1.1 jumps every 4.7-8.5 min, told as batch / ambient / crew (hours) | QUESTIONABLE | not uploaded |
-| 392869 | live-stream engagement | tips as frequent as chat messages; audience x3 jumps every ~5 min | QUESTIONABLE | not uploaded |
 | 393406 | parcel-hub faults | flow x3 jumps every ~5 min without a stated mechanism | questionable (low) | not uploaded |
 | 393413, 393540 | trading-system alerts, batch-pipeline errors | c 3-30 s; regimes 5-13 min | plausible | 393540 10-21 (L2-rejected) |
 | 392870 | malware dormancy, public-Wi-Fi tickets | epidemic-style exponential attack growth and incubation-shaped dormancy without a cyber rationale | QUESTIONABLE | not uploaded |
@@ -30,9 +29,6 @@ Suggested fixes (owner sessions):
    Four are uploaded: platform copies at risk under check 10.
 2. 392762: re-tell the level as fast drivers (infeed surges, short material-feed disturbances, operator
    interventions) or lengthen the dwell.
-3. 392869: re-tell type 2 as a frequent event logged to the minute, or lower its rate to about 0.1 x chat; re-tell
-   audience jumps as raid / host events. Its instruction.md also still says "Evaluation uses six hidden datasets" and
-   "During grading" (banned framing).
-4. 393406: re-tell the level as dock-door / trailer switching changing the induction flow.
-5. 392870: re-tell the source as a self-propagating worm inside a hotel chain's shared guest network; justify the
+3. 393406: re-tell the level as dock-door / trailer switching changing the induction flow.
+4. 392870: re-tell the source as a self-propagating worm inside a hotel chain's shared guest network; justify the
    dormancy spread (randomised sleep timers) or cite it.

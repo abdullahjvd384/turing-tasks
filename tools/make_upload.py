@@ -324,11 +324,11 @@ def main(task_id, write=True, src=None):
                          "not state it; every restriction on the program is part of the execution contract")
             # #392869 Task Data Validation AR (2026-10-19, Coverage FAIL): the instruction promises a permission
             # error for every non-local socket, but test_graded_offline accepted probe status 1 (socket created,
-            # nothing answered). Accept status 0 only, and probe every stated rule (see tasks/task-392869).
+            # nothing answered). Accept status 0 only, and probe every stated rule (see dev/shared/verifier_template/test_state.py).
             if re.search(r"offline in \(0, 1\)", code):
                 fail("tests/test_state.py's test_graded_offline accepts probe status 1 (a socket could be created), "
                      "but the instruction promises a permission error: require status 0 and probe every stated "
-                     "socket/io_uring rule (copy NET_PROBE and test_graded_offline from tasks/task-392869)")
+                     "socket/io_uring rule (copy NET_PROBE and test_graded_offline from dev/shared/verifier_template/test_state.py)")
             # #392871 Task Data Validation AR (2026-10-19, Determinism FAIL): a name lookup can be answered by a
             # hosts file or resolver cache with no network access, so counting it as "reached" is not deterministic.
             if "getaddrinfo" in code:
