@@ -20,7 +20,7 @@ Ingredients (after the premise review of 2026-11-10, dev/task-393445/premise_tab
    replies of species i. A reply delay is MIN_LAT (0.5 s: hearing, processing and the call itself) plus a Lomax
    variable with salience-dependent scale (urgent calls are answered sooner):
        g_j(s | nu) proportional to (1 + (s - MIN_LAT) / a)^(-(1 + gamma_j)),  MIN_LAT <= s <= 600 s,
-       a = c_j * nu^(-beta),  0 <= beta <= 0.5.
+       a = c_j * nu^(-beta),  0 <= beta <= 1.
    One exponent beta per dataset, shared by the three species; beta = 0: delays independent of salience.
 
 Ground truth written per dataset: A, spectral radius of A, the exact variance of the salience law (closed
@@ -68,37 +68,37 @@ def hourly_profile(dawn, dusk, wdusk, plateau):
 # busiest hour (1/s); day: (dawn, dusk, wdusk, plateau) per species; burst: co-evoked-call law; sal: salience law.
 SPECS = {
     "dev/dataset_1": dict(seed=44501, A=[[.30, .10, .05], [.10, .25, .10], [.05, .15, .30]],
-                          c=[5, 9, 7], gam=[1.0, 1.2, .9], beta=.35,
+                          c=[5, 9, 7], gam=[1.0, 1.2, .9], beta=.7,
                           peak=[0.0096, 0.0088, 0.0096], day=[(6, 18, .5, .3), (6.5, 18.5, .4, .25), (5.5, 19, .6, .3)],
                           burst=dict(p=.06, count="poisson", lam=0.8, mix=mixing(.8), delay="exp", scale=.6),
                           sal=dict(form="beta", a=.4)),
     "dev/dataset_2": dict(seed=44502, A=[[.40, .05, .05], [.05, .35, .10], [.10, .05, .35]],
-                          c=[4, 8, 14], gam=[.85, 1.1, 1.3], beta=.2,
+                          c=[4, 8, 14], gam=[.85, 1.1, 1.3], beta=.4,
                           peak=[0.0088, 0.0096, 0.0088], day=[(6.5, 18, .3, .2), (6, 19, .5, .35), (7, 18.5, .4, .3)],
                           burst=dict(p=.05, count="geom", mean=1.6, mix=mixing(.7), delay="unif"),
                           sal=dict(form="lnorm", sig=1.3, b=10.0)),
     "dev/dataset_3": dict(seed=44503, A=[[.25, .20, .05], [.05, .15, .10], [.15, .10, .30]],
-                          c=[6, 4, 11], gam=[1.05, .9, 1.25], beta=.5,
+                          c=[6, 4, 11], gam=[1.05, .9, 1.25], beta=.95,
                           peak=[0.0096, 0.0104, 0.0088], day=[(5.5, 18.5, .6, .3), (6, 18, .3, .2), (6.5, 19, .5, .35)],
                           burst=dict(p=.08, count="unif", nmax=3, mix=mixing(.85), delay="beta", a=2.0, b=3.0),
                           sal=dict(form="atoms", v=[0.0, 1.0, 4.0], w=[.45, .40, .15])),
     "hidden/dataset_1": dict(seed=44511, A=[[.35, .05, .10], [.10, .30, .05], [.05, .15, .30]],
-                             c=[4, 7, 5], gam=[.9, 1.2, 1.0], beta=.45,
+                             c=[4, 7, 5], gam=[.9, 1.2, 1.0], beta=.85,
                              peak=[0.0088, 0.0080, 0.0088], day=[(6, 18.5, .4, .3), (5.5, 18, .5, .25), (6.5, 19, .3, .3)],
                              burst=dict(p=.06, count="poisson", lam=1.0, mix=mixing(.75), delay="exp", scale=.5),
                              sal=dict(form="lnorm", sig=1.3, b=9.0)),
     "hidden/dataset_2": dict(seed=44512, A=[[.50, .05, .00], [.05, .40, .05], [.00, .05, .45]],
-                             c=[3, 6, 12], gam=[.82, 1.0, 1.3], beta=.15,
+                             c=[3, 6, 12], gam=[.82, 1.0, 1.3], beta=.3,
                              peak=[0.0072, 0.0072, 0.0072], day=[(7, 18, .6, .2), (6, 18.5, .4, .3), (6.5, 19, .5, .25)],
                              burst=dict(p=.05, count="geom", mean=1.8, mix=mixing(.8), delay="unif"),
                              sal=dict(form="beta", a=.6)),
     "hidden/dataset_3": dict(seed=44513, A=[[.30, .15, .05], [.20, .30, .05], [.00, .05, .30]],
-                             c=[5, 3.5, 9], gam=[1.1, .85, 1.2], beta=.5,
+                             c=[5, 3.5, 9], gam=[1.1, .85, 1.2], beta=.95,
                              peak=[0.0084, 0.0076, 0.0106], day=[(6, 18, .4, .35), (6.5, 19, .3, .3), (5.5, 18.5, .6, .2)],
                              burst=dict(p=.08, count="unif", nmax=3, mix=mixing(.6), delay="beta", a=3.0, b=2.0),
                              sal=dict(form="atoms", v=[0.0, .5, 2.0, 5.0], w=[.425, .30, .175, .10])),
     "hidden/dataset_4": dict(seed=44514, A=[[.25, .05, .10], [.10, .25, .05], [.05, .10, .25]],
-                             c=[6, 4, 8], gam=[1.0, .9, 1.1], beta=.3,
+                             c=[6, 4, 8], gam=[1.0, .9, 1.1], beta=.6,
                              peak=[0.0097, 0.0091, 0.0104], day=[(6.5, 18.5, .5, .3), (6.5, 18.5, .5, .3), (6.5, 18.5, .5, .3)],
                              burst=dict(p=.08, count="poisson", lam=0.7, mix=mixing(.85), delay="exp", scale=.8),
                              sal=dict(form="atoms", v=[0.0, 1.0, 4.0], w=[.45, .40, .15])),
@@ -108,7 +108,7 @@ SPECS = {
                              burst=dict(p=.04, count="geom", mean=1.5, mix=mixing(.6), delay="unif"),
                              sal=dict(form="beta", a=.3)),
     "hidden/dataset_6": dict(seed=44516, A=[[.05, .40, .00], [.00, .05, .40], [.40, .00, .05]],
-                             c=[3, 7, 16], gam=[.8, 1.05, 1.35], beta=.4,
+                             c=[3, 7, 16], gam=[.8, 1.05, 1.35], beta=.75,
                              peak=[0.0080, 0.0080, 0.0080], day=[(6, 18, .5, .3), (6, 18, .5, .3), (6, 18, .5, .3)],
                              burst=dict(p=.06, count="unif", nmax=3, mix=mixing(.8), delay="exp", scale=.4),
                              sal=dict(form="lnorm", sig=1.4, b=9.0)),

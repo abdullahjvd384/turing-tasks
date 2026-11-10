@@ -3,9 +3,9 @@
 Rule: each tolerance is the smallest multiple of 0.005 that is at least 1.25 x the worst error of the correct
 methods (absolute for the matrix entries, the spectral radius and the latency exponent; relative for the salience
 variance) over 48 fits: the reference on the six shipped hidden files and on three fresh realisations of each hidden
-specification (seed + 1000 k, k = 1, 2, 3; dev/task-393445/val/results.jsonl, round 3), and the two correct
+specification (seed + 1000 k, k = 1, 2, 3; dev/task-393445/val/results.jsonl, round 4), and the two correct
 alternatives (independent = comparator.py, exact_variant.py) on the shipped files and one fresh realisation each
-(fits.jsonl).
+(fits_main.jsonl / fits_main2.jsonl, fits_alt.jsonl).
 usage: python calibrate_table.py   (writes calibration_table.txt and control_margins.txt next to this script)
 """
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 VAL = HERE.parent / "val" / "results.jsonl"
-FITS = HERE / "fits.jsonl"
+FITS = [HERE / "fits_main.jsonl", HERE / "fits_main2.jsonl", HERE / "fits_alt.jsonl"]
 CORRECT = {"ref", "independent", "exact_variant", "independent_k1", "exact_variant_k1"}
 CONTROLS = ("beta0", "nocm", "smoother_w2", "smoother_w8")
 KEYS = (("A", "matrix entry (abs)"), ("rho", "spectral radius (abs)"), ("V", "salience variance (rel)"),
@@ -34,8 +34,12 @@ for line in VAL.read_text(encoding="utf-8").splitlines():
         rows.append(("ref", f"{r['spec']}_k{r['offset']}",
                      {"A": r["A_err"], "rho": r["rho_err"], "V": abs(r["V_rel"]), "beta": abs(r["beta_err"])}))
 ctl = []
-for line in FITS.read_text(encoding="utf-8").splitlines():
+seen = set()
+for line in (l for f in FITS if f.exists() for l in f.read_text(encoding="utf-8").splitlines()):
     r = json.loads(line)
+    if (r["tag"], r["data"]) in seen:          # a job finished by both pools (fits_main / fits_main2): keep the first
+        continue
+    seen.add((r["tag"], r["data"]))
     if "hidden" not in r["data"]:
         continue
     e = {"A": r["maxA"], "rho": abs(r["drho"]), "V": abs(r["relV"]), "beta": abs(r["dbeta"])}

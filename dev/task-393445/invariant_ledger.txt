@@ -1,0 +1,62 @@
+#393445 input-domain ledger (2026-11-10, instruction rewrite of 13:25): every relation and invariant
+tests/generate_data.py fixes for ALL datasets, where instruction.md states it (P = paragraph of instruction.md:
+P1 objective, P2 recorder, P3 files, P4 three origins, P5 spontaneous, P6 co-evoked, P7 urgency, P8 replies, P9 the
+display's continuation, P10 output), and whether the oracle (solution/estimate.py) relies on it.
+Parameter scan: .venv/Scripts/python.exe dev/shared/invariant_audit.py tasks/task-393445. Only burst.nmax = 3 has one
+value in every specification, and it belongs to the uniform burst-size form only (the Poisson and geometric forms are
+unbounded): not an invariant of all datasets. Burst-size, burst-delay and urgency forms vary over 3 families each.
+Module constants: BURST_LO / BURST_HI (P6 "at least 0.01 s and at most 2 s"), DAYS / T_END / SEC_PER_DAY (P2 "30 days",
+P3 record.csv start and end), MIN_LAT and MAX_DELAY (P8 "0.5 <= s <= 600"), NU_CAP 8 (inside the stated support
+0 <= nu <= 9), NSP (P2 three species); FLOOR, SUNRISE, SUNSET shape the hourly profile, whose 24 values P5 declares
+unknown.
+
+relation / invariant (generator)                                          | stated in instruction.md                         | oracle relies
+R1  spontaneous calls: Poisson, rate constant within each clock hour, the | P5 "one value in each clock hour ... and the same | yes (24 hourly bins)
+    same 24 values every day                                              | 24 values on every day"                          |
+R2  the three species' spontaneous processes independent, exogenous      | P5 "mutually independent, and no call influences  | yes
+                                                                          | them"                                            |
+R3  co-evoked calls follow spontaneous calls only, 0.01-2 s after it      | P6 "Whatever prompted a spontaneous call ...     | yes (bursts attach to
+                                                                          | follows its spontaneous call by a true delay of  | spontaneous heads)
+                                                                          | at least 0.01 s and at most 2 s"                 |
+R4  one burst-size law per dataset, whatever the head's species           | P6 "Their count has one law per dataset, the same| yes (one size law)
+                                                                          | for every species of the spontaneous call"       |
+R5  burst species: i.i.d. given the number, law depends on the head's     | P6 "their species are drawn independently from a | yes (q[j, i])
+    species                                                               | law that can depend on the spontaneous call's    |
+                                                                          | species"                                         |
+R6  burst delays i.i.d., one law, no species dependence                   | P6 "drawn independently from a single law shared | yes (one histogram)
+                                                                          | by all species"                                  |
+R7  bursts do not depend on the clock; bursts of different heads          | P6 last sentence                                 | yes
+    independent                                                           |                                                  |
+R8  every call (spontaneous, co-evoked, reply) carries an urgency from    | P7 "Every call, of whatever origin, has an       | yes (one law for all
+    ONE law per dataset, i.i.d., unrelated to species, origin, time and   | urgency"; "independent draws from a single law,  | calls)
+    to every other urgency (a reply's urgency ignores its parent's)       | unrelated to ..."                                |
+R9  urgency law: mean 1, support [0, 8] within the stated [0, 9], Var     | P7 (mean, support and three conditions)          | mean 1: yes (scale);
+    1.21-2.28 within [1.1, 2.6], E nu^4 / (E nu^2)^2 <= 6.68 <= 7.5,      |                                                  | others: no
+    sdlog given nu > 0 >= 0.62 >= 0.5                                     |                                                  |
+R9b urgency law FAMILY (disclosed 14:20, author's decision): 8 Beta(a, 7a)| P7 "belongs to one of three families"            | no (free grid law)
+    a 0.3/0.4/0.6 in [0.25, 0.6]; truncated log-normal sigma 1.3/1.4 in   |                                                  |
+    [1.25, 1.45], b 9/10 in [8.5, 10.5]; atoms {0,1,4} (P(4) 0.15),       |                                                  |
+    {0,0.5,2,5} (P(5) 0.10): at most 4 values incl. 0, top >= 4, P >= 0.1 |                                                  |
+R10 urgency does not affect co-evoked calls                               | P7 "urgency plays no part in co-evoked calls"    | yes
+R11 replies: Poisson(nu A[i][j]) per answering species, independent per   | P8 "Poisson process ... with rate nu A[i][j]     | yes
+    species and per call; replies are answered in turn                    | g_j(t - t0 | nu), independently over i and over  |
+                                                                          | calls, and every reply can itself be answered"   |
+R12 the same nu sets the count and the delay scale of a call's replies    | P8 rate and density both carry nu                | yes (the crux)
+R13 delay depends on the ANSWERED species only (c_j, gamma_j)             | P8 g_j indexed by the species of the call        | yes
+R14 delay = 0.5 s + Lomax(c_j nu^-beta, gamma_j), total truncated at 600 s| P8 display, P9 "g_j = 0 for other s"             | yes
+R15 one beta per dataset shared by the three species; 0 <= beta <= 1      | P9 "one value per dataset for all three species" | yes
+    (generated 0-0.95)                                                    |                                                  |
+R16 c_j 3-16 within the stated [2.5, 18]; gamma_j 0.80-1.35 within the    | P9                                               | estimator bounds are
+    stated [0.75, 1.45]; c_j (2^(1/gamma_j) - 1) 3.8-10.7 <= 12           | P9 "c_j (2^{1/gamma_j} - 1) <= 12"               | wider ([2, 20], [0.7, 1.5]),
+                                                                          |                                                  | no median bound
+R17 column sums of A >= 0.40 (stated >= 0.38)                             | P9                                               | no
+R18 complete detection, error-free species labels, emission times, no    | P2 "assigned every call, without error"; P3 "All | yes
+    call before start (simulation starts empty at 0), calls after end     | calls emitted between start and end appear with  |
+    dropped                                                               | their emission times, and nothing emitted before |
+                                                                          | start has any effect inside the record"          |
+R19 times rounded to 1 ms                                                 | P3 "with three decimals", P6 rounding note       | no
+R20 record: start 0, end 2,592,000 s (30 days)                            | P2, P3 (record.csv)                              | yes (exposure)
+Free (form unstated, varied, or nonparametric in the oracle): hourly profiles (oracle 24 free bins per species), burst
+size law (3 families; oracle free size law), burst species law (oracle free matrix), burst delay law (3 families;
+oracle histogram), urgency law (3 families; oracle grid law), A, c_j, gamma_j, beta (vary; fitted).
+ALL STATED
