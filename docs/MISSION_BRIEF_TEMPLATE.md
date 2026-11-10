@@ -154,7 +154,7 @@ Before the author writes, hand over a list of every fact the text must state, an
 - Output contract (keys, types, finite, positive), the tolerance numbers equal to the test constants, the per-run limit
   sentence with every `[verifier.environment]` cap ("Each run, one per additional dataset, must finish within N seconds
   wall-clock using at most 2 CPUs, 4096 MB of memory and 10240 MB of disk storage."), the reset sentence literally true
-  on every exit path, the `socket()`/`EACCES` sandbox sentence, "The program must exit with status 0 on each run.", the
+  on every exit path, the `socket` system call / `EACCES` sandbox sentence (no regex metacharacters inside code spans), "The program must exit with status 0 on each run.", the
   package allowlist, and the variant-12 sentence: "The deliverable must meet every listed bound on each of the six
   additional datasets; meeting only some bounds does not satisfy the task."
 - Requirement framing only: no "hidden", "grading", "scoring", "evaluation", "verifier", "tolerance", "partial credit",

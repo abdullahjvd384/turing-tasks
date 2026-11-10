@@ -683,3 +683,14 @@ Alternatives: the AR-level variant (81-point grid) needed 1185 to 1527 s per fil
 A band (transitions below 1e-17 of the largest from their state set to zero, transposed for contiguous inner loops) samples
 paths identical to the dense kernel on the same draws (0 of 129,600 path points differ in five settings); the level step runs 3.6x and a whole sweep 2.9x faster
 on the largest hidden file. Speed up exactly before dropping an alternative or re-calibrating. A wall-clock guard would change the result under load.
+
+## #404444 Task Data Validation AR, 2026-11-10 (Writing quality check 7): backticked calls judged unformatted
+
+"The code identifiers 'socket()' and 'io_uring_setup()' appear outside backticks ...; in the instruction, those two
+identifiers are actually unformatted." They were backticked; the identical sentence had passed in 18 tasks and on this
+task's earlier versions. The two flagged spans were, together with `$HOME` and `response_matrix[i][j]`, the only code
+spans containing regex metacharacters: a search for `` `socket()` `` as an extended regex matches "`socket`" and
+finds nothing, which fits a judge that verifies its reading by pattern search. Rule since then: no `()[]{}$^*+?|\`
+inside a code span ("the `socket` system call", "the `HOME` environment variable", "entry $ j $ of inner list $ i $");
+`make_upload.py` refuses it. Every other task with the sandbox sentence is flagged and must be ported before any
+(re)upload.

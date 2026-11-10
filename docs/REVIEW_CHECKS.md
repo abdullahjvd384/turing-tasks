@@ -164,10 +164,18 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
    Task Data Validation AR 2026-10-21, score 4.7): "Code-like identifiers lack backticks in 'a local AF_UNIX
    or AF_NETLINK socket fails with a permission error, and so do io_uring and 32-bit system calls'", although
    `AF_UNIX`, `AF_NETLINK` and `io_uring` WERE backticked (the judge quotes plain text). Name the exact calls
-   and errno: "`socket()` fails with the permission error `EACCES` (`PermissionError` in Python) for every
-   address family other than the local `AF_UNIX` and `AF_NETLINK`, and so do `io_uring_setup()` and every
-   32-bit system call (`i386`)." `make_upload.py` refuses snake_case / ALLCAPS / call() / --flag / /path /
-   $VAR / file names / camelCase outside backticks or math, and a socket rule without `socket()`.
+   and errno: "the `socket` system call fails with the permission error `EACCES` (`PermissionError` in Python)
+   for every address family other than the local `AF_UNIX` and `AF_NETLINK`, and so do the `io_uring_setup`
+   system call and every 32-bit system call (`i386`)." `make_upload.py` refuses snake_case / ALLCAPS / call() /
+   --flag / /path / $VAR / file names / camelCase outside backticks or math, and a socket rule without "the
+   `socket` system call".
+   (f) **no regex metacharacter inside a code span** (failed #404444, Task Data Validation AR 2026-11-10, score
+   4.7): "The code identifiers 'socket()' and 'io_uring_setup()' appear outside backticks ... those two
+   identifiers are actually unformatted", although both WERE backticked and the same sentence had passed in 18
+   tasks. They were, with `$HOME` and `response_matrix[i][j]`, the only spans a regex search for the span itself
+   cannot find (`socket()` as a regex matches "`socket`"); the judge apparently verifies that way. Name calls
+   without "()", variables without "$", and indices in words or math. `make_upload.py` refuses `()[]{}$^*+?|\`
+   inside a code span.
 
 **A1.7 addendum (#393490 Task Data Validation AR, 2026-10-25, FAIL):** a `$$` display block needs a blank line
 before its opening `$$` and after its closing `$$` ("the $$ block lacks the required blank lines around it");

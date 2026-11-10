@@ -249,3 +249,25 @@ No instruction.md change (nothing to disclose for this version).
 - `make_upload.py --check 404444`: OK. Zip rebuilt (59 files, sha256 c34f6c000368...). NOT uploaded yet: the author
   uploads it as the rework, then `python tools/make_upload.py --mark-uploaded 404444`. No instruction.md change, so
   nothing new to disclose. No trials (author's decision).
+
+## 12. Task Data Validation auto review FAIL (2026-11-10, score 4.7, Writing quality check 7) and v1.2.1
+
+Every dimension PASS except "instruction.md - Writing quality and form", check 7: "The code identifiers 'socket()' and
+'io_uring_setup()' appear outside backticks in the sentence beginning 'In every run, socket() fails'; in the
+instruction, those two identifiers are actually unformatted." Both WERE backticked (folder, zip and every committed
+version; the same sentence passed this check on v1.0/v1.1 and in 18 other tasks). Diagnosis: they were, with `$HOME`
+and `response_matrix[i][j]`, the only code spans that a regex search for the span itself cannot find (`socket()` as
+an extended regex matches "`socket`"), so a judge that verifies by pattern search concludes "unformatted". Fix: no
+regex metacharacter inside any code span; `make_upload.py` now refuses them (REVIEW_CHECKS A1 (f), CLAUDE.md).
+
+**instruction.md edits to disclose (minimal factual-form corrections by Claude, meaning unchanged):**
+1. "In every run, `socket()` fails ... and so do `io_uring_setup()` and every 32-bit system call (`i386`)." ->
+   "In every run, the `socket` system call fails ... and so do the `io_uring_setup` system call and every 32-bit
+   system call (`i386`)."
+2. "`response_matrix`, a 3×3 list of lists of non-negative numbers in which `response_matrix[i][j]` estimates
+   $ A[i][j] $" -> "... in which entry $ j $ of inner list $ i $ (both counted from 0) estimates $ A[i][j] $".
+3. "temporary files can be written to the working directory, which is also `$HOME`, or `/tmp`." -> "... the
+   working directory, which the `HOME` environment variable also names, or `/tmp`." (`_runner_env` sets HOME to the
+   working directory.)
+tests/, solution/, data unchanged, so the v1.2.0 validation (section 11) stands. task.toml 1.2.1. Zip rebuilt
+(sha256 3a8ef6e9d860...), `--check 404444` OK. Author: upload it, then `--mark-uploaded 404444`.

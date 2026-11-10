@@ -74,9 +74,12 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   "The program must not rely on processes or files persisting between runs: after each run ..."), that the working
   directory starts empty, and the size range of the additional inputs relative to the dev data.
 - "The program must exit with status 0 on each run."
-- Sandbox sentence names exact APIs: "`socket()` fails with the permission error `EACCES` (`PermissionError` in Python)
-  for every address family other than the local `AF_UNIX` and `AF_NETLINK`, and so do `io_uring_setup()` and every
-  32-bit system call (`i386`)."
+- Sandbox sentence names exact APIs: "the `socket` system call fails with the permission error `EACCES`
+  (`PermissionError` in Python) for every address family other than the local `AF_UNIX` and `AF_NETLINK`, and so do
+  the `io_uring_setup` system call and every 32-bit system call (`i386`)."
+- **No regex metacharacter inside a code span** (`()[]{}$^*+?|\`): no `` `socket()` ``, `` `$HOME` ``, `` `x[i][j]` ``
+  (Writing quality 7 FAIL on #404444, 2026-11-10: backticked `socket()` judged "actually unformatted"). Write "the
+  `HOME` environment variable", "entry $ j $ of inner list $ i $".
 - State the tolerances (equal to the test `TOL_*` constants).
 - Quantify vague words ("smooth", "small", "occasional") with a number measured from the generator.
 - Every code-like token in backticks; math as `$ ... $` with a space inside each `$`; display math `$$` on separate
