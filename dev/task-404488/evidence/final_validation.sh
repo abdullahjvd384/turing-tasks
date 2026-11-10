@@ -9,8 +9,8 @@
 # usage (WSL): bash final_validation.sh build, then A and B in parallel, then C.
 set -u
 export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v '^/mnt/c' | paste -sd:)
-EV=/mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/dev/task-404488/evidence
-TASK=/mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/tasks/task-404488
+EV=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+TASK=$(cd "$EV/../../../tasks/task-404488" && pwd)
 W=$HOME/pair-final
 OUT=$EV/logs/final
 VIMG=pair-verifier:local
@@ -93,7 +93,7 @@ B)
         peek "$L" | tee -a "$OUT/fault_probes.log"
     done
     echo "== deliverable with the runner's uid: read-only after _expose_estimator" | tee -a "$OUT/fault_probes.log"
-    docker run --rm --network none -v "$EV/probe_readonly.py:/probe_readonly.py:ro" $VIMG python3 /probe_readonly.py 2>&1 | tee -a "$OUT/fault_probes.log"
+    docker run --rm --network none -v "$TASK/solution/evidence/probe_readonly.py:/probe_readonly.py:ro" $VIMG python3 /probe_readonly.py 2>&1 | tee -a "$OUT/fault_probes.log"
     echo "== regeneration"
     docker run --rm --network none -v "$TASK/environment/data:/devdata:ro" $VIMG bash -c '
 python3 /tests/generate_data.py /tmp/regen > /dev/null || exit 3

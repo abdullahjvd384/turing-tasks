@@ -1,4 +1,5 @@
 #!/bin/bash
-F=/mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/dev/task-404488/evidence/final_validation.sh
-bash $F build > /tmp/pair_build.log 2>&1 || { echo BUILD FAILED; exit 1; }
-bash $F A
+# stream A: rebuild both images, offline oracle, verifier runs 1-3
+EV=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+bash $EV/final_validation.sh build > /tmp/pair_build.log 2>&1 || { echo BUILD FAILED; exit 1; }
+bash $EV/final_validation.sh A

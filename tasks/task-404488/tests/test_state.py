@@ -259,7 +259,9 @@ def _run(dataset):
 
     The run counts only if the program exits with status 0 within the time limit and leaves a
     regular output file; a crash, a signal, a timeout or a non-zero exit yields no usable output
-    even if a valid file was written. The program gets no pipe to the verifier: stdin and stdout
+    even if a valid file was written. The time limit is checked both while the program runs and when
+    its exit is observed (an exit after CALL_TIMEOUT_SEC never counts, even inside the last watch
+    interval), and the resource limits are measured once more right after the exit. The program gets no pipe to the verifier: stdin and stdout
     are /dev/null and stderr goes to a file in a root-only directory, opened by the verifier and
     inherited as a descriptor. It runs without network access (_disable_network) and can import
     only the standard library and the four allowed packages (_runner_env, ALLOWLIST_GUARD). It is
@@ -299,9 +301,18 @@ def _run(dataset):
                 while True:
                     try:
                         proc.wait(timeout=WATCH_SEC)
-                        break
                     except subprocess.TimeoutExpired:
                         pass
+                    else:
+                        # The program has exited. It counts only if it exited within CALL_TIMEOUT_SEC (the
+                        # exit can fall inside the last watch interval, after the limit), and the limits are
+                        # measured once more, unthrottled, so that CPU, memory or disk used in the last
+                        # interval (or still held by anything left behind) is not missed.
+                        if time.monotonic() - start >= CALL_TIMEOUT_SEC:
+                            timed_out = True
+                        else:
+                            exceeded = limits.check(final=True)
+                        break
                     if time.monotonic() - start >= CALL_TIMEOUT_SEC:
                         timed_out = True
                         break
@@ -599,10 +610,14 @@ class _Limits:
         except (subprocess.TimeoutExpired, ValueError, OSError):
             return None
 
-    def check(self):
+    def check(self, final=False):
+        """One measurement; memory is measured at most every 1 s and disk every 2 s, except in the final
+        measurement after the program has exited (final=True), which measures both."""
         if self.uid is None:
             return None
         now = time.monotonic()
+        if final:
+            self.next_mem = self.next_disk = 0.0
         for pid in filter(str.isdigit, os.listdir("/proc")):
             try:
                 if os.stat(f"/proc/{pid}").st_uid != self.uid:

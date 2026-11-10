@@ -221,3 +221,49 @@ Changes (Claude-drafted, for disclosure):
 No grading, data or solution change; the validation evidence (README) stays valid. task.toml version 1.0.1.
 Audit of every other task's instruction.md for the same defect ("So ..." restatements, equation paraphrases with
 examples, "in other words" / "that is" sentences): none found.
+
+## 9. Auto Review FAIL, tests runtime gate (2026-11-10) -> v1.0.2
+
+Auto Review (v1.0.1, score 4.7): every dimension PASS except "tests - Correctness, Coverage, and Determinism", check 4
+(runtime gate): `_run` checked the elapsed time only when `proc.wait(timeout=WATCH_SEC)` timed out, so a program that
+exited with status 0 inside the last 0.5-s watch interval after 600 s left the loop without the check and its output
+was graded. Root cause: the exit branch of the watch loop broke out before any check. The same gap applied to the
+resource limits (a CPU, memory or disk overrun in the last interval was never measured).
+Fix (tests/test_state.py `_run` and `_Limits.check(final=True)`): on an observed exit the run is refused if
+`time.monotonic() - start >= CALL_TIMEOUT_SEC`, else the limits are measured once more, unthrottled. Regression cases
+in tests/isolation_check.py: late_exit (valid output, exit 0 after the shortened 20-s limit, watch interval 30 s) and
+late_disk (120 MB stored against a 100-MB cap, exit 0 at once). Against the OLD verifier image both are graded (FAIL,
+solution/evidence/isolation_old_verifier.txt); against the fixed one both are refused and every other path passes.
+Same-defect audit: the identical loop is in dev/shared/verifier_template/test_state.py (fixed) and in tasks 381774,
+381775, 392762, 392869, 393445, 393474, 393540, 394683, 404404, 404444, 404460, 404499, 404510 (NOT changed here:
+reported to the author, ports pending). Tasks with a single wait(timeout=CALL_TIMEOUT_SEC) are not affected.
+Verifier changed, so the full Docker validation is re-run on v1.0.2 (oracle, five runs, controls, alternatives live,
+probes, regeneration); v1.0.1 logs archived in dev/task-404488/evidence/logs/prev_v100/.
+
+### 9a. Status 2026-11-10, handover to the other machine (RESUME HERE)
+
+Done and committed: the v1.0.2 fix (tests/test_state.py, tests/isolation_check.py, template), task.toml 1.0.2, README
+Verification bullets, isolation evidence on v1.0.2 (solution/evidence/isolation_check.txt ALL PASS,
+isolation_old_verifier.txt: old image grades late_exit / late_disk). `make_upload.py --check 404488`: folder OK; the zip
+in uploads/ is v1.0.1 (ZIP STALE) and must NOT be uploaded.
+
+NOT done: the v1.0.2 Docker re-validation. The first attempt (2026-11-10 05:40-07:25) ran while other sessions'
+variant_check.py and dev/task-393445/val/run_validation.py held the CPU at 100 %: the offline oracle took 1500 s
+(475 s unloaded), runs 1 and 4 took ~3280 s with reward 1 and 40/40 checks, but their diagnostics differ on hidden_1,
+hidden_2 and hidden_5 (the reference's 540-s guard cut sweeps). Stopped; logs kept in
+dev/task-404488/evidence/logs/loaded_v102/ (NOT evidence). Precedents: #393540 and #404499 (load / time guard).
+The v1.0.1 evidence still in solution/evidence (except the two isolation files) must be replaced: CLAUDE.md wants
+everything on the final version (#393448 L2 review).
+
+Steps to resume:
+1. `git pull`; check no other heavy python/Docker job runs (Get-Process python); docker_precheck.ps1 + docker_wait.sh.
+2. `bash dev/task-404488/evidence/start_v102.sh` (Git Bash). About 70 min for oracle + 5 runs, then ~45 min stream B.
+   Scripts derive their paths from their own location; images pair-verifier:local / pair-agent:local are rebuilt.
+3. When streamB.out shows "STREAM B DONE": compare_runs.py on logs/final (five diagnostics identical, reward 1);
+   controls as in controls.txt (expected rewards unchanged); alternatives live reward 1 within the limit.
+4. Copy into tasks/task-404488/solution/evidence: offline_oracle.txt, determinism/run_1..5 + determinism.txt,
+   alternatives_and_runs.txt, controls.txt, control_results.json, fault_probes.txt (+ read-only probe), regeneration.txt.
+5. README: run times, diagnostics sha, alternative times / errors, dates -> v1.0.2; record the results here.
+6. `python tools/make_upload.py --check 404488`, then `python tools/make_upload.py 404488`; commit only #404488 paths;
+   push. Author uploads, then `python tools/make_upload.py --mark-uploaded 404488`.
+7. Still open for the author: port the watch-loop fix to the 13 tasks listed in section 9.

@@ -160,6 +160,9 @@ per run, 2 CPUs, 4096 MB, 10240 MB of disk).
 - A seccomp no-network filter (`test_graded_offline`) and a package allowlist (`test_package_allowlist`).
 - The stated limits are enforced on each run: `_sandbox` pins the program to two CPUs and caps every file; `_Limits`
   measures CPU time, memory and stored bytes and stops a run over a limit; `test_run_limits` checks both.
+- The 600-s limit and the resource limits hold at the exit too: when `_run` observes the program's exit it refuses the
+  output if the exit came at or after `CALL_TIMEOUT_SEC` (even inside the last 0.5-s watch interval), and it measures
+  CPU, memory and disk once more, unthrottled, before using the output.
 - The deliverable is made root-owned and read-only before the runs; there are no pipes; output is used only on exit
   status 0.
 - Every runner process, runner-owned file and IPC object is removed before and after each run.
@@ -247,7 +250,11 @@ the true variances lie between 1.11 and 1.78, so at `TOL_V = 0.535` the variance
 - **Read-only deliverable** (same file). With a deliverable collected under the runner's uid, every write, `chmod` and
   removal the runner attempts is refused.
 - **Exit-path isolation** (`tests/isolation_check.py`, `isolation_check.txt`). Passes on the exit paths ok, crash, no
-  output, invalid JSON and timeout, and on the CPU, memory and disk limits.
+  output, invalid JSON and timeout, on the CPU, memory and disk limits, and on two exit-observation paths in which
+  the watch interval is set longer than the limit, so only the check at the exit can catch them. In `late_exit` the
+  program writes a valid answer and exits 0 after the limit: refused as timed out. In `late_disk` it stores 120 MB
+  against a 100-MB cap and exits 0 at once: refused for disk. The same two paths run against the verifier before
+  this check existed are graded, so the test detects the defect (`isolation_old_verifier.txt`).
 - **Regeneration in the verifier image** (`regeneration.txt`). Every hidden file and every development file is
   byte-identical. `ground_truth.json` differs in one digit: the spectral radius of hidden_4 is 0.5949423665221386 on
   Linux against 0.5949423665221387 shipped (generated on Windows), a last-bit difference of the eigenvalue routine
