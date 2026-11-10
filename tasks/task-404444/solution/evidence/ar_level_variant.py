@@ -1,4 +1,4 @@
-"""Third correct alternative (graded by the real verifier as the control `ar_level`; README, Verification).
+"""Correct alternative (run live from this file by the real verifier as the control `ar_level`; README, Verification).
 
 The reference's latent cause structure and M-steps (imported from ../estimate.py), with a different model of
 the activity level: log L_i follows a Gaussian AR(1) process (per 60-s step x' = phi x + e, e ~ N(0, s^2),
@@ -7,9 +7,12 @@ stationary start), i.e. gradual drift instead of the reference's keep-or-redraw 
 biased the fit up by up to 0.04: dev/task-404444/evidence/main.jsonl, label `ar`). As in the reference, the level
 scales the exogenous calls and the responses of its species (emissions: exogenous and response calls of each step;
 exposure phi_i * DT + sum_j A[i, j] G_j[step]). The path is sampled by forward filtering / backward sampling with
-the full grid transition matrix; phi and s are re-estimated from the sampled path each sweep, with phi held at or
-above exp(-60 / 1200) so that the level respects the stated persistence bound. Everything else (labels, co-evoked
-clusters, kernel, response matrix, profile) is the reference's.
+the grid transition matrix, each transition below 1e-17 of the largest one from its state set to zero (band(): the
+same sampler up to rounding with about 30 % of the multiplications at the fitted s near 0.1, so that it runs within
+the 600-s limit; the first version used the full matrix and took 1185 to 1527 s per file); phi and s are
+re-estimated from the sampled path each sweep, with phi held at or above exp(-60 / 1200) so that the level respects
+the stated persistence bound. Everything else (labels, co-evoked clusters, kernel, response matrix, profile) is the
+reference's.
 
 usage: python ar_level_variant.py --data-dir DIR --output FILE.json
 """
@@ -31,7 +34,10 @@ STATE = {"phi": 0.98, "s": 0.1}
 
 
 @njit(cache=False)
-def _ffbs_ar(c, step, lab, phi_prof, sbin, nsteps, Lq, Ptr, pi0, u_pick, Lidx, A, G):
+def _ffbs_ar(c, step, lab, phi_prof, sbin, nsteps, Lq, PT, lo, hi, pi0, u_pick, Lidx, A, G):
+    """Forward filtering / backward sampling on the grid. PT[q, r] = P(r -> q) (the transition matrix
+    transposed, so that every inner loop runs over contiguous memory); for each target state q only the
+    source states lo[q] .. hi[q] - 1 have a non-zero transition (see band())."""
     D = 3
     Qn = Lq.shape[0]
     logL = np.log(Lq)
@@ -63,8 +69,8 @@ def _ffbs_ar(c, step, lab, phi_prof, sbin, nsteps, Lq, Ptr, pi0, u_pick, Lidx, A
             tot = 0.0
             for q in range(Qn):
                 v = 0.0
-                for r in range(Qn):
-                    v += al[t - 1, r] * Ptr[r, q]
+                for r in range(lo[q], hi[q]):
+                    v += al[t - 1, r] * PT[q, r]
                 al[t, q] *= v; tot += al[t, q]
             for q in range(Qn):
                 al[t, q] /= tot
@@ -76,11 +82,12 @@ def _ffbs_ar(c, step, lab, phi_prof, sbin, nsteps, Lq, Ptr, pi0, u_pick, Lidx, A
         Lidx[i, nsteps - 1] = cur
         w = np.zeros(Qn)
         for t in range(nsteps - 2, -1, -1):
+            # w[q] = al[t, q] P(q -> cur), non-zero only for q in lo[cur] .. hi[cur] - 1
             tot = 0.0
-            for q in range(Qn):
-                w[q] = al[t, q] * Ptr[q, cur]; tot += w[q]
-            u = u_pick[i, t] * tot; acc = 0.0; nq = Qn - 1
-            for q in range(Qn):
+            for q in range(lo[cur], hi[cur]):
+                w[q] = al[t, q] * PT[cur, q]; tot += w[q]
+            u = u_pick[i, t] * tot; acc = 0.0; nq = hi[cur] - 1
+            for q in range(lo[cur], hi[cur]):
                 acc += w[q]
                 if u <= acc:
                     nq = q; break
@@ -91,6 +98,27 @@ def _ffbs_ar(c, step, lab, phi_prof, sbin, nsteps, Lq, Ptr, pi0, u_pick, Lidx, A
     return sxx, sxy, syy, n
 
 
+CUT = 1e-17        # transitions below CUT x the largest transition from the same state are set to zero
+
+
+def band(Ptr):
+    """Transposed transition matrix with every entry below CUT x its row maximum set to zero, and for each
+    target state q the contiguous range [lo[q], hi[q]) of source states with a non-zero entry. The Gaussian
+    AR(1) kernel is unimodal in the source state, so that range is contiguous. A dropped transition has less
+    than 1e-17 of the probability of the most likely move from its state, below the 2^-53 resolution of the
+    uniform draws that select the sampled path, so the band leaves the sampler unchanged up to rounding while
+    every forward step costs about 2 x 8.8 s / 0.075 + 1 multiplications per state instead of 81 (exp(-x^2 / 2) falls
+    below 1e-17 at x = 8.8 innovation standard deviations s; 0.075 is the grid spacing)."""
+    P = np.where(Ptr >= CUT * Ptr.max(1, keepdims=True), Ptr, 0.0)
+    PT = np.ascontiguousarray(P.T)
+    nz = PT > 0.0
+    lo = nz.argmax(1).astype(np.int64)
+    hi = (PT.shape[1] - nz[:, ::-1].argmax(1)).astype(np.int64)
+    for q in range(PT.shape[0]):                      # contiguity, so that lo .. hi covers every non-zero entry
+        assert nz[q, lo[q]:hi[q]].all()
+    return PT, lo, hi
+
+
 def ffbs_ar(c, step, lab, phi, sbin, nsteps, Lq, pri, p, u_jump, u_pick, Lidx, A, G):
     """Drop-in replacement for R.ffbs (same arguments; pri and p are not used)."""
     logL = np.log(Lq)
@@ -99,7 +127,8 @@ def ffbs_ar(c, step, lab, phi, sbin, nsteps, Lq, pri, p, u_jump, u_pick, Lidx, A
     Ptr /= Ptr.sum(1, keepdims=True)
     sd0 = s / np.sqrt(max(1.0 - a * a, 1e-6))
     pi0 = np.exp(-0.5 * (logL / sd0) ** 2); pi0 /= pi0.sum()
-    sxx, sxy, syy, n = _ffbs_ar(c, step, lab, phi, sbin, nsteps, Lq, Ptr, pi0, u_pick, Lidx, A, G)
+    PT, lo, hi = band(Ptr)
+    sxx, sxy, syy, n = _ffbs_ar(c, step, lab, phi, sbin, nsteps, Lq, PT, lo, hi, pi0, u_pick, Lidx, A, G)
     # centre: the profile carries the scale, so log L has mean 0 (as the reference's prior)
     a = min(max(sxy / max(sxx, 1e-12), PHI_MIN), 0.9999)
     s2 = max((syy - 2 * a * sxy + a * a * sxx) / max(n, 1.0), 1e-6)

@@ -522,8 +522,13 @@ Hard gates: instruction and verifier present.
 1. Working-directory independence of `solve.sh` and the oracle.
 2. Invoked / generated code paths absolute or PATH-resolved.
 Plus (human review; protected zero since the L2 review of #393448): `test.sh` writes reward 0 first (before
-anything can fail), arms an `EXIT` trap, never deletes `reward.txt` afterwards (only overwrites it), and writes
-1 only for pytest exit 0; every other path leaves 0 (status other than 0/1 also exits non-zero).
+anything can fail), arms an `EXIT` trap, and writes 1 only for pytest exit 0; every other path leaves 0 (status
+other than 0/1 also exits non-zero). **Atomic replacement (failed #404444, L2 review 2026-11-10, tests - Structure 1):**
+"deletes reward.txt before rewriting it, creating a narrow interval in which abrupt termination can leave the
+authoritative reward missing ... Preserve the initialized reward until atomic final replacement". Every reward (the
+zero, every re-publish, the verdict) is written to `reward.txt.new` and renamed onto `reward.txt` (`publish_reward`,
+`mv -f -T`; `os.replace` in `_lock_reward_dir`); `reward.txt` is never deleted or truncated in place (`echo 1 >
+reward.txt` truncates first) once written. `make_upload.py` refuses anything else.
 3. **CTRF keeps every individual check (failed #393540, L2 review 2026-11-07, tests - Structure 1):** "the CTRF files
    aggregate 27 collected pytest cases into seven records, representing parametrized cases as retries". pytest-json-ctrf
    0.3.5 cuts node ids at "[" (`Report.process_retries`), so `@pytest.mark.parametrize` can never keep separate records;

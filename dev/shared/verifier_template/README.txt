@@ -20,3 +20,9 @@ The session-bound comment in test.sh now counts the limits probe (worst case 432
 2026-11-07: when porting, ADAPT THE FILE LIST IN _run (`for name in ("calls.csv", "record.csv")`) to the task's own data files. #392762's first
 port kept the template's names: every estimator run failed with FileNotFoundError, and every control scored 0 in 8 s with 4 checks. Run one control and
 read the result before trusting a batch. Also: the duplicate-key docstring in _no_duplicate_keys and the keys in _diagnostics_file.
+2026-11-10: every reward is published by atomic replacement (L2 review of #404444: "deletes reward.txt before rewriting it,
+creating a narrow interval in which abrupt termination can leave the authoritative reward missing ... preserve the
+initialized reward until atomic final replacement"). test.sh: publish_reward writes reward.txt.new and renames it onto
+reward.txt (mv -f -T); _lock_reward_dir does the same with os.replace. reward.txt is never deleted or truncated once written
+(only a planted directory is removed, before the first publish). Also, on 2026-11-10 (#404488): _run re-checks the elapsed
+time when proc.wait returns and runs a final unthrottled limits check (watch-loop exit gate).

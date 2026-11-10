@@ -1,9 +1,9 @@
-"""Structurally independent comparator for the tolerance rationale (graded by the real verifier as the
-control `independent`; see the README's Verification section).
+"""Comparator with a structurally independent model of the activity level, for the tolerance rationale (run live by
+the real verifier from this file as the control `independent`; see the README's Verification section).
 
 The activity level of each species is modelled as a FINITE-STATE Markov-modulated Poisson process: K = 12
 free level values and a FREE K x K transition matrix per 60-s step, estimated by Baum-Welch (weak
-Dirichlet prior on every row) from the exogenous calls of the current labelling, with the stated
+Dirichlet prior on every row) from the calls of the current labelling, with the stated
 persistence bound imposed (probability of leaving a state within one step at most 60 / 1200). A general
 transition matrix between free values represents abrupt jumps as well as gradual drift. The level scales the
 exogenous calls AND the responses of its species, so the Baum-Welch emissions are the exogenous and response calls

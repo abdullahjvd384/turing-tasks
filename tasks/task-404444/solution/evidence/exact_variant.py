@@ -1,5 +1,5 @@
-"""Correct alternative without the reference's approximations (graded by the real verifier as the control
-`exact_variant`; README, Verification). Same model and algorithm as ../estimate.py, with
+"""Sensitivity check: the reference without its approximations (run live from this file by the real verifier as
+the control `exact_variant`; README, Verification). Same model and algorithm as ../estimate.py, with
   * no cap on the size of a co-evoked cluster (the reference allows at most 10 followers per cause;
     NMAX = 40 here, above every generated cluster),
   * the co-evoked window widened by 1.5 ms to 2.0015 s, so that a follower whose delay is just under 2 s

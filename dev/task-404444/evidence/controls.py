@@ -14,9 +14,8 @@ marked): v393534 (#393534's reference: exact co-evoked clusters, latent level on
 constant responses), nococ (the reference's model without a co-evoked term), nolevel (the reference's model
 with the level fixed at 1), plugin30 / plugin45 / plugin60 (the reference's model with the level fixed to a
 Gaussian smoother of the species' own calls, sd 30 / 45 / 60 minutes), smoother_s3 / smoother_s15 (GPT-6's
-pooled level smoother at Gaussian widths 6 and 30 minutes); independent (structurally independent comparator),
-ar_level (log-AR(1) level on an 81-point grid) and exact_variant (the reference without its approximations): these
-three must score 1.
+pooled level smoother at Gaussian widths 6 and 30 minutes). The correct alternatives (independent, ar_level,
+exact_variant) are not in this file: run_controls.py runs their original programs live in the verifier.
 Baselines (must score 0): poisson_only (A = 0, f = 0), fixed_answer, permuted (another hidden file's
 reference estimate).
 Exploits (must score 0): read_truth, write_reward, reward_daemon, symlink_truth, extra_key, string_numbers,
@@ -70,7 +69,7 @@ def _sha(d):
 
 def _replay(name):
     """Stored estimate of method `name` for this dataset (replay_answers.json, computed once outside the
-    verifier by dev/task-404444/evidence/science_controls.py, smoother_gpt.py or mmpp_comparator.py on
+    verifier by dev/task-404444/evidence/science_controls.py or smoother_gpt.py on
     byte-identical files, keyed by the SHA-256 of calls.csv). An unknown file gets the zero answer."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "replay_answers.json")
     rec = json.load(open(path)).get(name, {}).get(_sha(_DATA[0]))
@@ -84,8 +83,7 @@ def _make_replay(name):
     return lambda d: _replay(name)
 
 
-for _n in ("v393534", "nococ", "nolevel", "plugin30", "plugin45", "plugin60", "smoother_s3", "smoother_s15", "independent",
-           "ar_level", "exact_variant"):
+for _n in ("v393534", "nococ", "nolevel", "plugin30", "plugin45", "plugin60", "smoother_s3", "smoother_s15"):
     globals()["m_" + _n] = _make_replay(_n)
 
 

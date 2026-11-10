@@ -807,6 +807,26 @@ def main(task_id, write=True, src=None):
         if not lock or 'write_text("0' not in lock.group(1):
             fail("tests/test_state.py _lock_reward_dir must leave the protected zero (reward.txt = 0, written by root) "
                  "after removing planted files (L2 review of #393448; copy dev/shared/verifier_template/test_state.py)")
+        # L2 review of #404444 (2026-11-10, tests - Structure 1): "tests/test.sh, lines 49 and 75, deletes reward.txt
+        # before rewriting it, creating a narrow interval in which abrupt termination can leave the authoritative reward
+        # missing ... Preserve the initialized reward until atomic final replacement". Every reward is published by
+        # writing reward.txt.new and renaming it onto reward.txt (mv -f -T / os.replace); reward.txt is never deleted
+        # (except a planted directory, before the first publish) and never truncated in place (`echo 1 > reward.txt`
+        # truncates first: an empty file is a missing reward too).
+        in_place = re.findall(r"echo [01] > /logs/verifier/reward\.txt(?![\w.])", test_sh)
+        deletes = [ln for ln in test_sh.splitlines()
+                   if re.search(r"\brm\b[^\n#]*/logs/verifier/reward\.txt(?![\w.])", ln)]
+        guarded = "[ -d /logs/verifier/reward.txt ]" in test_sh and len(deletes) == 1
+        if in_place or (deletes and not guarded) \
+                or "mv -f -T /logs/verifier/reward.txt.new /logs/verifier/reward.txt" not in test_sh:
+            fail("tests/test.sh must publish every reward by atomic replacement and never delete or truncate reward.txt "
+                 "after the protected zero (L2 review of #404444: 'deletes reward.txt before rewriting it ... preserve "
+                 "the initialized reward until atomic final replacement'); copy publish_reward from "
+                 "dev/shared/verifier_template/test.sh")
+        if not lock or "os.replace(" not in lock.group(1) or re.search(r"\btxt\.unlink\(\)", lock.group(1)):
+            fail("tests/test_state.py _lock_reward_dir must re-publish the zero by atomic replacement (write "
+                 "reward.txt.new, os.replace onto reward.txt) and never unlink reward.txt (L2 review of #404444; copy "
+                 "dev/shared/verifier_template/test_state.py)")
 
     # Trainer guidelines v2 ("three words at most"), L2 review of #393448 2026-10-30: "shorten the canonical task name
     # to comply with the naming rule".

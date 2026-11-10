@@ -1,11 +1,13 @@
 #!/bin/bash
-# Final-version validation of #404444 (2026-11-02), with the real images.
-#   stream O: offline oracle run only; stream A: offline oracle run (agent image, --network none, solve.sh) -> the oracle artifact, then five
-#             verifier runs on that identical artifact (rewards, CTRF outcomes, diagnostics.json compared)
-#   stream B: the two correct alternatives, the science controls (replay), baselines, exploits and isolation
-#             probes (run_controls.py), the
-#             reward fault probes (collection error, SIGTERM, SIGKILL, test-session time limit), the
-#             exit-path isolation check and the regeneration check
+# Final-version validation of #404444 (v1.2.0, 2026-11-10, after the L2 review), with the real images. At most two
+# verifier streams at once on this laptop (memory alternatives-run-live): A and B each run one verifier at a time.
+#   stream O: offline oracle run only; stream A: offline oracle run (agent image, --network none, solve.sh) -> the oracle
+#             artifact, then five verifier runs on that identical artifact, one after another (rewards, CTRF records,
+#             outcomes, diagnostics.json compared), then the correct alternative exact_variant LIVE
+#   stream B: the correct alternatives independent and ar_level LIVE, the negative science controls (replay), baselines,
+#             exploits and isolation probes (run_controls.py), the reward fault probes (collection error, SIGTERM,
+#             SIGKILL, test-session time limit) and the regeneration check
+#   iso:      the exit-path / resource-limit isolation check, alone on an idle Docker VM (recheck.sh iso)
 # usage (WSL, after dev/shared/docker_precheck.ps1 is READY):  bash final_validation.sh A|B
 set -u
 export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v '^/mnt/c' | paste -sd:)
@@ -47,7 +49,7 @@ O|A)
 A2)
     # A2 (after a tests/-only change): the five verifier runs on the existing offline oracle artifact
     [ "${1:-}" = A2 ] && { docker build -q -t $VIMG "$TASK/tests" || exit 1; sha256sum "$W/oracle_artifact/estimate.py" "$TASK/solution/estimate.py" | tee -a "$OUT/determinism.log"; : > "$OUT/determinism.log.new"; }
-    detrun() {   # one verifier run on the oracle artifact; two run at once (4-CPU Docker VM, 2 CPUs each)
+    detrun() {   # one verifier run on the oracle artifact (one at a time; stream B runs alongside)
         local r=$1 t0=$(date +%s) rc
         rc=$(verify "$W/oracle_artifact" "$W/det_$r")
         echo "determinism run $r: docker exit $rc, $(( $(date +%s) - t0 )) s, reward $(cat "$W/det_$r/reward.txt" 2>/dev/null), reward.json present: $([ -e "$W/det_$r/reward.json" ] && echo yes || echo no)" | tee -a "$OUT/determinism.log"
@@ -55,17 +57,19 @@ A2)
         cp "$W/det_$r/reward.txt" "$W/det_$r/ctrf.json" "$W/det_$r/diagnostics.json" "$OUT/det_$r/" 2>/dev/null
         cp "$W/det_$r.stdout" "$OUT/det_$r/pytest_stdout.txt"
     }
-    detrun 1 & detrun 2 & wait
-    detrun 3 & detrun 4 & wait
-    detrun 5
+    for r in 1 2 3 4 5; do detrun $r; done
+    cd "$EV"
+    export CONTROLS_TMP=$HOME/motiv404444-controls-A PYTHONDONTWRITEBYTECODE=1 CONTROLS_OUT=control_results_A.json SKIP_BUILD=1
+    rm -f control_results_A.json; mkdir -p "$CONTROLS_TMP"
+    python3 run_controls.py "$TASK" exact_variant 2>&1 | tee -a "$OUT/controls_A.log"
     echo "STREAM A DONE"
     ;;
 B)
     docker build -q -t $VIMG "$TASK/tests" || exit 1
     cd "$EV"
     export CONTROLS_TMP=$HOME/motiv404444-controls PYTHONDONTWRITEBYTECODE=1 CONTROLS_OUT=control_results.json SKIP_BUILD=1
-    mkdir -p "$CONTROLS_TMP"
-    python3 run_controls.py "$TASK" ${CONTROLS_LIST:-independent ar_level exact_variant v393534 nococ nolevel plugin30 plugin45 plugin60 smoother_s3 smoother_s15 nop poisson_only fixed_answer permuted crash_after_output needs_network unlisted_package direct_dependency extra_key duplicate_key string_numbers read_truth symlink_truth write_reward reward_daemon lingering_process state_carry empty_workdir negative_zero} 2>&1 | tee -a "$OUT/controls.log"
+    rm -f control_results.json control_results_ar.json; mkdir -p "$CONTROLS_TMP"
+    python3 run_controls.py "$TASK" ${CONTROLS_LIST:-independent ar_level v393534 nococ nolevel plugin30 plugin45 plugin60 smoother_s3 smoother_s15 nop poisson_only fixed_answer permuted crash_after_output needs_network unlisted_package direct_dependency extra_key duplicate_key string_numbers read_truth symlink_truth write_reward reward_daemon lingering_process state_carry empty_workdir negative_zero} 2>&1 | tee -a "$OUT/controls.log"
     echo "== reward fault probes" | tee "$OUT/fault_probes.log"
     mkdir -p "$W/oracle_src"; cp "$TASK/solution/estimate.py" "$W/oracle_src/estimate.py"
     # 1. pytest cannot collect the test module (verifier fault, pytest exit 2)
@@ -90,9 +94,6 @@ B)
         docker rm -f "motivprobe_$sig" > /dev/null
         peek "$L" | tee -a "$OUT/fault_probes.log"
     done
-    echo "== isolation"
-    docker run --rm --network none -v "$TASK/solution/evidence:/check:ro" $VIMG python3 /check/isolation_check.py > "$OUT/isolation_check.log" 2>&1
-    echo "isolation exit $?"; tail -3 "$OUT/isolation_check.log"
     echo "== regeneration"
     docker run --rm --network none -v "$TASK/environment/data:/devdata:ro" $VIMG bash -c '
 python3 /tests/generate_data.py /tmp/regen > /dev/null || exit 3

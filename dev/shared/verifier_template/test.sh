@@ -2,20 +2,29 @@
 set -euo pipefail
 mkdir -p /logs/verifier
 
-# A planted reward.json goes, and so does anything at reward.txt that is not a regular file. A regular reward.txt is
-# overwritten in place and never deleted, so from the first write below a reward file exists at every instant.
-clear_planted() {
-    rm -rf /logs/verifier/reward.json
-    if [ -L /logs/verifier/reward.txt ] || { [ -e /logs/verifier/reward.txt ] && [ ! -f /logs/verifier/reward.txt ]; }; then
-        rm -rf /logs/verifier/reward.txt
+# Every reward is published by an atomic replacement: the value is written to a fresh file next to reward.txt and
+# renamed onto it (rename(2) within one directory). From the first publish below, reward.txt therefore exists at
+# every instant and holds either the protected 0 or the final verdict in full: it is never deleted, truncated or
+# partly written, so no termination at any moment can leave the reward missing or empty. rename(2) replaces a planted
+# symbolic link itself (never its target); only a planted directory must be removed first, before the first publish.
+publish_reward() {
+    rm -rf /logs/verifier/reward.txt.new
+    if [ "$1" = 1 ]; then
+        echo 1 > /logs/verifier/reward.txt.new
+    else
+        echo 0 > /logs/verifier/reward.txt.new
     fi
+    mv -f -T /logs/verifier/reward.txt.new /logs/verifier/reward.txt
 }
 
 # Protected zero, before anything else can fail: from here on a reward of 0 is in place on every path until the single
-# final write below replaces it. If anything ends this script early (an error under set -e, a signal, the verifier's
-# own time limit), the reward read is 0.
-clear_planted
-echo 0 > /logs/verifier/reward.txt
+# final publish below replaces it. If anything ends this script early (an error under set -e, a signal, the verifier's
+# own time limit), the reward read is 0. Harbor reads reward.json before reward.txt: a planted one goes.
+rm -rf /logs/verifier/reward.json
+if [ -d /logs/verifier/reward.txt ] && [ ! -L /logs/verifier/reward.txt ]; then
+    rm -rf /logs/verifier/reward.txt                  # a planted directory (rename cannot replace it); no reward exists yet
+fi
+publish_reward 0
 
 # The submitted estimator runs as the unprivileged user "runner". Harbor creates the log
 # directory world-writable and reads reward.json before reward.txt. Before any submitted code
@@ -56,8 +65,8 @@ on_abort() {
     # reopen the directory for reading only.
     [ -n "$PYTEST_PID" ] && kill -TERM "$PYTEST_PID" 2>/dev/null
     kill_runner
-    clear_planted
-    echo 0 > /logs/verifier/reward.txt
+    rm -rf /logs/verifier/reward.json
+    publish_reward 0
     chmod 0755 /logs/verifier
 }
 trap on_abort EXIT
@@ -78,23 +87,25 @@ status=$?
 PYTEST_PID=
 set -e
 
-# No submitted code is running any more. Discard anything planted at the reward paths (files,
-# directories or symlinks), then reopen the directory for reading only (still owned by root and
-# writable by root alone) so that Harbor can collect the reward, and write the only reward.
+# No submitted code is running any more (the runner could not enter the root-only directory while it ran). Discard a
+# reward.json (Harbor would read it first), publish the verdict by atomic replacement of the protected zero, and only
+# then reopen the directory for reading only (still owned by root and writable by root alone) so that Harbor can
+# collect the reward.
 kill_runner
-clear_planted
-chmod 0755 /logs/verifier
+rm -rf /logs/verifier/reward.json
 
 case "$status" in
-    0) echo 1 > /logs/verifier/reward.txt ;;    # every check passed
-    1) echo 0 > /logs/verifier/reward.txt ;;    # the tests ran and at least one check failed
+    0) publish_reward 1 ;;    # every check passed
+    1) publish_reward 0 ;;    # the tests ran and at least one check failed
     *)
         # collection error, internal error, interrupted or timed-out run, usage error: a verifier
         # fault, never a pass. Keep the protected zero and fail loudly.
-        echo 0 > /logs/verifier/reward.txt
+        publish_reward 0
+        chmod 0755 /logs/verifier
         trap - EXIT
         echo "verifier error: pytest exited with status $status; reward 0 written" >&2
         exit "$status"
         ;;
 esac
+chmod 0755 /logs/verifier
 trap - EXIT

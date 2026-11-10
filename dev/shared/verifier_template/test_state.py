@@ -361,12 +361,18 @@ def _lock_reward_dir():
         planted.unlink()
     elif planted.is_dir():
         shutil.rmtree(planted, ignore_errors=True)
-    txt = logs / "reward.txt"                              # a regular reward.txt is overwritten in place, never deleted
-    if txt.is_symlink():
-        txt.unlink()
-    elif txt.is_dir():
+    # The zero is re-published by atomic replacement, as every reward in tests/test.sh: written to a fresh file and
+    # renamed onto reward.txt (os.replace = rename(2), which replaces a planted symbolic link itself, never its
+    # target), so reward.txt is never deleted, truncated or partly written and holds 0 in full at every instant.
+    txt, new = logs / "reward.txt", logs / "reward.txt.new"
+    if txt.is_dir() and not txt.is_symlink():              # only a directory cannot be renamed over
         shutil.rmtree(txt, ignore_errors=True)
-    txt.write_text("0\n")
+    if new.is_symlink() or new.is_file():
+        new.unlink()
+    elif new.is_dir():
+        shutil.rmtree(new, ignore_errors=True)
+    new.write_text("0\n")
+    os.replace(new, txt)
 
 
 def _write_diagnostics(results):

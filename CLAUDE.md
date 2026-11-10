@@ -117,9 +117,11 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 ## Verifier (copy `dev/shared/verifier_template/`)
 
 - `test.sh`: `--ctrf /logs/verifier/ctrf.json`; `chmod 0700 /logs/verifier`
-  before pytest; **protected zero**: `echo 0 > /logs/verifier/reward.txt` before pytest (and in `_lock_reward_dir`),
-  an `EXIT` trap that rewrites it, pytest under `timeout` below `[verifier].timeout_sec`; after pytest kill every
-  runner process, delete planted `reward.json`/`reward.txt`, `chmod 0755`, then write the verdict. Reward 1 only for
+  before pytest; **protected zero**: reward 0 published before pytest (and in `_lock_reward_dir`), an `EXIT` trap
+  that re-publishes it, pytest under `timeout` below `[verifier].timeout_sec`; after pytest kill every runner
+  process, delete a planted `reward.json`, publish the verdict, `chmod 0755`. **Every reward is published by atomic
+  replacement** (`publish_reward`: write `reward.txt.new`, `mv -f -T` onto `reward.txt`; `os.replace` in Python):
+  never delete or truncate `reward.txt` once written (L2 review of #404444). Reward 1 only for
   pytest exit 0; every other path ends with reward 0 (status other than 0/1 also exits non-zero). No installs.
 - `_run`: `Popen(start_new_session=True)`, `stdin`/`stdout` = `DEVNULL`, stderr to a root-only file, `os.killpg` and
   kill every runner process on every path; output used only if `returncode == 0`; one outer `finally` deleting every

@@ -661,3 +661,25 @@ Reward absent for pytest statuses other than 0/1 (protected zero missing), four-
 with identical rewards but no preserved intermediate values, and the README lacked "the synthetic-data plot/reference comparison, relevant scientific
 citations, and the expert-time rationale". The copy under review was built on 2026-10-21, before these rules. The plot request was new: nothing in our rules
 named it. Solution files cannot be images, so text plots go in the README.
+
+## #404444 L2 review, 2026-11-10 (score 4.47: tests - Structure 1, Correctness 1)
+
+The platform copy was v1.1.0 (uploaded 2026-11-02), built before three later rules. Structure: "tests/test.sh, lines 49 and
+75, deletes reward.txt before rewriting it, creating a narrow interval in which abrupt termination can leave the
+authoritative reward missing" and "the CTRF files contain only eight test-function entries although pytest executes 28
+parameterized checks". Correctness: "the three positive alternative-control rewards were obtained by replaying precomputed
+dataset-keyed answers ... Provide successful end-to-end verifier runs for at least two distinct correct alternative
+implementations and validate the corrected verifier version. The core scientific design does not require replacement."
+
+New rule (the other two were known: #393540 CTRF, #393474 replay): the reviewer reads every `rm` and every `>` of the
+reward path. The template's 2026-11-07 fix (overwrite a regular reward.txt in place, never delete it) is still not atomic,
+since `echo 1 > reward.txt` truncates first. Now every reward is published by writing `reward.txt.new` and renaming it onto
+`reward.txt` (`publish_reward` in `dev/shared/verifier_template/test.sh`, `os.replace` in `_lock_reward_dir`). rename(2)
+replaces a planted symbolic link itself, so only a planted directory is removed, before the first publish. The literal
+`echo 1 > /logs/verifier/reward.txt` that the static validator wants is kept as the prefix of `echo 1 > /logs/verifier/reward.txt.new`.
+`make_upload.py` refuses in-place writes and deletions.
+
+Alternatives: the AR-level variant (81-point grid) needed 1185 to 1527 s per file with its dense 81 x 81 grid transition.
+A band (transitions below 1e-17 of the largest from their state set to zero, transposed for contiguous inner loops) samples
+paths identical to the dense kernel on the same draws (0 of 129,600 path points differ in five settings); the level step runs 3.6x and a whole sweep 2.9x faster
+on the largest hidden file. Speed up exactly before dropping an alternative or re-calibrating. A wall-clock guard would change the result under load.

@@ -187,3 +187,65 @@ Committed evidence (dev/task-404444/evidence, logs, stored estimates) kept.
 Note: the re-skin gate added on 2026-11-02 (`make_upload.py`, after #392708's Run Checks refusal) now flags this task
 against #393534 (instruction 95 %, code 89 %) and its siblings; the platform accepted it before the gate existed. A
 rework would mean a new task written from scratch; author's decision.
+
+## 10. L2 review REJECTED (2026-11-10, score 4.47) and v1.2.0
+
+Reviewer: Kanchan Kushwaha. Every criterion 5 except "tests - Structure" (1) and "tests - Correctness, Coverage, and
+Determinism" (1). Verbatim points: (1) "tests/test.sh, lines 49 and 75, deletes reward.txt before rewriting it, creating
+a narrow interval in which abrupt termination can leave the authoritative reward missing"; (2) "the CTRF files contain
+only eight test-function entries although pytest executes 28 parameterized checks"; (3) "the three positive
+alternative-control rewards were obtained by replaying precomputed dataset-keyed answers ... Provide successful
+end-to-end verifier runs for at least two distinct correct alternative implementations and validate the corrected
+verifier version. The core scientific design does not require replacement." The line numbers match the folder at
+v1.1.0 (= the registered platform copy). Points 2 and 3 were already known rules (#393540, #393474, 2026-11-07) that
+`make_upload.py` flagged as PLATFORM COPY AT RISK; point 1 is new (the in-place overwrite of the 2026-11-07 template
+is not atomic either).
+
+Fixes (data, instruction, reference solution and tolerances unchanged; v1.2.0):
+- Verifier = the current template (dev/shared/verifier_template, itself fixed today): every reward published by atomic
+  replacement (`publish_reward`: reward.txt.new + `mv -f -T`; `os.replace` in `_lock_reward_dir`), reward.txt never
+  deleted or truncated once written; one test class per dataset (`_DatasetChecks`, 28 CTRF records); watch-loop exit
+  gate (exit after 600 s refused, final unthrottled limits check; memory `watch-loop-exit-gate`); the deliverable made
+  root-owned before the runs. `make_upload.py` now refuses non-atomic reward writes (REVIEW_CHECKS C4).
+- Correct alternatives run LIVE from their original files (`run_controls.py`, LIVE: thin entry point + `alt/estimate.py`
+  + `alt/evidence/<file>`); removed from `controls.py` / `replay_answers.json` / `collect_answers.py`. Per-run seconds
+  observed from outside the container (`docker top`, 5 s). The AR-level variant (1185-1527 s per file with its dense
+  81 x 81 grid transition) now uses a band (transitions below 1e-17 of the largest from their state set to zero, matrix
+  transposed): identical sampled paths to the dense kernel on the same draws (0 of 129,600 points in five settings,
+  sufficient statistics bit-equal; scratch check), level step 1.92 -> 0.53 s, sweep 2.09 -> 0.71 s on hidden_4.
+- isolation_check.py: late_exit / late_disk cases (from #404488). README synthetic-data text plots
+  (`synthetic_plots.py`, `synthetic_plots.txt`). task.toml 1.2.0.
+- Validation (final_validation.sh A and B side by side, each ONE verifier at a time; the old layout ran three at once):
+  see section 11.
+No instruction.md change (nothing to disclose for this version).
+
+## 11. v1.2.0 final validation (2026-11-10) and zip
+
+`final_validation.sh` A and B side by side, one verifier at a time per stream; isolation check alone afterwards
+(`recheck.sh iso`). Everything in `solution/evidence/validation.txt` (summarize_final.py) and `control_results.json`
+(B and A merged); old v1.1 logs kept in `dev/task-404444/evidence/logs/final_v1.1/`.
+- Offline oracle (agent image, `--network none`, solve.sh): exit 0, 298 s, artifact sha256 = solution/estimate.py.
+- Five verifier runs on that artifact: reward 1 each, 522-563 s, diagnostics.json byte-identical, pytest outcomes
+  identical, ctrf.json 28 records / 28 names / 0 retries in every run, no reward.json. Errors at most 0.020 / 0.017 /
+  0.014 (tolerances 0.035 / 0.025 / 0.030).
+- Correct alternatives LIVE (each from its original file behind a thin entry point, never replayed):
+  independent 197-259 s per run, worst 0.0288 / 0.0197 / 0.0200; ar_level (banded FFBS) 283-335 s, 0.0198 / 0.0154 /
+  0.0148; exact_variant 182-219 s, 0.0202 / 0.0169 / 0.0149. All reward 1, 0 of 28 failed, 28 CTRF records.
+- Numerical environment: the same seeded code differs slightly between the laptop .venv and the verifier image (the
+  stochastic EM follows another Monte Carlo path when rounding changes): reference live vs stored fit up to 0.0021 per
+  entry; comparator hidden_1 worst entry 0.0264 (calibration) -> 0.0288 live (0.82 of TOL_A, D3b margin 1/1.2 = 0.833
+  still met). Tolerance rule kept on the 36 calibration fits; stated in the README Tolerances paragraph.
+- All 26 other controls as expected (science controls by replay, 7-18 of 28 failed; baselines, exploits, contract,
+  isolation probes live). Fault probes (collection error, 20-s backstop, SIGTERM, SIGKILL): reward.txt = 0 each.
+  Regeneration byte-identical. Isolation check ALL PASS incl. late_exit / late_disk (zombie counts = exited processes
+  not reaped by PID 1 of the check container; explained in validation.txt).
+- tests/ in the validation image byte-identical to the folder (sha256 of Dockerfile, generate_data.py, test.sh,
+  test_state.py). After the runs only docstrings changed (ar_level_variant.py band() wording and "Third" -> no
+  ordinal; mmpp_comparator.py / exact_variant.py first sentence: run live, structurally independent level model /
+  sensitivity check; comparator Baum-Welch fits "the calls of the current labelling" = lab != 1, as the code does).
+- README: Verification (atomic publish, exit gate, 28 CTRF records, session bound 4320 s), synthetic-data plots
+  section with two text plots (synthetic_plots.txt), Tolerances (banded AR, numerical environment), Validation runs,
+  Controls header (alternatives live; negative science controls replayed), independence of each alternative.
+- `make_upload.py --check 404444`: OK. Zip rebuilt (59 files, sha256 c34f6c000368...). NOT uploaded yet: the author
+  uploads it as the rework, then `python tools/make_upload.py --mark-uploaded 404444`. No instruction.md change, so
+  nothing new to disclose. No trials (author's decision).
