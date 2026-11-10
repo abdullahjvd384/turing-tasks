@@ -10,8 +10,8 @@ parameters. Its estimates are compared with the ground truth known by constructi
   * latency exponent: within TOL_B (absolute)
 The task passes only if every hidden dataset passes every check.
 Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.005 that is at
-least 1.25 x the worst error of the correct methods (calibration pending: the constants below are
-PROVISIONAL placeholders until solution/evidence/calibration_table.txt exists).
+least 1.25 x the worst error of the correct methods over 48 calibration fits
+(solution/evidence/calibration_table.txt).
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -58,10 +58,10 @@ CPU_WINDOW_SEC = 5.0     # CPU time over any 5-s window may not exceed CPU_LIMIT
 CPU_SLACK_SEC = 0.5
 D = 3
 
-TOL_A = 0.030      # PROVISIONAL (calibration pending)
-TOL_RHO = 0.020    # PROVISIONAL
-TOL_V = 0.20       # PROVISIONAL, relative
-TOL_B = 0.10       # PROVISIONAL, absolute
+TOL_A = 0.030      # absolute, each matrix entry
+TOL_RHO = 0.025    # absolute, spectral radius
+TOL_V = 0.270      # relative, salience variance
+TOL_B = 0.310      # absolute, latency exponent
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -290,9 +290,18 @@ def _run(dataset):
                 while True:
                     try:
                         proc.wait(timeout=WATCH_SEC)
-                        break
                     except subprocess.TimeoutExpired:
                         pass
+                    else:
+                        # The program has exited. It counts only if it exited within CALL_TIMEOUT_SEC (the
+                        # exit can fall inside the last watch interval, after the limit), and the limits are
+                        # measured once more, unthrottled, so that CPU, memory or disk used in the last
+                        # interval (or still held by anything left behind) is not missed.
+                        if time.monotonic() - start >= CALL_TIMEOUT_SEC:
+                            timed_out = True
+                        else:
+                            exceeded = limits.check(final=True)
+                        break
                     if time.monotonic() - start >= CALL_TIMEOUT_SEC:
                         timed_out = True
                         break
@@ -588,10 +597,14 @@ class _Limits:
         except (subprocess.TimeoutExpired, ValueError, OSError):
             return None
 
-    def check(self):
+    def check(self, final=False):
+        """One measurement; memory is measured at most every 1 s and disk every 2 s, except in the final
+        measurement after the program has exited (final=True), which measures both."""
         if self.uid is None:
             return None
         now = time.monotonic()
+        if final:
+            self.next_mem = self.next_disk = 0.0
         for pid in filter(str.isdigit, os.listdir("/proc")):
             try:
                 if os.stat(f"/proc/{pid}").st_uid != self.uid:
@@ -964,7 +977,7 @@ def _contract(results, ds):
     latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
     latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
     checked before any conversion); every value is finite; matrix entries and the variance are
-    non-negative and the exponent lies in [0, 0.5], all checked on the exact written value (so -1e-324,
+    non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
     which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
     test that grades accuracy calls this first, so no correctness comparison ever runs on a
     non-conforming artifact."""
@@ -985,7 +998,7 @@ def _contract(results, ds):
     # range checks on the exact written values (before any rounding to binary floats)
     assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
     assert sv >= 0, f"{ds}: salience_variance is negative"
-    assert 0 <= le <= decimal.Decimal("0.5"), f"{ds}: latency_exponent outside [0, 0.5]"
+    assert 0 <= le <= 1, f"{ds}: latency_exponent outside [0, 1]"
     return np.asarray([[float(x) for x in r] for r in bm]), float(sv), float(le)
 
 
@@ -1052,7 +1065,7 @@ class _DatasetChecks:
     def test_output_contract(self, results):
         """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
         numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
-        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 0.5] (see _contract)."""
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
         _contract(results, self.ds)
 
     def test_response_matrix(self, results):

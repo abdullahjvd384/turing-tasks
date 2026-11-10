@@ -61,7 +61,7 @@ def main():
     A = np.where(fit["A"] < 1e-4, 0.0, fit["A"])
     out = {"response_matrix": [[round(float(v), 6) for v in row] for row in A],
            "salience_variance": round(max(fit["V"], 0.0), 6),
-           "latency_exponent": round(min(max(fit["beta"], 0.0), 0.5), 6)}
+           "latency_exponent": round(min(max(fit["beta"], 0.0), 1.0), 6)}
     with open(args.output, "w") as fh:
         json.dump(out, fh, indent=1)
 

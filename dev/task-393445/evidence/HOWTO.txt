@@ -1,0 +1,36 @@
+Docker validation of #393445 (salience-latency-cascades) on this laptop: Docker Desktop on Windows, Git Bash, no WSL,
+no bind mounts (files in and logs out with docker cp tar streams). Repo root as working directory. Nothing here is uploaded.
+At most TWO verifier containers at once, counting every session: check `docker ps` first; run at most streams A and B
+in parallel. Every container start also waits until fewer than 2 containers run (SLC_MAX_CONTAINERS).
+
+0. Preconditions
+   - shipped data generated: tasks/task-393445/tests/data (hidden_* + ground_truth.json) and environment/data
+   - final TOL_* in tests/test_state.py; dev/task-393445/evidence/{oracle_answers,replay_answers,fixed_answer}.json
+     written (stored fits; needed by every replay/exploit/isolation control)
+   - Docker up: powershell -ExecutionPolicy Bypass -File dev/shared/docker_precheck.ps1 ; docker info
+     (skip dev/shared/docker_wait.sh: it waits for WSL, which this laptop does not have)
+   - no CPU-heavy fits running (they would spoil the timings)
+
+1. Images (records image ids and file hashes in logs/final/images.log)
+     bash dev/task-393445/evidence/final_validation.sh build
+
+2. Two streams in parallel (two terminals, or two background commands; never more)
+     bash dev/task-393445/evidence/final_validation.sh A    # offline oracle (agent image, --network none) -> work/oracle_artifact,
+                                                            # verifier runs 1-3 on that artifact (logs/final/det_1..3)
+     bash dev/task-393445/evidence/final_validation.sh B    # 27 controls incl. live alternatives (control_results.json,
+                                                            # logs/final/controls/<name>/), fault probes, read-only, regeneration
+   one control again:  CONTROLS="exact_variant" SKIP_PROBES=1 bash dev/task-393445/evidence/final_validation.sh B
+
+3. After B has finished (A may still run: still two streams)
+     bash dev/task-393445/evidence/final_validation.sh R 4 5
+
+4. Last, alone, on an idle Docker host (waits until no container runs; no container CPU limit)
+     bash dev/task-393445/evidence/final_validation.sh C    # logs/final/isolation_check.log
+
+5. Record
+     bash dev/task-393445/evidence/final_validation.sh compare   # -> logs/final/alternatives_and_runs.txt, exit 0 = all OK
+   Outputs to copy into tasks/task-393445/solution/evidence/ as .txt: offline_oracle.log, determinism.log + det_1..5,
+   control_results.json, fault_probes.log, regeneration.log, isolation_check.log, alternatives_and_runs.txt.
+
+Files: run_controls.py (EXPECT table, staging, grade() + docker helpers), verifier_runs.py, oracle_offline.py, probes.py
+(faults | regen | isolation), compare_runs.py, final_validation.sh (driver). work/ is scratch (staging, oracle artifact).

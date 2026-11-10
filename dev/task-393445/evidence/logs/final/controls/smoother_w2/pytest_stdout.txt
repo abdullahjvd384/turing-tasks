@@ -1,0 +1,330 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py .......FF...F..FFFF.FFFF...F..FFFF                   [100%]
+
+=================================== FAILURES ===================================
+______________________ TestHidden1.test_salience_variance ______________________
+
+self = <test_state.TestHidden1 object at 0x7d4b745cc690>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+        _, V, _ = _contract(results, self.ds)
+        true_v = TRUTH[self.ds]["salience_variance"]
+        rel = abs(V - true_v) / true_v
+>       assert rel <= TOL_V, f"{self.ds}: salience_variance = {V:.4f}, relative error {rel:.4f} > {TOL_V}"
+E       AssertionError: hidden_1: salience_variance = 0.2013, relative error 0.8336 > 0.27
+E       assert 0.8335944953853296 <= 0.27
+
+tests/test_state.py:1096: AssertionError
+______________________ TestHidden1.test_latency_exponent _______________________
+
+self = <test_state.TestHidden1 object at 0x7d4b74516650>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+        _, _, B = _contract(results, self.ds)
+        true_b = TRUTH[self.ds]["latency_exponent"]
+>       assert abs(B - true_b) <= TOL_B, (f"{self.ds}: latency_exponent = {B:.4f}, "
+                                          f"abs error {abs(B - true_b):.4f} > {TOL_B}")
+E       AssertionError: hidden_1: latency_exponent = 0.0000, abs error 0.8500 > 0.31
+E       assert 0.85 <= 0.31
+E        +  where 0.85 = abs((0.0 - 0.85))
+
+tests/test_state.py:1103: AssertionError
+______________________ TestHidden2.test_salience_variance ______________________
+
+self = <test_state.TestHidden2 object at 0x7d4b745c0650>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+        _, V, _ = _contract(results, self.ds)
+        true_v = TRUTH[self.ds]["salience_variance"]
+        rel = abs(V - true_v) / true_v
+>       assert rel <= TOL_V, f"{self.ds}: salience_variance = {V:.4f}, relative error {rel:.4f} > {TOL_V}"
+E       AssertionError: hidden_2: salience_variance = 0.1610, relative error 0.8666 > 0.27
+E       assert 0.8665610571428419 <= 0.27
+
+tests/test_state.py:1096: AssertionError
+_______________________ TestHidden3.test_response_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x7d4b745cd5d0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+        A, _, _ = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["response_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: response_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_3: response_matrix[2][2] = 0.3445, abs error 0.0445 > 0.03
+E       assert 0.04450100000000001 <= 0.03
+E        +  where 0.04450100000000001 = <built-in method max of numpy.ndarray object at 0x7d4b75d0b630>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7d4b75d0b630> = array([[0.03131 , 0.021184, 0.015244],\n       [0.003514, 0.034889, 0.014661],\n       [0.019453, 0.007338, 0.044501]]).max
+
+tests/test_state.py:1078: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x7d4b745cdc90>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+        A, _, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_3: spectral radius 0.5452, abs error 0.0577 > 0.025
+E       assert (True and 0.05767859273471476 <= 0.025)
+E        +  where True = <built-in function isfinite>(0.5452053538090594)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.05767859273471476 = abs((0.5452053538090594 - 0.48752676107434467))
+
+tests/test_state.py:1087: AssertionError
+______________________ TestHidden3.test_salience_variance ______________________
+
+self = <test_state.TestHidden3 object at 0x7d4b745ce390>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+        _, V, _ = _contract(results, self.ds)
+        true_v = TRUTH[self.ds]["salience_variance"]
+        rel = abs(V - true_v) / true_v
+>       assert rel <= TOL_V, f"{self.ds}: salience_variance = {V:.4f}, relative error {rel:.4f} > {TOL_V}"
+E       AssertionError: hidden_3: salience_variance = 0.2165, relative error 0.9049 > 0.27
+E       assert 0.9048549450549451 <= 0.27
+
+tests/test_state.py:1096: AssertionError
+______________________ TestHidden3.test_latency_exponent _______________________
+
+self = <test_state.TestHidden3 object at 0x7d4b745cea50>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+        _, _, B = _contract(results, self.ds)
+        true_b = TRUTH[self.ds]["latency_exponent"]
+>       assert abs(B - true_b) <= TOL_B, (f"{self.ds}: latency_exponent = {B:.4f}, "
+                                          f"abs error {abs(B - true_b):.4f} > {TOL_B}")
+E       AssertionError: hidden_3: latency_exponent = 0.0000, abs error 0.9500 > 0.31
+E       assert 0.95 <= 0.31
+E        +  where 0.95 = abs((0.0 - 0.95))
+
+tests/test_state.py:1103: AssertionError
+_______________________ TestHidden4.test_response_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x7d4b745cf850>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+        A, _, _ = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["response_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: response_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_4: response_matrix[2][2] = 0.3012, abs error 0.0512 > 0.03
+E       assert 0.05117699999999997 <= 0.03
+E        +  where 0.05117699999999997 = <built-in method max of numpy.ndarray object at 0x7d4b75de0330>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7d4b75de0330> = array([[0.044619, 0.004049, 0.011006],\n       [0.01089 , 0.050893, 0.001164],\n       [0.002784, 0.01086 , 0.051177]]).max
+
+tests/test_state.py:1078: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x7d4b745cff10>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+        A, _, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_4: spectral radius 0.4407, abs error 0.0407 > 0.025
+E       assert (True and 0.040663970483611755 <= 0.025)
+E        +  where True = <built-in function isfinite>(0.4406639704836119)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.040663970483611755 = abs((0.4406639704836119 - 0.40000000000000013))
+
+tests/test_state.py:1087: AssertionError
+______________________ TestHidden4.test_salience_variance ______________________
+
+self = <test_state.TestHidden4 object at 0x7d4b745d8650>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+        _, V, _ = _contract(results, self.ds)
+        true_v = TRUTH[self.ds]["salience_variance"]
+        rel = abs(V - true_v) / true_v
+>       assert rel <= TOL_V, f"{self.ds}: salience_variance = {V:.4f}, relative error {rel:.4f} > {TOL_V}"
+E       AssertionError: hidden_4: salience_variance = 0.2019, relative error 0.8879 > 0.27
+E       assert 0.8878561111111111 <= 0.27
+
+tests/test_state.py:1096: AssertionError
+______________________ TestHidden4.test_latency_exponent _______________________
+
+self = <test_state.TestHidden4 object at 0x7d4b745d8d10>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+        _, _, B = _contract(results, self.ds)
+        true_b = TRUTH[self.ds]["latency_exponent"]
+>       assert abs(B - true_b) <= TOL_B, (f"{self.ds}: latency_exponent = {B:.4f}, "
+                                          f"abs error {abs(B - true_b):.4f} > {TOL_B}")
+E       AssertionError: hidden_4: latency_exponent = 0.0000, abs error 0.6000 > 0.31
+E       assert 0.6 <= 0.31
+E        +  where 0.6 = abs((0.0 - 0.6))
+
+tests/test_state.py:1103: AssertionError
+______________________ TestHidden5.test_salience_variance ______________________
+
+self = <test_state.TestHidden5 object at 0x7d4b745c0910>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+        _, V, _ = _contract(results, self.ds)
+        true_v = TRUTH[self.ds]["salience_variance"]
+        rel = abs(V - true_v) / true_v
+>       assert rel <= TOL_V, f"{self.ds}: salience_variance = {V:.4f}, relative error {rel:.4f} > {TOL_V}"
+E       AssertionError: hidden_5: salience_variance = 0.1711, relative error 0.9169 > 0.27
+E       assert 0.9168845714285809 <= 0.27
+
+tests/test_state.py:1096: AssertionError
+_______________________ TestHidden6.test_response_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x7d4b745da450>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+        A, _, _ = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["response_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: response_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_6: response_matrix[2][2] = 0.1787, abs error 0.1287 > 0.03
+E       assert 0.12867 <= 0.03
+E        +  where 0.12867 = <built-in method max of numpy.ndarray object at 0x7d4b75de06f0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7d4b75de06f0> = array([[0.113063, 0.087333, 0.010734],\n       [0.011855, 0.125591, 0.103355],\n       [0.097565, 0.014991, 0.12867 ]]).max
+
+tests/test_state.py:1078: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x7d4b745da810>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+        A, _, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_6: spectral radius 0.4889, abs error 0.0389 > 0.025
+E       assert (True and 0.03889465658574509 <= 0.025)
+E        +  where True = <built-in function isfinite>(0.4888946565857457)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.03889465658574509 = abs((0.4888946565857457 - 0.4500000000000006))
+
+tests/test_state.py:1087: AssertionError
+______________________ TestHidden6.test_salience_variance ______________________
+
+self = <test_state.TestHidden6 object at 0x7d4b745dac10>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+        _, V, _ = _contract(results, self.ds)
+        true_v = TRUTH[self.ds]["salience_variance"]
+        rel = abs(V - true_v) / true_v
+>       assert rel <= TOL_V, f"{self.ds}: salience_variance = {V:.4f}, relative error {rel:.4f} > {TOL_V}"
+E       AssertionError: hidden_6: salience_variance = 0.1942, relative error 0.8471 > 0.27
+E       assert 0.8470637321554875 <= 0.27
+
+tests/test_state.py:1096: AssertionError
+______________________ TestHidden6.test_latency_exponent _______________________
+
+self = <test_state.TestHidden6 object at 0x7d4b745dafd0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.0'), 'response_matrix': [[Decimal('0.36495'), Decimal('0.05337'), Decima...08914'), Decimal('0.301177')]], 'salience_variance': Decimal('0.201859')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+        _, _, B = _contract(results, self.ds)
+        true_b = TRUTH[self.ds]["latency_exponent"]
+>       assert abs(B - true_b) <= TOL_B, (f"{self.ds}: latency_exponent = {B:.4f}, "
+                                          f"abs error {abs(B - true_b):.4f} > {TOL_B}")
+E       AssertionError: hidden_6: latency_exponent = 0.0000, abs error 0.7500 > 0.31
+E       assert 0.75 <= 0.31
+E        +  where 0.75 = abs((0.0 - 0.75))
+
+tests/test_state.py:1103: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+PASSED tests/test_state.py::TestHidden1::test_output_contract
+PASSED tests/test_state.py::TestHidden1::test_response_matrix
+PASSED tests/test_state.py::TestHidden1::test_spectral_radius
+PASSED tests/test_state.py::TestHidden2::test_output_contract
+PASSED tests/test_state.py::TestHidden2::test_response_matrix
+PASSED tests/test_state.py::TestHidden2::test_spectral_radius
+PASSED tests/test_state.py::TestHidden2::test_latency_exponent
+PASSED tests/test_state.py::TestHidden3::test_output_contract
+PASSED tests/test_state.py::TestHidden4::test_output_contract
+PASSED tests/test_state.py::TestHidden5::test_output_contract
+PASSED tests/test_state.py::TestHidden5::test_response_matrix
+PASSED tests/test_state.py::TestHidden5::test_spectral_radius
+PASSED tests/test_state.py::TestHidden5::test_latency_exponent
+PASSED tests/test_state.py::TestHidden6::test_output_contract
+FAILED tests/test_state.py::TestHidden1::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden1::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden2::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden3::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden3::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden4::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden4::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden5::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden6::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden6::test_latency_exponent - AssertionErr...
+======================== 16 failed, 18 passed in 11.14s ========================

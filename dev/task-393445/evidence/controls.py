@@ -13,7 +13,7 @@ Science controls (computed once outside the verifier by control_sem.py, graded b
 beta0 (reply delays independent of salience: the crux omitted), nocm (no co-evoked term), smoother_w2 /
 smoother_w8 (GPT-6's pooled smoother at two widths). The correct alternatives are not here: run_controls.py runs
 their original files live.
-Crux probe (must score 0): beta_mid (the reference's matrix and variance, with latency_exponent = 0.25, the middle
+Crux probe (must score 0): beta_mid (the reference's matrix and variance, with latency_exponent = 0.5, the middle
 of the stated range: the answer of a program that ignores the coupling and guesses).
 Baselines (must score 0): poisson_only (A = 0, V = 0, beta = 0), fixed_answer, permuted (another hidden file's
 reference estimate).
@@ -81,7 +81,7 @@ for _n in ("beta0", "nocm", "smoother_w2", "smoother_w8"):
 
 def m_beta_mid(d):
     A, V, _ = _answer(d)
-    return A, V, 0.25
+    return A, V, 0.5
 
 
 def m_poisson_only(d):

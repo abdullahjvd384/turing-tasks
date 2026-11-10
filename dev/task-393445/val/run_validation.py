@@ -21,13 +21,12 @@ os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 TASK = ROOT / "tasks" / "task-393445"
-DATA = Path(os.environ.get("VAL_DATA", r"C:\Users\abdul\AppData\Local\Temp\claude\30f01c148d067216"
-                           r"\eb36160f-0eda-4fcf-a968-e5bd440801e6\scratchpad\val_data3"))
+DATA = Path(os.environ["VAL_DATA"])          # local scratch folder (validation data are not kept in git)
 OUT = HERE / "results.jsonl"
 
 
 def jobs():
-    # round 3 (lower co-evoked rates): reference only, offsets 1-3; the beta0 control runs later on the
+    # round 4 (beta in [0, 1]): reference only, offsets 1-3; the beta0 control runs later on the
     # shipped files. Earlier rounds: archive_v2/ and results_v1_oldspec.jsonl.
     sys.path.insert(0, str(TASK / "tests"))
     import generate_data as g
@@ -46,7 +45,7 @@ def one(name, off, mode):
     truth = json.loads((folder / "truth.json").read_text(encoding="utf-8"))
     # worker processes are reused and cache the module: set the bound on EVERY job (a beta0 job once left
     # B_BOUNDS = (0, 0) in place for later reference jobs of the same worker; results_contaminated_k2k3.jsonl)
-    e.B_BOUNDS = (0.0, 0.0) if mode == "beta0" else (0.0, 0.5)
+    e.B_BOUNDS = (0.0, 0.0) if mode == "beta0" else (0.0, 1.0)
     fit = e.run(str(folder))
     A = np.asarray(fit["A"]); At = np.asarray(truth["response_matrix"])
     rho = float(np.max(np.abs(np.linalg.eigvals(A))))

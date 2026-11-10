@@ -1,0 +1,1486 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x7f74f2d2a050>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddcd60>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden1.test_response_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x7f74f2dcb9d0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddd2a0>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x7f74f2dd4150>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddc740>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden1.test_salience_variance ______________________
+
+self = <test_state.TestHidden1 object at 0x7f74f2dd48d0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2dde420>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden1.test_latency_exponent _______________________
+
+self = <test_state.TestHidden1 object at 0x7f74f9bf6690>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddf140>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x7f74f2dbc250>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddf760>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden2.test_response_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x7f74f2dc8e50>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f0288580>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x7f74f2dcbfd0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f02890e0>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden2.test_salience_variance ______________________
+
+self = <test_state.TestHidden2 object at 0x7f74f2dc87d0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f02897e0>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden2.test_latency_exponent _______________________
+
+self = <test_state.TestHidden2 object at 0x7f74f2dcbe10>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f028a0a0>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x7f74f2dd5150>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddfae0>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden3.test_response_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x7f74f2dd5790>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddf4c0>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x7f74f2dd5e50>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2dde960>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden3.test_salience_variance ______________________
+
+self = <test_state.TestHidden3 object at 0x7f74f2dd6550>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2dddc40>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden3.test_latency_exponent _______________________
+
+self = <test_state.TestHidden3 object at 0x7f74f2dd6c10>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddda80>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x7f74f2dd73d0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f028a880>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden4.test_response_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x7f74f2dd7a10>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f0289e00>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x7f74f2de0110>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f0289460>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden4.test_salience_variance ______________________
+
+self = <test_state.TestHidden4 object at 0x7f74f2de0810>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f0288900>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden4.test_latency_exponent _______________________
+
+self = <test_state.TestHidden4 object at 0x7f74f2de0ed0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f028ace0>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x7f74f2de1590>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f028b680>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden5.test_response_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x7f74f2de1bd0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddd460>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x7f74f2dd7dd0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddce40>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden5.test_salience_variance ______________________
+
+self = <test_state.TestHidden5 object at 0x7f74f2dc9c50>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2dddee0>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden5.test_latency_exponent _______________________
+
+self = <test_state.TestHidden5 object at 0x7f74f2de2150>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddec00>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x7f74f2de2350>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f2ddfca0>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden6.test_response_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x7f74f2de2710>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f028b4c0>)
+
+tests/test_state.py:999: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x7f74f2de2ad0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f02889e0>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden6.test_salience_variance ______________________
+
+self = <test_state.TestHidden6 object at 0x7f74f2de2ed0>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f0289380>)
+
+tests/test_state.py:999: AssertionError
+______________________ TestHidden6.test_latency_exponent _______________________
+
+self = <test_state.TestHidden6 object at 0x7f74f2de3290>
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'latency_exponent': Decimal('0.974917'), 'response_matrix': [[Decimal('0.347343'), Decimal('0.047365'),...095669'), Decimal('0.24984')]], 'salience_variance': Decimal('1.744666')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "salience_variance", "latency_exponent"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, sv, le = res["response_matrix"], res["salience_variance"], res["latency_exponent"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm),         f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(sv), f"{ds}: salience_variance must be a JSON number"
+        assert _is_number(le), f"{ds}: latency_exponent must be a JSON number"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(sv), f"{ds}: salience_variance is not finite"
+        assert _finite(le), f"{ds}: latency_exponent is not finite"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7f74f02897e0>)
+
+tests/test_state.py:999: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden1::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden2::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden3::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden4::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden5::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden6::test_latency_exponent - AssertionErr...
+======================== 30 failed, 4 passed in 11.77s =========================

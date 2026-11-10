@@ -1,0 +1,1167 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ...FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+
+=================================== FAILURES ===================================
+____________________________ test_estimator_present ____________________________
+
+    def test_estimator_present():
+        """The deliverable /root/estimator/estimate.py exists."""
+>       assert (ESTIMATOR_DIR / ENTRY).is_file(), f"missing {ESTIMATOR_DIR / ENTRY}"
+E       AssertionError: missing /root/estimator/estimate.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = (PosixPath('/root/estimator') / 'estimate.py').is_file
+
+tests/test_state.py:1053: AssertionError
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x7cd6a43c72d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden1.test_response_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x7cd6a43c7a10>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x7cd6a43d0190>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden1.test_salience_variance ______________________
+
+self = <test_state.TestHidden1 object at 0x7cd6a43d0910>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden1.test_latency_exponent _______________________
+
+self = <test_state.TestHidden1 object at 0x7cd6ab7ad690>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x7cd6a439bfd0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden2.test_response_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x7cd6a43c4d50>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x7cd6a43c7cd0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden2.test_salience_variance ______________________
+
+self = <test_state.TestHidden2 object at 0x7cd6a43c4650>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden2.test_latency_exponent _______________________
+
+self = <test_state.TestHidden2 object at 0x7cd6a43c76d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x7cd6a43d1210>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden3.test_response_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x7cd6a43d1850>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x7cd6a43d1f10>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden3.test_salience_variance ______________________
+
+self = <test_state.TestHidden3 object at 0x7cd6a43d2610>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden3.test_latency_exponent _______________________
+
+self = <test_state.TestHidden3 object at 0x7cd6a43d2cd0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x7cd6a43d3490>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden4.test_response_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x7cd6a43d3ad0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x7cd6a43dc1d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden4.test_salience_variance ______________________
+
+self = <test_state.TestHidden4 object at 0x7cd6a43dc8d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden4.test_latency_exponent _______________________
+
+self = <test_state.TestHidden4 object at 0x7cd6a43dcf90>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x7cd6a43dd7d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden5.test_response_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x7cd6a43dde10>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x7cd6a43d3e90>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden5.test_salience_variance ______________________
+
+self = <test_state.TestHidden5 object at 0x7cd6a43c6110>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden5.test_latency_exponent _______________________
+
+self = <test_state.TestHidden5 object at 0x7cd6a43de390>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x7cd6a43de650>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), salience_variance and latency_exponent (JSON numbers); strings and booleans are
+        rejected; values finite, matrix entries and variance non-negative, exponent in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1069: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden6.test_response_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x7cd6a43dea10>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response matrix is within TOL_A of the true expected number of
+        species-i calls directly evoked by one species-j call."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x7cd6a43dedd0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted response matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1084: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden6.test_salience_variance ______________________
+
+self = <test_state.TestHidden6 object at 0x7cd6a43df1d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_salience_variance(self, results):
+        """The output first passes the complete contract (_contract); then the salience variance is within
+        TOL_V relative error of the variance of the generating salience law."""
+>       _, V, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1093: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+______________________ TestHidden6.test_latency_exponent _______________________
+
+self = <test_state.TestHidden6 object at 0x7cd6a43df590>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_latency_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the latency exponent is within
+        TOL_B of the generating exponent beta (reply-delay scale c_j nu^(-beta))."""
+>       _, _, B = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, salience_variance and
+        latency_exponent; response_matrix is a list of 3 lists of 3 JSON numbers, salience_variance and
+        latency_exponent are single JSON numbers (integers or decimal literals, never strings or booleans,
+        checked before any conversion); every value is finite; matrix entries and the variance are
+        non-negative and the exponent lies in [0, 1], all checked on the exact written value (so -1e-324,
+        which a float would round to -0.0, is negative). Returns (A, V, B) only if every check holds. Every
+        test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:985: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+FAILED tests/test_state.py::test_estimator_present - AssertionError: missing ...
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden1::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden2::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden3::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden4::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden5::test_latency_exponent - AssertionErr...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_salience_variance - AssertionEr...
+FAILED tests/test_state.py::TestHidden6::test_latency_exponent - AssertionErr...
+========================= 31 failed, 3 passed in 7.25s =========================

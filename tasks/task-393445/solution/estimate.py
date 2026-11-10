@@ -8,7 +8,7 @@ Fitted model
                       histogram h, all free
   replies             a call of species j with salience nu evokes Poisson(nu A[i, j]) replies of species i,
                       delays from the truncated Lomax density with scale c_j nu^(-beta), tail gamma_j
-  salience            nu i.i.d. from a free law on a fixed grid (zero plus 48 log-spaced points on
+  salience            nu i.i.d. from a free law on a fixed grid (zero plus 36 log-spaced points on
                       [0.05, 10]); the grid scale trades off with A and c, so the outputs are the
                       scale-free A * E[nu], Var(nu) / E[nu]^2 and beta
 
@@ -20,8 +20,10 @@ call within 600 s) and one sampled salience per call. Each sweep
   2. resamples every salience on the grid given the call's replies: Poisson count, the delays of its
      replies under its own salience-scaled kernel, and its reply exposure (end-of-record censoring included),
   3. M-step: salience law = average grid posterior (nonparametric EM step), A from the reply counts and the
-     posterior-mean exposures, (c, gamma, beta) jointly by maximum likelihood of the reply delays given the
-     sampled saliences of their sources, burst laws and hourly rates from the current causes.
+     posterior-mean exposures, burst laws and hourly rates from the current causes, and (c, gamma, beta)
+     jointly by maximum likelihood of the current reply assignment with each evoking call's salience
+     INTEGRATED over the grid law (not conditioned on its sampled value: conditioning lets the chain drift
+     along the c nu^-beta ridge); refitted every sweep for 40 sweeps, then every KERNEL_EVERY-th sweep.
 Estimates average the second half of the sweeps. A wall-time guard (TIME_LIMIT) ends the sweeps early on a
 slow machine.
 
@@ -52,7 +54,7 @@ HOURS = 24
 GRID = np.r_[0.0, np.geomspace(0.05, 10.0, 36)]
 C_BOUNDS = (2.0, 20.0)
 G_BOUNDS = (0.7, 1.5)
-B_BOUNDS = (0.0, 0.5)
+B_BOUNDS = (0.0, 1.0)
 SWEEPS = 400
 KERNEL_EVERY = 2        # after sweep 40 the delay parameters are refitted every KERNEL_EVERY sweeps
 TIME_LIMIT = 540.0
@@ -351,7 +353,7 @@ def run(data_dir, seed=0, sweeps=SWEEPS, init=None):
     # starting point: everything spontaneous, salience 1, a wide salience law
     phi = np.repeat((np.bincount(sp, minlength=NS) / (t1 - t0))[:, None], HOURS, 1) * 0.6
     A = np.full((NS, NS), 0.1)
-    cs = np.full(NS, 6.0); gs = np.ones(NS); beta = 0.25
+    cs = np.full(NS, 6.0); gs = np.ones(NS); beta = 0.5
     if init is not None:                  # diagnostics only: start from given (c, gamma, beta)
         cs, gs, beta = np.asarray(init[0], float), np.asarray(init[1], float), float(init[2])
     pb = np.r_[0.7, np.full(NB, 0.3 / NB)]

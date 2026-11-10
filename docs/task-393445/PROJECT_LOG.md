@@ -208,3 +208,179 @@ Next steps once the decision is made: change generator (+ instruction draft + pr
 calibration fits (evidence/pool.py: ref on shipped hidden, independent + exact_variant on shipped + k1, beta0, nocm,
 smoother_w2/w8 on shipped), calibrate_table.py -> TOL_*, fill instruction placeholders, Docker final_validation.sh
 (build, A, B, C; at most 2 verifier streams), README, REVIEW_CHECKS.md, make_upload.py --check 393445.
+
+## 11. Decision: beta in [0, 1]; round 4 (2026-11-10, 12:20-, other laptop)
+
+Session start: `git pull` (up to date); `make_upload.py --check all`: refusals of other tasks (381730, 381775, 382876,
+390027, 392739, 392762, 392870, 393406, 393413, 393490, 393492, 393534, 394683, 404444, 404460) and PLATFORM COPY AT
+RISK for 393448 (one "independent of" wording rule) reported to the author, not touched; 393445 refused only for the
+missing instruction.md. No stale jobs of other sessions: no python processes; the only container is Docker's own
+buildx builder (buildx_buildkit_desktop-linux, idle); three claude.exe processes are VS Code chat panels. RAM is the
+constraint on this laptop (~200-450 MB available with the usual apps open), so fits run with 4 workers.
+Author's decision (12:25): option (1), widen beta to [0, 1].
+Changes (no other generator change):
+- generate_data.py: beta dev 0.7 / 0.4 / 0.95, hidden 0.85 / 0.3 / 0.95 / 0.6 / 0.0 / 0.75 (the round-3 values x ~2,
+  kept below the bound 1 so a clamped estimate can err both ways except at the edge); docstring 0 <= beta <= 1.
+- estimate.py: B_BOUNDS (0, 1), start beta 0.5 (middle of the range). comparator.py, exact_variant.py, control_sem.py
+  clamp to [0, 1]; controls.py beta_mid = 0.5; isolation_check.py answer 0.5; test_state.py contract latency_exponent
+  in [0, 1]; val/oracle_beta.py bounds (0, 1).
+- instruction_draft.md: "$ 0 \le \beta \le 1 $" and "a number between 0 and 1" (Claude's edits, disclosed here).
+- premise_table.txt revision 4: latency rows recomputed (median over all replies 2.5-6.2 s; 8.6-22 % within 1 s,
+  22-44 % within 2 s, 4.1-8.2 % after 60 s; species-0 medians at urgency 0.25 / 1 / 4 from 6.5 / 4.5 / 3.1 s at
+  beta 0.3 to 21.4 / 6.1 / 2.0 s at beta 0.95); beta framed as an urgency exponent (assumption), not Pieron's sensory
+  exponent. Check-10 re-review requested (read-only subagent).
+- Round-3 results archived in val/archive_v3/. Round 4: val/run_validation.py 4 (27 reference fits, offsets 1-3,
+  all nine specifications; data in the scratchpad val_data4; VAL_DATA is now a required environment variable).
+- The Docker pipeline (evidence/final_validation.sh, run_controls.py) assumed WSL bind mounts; ported to the
+  docker create / cp pattern of tasks/task-404404/solution/evidence (no WSL on this laptop).
+Check-10 review round 3 (revision 4, read-only subagent, 12:45): PASS WITH FIXES, wording only, no regeneration. Every
+latency number re-derived from the generator and matching. Fixes applied to premise_table.txt: truncated medians
+(6.3 / 4.4 / 3.1 s at beta 0.3; 20.2 / 6.0 / 2.0 s at beta 0.95), nu = 0.25 marked illustrative (the beta 0.95 sets
+use atom laws), beta = 0 row value 7.5 s, slow-reply tail (Lomax scale > 30 s: 0-3.3 % of replies, > 100 s:
+<= 0.16 %; also for the README), Leavesley & Magrath 2005 annotated as a non-vocal analogy for the direction only and
+"no numeric source relates vocal reply latency to urgency: the effect size is an assumption", the identifiability
+reason for the range moved out of the table (it is development history, kept here).
+Round 4 result (27 reference fits, 12:35-13:05, val/results.jsonl; data scratchpad val_data4): hidden specifications
+(18 fits) worst A 0.0223, rho 0.0169, V rel 16.7 % (hidden_2 k1), beta 0.177 (hidden_2 k1, +); all 27: beta within
+-0.210 .. +0.142. Per-spec mean beta error -0.09 .. +0.13 (hidden_1 +0.13 on all three: a systematic pull toward 1 at
+beta 0.85). Independent comparator on two realisations: dev_3 k1 -0.258 (reference -0.210), hidden_1 k1 -0.003: the
+errors are the data's, as in round 3. Expected TOL_B ~0.22-0.25 against true beta 0-0.95: every constant fails
+(hidden_5 = 0 and hidden_3 = 0.95), the beta0 control fails five files (0.3 to 0.95 off). Spec accepted; the shipped
+files were generated from the pre-registered seeds (12:45; dev 46,580-51,789 calls, hidden 38,388-50,810).
+Fit times rose to 350-466 s when 7 processes and a container shared the laptop (RAM swapping); alone ~150-220 s.
+Docker: images built (12:48; slc-verifier / slc-agent); offline oracle run started. Calibration fits:
+evidence/fits_main.jsonl (ref x6 + dev_1, beta0, nocm, smoother_w2/w8 x6; pool.py 2 workers), evidence/fits_alt.jsonl
+(independent, exact_variant on the shipped hidden files and on val_data4 k1; pool.py 4 workers).
+Instruction draft: "about 50 m" -> "the recorder's 50-m detection radius" (hedge rule) and the new sentence "The
+processes of the three species are mutually independent, and no call influences them." (joint-law rule); both
+Claude's, disclosed. dev/task-393445/invariant_ledger.txt written (ALL STATED; new make_upload rule).
+Offline oracle run (13:12, evidence/oracle_offline.py; agent image, --network none, 2 CPUs, 4096 MB): exit 0, 1377 s for
+the three development files while 7 fit processes ran (alone ~150-220 s per file); artifact estimate.py identical to
+solution/estimate.py. Dev estimates: beta 0.651 / 0.532 / 0.767 (truth 0.7 / 0.4 / 0.95). The five verifier runs must
+run with no fits alongside, or the 540-s guard could cut a chain and break determinism.
+Class-edge attack started (val/edge_check.py, edge_1: law {0, v1, e v1}, mean 1, Var 1, sdlog+ 0.5 exactly, beta 1,
+c 20/15/20, gamma 0.7/1.5/1.0, column sums 0.35; offsets 1, 2).
+
+## 12. Review fixes, instruction rewrite, class-edge failure (2026-11-10, 13:15-)
+
+REVIEW_CHECKS pass (read-only subagent, 13:15): (1) runtime gate missing in tests/test_state.py (exit observed after
+the 600-s limit was still graded; no final limits check at exit) -> template's else-branch and check(final=True)
+ported, isolation_check.py late_exit / late_disk ported from #404488; (2) SIMILARITY with #393474: whole instruction
+ratio 0.67, record.csv sentence 0.97, rounding 0.92, count-law 0.89, key description 0.89, every stated constant equal
+-> instruction rewritten from scratch by Claude (new structure: objective first, origin paragraphs headed
+"Spontaneous calls." / "Co-evoked calls." / "Urgency." / "Replies.", output contract after the model; "urgency"
+for salience in the prose) and the stated class moved inside the old one with margin to the generated values:
+support [0, 9] (max 8), Var [1.1, 2.6] (1.21-2.28), E nu^4 <= 7.5 (E nu^2)^2 (<= 6.68), 2.5 <= c <= 18 (3-16),
+0.75 <= gamma <= 1.45 (0.80-1.35), column sums >= 0.38 (>= 0.40). The estimator keeps its wider box (c [2, 20], gamma
+[0.7, 1.5]); README says so. Similarity after the rewrite (difflib, paragraph best match): non-mandated paragraphs
+0.26-0.50 against #393474 and 0.28-0.50 against #404488, the files paragraph 0.63 / 0.71 (paths); whole 0.54 / 0.48,
+the rest being the mandated execution-contract sentences. (3) joint law sentence and (4) hedge fix now in
+instruction.md; (5) README gamma 0.80-1.35; (6) estimate.py docstring stale (48 grid points, conditional delay fit):
+to fix after the calibration fits (they import the file); (7) "without error" for the species labels added;
+(8) hidden_4's urgency law equals dev_3's ({0, 1, 4}): not changed (no ground truth of the dev files is shipped);
+(9) README to state the guard never fired; (10) README claims to recheck after calibration.
+Every sentence of the new instruction.md was drafted by Claude (disclosure; author's standing choice); mandated
+sentences unchanged. invariant_ledger.txt rewritten for the new paragraphs (ALL STATED).
+
+Class-edge attack (val/edge_check.py, edge_1 at the OLD bounds: law {0, 0.886, 2.410}, Var 1, sdlog+ 0.5, beta 1,
+c 20/15/20, gamma 0.7/1.5/1.0, column sums 0.35): beta 0.161 (k1) and 0.294 (k2) for a true 1.0, V +23 % / +29 %,
+A <= 0.016. beta is NOT identified at that corner. Variants running (val/edge_variants.py): corner of the NEW class
+(Var 1.1, c 18/15/18, gamma 0.75/1.45/1.0, column sums 0.38), the same with c 8/6/8, and edge_1 started at the true
+(c, gamma, beta).
+Calibration so far: independent comparator beta errors up to -0.245 (hidden_4 k1) and -0.207 (hidden_4 shipped):
+TOL_B will be ~0.31.
+Edge diagnosis (val/edge_variants.py, val/edge_results.jsonl; one realisation each unless stated; beta truth 1.0):
+edge_1 started at the true (c, gamma, beta): 0.162 (returns to the same value: the estimator's fixed point, not a
+mixing failure). NEW-class corner (Var 1.1, sdlog+ 0.5, c 18/15/18, gamma 0.75/1.45/1.0, column sums 0.38): 0.389;
+c 8/6/8: 0.244; sdlog+ 0.6: 0.310; 0.7: 0.302; 0.9: 0.185 (V +43 %); column sums 0.50: 0.227; gamma 1.0/1.1/1.0: 0.354;
+low bursts (p 0.04): 0.205; beta 0.8 truth: 0.230; Var 1.8: 0.573 (V -2 %). Every corner variant overstates V by
+23-43 % except Var 1.8. The generated laws all put E[nu 1{nu >= 3}] = 0.27-0.60 on large urgencies (corner laws:
+none); a corner law with that share exactly 0.2 (atoms {0, 0.924, 2.351, 3}, Var 1.1, sdlog+ 0.5): 0.268 and 0.270
+(two seeds), and 0.089 for a true 0.5. So the tail restriction alone does not restore identification; the failure
+needs several edges at once (low urgency variance, slow and heavy-tailed kernels, few replies, beta near 1), far
+from every generated specification. Next test: the corner of a class tightened to just outside the generated values
+(Var 1.15, sdlog+ 0.6, tail share 0.25, c 16/12/16, gamma 0.8/1.4/1.0, column sums 0.40, beta 0.95; two seeds).
+Calibration: fits_alt.jsonl complete (24); fits_main 20 of 31, smoothers also in fits_main2.jsonl (second pool).
+Near-generated corner (Var 1.15, sdlog+ 0.6, tail 0.25, c 16/12/16, gamma 0.8/1.4/1.0, column sums 0.40, beta 0.95):
+0.142 and 0.140 (two seeds): moment bounds cannot restore identification; the lumpy low-variance law is the problem.
+Author's decision (14:05): DISCLOSE THE URGENCY-LAW FAMILIES (scaled beta 8 Beta(a, 7a), 0.25 <= a <= 0.6; truncated
+log-normal rescaled to mean 1, 1.25 <= sigma <= 1.45, 8.5 <= b <= 10.5; at most four values incl. 0, largest >= 4 with
+probability >= 0.1), no new data. Family corners with the harshest stated kernel (c 18/15/18, gamma 0.75/1.45/1.0,
+column sums 0.38, bursts p 0.08, beta 1): beta 0.582 / 0.902 (beta a 0.6), 0.810 / 0.798 (log-normal 1.25, 8.5),
+0.798 / 0.839 (atoms {0, 0.9, 4}); V +16 .. +31 %. Better, but beta -0.42 and V +31 % exceed TOL_B / TOL_V; every
+fit pushed c to the estimator's bound 20 (slow heavy-tailed kernels). Added kernel restriction: c_j (2^(1/gamma_j) - 1)
+<= 12 (untruncated median delay beyond 0.5 s at nu = 1; generated 3.8-10.7 s): "at least half of the replies to a call
+with nu = 1 come within 12.5 seconds". Family corners at median 12 s (c 7.9 / 18 / 12, gamma 0.75 / 1.45 / 1.0) running.
+Calibration done (14:10, 48 correct-method fits): TOL_A 0.030 (worst 0.0223 ref hidden_6 k2), TOL_RHO 0.025 (0.0169),
+TOL_V 0.270 (0.2141 exact_variant hidden_1), TOL_B 0.310 (0.2450 independent hidden_4 k1). Science controls on the
+shipped files: beta0 fails 4/6 (ratios 2.74, 3.06, 1.94, 2.42; passes hidden_2 0.97 and hidden_5 0.40), nocm 5/6
+(1.02-2.53), smoother_w2 6/6 (3.09-4.29), smoother_w8 6/6 (3.16-4.54). Constants written to tests/test_state.py and
+the instruction; images rebuilt 14:12. Docker stream B started 14:13 but waits: another session (#393448) runs 3
+verifier containers since 13:49; author (14:15): wait for it, do not stop it.
+Final-class corners (14:17; families at their smallest variance, every kernel at the median bound 12 s: c 7.9/18/12,
+gamma 0.75/1.45/1.0, beta 1, column sums 0.38, co-evoked p 0.08; two seeds each): beta 0.816 / 0.907 (beta family),
+0.974 / 0.931 (log-normal), 0.972 / 0.901 (atoms); worst beta error 0.18 (TOL_B 0.31); A <= 0.015; V +12 .. +31 %
+(two of six exceed TOL_V 0.27: +0.275, +0.306). Accepted and stated in the README (Identifiability), not hidden.
+instruction.md final (14:20): urgency paragraph now names the three families with parameter ranges (Claude's
+sentences: "The law has mean 1, lies within ... belongs to one of three families, with parameters that are not given:
+...; or a law on at most four values, one of them 0, whose largest value is at least 4 and has probability at least
+0.1." and "In every case the variance ..."), kernel sentence adds "and c_j (2^{1/gamma_j} - 1) <= 12, so that at least
+half of the replies to a call with nu = 1 come within 12.5 seconds". Disclosure: EVERY sentence of instruction.md was
+drafted by Claude (author's standing choice); the mandated CLAUDE.md sentences are used verbatim. Similarity: whole
+0.51 (#393474) / 0.46 (#404488); every non-mandated paragraph <= 0.50 except the files paragraph 0.63 / 0.71.
+Evidence staged in solution/evidence/: comparator.py, exact_variant.py, control_sem.py, synthetic_plots.py (+ .txt),
+premise_table.txt, calibration_table.txt, control_margins.txt, edge_results.txt. NOT shipped: smoother_gpt.py (98 %
+identical to the copy #393474 ships, 90 % to #404488's: solution-code similarity risk); its stored outputs ship in the
+replay answers and the README names it as the family's shared baseline. Similarity of shipped code vs the
+solution/ code of #393474 / #404488 / #393534 (difflib line ratio): estimate.py 0.15, comparator 0.15, exact_variant
+0.28, control_sem 0.20, synthetic_plots 0.26.
+Docker (final images of 14:08-14:12): stream B started 14:47 once #393448 freed slots (it ran 3-4 containers 13:49-14:56).
+24 replay / exploit / probe controls all as expected (14:47-14:56): every exploit and contract control 0, isolation
+probes lingering_process / state_carry / empty_workdir 1, beta0 (9 of 34 checks failed), nocm (8), beta_mid (3),
+smoother_w2 (16), smoother_w8 (19) all 0; 34 CTRF records with 34 distinct names in every run; no reward.json.
+Stream A (offline oracle + verifier runs 1-3) started 14:56; chained: R 4 5 after B, then C (isolation).
+15:09 Docker VM crash (docker-desktop WSL distro exited, wsl-bootstrap error; ~140 MB RAM free, heavy paging), automatic
+restart failed ("checking WSL version"). Lost: stream A's verifier runs 1-3 had not started ("image not found" while
+the engine was down) and stream B's exact_variant + probes. Kept: offline oracle run (15:02, exit 0, 358 s, artifact
+sha256 b19bb3a6... = solution/estimate.py), 24 controls and the live independent alternative (reward 1, 34/34, 365 s),
+saved as evidence/control_results_main.json. Recovery 15:15: stopped Docker processes by PID, wsl --shutdown, started
+Docker Desktop (engine up in 5 s, images intact). Restarted: verifier runs 1-5 (streamA2.out) and exact_variant +
+probes (streamB2.out, control_results_ev.json); isolation check after both.
+
+## 13. Final validation (2026-11-10, 15:15-16:40; final images slc-verifier 89b1c682..., slc-agent 3f08e870...)
+
+- Offline oracle (agent image, --network none, 2 CPUs, 4096 MB): exit 0, 358 s, artifact sha256 b19bb3a6... identical to
+  solution/estimate.py.
+- Five verifier runs on that artifact (15:15-16:07, one other container alongside): reward 1 each, 34/34 checks, 34
+  distinct CTRF records, no reward.json, diagnostics.json byte-identical (sha256 1484fdd9009e5b24...), 620-758 s per run
+  (the 540-s guard never stopped a chain). Reference worst errors 0.0126 / 0.0134 / 7.3 % / 0.125 (tolerance ratios
+  0.42 / 0.54 / 0.27 / 0.40). The image's answers equal the stored host fits.
+- Controls (26, control_results.json = control_results_main.json + control_results_ev.json): all as expected;
+  independent live reward 1 (365 s), exact_variant live reward 1 (2643 s, ~440 s per dataset with a verifier run
+  alongside).
+- Fault probes (collect / bound / SIGTERM / SIGKILL: exit 2 / 124 / 143 / 137, reward.txt 0, no reward.json) and the
+  read-only probe: ALL PASS.
+- Regeneration in the image: every data file byte-identical; ground_truth.json identical apart from CRLF line endings
+  (written on Windows by Path.write_text); follow-up check appended to regeneration.txt.
+- Isolation check (16:35, SLC_ISO_LIMIT=2: one other session's container ran on the 6-CPU VM): 12 exit paths incl.
+  late_exit / late_disk and the limits probe: ALL PASS, 75 s. probes.py gained the SLC_ISO_LIMIT override (default 1).
+- compare_runs.py: OVERALL OK. Evidence copied to solution/evidence/. make_upload.py --check 393445: OK.
+Final read-only review (16:40, subagent) and fixes:
+- Identifiability: the atoms corner {0, 0.9, 4} (Var 1.14) was not the family's smallest variance; the variance bound
+  1.1 binds: {0, 0.833, 4} (0.18 / 0.72 / 0.10, sdlog+ 0.513). Two fits at the final corner: beta 0.978 / 0.973, V
+  +19 % / +14 %, A <= 0.014. Beta family widened to a <= 0.65 for margin and tested: beta 0.753 / 0.696, V +30 % /
+  +28 % -> reverted to a <= 0.6 (hidden_2 sits on that bound; README says why). Final corners: beta 0.82-0.98, V +12 %
+  .. +27.5 % (one log-normal fit over TOL_V by 0.005), A <= 0.015. README "Edges" rewritten (kernel medians 12 / 11.0 /
+  12 s: the gamma 1.45 kernel is at the cap c = 18).
+- instruction (Claude's wording, disclosed): "can differ between species and between datasets" (hidden_6 has three
+  identical profiles), "Within a dataset, all urgencies ..." (was "In one dataset"), "`<DIR>` holds a `calls.csv` and
+  a `record.csv`" (was a pointer-back "in the format above").
+- premise_table.txt: co-evoked row (0.04-0.08 per spontaneous call, 1.9-4.7 per daylight hour, 2.9-9.7 % of calls),
+  calls per species per day 406-664, the TO DO replaced by the measurement (5.3-15.7 % of consecutive same-species
+  intervals < 0.8 s, per species and file); README states it.
+- README: exact_variant distance 2.5 % (was 2.4 / 2 %), "relaxes" (was "removes"), hidden_3 Var 2.28, Lloyd-Smith 2005
+  added to the references, unshipped claims dropped (true-parent beta 0.03 from round 3, the 1.6e-6 gradient check,
+  the conditional-fit drift), isolation run described as "at most one other container allowed alongside" and the
+  probe log annotated.
+- Not changed: README length (~330 lines, as the sibling tasks), hidden_3's top-atom probability 0.10 on its bound.
+make_upload.py --check 393445: OK.

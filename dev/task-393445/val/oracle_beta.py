@@ -64,7 +64,7 @@ def simulate_labelled(spec, rng):
 
 def fit_true_nu(lag, jsrc, nusrc):
     x0 = np.r_[np.log([6.0] * 3), np.zeros(3), 0.25]
-    bnds = [(np.log(2), np.log(20))] * 3 + [(np.log(.7), np.log(1.5))] * 3 + [(0.0, 0.5)]
+    bnds = [(np.log(2), np.log(20))] * 3 + [(np.log(.7), np.log(1.5))] * 3 + [(0.0, 1.0)]
     # reference's conditional likelihood written inline: delays beyond MIN_LAT, scale c nu^-beta
     def f(x):
         a = np.exp(x[jsrc]) * nusrc ** (-x[6]); gg = np.exp(x[3 + jsrc])
@@ -91,7 +91,7 @@ def main(pairs):
         lagk = np.maximum(t[kid] - t[par[kid]] - e.MIN_LAT, 0.0)
         colsum = np.asarray(spec["A"]).sum(0)
         x0 = np.r_[np.log([6.0] * 3), np.zeros(3), 0.25]
-        bnds = [(np.log(2), np.log(20))] * 3 + [(np.log(.7), np.log(1.5))] * 3 + [(0.0, 0.5)]
+        bnds = [(np.log(2), np.log(20))] * 3 + [(np.log(.7), np.log(1.5))] * 3 + [(0.0, 1.0)]
         res = minimize(e.marginal_nll, x0, args=(sp[parents], cnt[parents].astype(np.int64), ptr, lagk,
                                                  np.log(np.maximum(pi, 1e-300)), e.GRID, colsum),
                        method="L-BFGS-B", jac=True, bounds=bnds)

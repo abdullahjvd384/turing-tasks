@@ -34,7 +34,7 @@ def make(name):
             A = np.where(fit["A"] < 1e-4, 0.0, fit["A"])
             return {"response_matrix": [[round(float(v), 6) for v in row] for row in A],
                     "salience_variance": round(max(fit["V"], 0.0), 6),
-                    "latency_exponent": round(min(max(fit["beta"], 0.0), 0.5), 6)}
+                    "latency_exponent": round(min(max(fit["beta"], 0.0), 1.0), 6)}
         return est
     if name == "exact_variant":
         sys.path.insert(0, str(ROOT / "dev" / "task-393445" / "alt"))
