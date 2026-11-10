@@ -49,7 +49,7 @@ evidence/), which is never uploaded. The descriptive slug lives only inside `tas
   `authors` key and every old `[metadata]` key (`author_*`, `research_advisor`, `referred_by`,
   `tags`, `expert_time_estimate_hours`, `relevant_experience`, `conflicts_of_interest`), rename
   `field → category`, `subfield → subcategory`, add `version`, `reward_type`, `source`,
-  `public_overlap` and the four `network_mode`s (reference: `tasks/task-382876/task.toml`).
+  `public_overlap` and the four `network_mode`s (reference: `docs/TASK_TOML_TEMPLATE.toml`).
   **Never mix the two**. The common mix (a
   `turing/` name with `field`/`subfield`) is rejected with "task.toml does not match the schema 1.4
   structure: [metadata] category is missing, [metadata] subcategory is missing". Fix: rename

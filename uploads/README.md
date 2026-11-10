@@ -9,4 +9,3 @@ The zips are local files only (ignored by git since 2026-10-30); rebuild one wit
 | Zip | Last committed | Status |
 |---|---|---|
 | `task-381730.zip` | 2026-10-10 | Completed and approved (both pass5 models failed), as stated by the author on 2026-10-13. Do not rebuild or replace. |
-| `task-382876.zip` | 2026-10-12 | Completed and approved (both pass5 models failed), as stated by the author on 2026-10-13. Do not rebuild or replace. |

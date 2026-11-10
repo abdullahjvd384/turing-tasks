@@ -17,7 +17,6 @@ judgement against typical literature values, not reviewer verdicts.
 | 392869 | live-stream engagement | tips as frequent as chat messages; audience x3 jumps every ~5 min | QUESTIONABLE | not uploaded |
 | 393406 | parcel-hub faults | flow x3 jumps every ~5 min without a stated mechanism | questionable (low) | not uploaded |
 | 393413, 393540 | trading-system alerts, batch-pipeline errors | c 3-30 s; regimes 5-13 min | plausible | 393540 10-21 (L2-rejected) |
-| 382876 | incubation from exported cases | COVID-like medians, growth 0.12-0.30/d | plausible | not uploaded |
 | 392870 | malware dormancy, public-Wi-Fi tickets | epidemic-style exponential attack growth and incubation-shaped dormancy without a cyber rationale | QUESTIONABLE | not uploaded |
 | 393490 | force-clamp diffusion | D 0.2-1.5 nm^2/ms, ms-s disorder | plausible | not uploaded |
 

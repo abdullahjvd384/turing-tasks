@@ -592,7 +592,7 @@ Rules:
   side-of-peak indicators). On #382876 unimodality + slope bound was NOT enough (0.24 / 0.51 d vs
   tolerances 0.20 / 0.45); adding a curvature bound $ |f''| \le 0.4 $ was (0.17 / 0.37 d). Check
   every generated set satisfies each bound (Weibull with shape < 3 has unbounded $ f'' $ at 0:
-  restrict the range). Template: `dev/task-382876/evidence/identifiability.py`.
+  restrict the range). Template: `dev/shared/identifiability_example.txt`.
 - The README carries an **Identifiability** paragraph: the identification result, the disclosed
   restrictions, the bound they imply (with numbers), shipped evidence that every set satisfies
   them, and the calibration showing attainability. `tools/make_upload.py` refuses a README without

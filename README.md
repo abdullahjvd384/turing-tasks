@@ -10,7 +10,6 @@ project "Terminal Bench Science", projectId 198).
 | Task | Status | Folder |
 |---|---|---|
 | #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | completed and approved (both pass5 models failed), see [docs/task-381730/PROJECT_LOG.md](docs/task-381730/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
-| #382876 — `incubation-period-truncated-linelist` (mathematical-sciences / statistics) | completed and approved (both pass5 models failed), see [docs/task-382876/PROJECT_LOG.md](docs/task-382876/PROJECT_LOG.md) | [tasks/task-382876/](tasks/task-382876/) |
 
 Status as stated by the author on 2026-10-13. The approved upload bundles are in
 [uploads/](uploads/). Two further task slots were dropped on that date as too weak and removed
