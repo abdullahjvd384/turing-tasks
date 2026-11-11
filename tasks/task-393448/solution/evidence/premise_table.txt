@@ -1,0 +1,52 @@
+#393448 hawk-alarm-silence: physical premise table, revision 4 (2026-11-10, v1.1.0).
+Revision 4: heavier-tailed contagious calling (scale 9.6-15 s, exponent 0.50-0.62), stronger self-excitation
+(A[j][j] 0.40-0.50) and a stronger, slower flock level (log-sd 0.78-0.80, time scales 100-150 min); strict check-10
+review PASS with two wording fixes applied below (no answers-within-seconds claim; the level as a correlation time,
+never zero). Revision 3 (dev/task-393448/superseded/v1.0.4_data/premise_table_rev3.txt) passed the same review.
+Revision 2 (superseded/premise_table_rev2.txt) FAILED the strict review on: (1) freeze deficit 2.3-3.0 min vs the
+cited 4.8-min mean; (2) mu 0.20-0.45 left 64-82 % of encounters unrelayed; (3) a goldcrest-like example the marks
+do not match. Changes in the generator: freeze deficits 253-291 s (4.2-4.9 min); hawk-alarm events 2.5-3.7 per
+daylight hour (about the same total silenced time); mu 0.60-0.75 (2.3-4.1 seet calls per event); examples renamed;
+the responses evoked by a seet call follow its latent caller, not the detector's label; the unused seet sd removed.
+The minor points of the review are worded below.
+Revision 1 (dev/task-393448/superseded/premise_table_rev1.txt) FAILED the strict check-10 review on: fixed and wrong
+sun times; "party presence" not modelled; independent levels in a mixed flock; one unrelayed seet call per encounter
+with a reliable label; freeze shorter than cited; calls and alarms in the dark. Every point is addressed below
+(generator rewritten: tests/generate_data.py). Numbers: solution/evidence/premise_facts_val.txt (18 validation
+realisations of the 9 specifications, seed + 1000 k, k = 1, 2); the shipped files come from the same specifications.
+
+Story: one autonomous recorder in a mixed wood (deciduous with some conifers) at 51 N, 10 December - 2 January, local
+mean solar time. A resident mixed-species winter flock of three tit-like species forages through the wood. A detector logs every call with a species label and its peak frequency.
+Contact calling is contagious: hearing a call raises the chance that flock members call over the following
+seconds to minutes (social facilitation of calling). Hawk-alarm events (sightings of accipiters and other raptors, many of them false alarms) occur a few
+times an hour; each starts with a seet call that other birds relay, and the whole flock freezes for minutes.
+
+quantity | generated range | real-world range | citation
+---------|-----------------|------------------|---------
+daylight | sunrise, sunset and civil twilight computed per date at 51 N (NOAA approximation): sunrise 07:52-08:03, sunset 15:54-16:04, day 7.9-8.0 h; nothing at all is recorded outside civil twilight (0 calls); 4.5-7.3 % of calls in civil twilight; the activity window steps from 0 to about 0.13 of its daytime value at civil dawn and back at civil dusk (stated idealisation: activity starts and stops with civil twilight) | wintering passerines roost at night and are active from about civil dawn to civil dusk | Ekman 1989 (winter flock activity); almanac times
+calls per label per day | 293-488 (23,281-31,528 calls per 24-day dataset); daylight mean 0.58-0.95 calls/min per label; busiest 10 min 3.8-14.3 calls/min per label | parid flocks keep up frequent contact calls while foraging; rates of several calls per minute per party while near the recorder | Ekman 1989; Kondo & Watanabe 2009 (contact calls); no verified numeric per-bird rate
+daily shape | daylight window (logistic edges 0.35 h at sunrise / sunset) with a morning peak ~1 h after sunrise and a smaller afternoon peak ~1.2 h before sunset; within any 15 min of the active window the shape varies by at most x 2.0 | vocal activity of wintering tits highest in the morning, lower in the afternoon | model assumption (no numeric source)
+flock level M(t) (the flock's presence near the recorder; shared by the three species) | mean 1, log-sd 0.78-0.80 (SD 0.92-0.95 of the mean; 5-95 % range about 0.2-2.7, below about 0.2: flock mostly out of range; never exactly zero: idealisation), correlation time / regime length 100-150 min of the flock's use of the recorder's part of its range (jump / log-OU / semi-Markov); multiplies spontaneous calls of all species AND the encounter rate (an encounter is recorded only while the flock is near); responses are not scaled (the responders are near the caller, so near the recorder) | mixed flocks move through winter ranges of roughly 10-30 ha as one unit, of which a recorder covers 1-2 ha; no numeric source for residence times | Ekman 1989; Smith 1991; Gaddis 1980
+contagious calling (responses) | a call with label j adds A[i][j] x density to species i: 0.3 s latency (a ~0.1-s call is over) + truncated power law on [0, 480] s (scale 9.6-15 s, exponent 0.50-0.62): median 16-29 s, 10-16 % within 3 s, 27-39 % within 10 s, 90 % within 145-213 s, 99 % within 408-436 s; A[j][j] 0.40-0.50, at least 2.67 x every heterospecific entry; column sums 0.45-0.70; spectral radius 0.50-0.61 (mean cluster 2.0-2.6 calls); realised response shares 0.41-0.61; 3.1-5.3 % of the response mass lies beyond 300 s (responses are not scaled by M: stated idealisation; the level's correlation over the 8-min response window is at least 0.92); responses evoked by seet calls (inside the freeze they start) are 0.5-0.7 % of the calls of the hidden files (evidence/premise_extra.txt) | calling is socially facilitated, so a flock's calling comes in bouts lasting minutes; the sub-second-to-2-s call-exchange mode is not modelled separately (idealisation); heterospecific calls are heard and used, less than conspecific ones | Kondo & Watanabe 2009; Magrath et al. 2015; no verified numeric source for the tail, the response shares or the cluster size
+hawk-alarm events | Poisson, rate r x M(t) x daylight window: 2.3-4.7 per daylight hour (440-894 per dataset); none in the dark | hawk alarms in winter flocks are frequent and many are given to non-dangerous birds (false alarms) | Gaddis 1980; no verified numeric source for the hourly rate
+seet calls per event (relays) | the first seet call is relayed by Poisson(mu) seet calls 0.2-3 s later, each relayed in turn (mu 0.60-0.75): 2.3-4.2 seet calls per event (P(no relay) 0.47-0.55); 56-76 % of seet calls within 3 s of the previous one; 1,160-2,946 seet calls per dataset | seet calls are given and repeated by several birds and species in quick succession | Magrath et al. 2015
+seet call labels | the detector's species label of a seet call is drawn from fixed probabilities independently of its latent caller: the share of seet calls is scored over all calls, not per species; responses to a seet call follow its caller | seet calls converge between species and are hard to assign | Marler 1955; Magrath et al. 2015
+seet peak frequency | flat-topped law (uniform over a 1.8-kHz range centred at 7.7-8.1 kHz, blurred by 0.15 kHz), on [6.8, 9.2] kHz | seet calls are high-frequency pure tones of about 7-8 kHz; at 8 kHz the tit hears far better than the hawk | Marler 1955; Klump, Kretzschmar & Curio 1986
+regular call peak frequency | per species a truncated normal of low calls (modes 3.0-6.0 kHz) plus a flat-topped high-call component (12-34 % of calls, 6.9-8.9 kHz) on [1.5, 9.0] kHz: 5,042-8,791 regular calls per dataset inside 6.8-9.0 kHz, where seet calls are 11-32 % of calls | tit contact calls about 3-7 kHz; high thin 'see' calls of tits at about 7-9 kHz overlap the seet band | Cramp & Perrins 1993; Cramp 1992
+freeze after a seet call | Phi(t) = psi(time since the latest seet call); psi(0+) 0.05-0.18 (near silence), psi <= 0.25 at 30 s, half recovered after 237-321 s, deficit 253-291 s (4.2-4.9 min of full-silence equivalent), psi(600 s) 0.875-1, psi = 1 from 900 s; resets at each new seet call; applies to spontaneous calls and responses of all species, not to seet calls; daylight mean Phi 0.74-0.86, Phi < 0.5 on 12-27 % of daylight | after alarm calls, parids, nuthatches and woodpeckers freeze for up to 15 min (mean 4.8 min, SD 3.2, n = 49); the model's deficit is 88-101 % of that mean; one curve after every seet call (the spread of real freezes, SD 3.2 min, is not modelled: stated idealisation) | Gaddis 1980, as reported in Condor 89(4): 936-940
+same-label calls < 0.1 s apart | 0.13-0.69 % of consecutive same-label gaps (different birds) | birds of a flock may call at the same moment; complete detection | idealisation
+
+Idealisations (stated in the instruction and README): detection and labelling complete for contact calls; seet
+labels uninformative; encounters independent of the calls given the flock level; one freeze curve per dataset,
+the same after every seet call, resetting at each one; contagion the same at every time of day; peak frequency
+independent of time and cause; shape and rates constant over the 24 days apart from the dates' sun times.
+
+References: Marler, P. (1955). Characteristics of some animal calls. Nature 176, 6-8. Gaddis, P. (1980). Mixed
+flocks, accipiters, and antipredator behavior. Condor 82, 348-349. Klump, G. M., Kretzschmar, E. and Curio, E.
+(1986). The hearing of an avian predator and its avian prey. Behavioral Ecology and Sociobiology 18, 317-323.
+Ekman, J. (1989). Ecology of non-breeding social systems of Parus. Wilson Bulletin 101, 263-288. Cramp, S. (ed.)
+(1992), Cramp, S. and Perrins, C. M. (eds.) (1993). Handbook of the Birds of Europe, the Middle East and North Africa,
+Vols. VI and VII. Oxford University Press. Kondo, N. and Watanabe, S. (2009). Contact calls: information and social
+function. Japanese Psychological Research 51, 197-208. Magrath, R. D., Haff, T. M., Fallow, P. M. and Radford, A. N.
+(2015). Eavesdropping on heterospecific alarm calls. Biological Reviews 90, 560-586. Smith, S. M. (1991). The
+Black-capped Chickadee: Behavioral Ecology and Natural History. Cornell University Press.

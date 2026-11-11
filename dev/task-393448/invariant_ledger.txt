@@ -1,0 +1,33 @@
+#393448 input-domain ledger (2026-11-11): every relation and invariant tests/generate_data.py fixes for ALL datasets,
+where instruction.md states it, and whether the oracle (solution/estimate.py) relies on it.
+v1.1.0 re-check (2026-11-10): invariant_audit.py again finds no SPECS parameter constant across the 9 specifications (level.sd
+0.78 / 0.80, level.tau 6000-9000, c, gamma, A, m vary); no relation changed; the stated level bound is now 1 - u/600.
+Parameter scan: python dev/shared/invariant_audit.py tasks/task-393448 (no SPECS parameter constant across the 9
+specifications; level and freeze forms vary over 3 families each; module constants either stated or parts of laws the
+instruction declares free: BLUR, the contact-call mixtures M_*, WARM = stationary start).
+
+relation / invariant (generator)                                        | stated in instruction.md                         | oracle relies
+R1  seet caller species and seet label drawn independently, same law    | P3 "drawn independently of each other from the same unspecified species probabilities" | yes (label column for seet responses)
+R2  one label law for all seet calls (opening calls and relays)         | P3 "the label of every seet call (opening call or relay)" | yes (one w)
+R3  one peak-frequency law for all seet calls, independent of label    | P9 "every seet call in a dataset follows one unspecified law"; "independently of its time, its cause and every other call" | yes (one G)
+R4  one contact-call frequency law per species, spontaneous = responses | P9 "a contact call or response of species i follows an unspecified law" | yes (one F_i)
+R5  one relay-delay law per dataset; Poisson relay counts, same mean     | P6 "Poisson-distributed number ... with mean mu", "every relay is relayed in turn by the same rule", "The law of the relay delays is unspecified" | yes
+R6  relays independent of level, event times, contact calls, responses  | P6 (exact list)                                   | yes
+R7  event times exogenous, Poisson with intensity M h                   | P6 "the event times are exogenous: no call influences them" | yes
+R8  h follows the dates' sun times, zero in the dark                    | P6 "follows the dates' sunrise and sunset and is zero between civil dusk and civil dawn" | yes (15-min clock bins: approximation, drift <= 11 min, README)
+R9  no call at all outside civil twilight (responses there dropped)     | P2 "no call occurs between the end of civil dusk and the start of civil dawn" | no (approximation, README)
+R10 one shared flock level for the 3 species and the events            | P4, P5, P6                                        | yes
+R11 level exogenous, stationary, SD <= mean, corr bound                 | P4                                                | yes (jump cap)
+R12 a_i follows the dates' sun times, 15-min ratio <= 2.5               | P5                                                | 15-min bins
+R13 one freeze psi per dataset for all species, spontaneous + responses | P7                                                | yes
+R14 freeze resets at the latest seet call; seet calls never silenced    | P7                                                | yes
+R15 responses: Phi A[i][j] g_j, no level factor, seet calls via caller  | P8                                                | yes (caller -> label, R1)
+R16 delay family, latency 0.3 s, support to 480.3 s, c and gamma ranges | P8                                                | yes
+R17 A[j][j] >= 2 A[i][j]                                                | P8                                                | no
+R18 seet calls are never responses                                      | P8                                                | yes
+R19 rounding: times to 1 ms, peak frequency to 0.01 kHz                 | P2                                                | no
+R20 record 24 days, start 0, end 2073600, 51 N, 10 Dec - 2 Jan          | P1, P2                                            | yes
+Free (form unstated, varied or nonparametric in the oracle): level form (3 families), psi form (3 families), relay delay
+law (scaled beta, parameters vary; oracle histogram), seet and contact-call frequency laws (oracle histograms), a_i and h
+shapes (oracle 15-min profiles), label / caller probabilities (vary).
+ALL STATED

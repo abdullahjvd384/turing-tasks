@@ -1,0 +1,48 @@
+commit cf23cf663c6b7a2e77fee2f3350e579951e27b1a
+Author: abdullahjvd384 <abdullahjvd384@gmail.com>
+Date:   Tue Nov 10 08:48:59 2026 +0500
+
+    404488: v1.0.2 runtime-gate fix (exit after the limit refused, final limits check), isolation late_exit/late_disk; re-validation pending (first attempt spoiled by CPU load), resume steps in PROJECT_LOG 9a
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/tasks/task-393448/tests/test_state.py b/tasks/task-393448/tests/test_state.py
+index 534af28..1697405 100644
+--- a/tasks/task-393448/tests/test_state.py
++++ b/tasks/task-393448/tests/test_state.py
+@@ -292,9 +292,18 @@ def _run(dataset):
+                 while True:
+                     try:
+                         proc.wait(timeout=WATCH_SEC)
+-                        break
+                     except subprocess.TimeoutExpired:
+                         pass
++                    else:
++                        # The program has exited. It counts only if it exited within CALL_TIMEOUT_SEC (the
++                        # exit can fall inside the last watch interval, after the limit), and the limits are
++                        # measured once more, unthrottled, so that CPU, memory or disk used in the last
++                        # interval (or still held by anything left behind) is not missed.
++                        if time.monotonic() - start >= CALL_TIMEOUT_SEC:
++                            timed_out = True
++                        else:
++                            exceeded = limits.check(final=True)
++                        break
+                     if time.monotonic() - start >= CALL_TIMEOUT_SEC:
+                         timed_out = True
+                         break
+@@ -589,10 +598,14 @@ class _Limits:
+         except (subprocess.TimeoutExpired, ValueError, OSError):
+             return None
+ 
+-    def check(self):
++    def check(self, final=False):
++        """One measurement; memory is measured at most every 1 s and disk every 2 s, except in the final
++        measurement after the program has exited (final=True), which measures both."""
+         if self.uid is None:
+             return None
+         now = time.monotonic()
++        if final:
++            self.next_mem = self.next_disk = 0.0
+         for pid in filter(str.isdigit, os.listdir("/proc")):
+             try:
+                 if os.stat(f"/proc/{pid}").st_uid != self.uid:

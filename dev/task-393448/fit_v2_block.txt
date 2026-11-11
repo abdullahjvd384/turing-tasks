@@ -1,0 +1,173 @@
+def fit(data_dir, sweeps=SWEEPS, seed=0, start_khz=START_KHZ, cell=None):
+    global CELL
+    if cell is not None:
+        CELL = cell
+    rng = np.random.default_rng(seed)
+    calls = pd.read_csv(os.path.join(data_dir, "calls.csv"))
+    rec = pd.read_csv(os.path.join(data_dir, "record.csv"))
+    t0, t1 = float(rec["start"].iloc[0]), float(rec["end"].iloc[0])
+    t = calls["time"].to_numpy(float) - t0
+    sp = calls["species"].to_numpy(np.int64)
+    khz = calls["peak_khz"].to_numpy(float)
+    order = np.lexsort((sp, t))
+    t, sp, khz = t[order], sp[order], khz[order]
+    n, T = len(t), t1 - t0
+    nsteps = int(np.ceil(T / STEP))
+    per = int(round(STEP / CELL))
+    ncell = nsteps * per
+    stepk = np.minimum((t / STEP).astype(np.int64), nsteps - 1)
+    tod = (((t + t0) % DAY) / DAY * NPROF).astype(np.int64) % NPROF
+    step_prof = ((((np.arange(nsteps) + 0.5) * STEP + t0) % DAY) / DAY * NPROF).astype(np.int64) % NPROF
+    cell_step = np.arange(ncell) // per
+    fbin = np.clip(np.ceil((khz - F0) / FW - 1e-6).astype(np.int64) - 1, 0, NF - 1)
+    may_reg = khz <= REG_TOP + 0.005
+    may_alarm = khz >= SEET_BOTTOM - 0.005
+    head, cand, lags = candidate_parents(t)
+    per_label = np.bincount(sp, minlength=NS).astype(float)
+    A = np.full((NS, NS), 0.1)
+    cs = np.full(NS, 1.2)
+    gs = np.full(NS, 1.6)
+    prof = np.repeat((1.5 * per_label / T)[:, None], NPROF, 1)
+    aprof = np.full(NPROF, 1.0 / 3600.0)
+    wlab = np.full(NS, 1.0 / NS)
+    mu = 0.3
+    relay_h = np.full(NRELAY, 1.0 / NRELAY)
+    logsd = 0.6
+    p_move = 1.0 - np.exp(-STEP / 1800.0)
+    grid = np.exp(np.linspace(-LOGSPAN, LOGSPAN, NGRID))
+    state = np.full(nsteps, NGRID // 2, np.int64)
+    log_psi = np.full(len(PSI_EDGES) - 1, np.log(0.5))
+    role = np.zeros(n, np.int64)
+    parent = np.full(n, -1, np.int64)
+    kids = np.zeros(n, np.int64)
+    is_alarm = (may_alarm & (khz >= start_khz)) | ~may_reg
+    role[is_alarm] = 1
+    reg_support = (F0 + np.arange(NF) * FW) < REG_TOP - 1e-9
+    seet_support = (F0 + (np.arange(NF) + 1) * FW) > SEET_BOTTOM - 1e-9
+    Freg = np.zeros((NS, NF))
+    Gseet = np.zeros(NF)
+    widths = np.diff(PSI_EDGES)
+    rw = (RELAY_HI - RELAY_LO) / NRELAY
+
+    def update_marks():
+        seet = (role == 1) | (role == 3)
+        for i in range(NS):
+            h = (np.bincount(fbin[(sp == i) & ~seet], minlength=NF) + 0.3) * reg_support
+            Freg[i] = h / h.sum() / FW
+        h = (np.bincount(fbin[seet], minlength=NF) + 0.3) * seet_support
+        Gseet[:] = h / h.sum() / FW
+
+    update_marks()
+    at_call, at_cell = silence_everywhere(t, is_alarm, log_psi, ncell)
+    keep_from = sweeps // 2
+    sumA = np.zeros((NS, NS))
+    sumF = np.zeros(NS)
+    sumAl = 0.0
+    sumD = 0.0
+    kept = 0
+    seet = is_alarm.copy()
+    for sweep in range(sweeps):
+        exposure = np.exp(at_cell).reshape(nsteps, per).sum(1) * CELL
+        expected = prof[:, step_prof].sum(0) * exposure + aprof[step_prof] * STEP
+        prior = np.exp(-0.5 * (np.log(grid) / logsd) ** 2)
+        prior /= prior.sum()
+        moves, sumsq, nfresh = flock_path(stepk, (role == 0) | (role == 1), nsteps, expected, grid, prior, p_move,
+                                          rng.random(nsteps), rng.random(nsteps), state)
+        logsd = float(np.sqrt(sumsq / nfresh))
+        p_move = min(max(moves / (nsteps - 1), 1e-6), 0.5)
+        level = grid[state]
+        sel = role == 0
+        num = np.zeros((NS, NPROF))
+        np.add.at(num, (sp[sel], tod[sel]), 1.0)
+        den = np.bincount(step_prof, weights=level * exposure, minlength=NPROF)
+        prof = np.maximum(num / np.maximum(den, 1e-12)[None, :], 1e-12)
+        opened = role == 1
+        aprof = (np.bincount(tod[opened], minlength=NPROF) + 0.01) / np.maximum(
+            np.bincount(step_prof, weights=level * STEP, minlength=NPROF), 1e-9)
+        seet = (role == 1) | (role == 3)
+        nseet = max(int(seet.sum()), 1)
+        wlab = (np.bincount(sp[seet], minlength=NS) + 0.5) / (nseet + 1.5)
+        relays = role == 3
+        mu = float(relays.sum()) / nseet
+        rl = t[relays] - t[parent[relays]]
+        relay_h = np.bincount(np.clip(((rl - RELAY_LO) / rw).astype(np.int64), 0, NRELAY - 1),
+                              minlength=NRELAY) + 0.5
+        relay_h = relay_h / relay_h.sum()
+        spont = level[stepk] * prof[sp, tod]
+        arate = level[stepk] * aprof[tod]
+        evokes = ~seet
+        lam, table = answer_intensity(t, sp, evokes, A, cs, gs, ncell)
+        lam += level[cell_step] * prof[:, step_prof[cell_step]].sum(0)
+        p_alarm = np.zeros(n)
+        p_answer = np.zeros(n)
+        role_sweep(t, sp, fbin, may_reg, may_alarm, head, cand, lags, role, parent, kids, is_alarm, log_psi,
+                   at_call, at_cell, lam, table, evokes.copy(), spont, A, cs, gs, Freg, Gseet, arate, wlab, mu,
+                   relay_h, rng.random(n), p_alarm, p_answer, ncell)
+        update_marks()
+        # silence: rate ratio per bin of the time since the latest seet call, then non-decreasing and at most 1
+        seet = (role == 1) | (role == 3)
+        evokes = ~seet
+        lam2, _ = answer_intensity(t, sp, evokes, A, cs, gs, ncell)
+        lam2 += level[cell_step] * prof[:, step_prof[cell_step]].sum(0)
+        seet_times = t[seet]
+        xc = (np.arange(ncell) + 0.5) * CELL
+        kk = np.searchsorted(seet_times, xc, side="left") - 1
+        since = xc - seet_times[np.maximum(kk, 0)]
+        inside = (kk >= 0) & (since < SPAN)
+        expected_b = np.bincount(np.searchsorted(PSI_EDGES, since[inside], side="right") - 1,
+                                 weights=lam2[inside], minlength=len(PSI_EDGES) - 1) * CELL
+        kc = np.searchsorted(seet_times, t, side="left") - 1
+        sc = t - seet_times[np.maximum(kc, 0)]
+        hit = (kc >= 0) & (sc > 0) & (sc < SPAN) & evokes
+        observed = np.bincount(np.searchsorted(PSI_EDGES, sc[hit], side="right") - 1,
+                               minlength=len(PSI_EDGES) - 1).astype(float)
+        psi = (observed + 0.5) / (expected_b + 0.5)
+        psi = np.minimum(monotone_up(np.minimum(psi, 1.0), expected_b + 1e-9), 1.0)
+        log_psi = np.log(np.maximum(psi, 1e-3))
+        is_alarm = seet.copy()
+        at_call, at_cell = silence_everywhere(t, is_alarm, log_psi, ncell)
+        # answers: delay law and A given the roles, with the silenced exposure
+        W = silenced_lag_exposure(t, sp, evokes, seet_times, np.exp(log_psi), T)
+        ans = role == 2
+        par = parent[ans]
+        lag = t[ans] - t[par]
+        for j in range(NS):
+            mine = sp[par] == j
+            if mine.sum() < 5:
+                continue
+            res = minimize(delay_negloglik, np.log([cs[j], gs[j]]), args=(lag[mine], W[j]), method="L-BFGS-B",
+                           bounds=[tuple(np.log(C_BOUNDS)), tuple(np.log(G_BOUNDS))], options={"maxiter": 30})
+            cs[j], gs[j] = np.exp(res.x)
+        mass = np.array([np.sum(W[j] * np.diff((1.0 - (1.0 + LAG_EDGES / cs[j]) ** (-gs[j]))
+                                               / (1.0 - (1.0 + KW / cs[j]) ** (-gs[j])))) for j in range(NS)])
+        counts = np.zeros((NS, NS))
+        np.add.at(counts, (sp[ans], sp[par]), 1.0)
+        A = counts / np.maximum(mass[None, :], 1e-12)
+        if sweep >= keep_from:
+            sumA += A
+            sumF += np.bincount(sp, weights=p_answer, minlength=NS) / per_label
+            sumAl += float(p_alarm.sum()) / n
+            sumD += float(np.sum((1.0 - psi) * widths))
+            kept += 1
+    return {"A": sumA / kept, "f": sumF / kept, "alarm_share": sumAl / kept, "deficit": sumD / kept,
+            "psi": np.exp(log_psi), "c": cs, "gamma": gs, "mu": mu, "seet": int(seet.sum()),
+            "encounters": int((role == 1).sum()), "logsd": logsd, "dwell_s": STEP / p_move}
+
+
+def estimate(data_dir, **kw):
+    r = fit(data_dir, **kw)
+    A = np.where(r["A"] < 1e-4, 0.0, r["A"])
+    return {"response_matrix": [[float(v) for v in row] for row in A.round(6)],
+            "response_fraction": [float(v) for v in np.clip(r["f"], 0.0, 1.0).round(6)],
+            "alarm_share": float(round(min(max(r["alarm_share"], 0.0), 1.0), 6)),
+            "silence_deficit": float(round(max(r["deficit"], 0.0), 3))}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data-dir", required=True)
+    ap.add_argument("--output", required=True)
+    args = ap.parse_args()
+    out = estimate(args.data_dir)
+    with open(args.output, "w") as fh:
+        json.dump(out, fh, indent=1)
