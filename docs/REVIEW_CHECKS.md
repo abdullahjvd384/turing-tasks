@@ -223,6 +223,8 @@ competent alternative inside the stated class (a log-Gaussian AR(1) level) and o
 **Then the same for every law (#392762, AR 2026-11-07, Coverage input domain FAIL):** after the structure was stated, the judge flagged the value law ("form unspecified and may differ", all hidden sets lognormal with the same log-sd).
 Before upload, print every generator parameter across the hidden sets; any parameter with one value and any function family used everywhere must be stated (or varied). Do it once for all of them, not one per review.
 
+**Then the same for every RELATION (#393448, Task Data Validation AR 2026-11-11, Coverage input domain FAIL):** no parameter was constant, but every dataset drew a seet call's caller and its label independently from the same probabilities, the instruction left the caller law free, and the oracle used the label in place of the caller ("a solver making that unstated equal-distribution assumption can score 1 without being tested"). A parameter scan cannot see relations. Read `generate_data.py` line by line and list every relation it fixes: two draws from one law, one law for two kinds of event (opening calls and relays, spontaneous calls and responses), a shared factor, an independence, a time base (clock time vs sun time), what happens outside the active window. For each: the instruction sentence that states it, and whether the oracle relies on it. File: `dev/task-<id>/invariant_ledger.txt` ending in `ALL STATED` (template `dev/task-393448/invariant_ledger.txt`; scan `dev/shared/invariant_audit.py`); `make_upload.py` refuses a task without it.
+
 ### A4. Contested conventions resolved
 Hard gate: instruction and tests present.
 1. **Enumeration** of conventions competent practitioners could choose differently

@@ -362,6 +362,33 @@ other task for the same defect immediately** (#381730 was rejected for defects a
      "The task is solved only if the deliverable meets every listed bound on each of the six additional datasets;
      meeting only some bounds does not satisfy the task." `make_upload.py` accepts v9/v11/v12/v13, recommends v13.
      These judges are not deterministic; the ledger, not any single verdict, decides the sentence.
+  13. **Variant 13 then FAILED Evaluation framing on #393448** (Task Data Validation AR 2026-11-11, 4.7; every other
+     dimension PASS, Output contract included): "frames the all-bounds requirement as a condition for solving the
+     task", after passing framing on #404404 and #404510. Fixed with the judge's own rewrite, variant 14: "The
+     deliverable must meet every listed bound on each of the six additional datasets, not just a subset of those
+     bounds." (`make_upload.py` accepts it). Audit: 16 other tasks carry variant 13 (381774, 381775, 392739, 392762,
+     392869, 393474, 393492, 393534, 393540, 394683, 404404, 404444, 404460, 404488, 404499, 404510); left unchanged
+     (their ARs passed framing; author to decide). Rule of thumb: when a judge flags this sentence, use its rewrite.
+  14. **Writing quality check 6 then FAILED on #393448 v1.0.1** (AR 2026-11-11, framing now PASS): "they are
+     independent of every call" for hawk events that themselves start seet calls has two readings. Same family as
+     #381730's "independent of event arrivals": state the direction ("the event times are exogenous: no call
+     influences them") and list exactly what something is independent of, never "everything else". The
+     `make_upload.py` rule now covers "independent of every / all call(s) / event(s)".
+  15. **Coverage input domain then FAILED on #393448 v1.0.2** (AR 2026-11-11; every instruction dimension PASS):
+     every dataset drew a seet call's caller and its label independently from the same probabilities, the
+     instruction left the caller law free, and the oracle used the label for the caller. Three ARs in a row each
+     found ONE new item; the fix is a complete pass, not the flagged item alone: a relation ledger
+     (`dev/task-<id>/invariant_ledger.txt`, every relation the generator fixes with the sentence that states it),
+     the parameter scan `dev/shared/invariant_audit.py`, and a `make_upload.py` refusal without the ledger.
+     #393448 v1.0.3 also states the one label law for opening calls and relays, the sun-time base of the event
+     factor and that no call occurs (not only none is logged) outside civil twilight.
+  16. **Runtime gate then FAILED on #393448 v1.0.3** (AR 2026-11-11, tests Coverage): "_run checks elapsed time only
+     after proc.wait(timeout=0.5) raises: a run finishing at 600.2 s can be graded". The template had been fixed for
+     #404488 the day before (cf23cf6: exit after the limit refused, final limits check, isolation late_exit /
+     late_disk), AFTER #393448 copied it: always diff a task's verifier against the current template before the
+     final validation. `make_upload.py` now refuses the old loop (16 other folders or platform copies carry it:
+     audit only, ported by their own sessions / the author). A bulk patch of other tasks' folders was reverted the
+     same hour: another session was editing #393445.
 - **Track the copy the platform holds** (root cause of the #393540 rejection: its zip was uploaded 2026-10-21 08:12,
   the rule changed six hours later, and `--check` flagged only the FOLDER, buried among a dozen refused tasks).
   **Right after every upload run `python tools/make_upload.py --mark-uploaded <id>`**; it stores the exact zip in
@@ -648,6 +675,19 @@ reference's own coarser grid approximates).
 
 Process finding: the register still pointed at the 2026-10-21 zip although the review's line numbers matched the
 2026-10-22 zip, which was uploaded without `--mark-uploaded`. Compare a review's line numbers with the registered copy.
+
+## #394683 L2 review, 2026-11-10 (score 4.73: Correctness 1, every other dimension 5)
+
+The #393474 finding again, on a copy uploaded on 2026-11-01, six days before the live-alternatives rule: "obtains the two
+claimed correct-alternative passes by replaying estimates from replay_answers.json ... not shown passing the complete
+executable-submission contract under the verifier's 900-second per-call limit". Run live in the verifier image they
+passed at once (28/28, at most 299 s per dataset): the replay had hidden nothing but cost a rejection. Lesson: when a
+rule is added after a review, the other uploaded tasks with the same defect (here #392739, #393492, #393534, #404444,
+#381775) get the same rejection; fix and request a rework at once instead of waiting for their reviews. Useful extra:
+the verifier now writes `/logs/verifier/run_times.json` (per-dataset seconds; kept out of `diagnostics.json`, which
+must stay byte-identical), so the per-call limit is visibly met. Also found by the session-start invariant audit: the
+level's log-normal marginal and the burst's independence from the plan length were fixed in every dataset and used by
+the reference, but unstated (now stated).
 
 ## #393474 L2 review, 2026-11-07 (score 4.47: tests - Structure 1, Correctness 1)
 

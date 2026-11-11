@@ -258,6 +258,15 @@ def main(task_id, write=True, src=None):
     call_t = re.search(r"^CALL_TIMEOUT_SEC\s*=\s*(\d+)", test_code, re.M)
     if call_t and not re.search(rf"\b{call_t.group(1)}[- ]seconds?\b", flat):
         fail(f"instruction.md must state the per-run time limit CALL_TIMEOUT_SEC = {call_t.group(1)} s")
+    # Runtime gate (#393448 Task Data Validation AR 2026-11-11, Coverage FAIL; same defect fixed in the template by
+    # cf23cf6 for #404488): with a poll loop, a run that exits inside the last watch interval (e.g. at 600.2 s) was
+    # graded because the deadline was checked only when proc.wait(timeout=WATCH_SEC) raised. The exit branch must
+    # refuse an exit after CALL_TIMEOUT_SEC and measure the limits once more (limits.check(final=True)).
+    if "proc.wait(timeout=WATCH_SEC)" in test_code and "check(final=True)" not in test_code:
+        fail("tests/test_state.py _run grades a run that exits inside the last watch interval after the time limit "
+             "(Runtime gate FAIL on #393448): port the exit branch of dev/shared/verifier_template/test_state.py "
+             "(refuse an exit after CALL_TIMEOUT_SEC, final limits check) and the late_exit / late_disk paths of "
+             "tasks/task-404488/tests/isolation_check.py; re-run the isolation check and the verifier runs")
     # Stated tolerances must equal the test constants (CLAUDE.md "State the tolerances"; #392871 widened
     # TOL_Q95 0.40 -> 0.60 on 2026-10-19 and the check passed while the instruction still said 0.40).
     stated = {round(float(x), 9) for x in re.findall(r"(?<![\w.=])(\d+\.\d+)(?!\w|\.\d)", instruction)}   # not versions
@@ -486,9 +495,18 @@ def main(task_id, write=True, src=None):
     #    meeting only some bounds does not satisfy the task."
     v13 = re.search(r"\bThe task is solved only if the deliverable meets every listed bound on each of the \w+ additional "
                     r"(datasets?|line lists?); meeting only some bounds does not satisfy the task\.", flat, re.I)
-    # Variant 13 FAILED Evaluation framing on #393448 (Task Data Validation AR 2026-11-11) and again on #392708 (AR
-    # 2026-11-10, 4.7; every other dimension PASS, Output contract included): "instruction.md:27 frames the requirement
-    # as a condition for solving the task". The #392708 judge's rewrite, used verbatim as variant 15 (requirement form):
+    # Variant 13 then FAILED Evaluation framing on #393448 (Task Data Validation AR 2026-11-11, 4.7; Output contract,
+    # Writing quality and every other dimension PASS): "frames the all-bounds requirement as a condition for solving
+    # the task", after passing framing on #404404 and #404510. The judge's rewrite, used verbatim as variant 14:
+    #   "The deliverable must meet every listed bound on each of the six additional datasets, not just a subset of
+    #    those bounds."
+    # (v12's requirement form; v12 passed every dimension on #393545 and later ARs, failed check 10 once on #393474).
+    # The judges are not deterministic: when one flags the sentence, use that judge's own rewrite.
+    v14 = re.search(r"\bThe deliverable must meet every listed bound on each of the \w+ additional "
+                    r"(datasets?|line lists?), not just a subset of those bounds\.", flat, re.I)
+    # Variant 13 FAILED Evaluation framing a second time on #392708 (Task Data Validation AR 2026-11-10, 4.7; every
+    # other dimension PASS, Output contract included): "instruction.md:27 frames the requirement as a condition for
+    # solving the task". That judge's rewrite, used verbatim as variant 15 (requirement form, as v12 / v14):
     #   "The deliverable must meet every listed bound on each of the six additional datasets; meeting only some bounds
     #    is insufficient."
     # Its "only some ... is insufficient" clause is the whole consequence of a requirement sentence, not a restatement
@@ -518,7 +536,7 @@ def main(task_id, write=True, src=None):
              'deliverable must approximate instead, e.g. "The submitted `branching_matrix` entries must approximate '
              'those of $ A $, ... and the two fractions must approximate the true realised shares in each additional '
              'dataset." (the judge\'s own rewrite)')
-    v9 = v9 or v11 or v12 or v13 or v15
+    v9 = v9 or v11 or v12 or v13 or v14 or v15
     padding = re.search(r"\b(only some\b[^.;]{0,80}\b(is|are) insufficient|not solved otherwise|"
                         r"unsolved rather than partly solved|leaves the requirement unmet)\b", flat, re.I)
     if v15 and padding and padding.group(0).lower().startswith("only some") and not re.search(
@@ -641,9 +659,30 @@ def main(task_id, write=True, src=None):
                  "own dependencies (`llvmlite`, `python-dateutil`, `six`, `pytz`, and `tzdata`)' (#404444, 2026-11-10)")
     # Writing quality check 6 (two readings), #381730 auto review 2026-10-17: "independent of event
     # arrivals" cannot hold for a level that drives the arrival rate; say "not influenced by the events"
-    if re.search(r"independent of (the )?(event|arrival)", flat, re.I):
+    # #393448 AR 2026-11-11 (check 6 FAIL): "they are independent of every call" for events that start seet calls
+    if re.search(r"independent of (the |every |all )?(events?|arrivals?|calls?)\b", flat, re.I):
         fail('instruction.md says something is "independent of" the events/arrivals it drives; that has two '
              'readings (Writing quality check 6). Say it is "not influenced by the events" (exogenous)')
+    # #393448 AR 2026-11-11 (check 6 FAIL): "Each call's peak frequency is drawn independently of its time, its cause and
+    # every other call" after laws that differ by cause: unconditional or conditional on the cause? State it conditionally.
+    if re.search(r"independent(ly)? of (its |the call's |their )?(time, )?(its |their )?(cause|kind|type|class)\b", flat, re.I):
+        fail('instruction.md says a mark is independent of its cause/kind while its law depends on that cause/kind: two '
+             'readings (Writing quality check 6). Write "Conditional on <the category>, ... is drawn from the '
+             'corresponding law, independently of <exact list>"')
+    # Coverage check 2, input domain (#393448 Task Data Validation AR 2026-11-11, FAIL): every dataset drew a seet call's
+    # caller and its label from the same probabilities and the oracle used the label for the caller, but the instruction
+    # left that relation free ("a solver making that unstated assumption can score 1 without being tested"). A parameter
+    # scan does not see such RELATIONS (two draws from one law, one law for two kinds of event, a shared factor, an
+    # independence). Required: dev/task-<id>/invariant_ledger.txt listing every relation and invariant the generator
+    # fixes, where instruction.md states it and whether the oracle relies on it, ending with the line ALL STATED
+    # (template dev/task-393448/invariant_ledger.txt; parameter scan: python dev/shared/invariant_audit.py tasks/task-<id>).
+    ledger = ROOT / "dev" / f"task-{task_id}" / "invariant_ledger.txt"
+    if not ledger.is_file() or not ledger.read_text(encoding="utf-8").rstrip().endswith("ALL STATED"):
+        fail(f"dev/task-{task_id}/invariant_ledger.txt missing or not ending in 'ALL STATED': list every relation the "
+             "generator fixes for all datasets (two draws from one law, one law for two kinds of call, shared factors, "
+             "independences, constants) with the instruction sentence that states it; state or vary each one (Coverage "
+             "input-domain FAIL on #393448: caller and label drawn from the same law, unstated, used by the oracle). "
+             "Run python dev/shared/invariant_audit.py tasks/task-<id>; template dev/task-393448/invariant_ledger.txt")
     # unfinished drafts (#390027's README shipped "VERIFICATION_PLACEHOLDER" in the 2026-10-16 zip)
     # #393490 v2 shipped "TOLERANCE_RULE" in the tests/test_state.py docstring (found 2026-10-22): scan every text file
     # of the upload that a reviewer reads, and the *_RULE form too.

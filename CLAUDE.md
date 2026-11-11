@@ -92,6 +92,19 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   pointer-back phrases ("the X described above"), no narration about the agent's environment.
 - **Input-domain coverage:** every invariant that holds in ALL datasets and could be hard-coded (orderings, fixed
   constants, which entry is larger) is either varied in the hidden data or stated as a fact.
+  **Relations too, not only parameters** (#393448 AR 2026-11-11, Coverage FAIL: caller and label of a seet call drawn
+  from the same law in every dataset, unstated, used by the oracle): before upload run
+  `python dev/shared/invariant_audit.py tasks/task-<id>` and write `dev/task-<id>/invariant_ledger.txt` listing every
+  relation the generator fixes (two draws from one law, one law for two kinds of event, a shared factor, an
+  independence, a constant) with the instruction sentence that states it; the oracle may use only stated relations.
+  `make_upload.py` refuses a task without the ledger ending in `ALL STATED`.
+- **Independence wording:** never "independent of every call / of everything else"; give the direction ("exogenous:
+  no call influences it") and the exact list (#393448 AR 2026-11-11, Writing check 6).
+  When a law depends on a category (cause, kind, species), state independence CONDITIONALLY on it ("Conditional on
+  whether a call is a seet call and its species, ... drawn from the corresponding law, independently of ..."), never
+  "independent of its time, its cause and ..." (#393448 AR 2026-11-11, check 6; make_upload refuses it).
+- **No background-only sentences:** a sentence that only explains a story term and carries no requirement ("Seet calls
+  are high, thin alarm calls given when a raptor is spotted.") fails Writing check 1; put such context in the README.
 - **Joint law of every random driver:** state independence/dependence explicitly ("$ W $ is a standard Brownian motion
   independent of the state process $ S $").
 - **Identifiability:** hiding the form of an object is allowed, leaving it unrestricted is not. For every "form not
@@ -137,6 +150,12 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   kill every runner process on every path; output used only if `returncode == 0`; one outer `finally` deleting every
   runner-owned file anywhere (including `/tmp`) and SysV IPC objects, before and after each run. Runner: no home,
   uid 59999. `--data-dir` in a root-owned read-only directory outside the empty working directory.
+- **Runtime gate on every exit path** (#393448 AR 2026-11-11, Coverage FAIL; template fix cf23cf6): a run that exits
+  inside the last watch interval after `CALL_TIMEOUT_SEC` must be refused, and the limits measured once more after the
+  exit (`limits.check(final=True)`); isolation paths `late_exit` / `late_disk`. `make_upload.py` refuses the old loop.
+  **Before porting a verifier, diff the task's `test_state.py` against the CURRENT template** (`git log
+  dev/shared/verifier_template`): other sessions fix it while a task is being built. Never patch other tasks' folders
+  in bulk; another session may be editing them: audit, report, leave the port to that task's session or the author.
 - `preexec_fn=_disable_network` (seccomp) + `test_graded_offline`; never abort on network.
   **Package rule enforced by the kernel** (Test Accuracy FAIL on #404444, 2026-11-10: `python3 -S` skipped the
   sitecustomize guard and imported pytest): `tests/isolate_packages.py` moves every non-permitted distribution into
