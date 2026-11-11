@@ -1,0 +1,35 @@
+Physical premise draft for #392762 anticipated-block-reflexivity (generator: tasks/task-392762/tests/generate_data.py)
+
+Story. One venue that trades around the clock (a crypto-asset venue), three thin instruments, 30 days, every trade's
+time (ms) and instrument. Trading decisions are exogenous (outside information / client flow; a Cox process with a
+daily cycle and a randomly varying activity level) or evoked by an earlier trade (reactions; linear Hawkes with a
+truncated power-law delay). A decision may be executed as a burst: its first (primary) trade and 1-8 further legs
+within 2 s (child orders of one aggressive order working the book, cross-instrument hedge legs). NEW: an exogenous
+decision executed as a burst (a "block": a large outside order worked as several trades) is telegraphed before its
+first trade - the client requested quotes from dealers, or the execution algorithm showed its intent - and the
+parties who saw it trade ahead of it on the venue 2-60 s before the block starts (pre-hedging by the dealers that
+were asked for a quote; order anticipation by fast traders). Each anticipatory decision is one trade. Reactions to
+trades (evoked decisions) are executed as soon as they are decided, so they are never anticipated. Anticipatory
+trades are part of the market's trading and evoke reactions like any trade. The cause of an anticipatory trade is a
+LATER decision.
+
+| quantity | generated (hidden; dev in brackets if wider) | real-world range | source / status |
+|---|---|---|---|
+| trades per instrument per day | 325-512 (31,243-42,611 trades per 30-day file) | thin crypto pairs / small-cap tokens: hundreds to a few thousand trades per day | assumption (venue choice), as #393492 |
+| exogenous decisions | 52-117 per instrument per day | - | assumption (sets the trade count) |
+| daily shape | 1 + amp cos(2 pi (h - peak)/24), amp 0.3-0.9, peak 12-18 h | intraday U / single-peak cycles of 24-h venues tied to time zones | Andersen and Bollerslev 1998 (FX); crypto studies of hour-of-day volume |
+| activity level | log-normal, log-sd 0.55-0.70, persistence 25-60 min (jump, log-OU, semi-Markov) | volatility / news regimes of tens of minutes to hours | Bacry, Mastromatteo, Muzy 2015 (review) |
+| reaction delay | truncated Lomax, scale c 2.2-16 s, tail exponent 1+gamma = 1.42-1.88, cut at 600 s; median 6.5-17.6 s, 10-27 % within 2 s, 78-85 % within 60 s | power-law kernels from ms to minutes in liquid futures (Hardiman et al. 2013); thin markets react more slowly | Hardiman, Bercot, Bouchaud 2013; slower start is a thin-market assumption |
+| reflexivity (trade-level spectral radius) | 0.30-0.63 | Hawkes estimates of endogeneity 0.3-0.9 in financial markets | Filimonov and Sornette 2012; Hardiman et al. 2013 |
+| bursts | probability 0.25-0.40 per decision, 1-8 legs (mean 2.4-3.5), within 0.01-2 s, legs on the primary's instrument with probability 0.60-0.85 | child orders of one order sent within a second (order splitting at ms scale), cross-instrument legs | Hasbrouck and Saar 2013 (strategic runs of linked messages); assumption for the leg instruments |
+| blocks (exogenous bursts) | 14.5-46.7 per instrument per day | large outside orders: a small share of decisions but a larger share of volume | assumption |
+| anticipatory trades per block | mean 1.5-2.2 (count laws Poisson / geometric / zero-inflated; variance <= 7.04) | a few dealers asked per RFQ (typically 3-5 in electronic RFQ markets); a fraction pre-hedge; fast traders anticipating flow | ESMA 2022 call for evidence / 2023 feedback report on pre-hedging; FX Global Code Principle 11; Hirschey 2021 |
+| anticipation lead | 2-60 s before the block's first trade (uniform, beta, truncated exponential shapes) | RFQ response / acceptance windows of seconds to a minute; HFT order anticipation predicts non-HFT marketable flow over the next ~30 s | Hirschey 2021 (Management Science 67(6)); assumption for the 60-s bound |
+| anticipatory share of trades | 7.3-19.2 % per instrument (dev 8.1-11.9 %) | - | consequence of the rows above |
+| anticipatory instruments | same instrument as the block with probability 0.20-0.55, otherwise related instruments | pre-hedging in correlated instruments (cross-hedging) is common | ESMA 2022 (pre-hedging in related instruments) |
+
+Idealisations (all to be stated in the instruction): every anticipatory decision is a single trade; only exogenous
+blocks are anticipated, and every anticipated block is executed (quote requests that are not followed by a block
+on the venue produce no anticipatory trades, or such trades count as exogenous decisions); the anticipation laws do
+not depend on time, level, the block's size or cause; linear evocation identical for every trade; independent
+instrument levels; complete record; anticipatory trades evoke reactions like every trade.

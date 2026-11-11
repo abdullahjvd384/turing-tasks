@@ -503,6 +503,21 @@ def main(task_id, write=True, src=None):
              'the task": #393448 AR 2026-11-11, #392708 AR 2026-11-10): replace it with variant 15, the judge\'s own '
              'rewrite: "The deliverable must meet every listed bound on each of the six additional datasets; meeting '
              'only some bounds is insufficient." (adapt the dataset count and noun)')
+    # Grading mechanics, #392762 (Task Data Validation AR 2026-11-11, 4.7; every other dimension PASS): the accuracy
+    # paragraph's lead-in "The entries of the submitted branching_matrix are compared with those of $ A $, its spectral
+    # radius with the spectral radius of $ A $, and the two fractions with the true realised shares" FAILED Evaluation
+    # framing ("describes comparison used to judge the work rather than a requirement on the deliverable"). The judge's
+    # rewrite, used verbatim in #392762 v1.0.1: "The submitted branching_matrix entries must approximate those of $ A $,
+    # its spectral radius must approximate the spectral radius of $ A $, and the two fractions must approximate the true
+    # realised shares in each additional dataset." State what the output must approximate, never how it is compared.
+    # (#392869's "Errors are taken against the true P, F and R" passed framing; it is the same kind of sentence.)
+    compared = re.search(r"[^.]*\b(?:is|are) (?:compared|checked|matched|measured) (?:with|against|to)\b[^.]*\.", flat, re.I)
+    if compared:
+        fail(f'instruction.md describes how the output is compared ("{compared.group(0).strip()[:110]}"): Evaluation '
+             'framing FAIL on #392762 (AR 2026-11-11, "describes comparison used to judge the work"); state what the '
+             'deliverable must approximate instead, e.g. "The submitted `branching_matrix` entries must approximate '
+             'those of $ A $, ... and the two fractions must approximate the true realised shares in each additional '
+             'dataset." (the judge\'s own rewrite)')
     v9 = v9 or v11 or v12 or v13 or v15
     padding = re.search(r"\b(only some\b[^.;]{0,80}\b(is|are) insufficient|not solved otherwise|"
                         r"unsolved rather than partly solved|leaves the requirement unmet)\b", flat, re.I)

@@ -1,0 +1,182 @@
+# ----------------------------------------------------------------------------------------------- laws
+
+def lomax(rng, c, g, n):
+    z = 1.0 - (1.0 + CUT / c) ** (-g)
+    return c * ((1.0 - rng.uniform(0.0, 1.0, n) * z) ** (-1.0 / g) - 1.0)
+
+
+def day_shape(hour, amp, peak):
+    return 1.0 + amp * np.cos(2.0 * np.pi * (hour - peak) / 24.0)
+
+
+def level(rng, lev, horizon):
+    """Piecewise-constant mean-1 level on [0, horizon): (breakpoints from 0, values)."""
+    sd, tau = lev["sd"], lev["tau"]
+    if lev["form"] == "logou":
+        dt = 10.0
+        n = int((horizon + WARM) / dt) + 1
+        a = np.exp(-dt / tau)
+        x = np.empty(n)
+        x[0] = sd * rng.normal()
+        e = rng.normal(0.0, sd * np.sqrt(1.0 - a * a), n)
+        for k in range(1, n):
+            x[k] = a * x[k - 1] + e[k]
+        skip = int(WARM / dt)
+        return np.arange(n - skip) * dt, np.exp(x[skip:] - 0.5 * sd * sd)
+    ts = [-WARM]
+    while ts[-1] < horizon:
+        ts.append(ts[-1] + (rng.exponential(tau) if lev["form"] == "jump" else rng.gamma(3.0, tau / 3.0)))
+    ts = np.asarray(ts[:-1])
+    lv = np.exp(sd * rng.normal(0.0, 1.0, len(ts)) - 0.5 * sd * sd)
+    k0 = np.searchsorted(ts, 0.0, side="right") - 1
+    ts, lv = ts[k0:].copy(), lv[k0:]
+    ts[0] = 0.0
+    return ts, lv
+
+
+def n_legs(rng, bl):
+    if bl["law"] == "poisson":
+        return 1 + int(rng.poisson(bl["nu"]))
+    if bl["law"] == "geom":
+        return int(rng.geometric(1.0 / bl["nmean"]))
+    return int(rng.integers(1, bl["nmax"] + 1))
+
+
+def legs_mean(bl):
+    return {"poisson": 1.0 + bl.get("nu", 0.0), "geom": bl.get("nmean", 0.0),
+            "fixed": (1.0 + bl.get("nmax", 0)) / 2.0}[bl["law"]]
+
+
+def leg_delays(rng, bl, n):
+    span = LEG_HI - LEG_LO
+    if bl["delay"] == "exp":
+        s = bl["scale"]
+        x = -s * np.log(1.0 - rng.uniform(0.0, 1.0, n) * (1.0 - np.exp(-span / s)))
+    elif bl["delay"] == "unif":
+        x = rng.uniform(0.0, span, n)
+    else:
+        x = span * rng.beta(bl["a"], bl["b"], n)
+    return LEG_LO + x
+
+
+def n_antic(rng, al):
+    if al["law"] == "poisson":
+        return int(rng.poisson(al["mu"]))
+    if al["law"] == "geom":                       # geometric on {0, 1, ...} with mean mu
+        return int(rng.geometric(1.0 / (1.0 + al["mu"]))) - 1
+    if al["law"] == "zip":                        # zero with probability w, else 1 + Poisson(mu - 1)
+        return 0 if rng.uniform() < al["w"] else 1 + int(rng.poisson(al["mu"] - 1.0))
+    raise ValueError(al["law"])
+
+
+def antic_mean(al):
+    if al["law"] == "zip":
+        return (1.0 - al["w"]) * al["mu"]
+    return al["mu"]
+
+
+def antic_var(al):
+    if al["law"] == "poisson":
+        return al["mu"]
+    if al["law"] == "geom":
+        return al["mu"] * (1.0 + al["mu"])
+    w, mu = al["w"], al["mu"]                     # mixture of 0 and 1 + Poisson(mu - 1)
+    m1 = (1.0 - w) * mu
+    m2 = (1.0 - w) * ((mu - 1.0) + mu * mu)
+    return m2 - m1 * m1
+
+
+def leads(rng, al, n):
+    span = LEAD_HI - LEAD_LO
+    if al["lead"] == "unif":
+        x = rng.uniform(0.0, span, n)
+    elif al["lead"] == "exp":
+        s = al["scale"]
+        x = -s * np.log(1.0 - rng.uniform(0.0, 1.0, n) * (1.0 - np.exp(-span / s)))
+    else:
+        x = span * rng.beta(al["a"], al["b"], n)
+    return LEAD_LO + x
+
+
+# ----------------------------------------------------------------------------------------------- simulation
+
+# role codes: 0 exogenous primary, 1 leg of an exogenous decision, 2 evoked primary, 3 leg of an evoked decision,
+# 4 anticipatory trade
+def simulate(spec, rng):
+    B = np.asarray(spec["B"], float)
+    bl, al = spec["burst"], spec["antic"]
+    tt, ii, rr = [], [], []
+
+    def legs(t0, i, role):
+        """Burst draw for a decision with primary trade (t0, i); returns the number of legs drawn."""
+        if rng.uniform() >= bl["p"]:
+            return 0
+        n = n_legs(rng, bl)
+        ins = rng.choice(D, n, p=bl["mix"][i])
+        for k, dl in zip(ins, leg_delays(rng, bl, n)):
+            if t0 + dl < T_END:
+                tt.append(t0 + dl); ii.append(int(k)); rr.append(role)
+        return n
+
+    horizon = T_END + LEAD_HI
+    for i in range(D):
+        ts, lv = level(rng, spec["level"], horizon)
+        top = lv.max() * spec["m"][i] * (1.0 + spec["amp"][i]) * 1.0001
+        x = np.sort(rng.uniform(0.0, horizon, rng.poisson(top * horizon)))
+        lam = lv[np.searchsorted(ts, x, side="right") - 1] * spec["m"][i] * day_shape((x % DAY) / 3600.0,
+                                                                                         spec["amp"][i], spec["peak"][i])
+        for t0 in x[rng.uniform(0.0, 1.0, len(x)) < lam / top]:
+            if t0 < T_END:
+                tt.append(t0); ii.append(i); rr.append(0)
+            nl = legs(t0, i, 1)
+            if nl > 0:                            # an exogenous block: anticipatory trades before it
+                na = n_antic(rng, al)
+                if na:
+                    ins = rng.choice(D, na, p=al["mix"][i])
+                    for k, ld in zip(ins, leads(rng, al, na)):
+                        ta = t0 - ld
+                        if 0.0 <= ta < T_END:
+                            tt.append(ta); ii.append(int(k)); rr.append(4)
+    gen = list(range(len(tt)))
+    while gen:
+        nxt = []
+        for k in gen:
+            j, tk = ii[k], tt[k]
+            for i in range(D):
+                nc = rng.poisson(B[i, j])
+                if nc == 0:
+                    continue
+                for dl in lomax(rng, spec["c"][j], spec["g"][j], nc):
+                    if tk + dl >= T_END:
+                        continue
+                    tt.append(tk + dl); ii.append(i); rr.append(2); nxt.append(len(tt) - 1)
+                    k0 = len(tt)
+                    legs(tk + dl, i, 3)
+                    nxt.extend(range(k0, len(tt)))
+        gen = nxt
+    t = np.round(np.asarray(tt), 3); ins = np.asarray(ii, np.int64); role = np.asarray(rr, np.int64)
+    o = np.lexsort((ins, t))
+    return t[o], ins[o], role[o]
+
+
+def trade_matrix(spec):
+    bl = spec["burst"]
+    M = bl["p"] * legs_mean(bl) * np.asarray(bl["mix"], float).T
+    return (np.eye(D) + M) @ np.asarray(spec["B"], float)
+
+
+def truth(spec, t, ins, role):
+    A = trade_matrix(spec)
+    by = [role[ins == i] for i in range(D)]
+    return {
+        "branching_matrix": A.round(12).tolist(),
+        "spectral_radius": round(float(np.max(np.abs(np.linalg.eigvals(A)))), 12),
+        "endogenous_fraction": [float(np.isin(r, (2, 3)).mean()) for r in by],
+        "anticipatory_fraction": [float((r == 4).mean()) for r in by],
+        "leg_share": [float(np.isin(r, (1, 3)).mean()) for r in by],
+        "n_trades": int(len(t)), "n_by_instrument": np.bincount(ins, minlength=D).tolist(),
+        "B": spec["B"], "c": spec["c"], "gamma": spec["g"], "level": spec["level"], "burst": spec["burst"],
+        "antic": spec["antic"], "m": spec["m"], "amp": spec["amp"], "peak": spec["peak"], "seed": spec["seed"],
+    }
+
+

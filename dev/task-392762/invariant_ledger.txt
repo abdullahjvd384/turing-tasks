@@ -1,0 +1,70 @@
+Invariant ledger for #392762 anticipated-block-reflexivity (CLAUDE.md "Input-domain coverage"; relations the
+generator tests/generate_data.py fixes in EVERY dataset, each with the instruction sentence that states it).
+The reference (solution/estimate.py) uses only the relations listed here.
+
+ 1. Levels of the three instruments: one law, mutually independent, exogenous (not influenced by trades).
+    -> "The three instruments' levels are mutually independent and share one law" / "its path is exogenous: no trade
+       or decision influences it".
+ 2. Level marginal: log-normal, the same at every time (stationary start), SD <= 0.9 x mean (generated CV <= 0.80),
+    corr(L(t), L(t+u)) >= 1 - u/1200 for u >= 30 s.
+    -> "L_i(t) is log-normal with the same distribution at every time t, its standard deviation is at most 0.9 times
+       its mean, and corr(...) >= 1 - u/1200 whenever u >= 30 seconds".
+ 3. Daily shape identical every day, may differ by instrument; max/min <= 1.8 over any hour (generated <= 1.704),
+    <= 1.12 over any 10 minutes (generated <= 1.094).
+    -> "The shape repeats identically every day and may differ by instrument and dataset; its largest value over
+       any one-hour window is at most 1.8 times its smallest, and over any 10-minute window at most 1.12 times".
+ 4. One burst-count law for every primary instrument and for exogenous and evoked decisions (burst probability and
+    leg-count law shared), variance <= 10 (generated <= 4.26).
+    -> "Within a dataset, one law gives the number of further trades of a decision (zero for a decision that is not a
+       burst); it is the same for every primary instrument and for exogenous and evoked decisions, and its variance is
+       at most 10."
+ 5. Leg instruments and delays independent given the count and the primary instrument; the leg is on the primary's
+    instrument with probability 0.60-0.85 (largest entry of every row), off-diagonals unequal and per primary
+    instrument; one delay law.
+    -> "Given that number and the primary trade's instrument, the instruments and delays of the further trades are
+       mutually independent: each further trade is on the primary trade's instrument with probability at least 0.6,
+       and otherwise on another instrument by a distribution that may depend on the primary trade's instrument, and
+       each delay comes from one law on the window."
+ 6. Legs never lead legs; leg delays 0.01-2 s on the true clock, ms rounding.
+    -> "A further trade is never followed by further trades of its own." / the window and rounding clause.
+ 7. Anticipation only before exogenous bursts (blocks); never before evoked decisions, exogenous single-trade
+    decisions or anticipatory decisions; anticipatory decisions are single trades (never bursts).
+    -> "A block is an exogenous decision executed as a burst. ... Evoked decisions, exogenous decisions that are not
+       bursts and anticipatory decisions are never anticipated, and anticipatory decisions are never bursts."
+ 8. One anticipation-count law for every block whatever its primary instrument, drawn independently of the block's
+    legs (count, instruments, delays); mean <= 2.5 (generated 1.50-2.20), variance <= 10 (generated <= 7.04).
+    -> "Within a dataset, one law gives the number of anticipatory trades of a block, whatever the block's primary
+       instrument, with a mean of at most 2.5 and a variance of at most 10; that number is independent of the number,
+       instruments and delays of the block's further trades."
+ 9. Anticipatory instruments and leads independent given the count and the block's primary instrument, and of the
+    block's legs; same instrument as the block with probability 0.50-0.80 (largest entry of every row), unequal
+    off-diagonals; one lead law on [2, 60] s (true clock, ms rounding).
+    -> "Given that number and the block's primary instrument, the instruments and lead times of the anticipatory
+       trades are mutually independent and independent of the block's further trades: each anticipatory trade is on
+       the block's primary instrument with probability at least 0.5, and otherwise on another instrument by a
+       distribution that may depend on the block's primary instrument, and each lead time comes from one law on the
+       window." / "between 2 and 60 seconds before the block's primary trade in true time (with the same millisecond
+       rounding)".
+10. No law of bursts or anticipation depends on time or the level; legs of different decisions and anticipatory
+    trades of different blocks independent.
+    -> "None of these laws is given; they may differ between datasets and do not depend on time or on the activity
+       level. The further trades of different decisions, and the anticipatory trades of different blocks, are drawn
+       independently of one another."
+11. Cause inheritance: every trade of a decision has the decision's kind; the parent of an evoked decision is the
+    parent of all its trades.
+    -> "evoked by one earlier trade (the parent of every trade of the decision)" / "Trades of evoked decisions are
+       endogenous, trades of exogenous decisions are exogenous, and trades of anticipatory decisions are
+       anticipatory."
+12. Every trade (exogenous, endogenous, anticipatory, primary or further) evokes by the same linear rule; Poisson
+    offspring via the summed rate increments; kernel depends on the parent instrument only, truncated Lomax with
+    the stated ranges; spectral radius of A 0.299-0.625 (< 0.7).
+    -> "Every trade, whatever its kind and its place in its decision, evokes decisions in the same way. ..." , the
+       kernel sentence and "In every dataset the spectral radius of A is below 0.7."
+13. Record window: no trade before start (anticipatory trades of early blocks that would precede start do not
+    occur); exogenous decisions continue after end, so blocks just after end leave anticipatory trades inside.
+    -> "All trades between start and end are in the record, no trade happens before start, and trading goes on
+       after end." / "A block whose primary trade comes after end can have anticipatory trades inside the record."
+14. Development/hidden trade counts: hidden 29,315-43,409, at most 1.146 x the largest development file (37,884).
+    -> "between 29,000 and 44,000 trades, at most 1.15 times as many as the largest development dataset".
+
+ALL STATED
