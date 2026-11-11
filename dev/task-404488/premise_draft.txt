@@ -1,0 +1,34 @@
+#404488 superseded-reaction reflexivity: physical premise draft (for the strict check-10 review, before shipped data)
+
+Story. One crypto exchange that trades around the clock; three thinly traded, related instruments (for example
+three pairs of one small-cap token against BTC, ETH and USDT). The record is 21 days of trade times (ms) and
+instrument labels. Every trade belongs to one trading decision (an order of one trader, possibly executed as a burst
+of child fills / arbitrage legs within 2 s). A decision is exogenous (news, private information, liquidity needs) or
+evoked by an earlier trade (a reaction: momentum / mean-reversion bots, cross-pair arbitrage, screen traders).
+NEW MECHANISM (supersession): reacting traders key their pending reaction to the LATEST decision that traded on the
+instrument. A pending reaction to a trade (a decision that would be placed seconds to minutes later) is abandoned
+when a different decision trades on that trade's instrument first; the newer decision's trades then carry the
+reactions (they evoke reactions of their own by the same rule). Trades of one decision do not cancel each other's
+reactions: venues publish the taker order id with every fill (or aggregate the fills of one taker order), so
+reacting algorithms see a burst's fills as one decision. Idealisation: abandonment is all-or-nothing and immediate.
+
+Generator (dev/task-404488/proto/gen.py; final: tests/generate_data.py, same model):
+  exogenous decisions: Cox process L_i(t) m_i s_i(hour), s_i = 1 + amp cos(2 pi (h - peak)/24), amp 0.4-0.6;
+    L_i mean-1 log-normal level (log-sd 0.55-0.7) with persistence tau 1500-3600 s (jump / log-OU / semi-Markov);
+  bursts: probability 0.20-0.35 per decision; 1 + Poisson(1.5-2), geometric (mean 2.8-3.2) or uniform 1..5-8
+    further trades 0.01-2 s after the primary, own instrument with probability 0.6-0.85;
+  evocation: Poisson(B[i][j]) potential reactions per trade, delay 0.05 s latency + truncated Lomax
+    (c 2.5-16 s, gamma 0.42-0.85, cut 600 s); a potential reaction is executed only if its parent trade is still
+    live at its time (live = no later trade of a different decision on the parent's instrument yet).
+
+| quantity | generated range | real-world range | citation |
+|---|---|---|---|
+| trades per instrument per day | ~500-950 (record 36-50k trades in 21 days, 3 instruments) | small-cap crypto pairs: hundreds to a few thousand trades/day per pair on a mid-size venue | Makarov and Schoar 2020 (JFE, crypto trading across exchanges); exchange public trade data |
+| exogenous decisions per instrument per day | ~190-260 (m 0.0022-0.0030 /s) | same order as above (40-60 % of trades exogenous) | Filimonov and Sornette 2012/2015 (endogeneity 0.4-0.8 in liquid markets; lower in thin ones) |
+| burst window and size | 0.01-2 s; 1-15 further trades; 37-54 % of trades | child orders / sweeps of one aggressive order, multi-leg arbitrage legs within a second | Bouchaud et al. 2009 (Handbook, order splitting); Lillo, Mike and Farmer 2005; Makarov and Schoar 2020 (triangular arbitrage) |
+| reaction latency | 0.05 s minimum | API / network round trip of crypto trading bots, tens of ms | exchange API latency documentation; Aldrich 2013 (HFT latency) |
+| reaction delay kernel | power law, c 2.5-16 s, gamma 0.42-0.85, cut 600 s; median 3-25 s | seconds to minutes, power-law tails measured in order flow | Hardiman, Bercot and Bouchaud 2013; Bacry, Mastromatteo and Muzy 2015 |
+| decision-level branching B | entries 0-0.38; trade-level spectral radius 0.5-0.75 | Hawkes branching ratios 0.5-0.9 in order flow | Filimonov and Sornette 2012; Hardiman et al. 2013 |
+| activity level | log-sd 0.55-0.7, persistence 25-60 min | volatility / news regimes of tens of minutes; intraday cycle of 24-h markets (amplitude 0.4-0.6) | Andersen and Bollerslev 1997 (intraday periodicity); Eross et al. 2019 (Bitcoin intraday patterns) |
+| supersession (abandonment) | a pending reaction is dropped when a different decision trades first on the parent's instrument; realised abandoned share of the potential reactions 0.15-0.45 | reacting orders are re-evaluated on every new print; most algorithmic orders are cancelled or replaced within seconds when the book changes ("fleeting orders") | Hasbrouck and Saar 2009 (fleeting limit orders); Baruch and Glosten 2019 (fleeting orders); Figueiredo et al. 2018 (Wold / Granger-Busca: intensities driven by the latest event) |
+| same-decision fills recognised | burst legs do not supersede each other | trade messages carry the taker order id / aggregated trades per taker order | exchange API docs (e.g. aggregated trade streams) |

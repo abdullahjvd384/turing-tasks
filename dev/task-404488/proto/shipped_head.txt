@@ -1,0 +1,63 @@
+"""Synthetic trade records for superseded-reaction reflexivity (task 404488).
+
+Per dataset: the trades of three instruments (labels 0, 1, 2) on one exchange that trades around the clock, a
+continuous record of 30 days, trade times in seconds from 00:00 of the first day, rounded to the millisecond.
+
+Generative model
+  * Exogenous decisions on instrument i arise as a Cox process with intensity L_i(t) m_i s_i(t):
+    s_i(t) = 1 + amp_i cos(2 pi (hour(t) - peak_i) / 24) (the same every day), L_i a hidden activity level with
+    mean 1, exogenous, independent between instruments, one law for the three; its form differs between datasets:
+      jump        a fresh log-normal value at the events of a Poisson process (mean spacing tau)
+      logou       exp of a stationary Ornstein-Uhlenbeck process (correlation time tau), constant on a 10-s grid
+      semimarkov  gamma(3) regimes of mean length tau, a fresh log-normal value per regime
+    Every form is log-normal with the same law at every time and satisfies corr(L(t), L(t+u)) >= 1 - u/1200 for
+    u >= 30 s (jump / semimarkov: corr = P(no switch in u) >= 1 - u/tau with tau >= 1500 s; logou: checked in
+    solution/evidence/facts.txt). The level starts stationary (3 h burn-in); no trade or decision exists before 0.
+  * Bursts. Every decision (exogenous or evoked) is a burst with probability p: its primary (first) trade is
+    followed by n further trades (legs), 1 <= n <= 12 (law of n: 1 + Poisson(nu), geometric with the given mean or
+    uniform on 1..nmax, each truncated at 12), 0.01-2 s after the primary in true time, instruments drawn
+    independently from row mix[i] (i = the primary's instrument), delays from one shape on the window. Legs never
+    lead bursts. Every trade of a decision has the decision's cause (exogenous or evoked).
+  * Evocation with supersession. Every trade x of instrument j, whatever its role, has potential reactions:
+    Poisson(B[i][j]) decisions on instrument i, at delays from g_j, a truncated Lomax shifted by the 0.05-s
+    reaction latency (density ~ (1 + (s - 0.05)/c_j)^-(1 + gamma_j) on [0.05, 600.05] s). x is LIVE until 0.05 s
+    after the first later trade on instrument j that belongs to a DIFFERENT decision (its supersession); trades of
+    the same decision never supersede each other. A potential reaction whose time comes when its parent is no
+    longer live is abandoned (it never happens). The process is simulated event by event in true time: every trade
+    pushes its legs and potential reactions onto a heap; a popped reaction is dropped if its parent is no longer
+    live.
+
+Truth (from the generating parameters and the simulated latent structure; nothing is fitted, the oracle plays no
+part):
+  A = (I + M) B with M[i][k] = p E[n] mix[k][i] (the potential trade-level branching matrix: endogenous trades per
+  parent trade that stays live over the whole delay support), its spectral radius; per instrument the realised
+  share of endogenous trades and the realised abandoned share, the mean over the instrument's trades x of
+  1 - G_j(e_x - t_x), e_x the end of x's liveness (infinite if never superseded), G_j the distribution function
+  of g_j.
+
+Usage:
+  python generate_data.py <out_dir> [--dev-truth FILE]      all development and hidden files + ground_truth.json
+  python generate_data.py <out_dir> --only NAME --seed-offset K   one specification, seed + 1000 K, with truth.json
+"""
+import heapq
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+D = 3
+DAY = 86400.0
+N_DAYS = 30
+CUT = 600.0
+LAT = 0.05                     # reaction latency: reactions come 0.05-600.05 s after their parent
+LEG_LO, LEG_HI = 0.01, 2.0
+BURN = 3 * 3600.0
+NLEG_MAX = 12
+EXO, EVO = 0, 1
+
+
+def R(shape, **kw):
+    return dict(shape=shape, **kw)
+
+

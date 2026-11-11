@@ -1,0 +1,66 @@
+def write_dataset(folder, sim, days, prefix=""):
+    folder.mkdir(parents=True, exist_ok=True)
+    tr = np.round(sim["t"], 3)
+    o = np.lexsort((sim["inst"], tr))
+    with open(folder / f"{prefix}record.csv", "w", newline="\n") as fh:
+        fh.write("start,end\n")
+        fh.write(f"{0.0:.3f},{days * DAY:.3f}\n")
+    with open(folder / f"{prefix}trades.csv", "w", newline="\n") as fh:
+        fh.write("time,instrument\n")
+        fh.writelines(f"{a:.3f},{b}\n" for a, b in zip(tr[o], sim["inst"][o]))
+
+
+def run_one(name, out_dir, offset=0):
+    spec = SPECS[name]
+    sim = simulate(spec, np.random.default_rng(spec["seed"] + 1000 * offset))
+    out = Path(out_dir).resolve()
+    write_dataset(out, sim, spec["days"])
+    rec = truth_record(spec, sim)
+    rec["seed_offset"] = offset
+    with open(out / "truth.json", "w", newline="\n") as fh:
+        fh.write(json.dumps(rec, indent=1))
+    return rec
+
+
+def main(out_dir, dev_truth_path=None):
+    out_dir = Path(out_dir).resolve()
+    hidden, dev = {}, {}
+    for name, spec in SPECS.items():
+        sim = simulate(spec, np.random.default_rng(spec["seed"]))
+        kind, ds = name.split("/")
+        if kind == "dev":
+            write_dataset(out_dir / "environment" / "data" / ds, sim, spec["days"])
+            rec = dev[ds] = truth_record(spec, sim)
+        else:
+            ds = ds.replace("dataset_", "hidden_")
+            write_dataset(out_dir / "tests" / "data" / ds, sim, spec["days"], prefix="hidden_")
+            rec = hidden[ds] = truth_record(spec, sim)
+        print(f"{name:18s} trades={rec['n_trades']:6d} rho={rec['spectral_radius']:.3f} "
+              f"f={np.round(rec['endogenous_fraction'], 3)} q={np.round(rec['abandoned_share'], 3)}", flush=True)
+    (out_dir / "tests" / "data").mkdir(parents=True, exist_ok=True)
+    with open(out_dir / "tests" / "data" / "ground_truth.json", "w", newline="\n") as fh:
+        fh.write(json.dumps(hidden, indent=1))
+    if dev_truth_path:
+        with open(Path(dev_truth_path).resolve(), "w", newline="\n") as fh:
+            fh.write(json.dumps(dev, indent=1))
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    dev = only = None
+    off = 0
+    for flag in ("--dev-truth", "--only", "--seed-offset"):
+        if flag in args:
+            k = args.index(flag); val = args[k + 1]; del args[k:k + 2]
+            if flag == "--dev-truth":
+                dev = val
+            elif flag == "--only":
+                only = val
+            else:
+                off = int(val)
+    if len(args) != 1:
+        sys.exit("usage: python generate_data.py <out_dir> [--dev-truth FILE] [--only NAME --seed-offset K]")
+    if only:
+        print(json.dumps(run_one(only, args[0], off))[:400])
+    else:
+        main(args[0], dev)

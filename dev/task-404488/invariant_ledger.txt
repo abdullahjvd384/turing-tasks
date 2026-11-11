@@ -1,0 +1,62 @@
+Invariant ledger for #404488 (superseded-reaction reflexivity): every relation tests/generate_data.py fixes in all
+datasets, with the instruction.md sentence that states it. The oracle (solution/estimate.py) uses only these.
+`python dev/shared/invariant_audit.py tasks/task-404488` (2026-11-11): constant leaves burst.delay.a = 2 and
+burst.delay.b = 3 (the beta shape of the leg-delay law, used by two specifications; the delay law is not given and
+varies: exponential / uniform / beta; the oracle uses a free 8-bin histogram) and days = 30 (stated). Module
+constants: D, CUT, LAT, LEG_LO / LEG_HI, NLEG_MAX, N_DAYS stated below; DAY, BURN (level burn-in: stationary start,
+item 9) and the role codes EXO / EVO are internal.
+
+1. Decisions and causes: every trade belongs to one decision; a decision is exogenous or evoked by one earlier trade
+   (its parent), which is the parent of every trade of the decision; trades of evoked decisions are endogenous,
+   trades of exogenous decisions exogenous; the record marks nothing.
+   -> paragraph 3 ("Every trade is part of one trading decision, which the record does not mark; ...").
+2. Bursts: one count law per dataset for every primary instrument and both kinds of decision; 1 to 12 further trades
+   (generated laws truncated at 12); burst probability <= 0.5 (generated 0.20-0.33); further trades 0.01-2 s after the
+   primary on the true clock; further trades never lead bursts; given the count and the primary's instrument,
+   instruments and delays mutually independent; own instrument with probability >= 0.6 (generated 0.65-0.82); the
+   other instruments' probabilities may depend on the primary's instrument (rows differ in every dataset); one delay
+   law on the window for every primary instrument; laws do not depend on time or the level; different decisions'
+   further trades independent.
+   Also: the leg-instrument and leg-delay laws are the same for exogenous and evoked decisions and do not depend on the
+   number of further trades (laws depend on the primary instrument only).
+   -> paragraph 4 (burst paragraph): "Conditional on that number, on the primary trade's instrument $ i $ and on whether
+      the decision is exogenous or evoked, the instruments and delays of the further trades are mutually independent,
+      and their laws depend on $ i $ only" and the other clauses.
+3. Exogenous decisions: one Cox process per instrument with rate L_i(t) s_i(t), independent of all trades (the level
+   is exogenous; exogenous decisions do not depend on the history).
+   -> "Exogenous decisions on instrument $ i $ arise at rate $ L_i(t) \, s_i(t) $ ..." and "it is exogenous, so no
+      trade or decision affects its path."
+4. Daily shape: identical on every day, may differ by instrument and dataset; max / min within any hour <= 1.8
+   (generated amplitude 0.4-0.6 cosines: at most 1.216, facts.txt).
+   -> "The daily shape is the same on every day, may differ between instruments and datasets, and within any
+      one-hour window its largest value is at most 1.8 times its smallest."
+5. Level: the three instruments' levels are independent with one law (same form, sd and persistence), log-normal
+   with the same law at every time (stationary start), SD <= 0.9 x mean (generated 0.59-0.80),
+   corr(L(t), L(t+u)) >= 1 - u/1200 for u >= 30 s; forms (jump / logou / semimarkov) not given.
+   -> the level sentences of paragraph 5.
+6. Evocation: one rule for every trade whatever its decision and its place in it; a live trade on j adds
+   B[i][j] g_j(t - t0) to the rate of evoked primaries on i; contributions add up (potential reactions are
+   independent Poisson draws per trade and target instrument); the delay density depends only on the parent's
+   instrument; truncated Lomax shifted by 0.05 s on [0.05, 600.05] s with 2 <= c_j <= 20 (generated 2.5-16) and
+   0.4 <= gamma_j <= 0.9 (generated 0.42-0.85).
+   -> paragraph 6, sentences 1 and 4-5.
+7. Liveness (the crux): a trade is live until 0.05 s (true clock) after the first later trade on ITS OWN instrument
+   that belongs to a DIFFERENT decision; trades of one decision never end each other's liveness; a trade that is not
+   superseded stays live; a trade adds nothing once not live (abandoned reactions never happen).
+   -> paragraph 6, sentences 2-3 ("A trade on instrument $ j $ at time $ t_0 $ is live from $ t_0 $ until 0.05
+      seconds ... Trades of one decision never end each other's liveness. ... a trade adds nothing once it is no
+      longer live, so the reactions it would have evoked later are abandoned.").
+8. Scored quantities: A = (I + M) B stated as a formula with M defined (the trades a parent would evoke if it
+   stayed live over the whole support); spectral radius < 0.75 (generated
+   0.586-0.700); abandoned share per trade 1 - G_j(e - t0), 0 if never superseded, averaged over the instrument's
+   recorded trades; endogenous share = share of recorded trades that are endogenous.
+   -> paragraph 7 and the output paragraph.
+9. Record: complete between start and end; no trade or decision before start (the generator starts the cascade
+   empty; only the exogenous level has a burn-in, so its law at time 0 is the stationary one); trades after end not
+   recorded ("nothing happens after end"; a trade with no superseding trade before end stays live); start 0, end
+   2592000; times rounded to the millisecond.
+   -> paragraph 2.
+10. Sizes: hidden 39,662-59,073 trades; largest development dataset 54,989; ratio 1.0743.
+   -> "between 39,000 and 60,000 trades, at most 1.08 times as many as the largest development dataset."
+
+ALL STATED
