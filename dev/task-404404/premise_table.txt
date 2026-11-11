@@ -1,0 +1,47 @@
+Physical premise table, revision 3 (task 404404). Review 1 (2026-11-11) FAIL: venue story, independent errors within a
+burst, mis-cited speed ordering and sign-memory claims, misattributed accuracy figures. Review 2 FAIL: a stale snapshot
+is shared by every same-pair trade of its frame (evoked trades too), with side-dependent error correlation; kap per
+dataset needs one poll cycle for all pairs; generator docstring. Revision 3 adopts the reviewer's fix A. Generated values: tests/generate_data.py SPECS (nine specifications).
+
+Story. A data vendor's tick history of one 24/7 crypto venue that publishes time, pair, price and amount but no
+aggressor flag; three thin pairs of one base asset (e.g. X/USDT, X/BTC, X/EUR), 30 days, about 33,000 trades per file.
+The vendor estimates the side of every trade by the quote rule against its own latest polled order-book snapshot of
+that pair (midpoint trades: coin flip); vendors flag such sides as estimated (e.g. CoinAPI `BUY_ESTIMATED` /
+`SELL_ESTIMATED`). Every decision is a marketable (taker) decision; passive fills are its counterparties.
+A decision buys or sells; a burst routes the same decision across the base asset's quote pairs (same side) or sends
+several child orders on one pair within 2 s. Error mechanism (fix A): the vendor polls the books of all three pairs in one request every 2 s (snapshots at
+0, 2, 4, ... s on the record clock) and classifies each trade against its pair's latest snapshot. Errors come from the
+price drift since the snapshot (and coin flips at the midpoint), so two consecutive trades of one pair in the same 2-s
+frame have LINKED errors with probability kap (one value per dataset: one poll cycle for all pairs): with the same true
+side the same error status, with opposite true sides never both wrong (a buy is wrong only if the price fell since the
+snapshot, a sell only if it rose); otherwise independent. Trades on different pairs, and trades in different frames,
+are classified against different snapshots: independent. eps_i differs by pair through spread, tick size relative to
+price, book depth and the share of midpoint trades. kap does not depend on the gap within the frame (stated).
+Buy -> sell and sell -> buy errors are equally likely (direction-specific bias documented for US short sales under the
+uptick rule, Asquith, Oman and Safaya 2010; no such rule applies on a crypto venue). Same-side responses: followers acting on aggregated tape signals (seconds to minutes).
+Opposite-side responses: contrarian / cross-venue arbitrage bots and inventory-unwinding market makers that poll the
+REST trade endpoint every 1-5 s; a thin book moves the mid on nearly every trade. The speed ordering is an assumption
+(in liquid futures, same-side excitation is fastest at sub-ms lags through order splitting, which here sits in the
+bursts); on one pair in two specifications the opposite-side response is not faster (medians 11.0 / 11.2 s and 8.6 / 11.2 s).
+
+| Quantity | Generated range | Real-world range | Citation |
+|---|---|---|---|
+| data source | vendor tick history, side estimated from polled snapshots | vendors flag such trades as estimated | CoinAPI trades documentation (example) |
+| trades per pair | about 330-390 per day (32.5k-33.5k per file) | thin pairs: hundreds per day | assumption |
+| side error eps_i | 0.10-0.22 per pair | Lee-Ready 72.8-93.6 % correct (6-27 % errors); tick rule 77-79 % | Ellis, Michaely and O'Hara 2000 (81.05 %); Odders-White 2000 (85 %); Theissen 2001 (72.8 %, as reported); Carrion and Kolay 2020 (86.9 % at 1 s, 93.6 % at ms); Ma and Zhai 2021 (Bitstamp tick rule 76.9 %); Lee and Ready 1991 for the rule |
+| error dependence | independent across pairs and 2-s snapshot frames (one all-pairs poll cycle); within a frame on one pair, consecutive trades linked with kap 0.50-0.90: same side -> same error status, opposite sides -> never both wrong | one stale snapshot gives correlated errors whose sign depends on the side relation | mechanism (stated); Odders-White 2000 (errors not random); Carrion and Kolay 2020 (accuracy depends on quote timing) |
+| exogenous sides | fair coin | monthly buy / sell balance near even | assumption |
+| S (same side) | diagonal 0.12-0.24, cross 0-0.09 | same-sign trade excitation dominates | Bacry and Muzy 2014; Rambaldi, Bacry and Lillo 2017 |
+| O (opposite side) | diagonal 0.04-0.11, cross 0-0.03 | small; price moves excite opposite-side trades | Bacry and Muzy 2014 |
+| same-side delay | truncated Lomax c 4-16 s, gamma 0.40-0.70, cut at 600 s; median about 4.5-38 s, 4-29 % after 100 s | followers on tape signals: seconds to minutes | power-law shape: Hardiman, Bercot and Bouchaud 2013; scale an assumption |
+| opposite-side delay | c 2-4 s (one pair c 6 s in two files), gamma 0.60-0.90; median about 2.3-11 s, 13-31 % within 1 s | REST polling every 1-5 s; inventory unwinding seconds to minutes | Makarov and Schoar 2020 (crypto arbitrage flow); scale an assumption |
+| R = rho((S + O)(I + C)) | 0.49-0.60 | 0.3-0.8 | Filimonov and Sornette 2012; up to about 1 with short-lag kernels: Hardiman et al. 2013 |
+| R_imb = rho((S - O)(I + C)) | 0.12-0.29 | liquid futures imbalance norm about 0.9 including order splitting | Bacry and Muzy 2014; no execution beyond 2 s here (metaorder long memory, Lillo and Farmer 2004, absent: stated idealisation) |
+| daily shape | amplitude 0.3-0.7, peak 12-18 h GMT | crypto volume rises through the day, falls after about 16:00 GMT | Eross, McGroarty, Urquhart and Wolfe 2019 |
+| activity level | log-sd 0.60-0.75, correlation time 25-60 min | pair-specific attention regimes | Bacry et al. 2015 |
+| bursts | 20-30 % of decisions; mean follow-on count given a burst 1.8-2.5, within 0.01-2 s | sequential API child orders, cross-pair routing | Hasbrouck and Saar 2013 |
+| follow-on legs | 40-65 % on another quote pair of the base asset, same side | smart routing across quote pairs | assumption |
+
+Idealisations (stated in the instruction): errors symmetric in direction, one eps per pair and one kap per dataset,
+links only between consecutive same-pair trades of one frame, not depending on size, the gap or the trade's cause; responses symmetric in buy / sell; exogenous sides fair; linear
+excitation; no execution longer than 2 s; parameters fixed over 30 days; no weekly cycle; complete record.

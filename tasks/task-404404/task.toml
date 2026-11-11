@@ -1,0 +1,46 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/signed-flow-reflexivity"
+description = "Write an estimator that recovers, from 30-day trade records of three instruments with inferred buy/sell sides, the expected numbers of same-side and of opposite-side trading decisions on each instrument evoked by one trade on each instrument, the decision-level imbalance reflexivity, the endogenous fractions and the share of each instrument's recorded trades whose side is mislabelled, modelled as a Hawkes process of signed trading decisions with side-specific delay kernels for same-side and opposite-side responses, in which every recorded side comes from a trade-classification rule and is wrong with an unknown per-instrument probability, with unlabelled execution bursts whose trades share the side and the cause of their decision and a randomly varying latent activity level per instrument; graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "multitype-branching", "signed-order-flow", "trade-classification", "misclassification", "market-microstructure", "cox-process", "execution-bursts"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: separating same-side from opposite-side responses with side-specific delay kernels in self-exciting cascades of signed trading decisions whose recorded sides are misclassified with an unknown per-instrument probability, with unlabelled execution bursts that share the side and cause of their decision and a latent activity-driven rate"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call + 720 s of probes = 4320 s; tests/test.sh bounds the
+# session at 4800 s (never binding for a program within the stated limits); this limit lies above it
+timeout_sec = 5400
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240

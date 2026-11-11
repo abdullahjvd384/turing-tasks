@@ -1,0 +1,39 @@
+Physical premise draft (task 404404, sign-resolved reflexivity under trade-side misclassification)
+
+Final hidden ranges planned: eps 0.06-0.22; S diagonal 0.12-0.24, cross 0-0.09; O diagonal 0.04-0.11, cross 0-0.03;
+bursts 20-30 % of decisions, mean follow-on count given a burst 1.8-2.5, 65-85 % on the primary's pair; level log-sd
+0.6-0.75, correlation time 1500-3000 s; about 33,000 trades per file.
+
+Story: one venue trading around the clock (a crypto-asset venue), three thin, related pairs, 30 days, about 33,000
+trades per file (about 330-390 trades per instrument per day). The trade record comes from the venue's public trade
+feed, which reports time, pair, price and size but NOT the aggressor (taker) side; the `side` column (buy / sell) was
+inferred by a trade-classification rule (Lee-Ready: quote rule against a separately polled quote snapshot, tick test
+for trades at the midpoint). Each recorded side is wrong with a pair-specific probability eps_i, independently across
+trades.
+
+A trading decision buys or sells; all of its trades have the decision's side. It is executed as one trade or as a
+burst: its primary trade, then follow-on trades within 0.01-2 s (algorithmic order runs, sub-second child orders,
+cross-pair legs of the same side). Every trade can evoke decisions by other traders (Hawkes). A trade evokes
+same-side decisions (herding, momentum, order-flow following: S) and opposite-side decisions (contrarian traders and
+liquidity takers that lean against the flow: O); S > O. Scored: S and O (expected same-side / opposite-side decisions
+on i evoked by one trade on j), the imbalance reflexivity R_imb = spectral radius of (S - O)(I + C) (the decay rate
+per generation of the expected net signed order flow descended from one decision), and the endogenous fraction.
+
+| Quantity | Generated (bench, final values to follow) | Real-world range | Source / status |
+|---|---|---|---|
+| side misclassification eps_i | 0.08-0.20 per pair | Lee-Ready / tick-rule accuracy 72.8-85 % on exchange data (errors 15-27 %); modern ms data: tick rule / LR accuracy about 75-90 % | Lee and Ready 1991; Ellis, Michaely and O'Hara 2000 (Nasdaq, LR 81 %); Odders-White 2000 (NYSE TORQ, LR 85 %); Theissen 2001 (Frankfurt, LR 72.8 %); Chakrabarty, Pascual and Shkilko 2015 (to verify) |
+| error independence | independent across trades, also within one decision | errors concentrated in midpoint / inside-quote trades and stale quotes | idealisation (stated) |
+| exogenous sides | fair coin, independent | buy/sell balance over a month | assumption |
+| same-side response S | diagonal 0.12-0.22, cross 0-0.09 | buy market orders excite buy market orders far more than sell | Bacry and Muzy 2014; Rambaldi, Bacry and Lillo 2017 (to verify) |
+| opposite-side response O | 0.2-0.5 x S on the diagonal, cross 0-0.02 | weak cross-side excitation of market orders | same |
+| R = rho((S+O)(I+C)) | 0.47-0.52 | branching ratios 0.3-0.8 | Filimonov and Sornette 2012; Hardiman et al. 2013 |
+| R_imb = rho((S-O)(I+C)) | 0.19-0.30 | order-sign persistence (long memory of order flow) | Lillo and Farmer 2004; Bouchaud et al. 2004 |
+| daily shape | amplitude 0.4-0.9, peak 14-17 h | time-zone cycle of a 24-h venue | Andersen and Bollerslev 1998 |
+| activity level | log-sd 0.60-0.70, regimes / correlation time 25-40 min | instrument-specific attention regimes | Bacry et al. 2015 |
+| same-side reaction delay | truncated Lomax c 4-16 s, gamma 0.4-0.7, cut at 600 s | followers / momentum traders: seconds to minutes | Hardiman et al. 2013; thin-market assumption |
+| opposite-side reaction delay | truncated Lomax c 2-4 s, gamma 0.6-0.9 (one pair per some datasets slower, c up to 6 s) | inventory unwinding by liquidity providers, latency arbitrage: sub-second to seconds | assumption (to verify) |
+| bursts | 20-30 % of decisions; 1 + Poisson(0.8-1), geometric (mean 2), uniform (1..3) follow-ons in 0.01-2 s, delays exp / uniform / beta(4, 1.5) / beta(3, 1.2) | algorithmic order runs | Hasbrouck and Saar 2013 |
+| follow-on legs | 15-30 % on another pair, same side | cross-pair legs | assumption |
+
+Idealisations (stated): side errors independent with one probability per pair, not depending on the trade's role,
+size or time; responses symmetric in buy / sell; exogenous sides fair; linear excitation; one delay kernel per (parent pair, response side); parameters fixed over 30 days; no weekly cycle; complete record.

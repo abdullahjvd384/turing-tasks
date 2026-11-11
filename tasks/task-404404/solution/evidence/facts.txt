@@ -1,0 +1,158 @@
+== generator constants and structure (tests/generate_data.py)
+[OK] three instruments, 30-day record, 600-s delay support: NI 3, RECORD_S 2592000.0, DELAY_MAX 600.0
+[OK] follow-on window 0.01-2 s on the true clock: FOLLOW_LO 0.01, FOLLOW_HI 2.0; times rounded to 1 ms after simulation (np.round(..., 3)), so a recorded delay can be up to 1 ms outside
+[OK] exogenous decisions buy or sell with probability 1/2: execute(t0, i, 0, 1 if rng.uniform() < 0.5 else -1)
+[OK] levels: one activity_level draw per instrument from the same law: starts, vals = activity_level(rng, spec['level']) inside the instrument loop
+[OK] every trade (primary or follow-on) can evoke decisions: the next generation holds every trade of each evoked decision; the first generation every exogenous trade
+[OK] Lomax delay densities truncated to [0, 600] s: lomax_delay
+[OK] errors linked w.p. kap between consecutive same-instrument trades of one 2-s snapshot frame (same side: same status; opposite sides: never both wrong), else fresh w.p. eps_i: classification_errors
+[OK] the recorded side flips the true side (mislabelled buy and sell equally likely): obs = np.where(flip, -side, side); exogenous sides symmetric
+== per specification
+spec              | shape max/min 1 h | level CV | corr margin (u>=30 s) | follow-on var | stay | cS / gS | cO / gO | S diag margin | eps / kap | R_imb, R
+dev/dataset_1     | 1.291 | 0.725 | +0.0085 (jump, corr(30 s) 0.9835) | 1.00 | 0.50 | 8-12 / 0.5-0.6 | 2-2.5 / 0.8-0.9 | +0.110 | [0.12, 0.18, 0.15] / 0.7 | 0.264, 0.523
+[OK] dev/dataset_1: corr >= 1 - u/1200 for every u >= 30 s: margin +0.0085
+[OK] dev/dataset_1: follow-on stays on the primary instrument w.p. in [0.3, 0.7], one value for every primary instrument, other two equally likely: stay [0.5, 0.5, 0.5]
+[OK] dev/dataset_1: 2 <= c <= 20, 0.4 <= gamma <= 0.9 (same-side and opposite-side kernels): cS [8, 12, 10] gS [0.5, 0.6, 0.55] cO [2, 2.5, 2.2] gO [0.85, 0.8, 0.9]
+[OK] dev/dataset_1: each S[i][i] exceeds every other entry of row i and column i of S and O: smallest margin +0.110
+[OK] dev/dataset_1: 0.05 <= eps_i <= 0.23 and 0.4 <= kap <= 0.92: eps [0.12, 0.18, 0.15] kap 0.7
+[OK] dev/dataset_1: S, O non-negative: 
+[OK] dev/dataset_1: one follow-on count law for every primary instrument (scalar p and law): p 0.25 poisson
+dev/dataset_2     | 1.291 | 0.658 | +0.0054 (logou, corr(30 s) 0.9804) | 1.04 | 0.40 | 6-15 / 0.45-0.6 | 2-3 / 0.75-0.9 | +0.090 | [0.2, 0.1, 0.14] / 0.55 | 0.196, 0.490
+[OK] dev/dataset_2: corr >= 1 - u/1200 for every u >= 30 s: margin +0.0054
+[OK] dev/dataset_2: follow-on stays on the primary instrument w.p. in [0.3, 0.7], one value for every primary instrument, other two equally likely: stay [0.4, 0.4, 0.4]
+[OK] dev/dataset_2: 2 <= c <= 20, 0.4 <= gamma <= 0.9 (same-side and opposite-side kernels): cS [6, 15, 9] gS [0.45, 0.6, 0.5] cO [2.5, 2, 3] gO [0.9, 0.75, 0.85]
+[OK] dev/dataset_2: each S[i][i] exceeds every other entry of row i and column i of S and O: smallest margin +0.090
+[OK] dev/dataset_2: 0.05 <= eps_i <= 0.23 and 0.4 <= kap <= 0.92: eps [0.2, 0.1, 0.14] kap 0.55
+[OK] dev/dataset_2: S, O non-negative: 
+[OK] dev/dataset_2: one follow-on count law for every primary instrument (scalar p and law): p 0.2 geom
+dev/dataset_3     | 1.291 | 0.795 | +0.0101 (semimarkov, corr(30 s) 0.9851) | 1.04 | 0.60 | 4-9 / 0.45-0.7 | 3-6 / 0.6-0.8 | +0.030 | [0.11, 0.15, 0.2] / 0.85 | 0.285, 0.494
+[OK] dev/dataset_3: corr >= 1 - u/1200 for every u >= 30 s: margin +0.0101
+[OK] dev/dataset_3: follow-on stays on the primary instrument w.p. in [0.3, 0.7], one value for every primary instrument, other two equally likely: stay [0.6, 0.6, 0.6]
+[OK] dev/dataset_3: 2 <= c <= 20, 0.4 <= gamma <= 0.9 (same-side and opposite-side kernels): cS [5, 4, 9] gS [0.6, 0.45, 0.7] cO [3, 6, 4] gO [0.7, 0.6, 0.8]
+[OK] dev/dataset_3: each S[i][i] exceeds every other entry of row i and column i of S and O: smallest margin +0.030
+[OK] dev/dataset_3: 0.05 <= eps_i <= 0.23 and 0.4 <= kap <= 0.92: eps [0.11, 0.15, 0.2] kap 0.85
+[OK] dev/dataset_3: S, O non-negative: 
+[OK] dev/dataset_3: one follow-on count law for every primary instrument (scalar p and law): p 0.3 fixed
+hidden/dataset_1  | 1.291 | 0.824 | +0.0052 (jump, corr(30 s) 0.9802) | 0.81 | 0.45 | 8-14 / 0.4-0.5 | 2-2.5 / 0.85-0.9 | +0.080 | [0.16, 0.16, 0.1] / 0.8 | 0.190, 0.520
+[OK] hidden/dataset_1: corr >= 1 - u/1200 for every u >= 30 s: margin +0.0052
+[OK] hidden/dataset_1: follow-on stays on the primary instrument w.p. in [0.3, 0.7], one value for every primary instrument, other two equally likely: stay [0.45, 0.45, 0.45]
+[OK] hidden/dataset_1: 2 <= c <= 20, 0.4 <= gamma <= 0.9 (same-side and opposite-side kernels): cS [10, 8, 14] gS [0.4, 0.5, 0.45] cO [2, 2, 2.5] gO [0.9, 0.85, 0.9]
+[OK] hidden/dataset_1: each S[i][i] exceeds every other entry of row i and column i of S and O: smallest margin +0.080
+[OK] hidden/dataset_1: 0.05 <= eps_i <= 0.23 and 0.4 <= kap <= 0.92: eps [0.16, 0.16, 0.1] kap 0.8
+[OK] hidden/dataset_1: S, O non-negative: 
+[OK] hidden/dataset_1: one follow-on count law for every primary instrument (scalar p and law): p 0.25 poisson
+hidden/dataset_2  | 1.216 | 0.869 | +0.0077 (logou, corr(30 s) 0.9827) | 1.41 | 0.55 | 6-16 / 0.4-0.65 | 2-3 / 0.7-0.9 | +0.150 | [0.1, 0.12, 0.22] / 0.6 | 0.283, 0.505
+[OK] hidden/dataset_2: corr >= 1 - u/1200 for every u >= 30 s: margin +0.0077
+[OK] hidden/dataset_2: follow-on stays on the primary instrument w.p. in [0.3, 0.7], one value for every primary instrument, other two equally likely: stay [0.55, 0.55, 0.55]
+[OK] hidden/dataset_2: 2 <= c <= 20, 0.4 <= gamma <= 0.9 (same-side and opposite-side kernels): cS [12, 6, 16] gS [0.5, 0.65, 0.4] cO [2.2, 3, 2] gO [0.8, 0.7, 0.9]
+[OK] hidden/dataset_2: each S[i][i] exceeds every other entry of row i and column i of S and O: smallest margin +0.150
+[OK] hidden/dataset_2: 0.05 <= eps_i <= 0.23 and 0.4 <= kap <= 0.92: eps [0.1, 0.12, 0.22] kap 0.6
+[OK] hidden/dataset_2: S, O non-negative: 
+[OK] hidden/dataset_2: one follow-on count law for every primary instrument (scalar p and law): p 0.22 geom
+hidden/dataset_3  | 1.291 | 0.869 | +0.0063 (semimarkov, corr(30 s) 0.9813) | 1.48 | 0.35 | 4-7 / 0.55-0.7 | 3-6 / 0.6-0.75 | +0.090 | [0.18, 0.11, 0.13] / 0.9 | 0.228, 0.537
+[OK] hidden/dataset_3: corr >= 1 - u/1200 for every u >= 30 s: margin +0.0063
+[OK] hidden/dataset_3: follow-on stays on the primary instrument w.p. in [0.3, 0.7], one value for every primary instrument, other two equally likely: stay [0.35, 0.35, 0.35]
+[OK] hidden/dataset_3: 2 <= c <= 20, 0.4 <= gamma <= 0.9 (same-side and opposite-side kernels): cS [5, 4, 7] gS [0.6, 0.55, 0.7] cO [4, 6, 3] gO [0.7, 0.6, 0.75]
+[OK] hidden/dataset_3: each S[i][i] exceeds every other entry of row i and column i of S and O: smallest margin +0.090
+[OK] hidden/dataset_3: 0.05 <= eps_i <= 0.23 and 0.4 <= kap <= 0.92: eps [0.18, 0.11, 0.13] kap 0.9
+[OK] hidden/dataset_3: S, O non-negative: 
+[OK] hidden/dataset_3: one follow-on count law for every primary instrument (scalar p and law): p 0.25 fixed
+hidden/dataset_4  | 1.216 | 0.824 | +0.0140 (jump, corr(30 s) 0.9890) | 1.38 | 0.60 | 9-9 / 0.5-0.5 | 2.5-2.5 / 0.85-0.85 | +0.030 | [0.1, 0.2, 0.15] / 0.5 | 0.121, 0.541
+[OK] hidden/dataset_4: corr >= 1 - u/1200 for every u >= 30 s: margin +0.0140
+[OK] hidden/dataset_4: follow-on stays on the primary instrument w.p. in [0.3, 0.7], one value for every primary instrument, other two equally likely: stay [0.6, 0.6, 0.6]
+[OK] hidden/dataset_4: 2 <= c <= 20, 0.4 <= gamma <= 0.9 (same-side and opposite-side kernels): cS [9, 9, 9] gS [0.5, 0.5, 0.5] cO [2.5, 2.5, 2.5] gO [0.85, 0.85, 0.85]
+[OK] hidden/dataset_4: each S[i][i] exceeds every other entry of row i and column i of S and O: smallest margin +0.030
+[OK] hidden/dataset_4: 0.05 <= eps_i <= 0.23 and 0.4 <= kap <= 0.92: eps [0.1, 0.2, 0.15] kap 0.5
+[OK] hidden/dataset_4: S, O non-negative: 
+[OK] hidden/dataset_4: one follow-on count law for every primary instrument (scalar p and law): p 0.3 poisson
+hidden/dataset_5  | 1.291 | 0.869 | +0.0035 (logou, corr(30 s) 0.9785) | 0.81 | 0.40 | 4-15 / 0.4-0.6 | 2-3.5 / 0.65-0.9 | +0.070 | [0.14, 0.22, 0.12] / 0.75 | 0.294, 0.494
+[OK] hidden/dataset_5: corr >= 1 - u/1200 for every u >= 30 s: margin +0.0035
+[OK] hidden/dataset_5: follow-on stays on the primary instrument w.p. in [0.3, 0.7], one value for every primary instrument, other two equally likely: stay [0.4, 0.4, 0.4]
+[OK] hidden/dataset_5: 2 <= c <= 20, 0.4 <= gamma <= 0.9 (same-side and opposite-side kernels): cS [15, 4, 8] gS [0.4, 0.6, 0.5] cO [2, 2.5, 3.5] gO [0.9, 0.8, 0.65]
+[OK] hidden/dataset_5: each S[i][i] exceeds every other entry of row i and column i of S and O: smallest margin +0.070
+[OK] hidden/dataset_5: 0.05 <= eps_i <= 0.23 and 0.4 <= kap <= 0.92: eps [0.14, 0.22, 0.12] kap 0.75
+[OK] hidden/dataset_5: S, O non-negative: 
+[OK] hidden/dataset_5: one follow-on count law for every primary instrument (scalar p and law): p 0.2 geom
+hidden/dataset_6  | 1.291 | 0.869 | +0.0167 (semimarkov, corr(30 s) 0.9917) | 1.48 | 0.50 | 6-13 / 0.45-0.55 | 2-3 / 0.75-0.9 | +0.090 | [0.12, 0.1, 0.19] / 0.65 | 0.256, 0.600
+[OK] hidden/dataset_6: corr >= 1 - u/1200 for every u >= 30 s: margin +0.0167
+[OK] hidden/dataset_6: follow-on stays on the primary instrument w.p. in [0.3, 0.7], one value for every primary instrument, other two equally likely: stay [0.5, 0.5, 0.5]
+[OK] hidden/dataset_6: 2 <= c <= 20, 0.4 <= gamma <= 0.9 (same-side and opposite-side kernels): cS [6, 11, 13] gS [0.55, 0.45, 0.5] cO [2, 3, 2] gO [0.85, 0.75, 0.9]
+[OK] hidden/dataset_6: each S[i][i] exceeds every other entry of row i and column i of S and O: smallest margin +0.090
+[OK] hidden/dataset_6: 0.05 <= eps_i <= 0.23 and 0.4 <= kap <= 0.92: eps [0.12, 0.1, 0.19] kap 0.65
+[OK] hidden/dataset_6: S, O non-negative: 
+[OK] hidden/dataset_6: one follow-on count law for every primary instrument (scalar p and law): p 0.25 fixed
+[OK] daily shape: largest / smallest within any one hour <= 1.8: max 1.291
+[OK] level: log-normal at every time in every dataset (all forms: exp of a Gaussian): jump / semimarkov: log-normal values; logou: exp of a stationary Gaussian AR(1) on a 10-s grid
+[OK] level: standard deviation <= 0.9 x mean: max CV 0.869
+[OK] follow-on count variance (0 for a decision that is not a burst) <= 10: max 1.48
+[OK] R = rho((S + O)(I + C)) < 1 in every dataset (subcritical): 0.490-0.600
+imbalance reflexivity R_imb (truth) 0.121-0.294; ratio R_imb / R 0.224-0.596
+same-side delay densities (all specs): median 7.7-37.7 s; within 1 s 3.1-13.2 %; after 100 s 9.7-28.7 %
+opposite-side delay densities (all specs): median 2.3-11.2 s; within 1 s 9.4-30.8 %; after 100 s 2.3-12.4 %
+[OK] for every j, gamma of the opposite-side density exceeds that of the same-side density (stated): gO > gS in every spec
+[OK] each O[i][i] exceeds every other entry of row i and column i of O (stated): O diagonal dominance
+expected trades per dataset (stationary approximation): d1 32549, d2 33424, d3 33374, h1 33302, h2 33294, h3 33125, h4 33309, h5 33302, h6 33468
+== shipped files
+[OK] dev/dataset_1: columns time, instrument, side: ['time', 'instrument', 'side']
+[OK] dev/dataset_2: columns time, instrument, side: ['time', 'instrument', 'side']
+[OK] dev/dataset_3: columns time, instrument, side: ['time', 'instrument', 'side']
+[OK] hidden/dataset_1: columns time, instrument, side: ['time', 'instrument', 'side']
+[OK] hidden/dataset_2: columns time, instrument, side: ['time', 'instrument', 'side']
+[OK] hidden/dataset_3: columns time, instrument, side: ['time', 'instrument', 'side']
+[OK] hidden/dataset_4: columns time, instrument, side: ['time', 'instrument', 'side']
+[OK] hidden/dataset_5: columns time, instrument, side: ['time', 'instrument', 'side']
+[OK] hidden/dataset_6: columns time, instrument, side: ['time', 'instrument', 'side']
+[OK] record.csv: start 0, end 2592000 in every shipped dataset: [(('start', 'end'), (0.0, 2592000.0))]
+[OK] dev/dataset_1: times sorted, in [0, 2592000), millisecond resolution; labels 0-2; sides only buy / sell: 33762 trades, 195.321-2590210.171 s
+[OK] dev/dataset_1: trade count equals the truth's n_trades: 33762
+[OK] dev/dataset_1: realised misclassified share per instrument in [0.05, 0.23]: [0.1271, 0.1825, 0.1477] (eps [0.12, 0.18, 0.15])
+[OK] dev/dataset_2: times sorted, in [0, 2592000), millisecond resolution; labels 0-2; sides only buy / sell: 32528 trades, 138.329-2591814.283 s
+[OK] dev/dataset_2: trade count equals the truth's n_trades: 32528
+[OK] dev/dataset_2: realised misclassified share per instrument in [0.05, 0.23]: [0.2017, 0.1042, 0.1419] (eps [0.2, 0.1, 0.14])
+[OK] dev/dataset_3: times sorted, in [0, 2592000), millisecond resolution; labels 0-2; sides only buy / sell: 33563 trades, 1237.031-2591624.654 s
+[OK] dev/dataset_3: trade count equals the truth's n_trades: 33563
+[OK] dev/dataset_3: realised misclassified share per instrument in [0.05, 0.23]: [0.1089, 0.1451, 0.1954] (eps [0.11, 0.15, 0.2])
+[OK] hidden/dataset_1: times sorted, in [0, 2592000), millisecond resolution; labels 0-2; sides only buy / sell: 31990 trades, 102.458-2591939.374 s
+[OK] hidden/dataset_1: trade count equals the truth's n_trades: 31990
+[OK] hidden/dataset_1: realised misclassified share per instrument in [0.05, 0.23]: [0.1563, 0.1572, 0.1002] (eps [0.16, 0.16, 0.1])
+[OK] hidden/dataset_2: times sorted, in [0, 2592000), millisecond resolution; labels 0-2; sides only buy / sell: 33608 trades, 634.472-2591708.049 s
+[OK] hidden/dataset_2: trade count equals the truth's n_trades: 33608
+[OK] hidden/dataset_2: realised misclassified share per instrument in [0.05, 0.23]: [0.1021, 0.1187, 0.2161] (eps [0.1, 0.12, 0.22])
+[OK] hidden/dataset_3: times sorted, in [0, 2592000), millisecond resolution; labels 0-2; sides only buy / sell: 33092 trades, 3263.549-2590517.478 s
+[OK] hidden/dataset_3: trade count equals the truth's n_trades: 33092
+[OK] hidden/dataset_3: realised misclassified share per instrument in [0.05, 0.23]: [0.1751, 0.1054, 0.1322] (eps [0.18, 0.11, 0.13])
+[OK] hidden/dataset_4: times sorted, in [0, 2592000), millisecond resolution; labels 0-2; sides only buy / sell: 32982 trades, 1483.283-2591977.419 s
+[OK] hidden/dataset_4: trade count equals the truth's n_trades: 32982
+[OK] hidden/dataset_4: realised misclassified share per instrument in [0.05, 0.23]: [0.1044, 0.1983, 0.147] (eps [0.1, 0.2, 0.15])
+[OK] hidden/dataset_5: times sorted, in [0, 2592000), millisecond resolution; labels 0-2; sides only buy / sell: 33074 trades, 219.023-2591765.102 s
+[OK] hidden/dataset_5: trade count equals the truth's n_trades: 33074
+[OK] hidden/dataset_5: realised misclassified share per instrument in [0.05, 0.23]: [0.1379, 0.2239, 0.1258] (eps [0.14, 0.22, 0.12])
+[OK] hidden/dataset_6: times sorted, in [0, 2592000), millisecond resolution; labels 0-2; sides only buy / sell: 31514 trades, 3567.498-2590936.526 s
+[OK] hidden/dataset_6: trade count equals the truth's n_trades: 31514
+[OK] hidden/dataset_6: realised misclassified share per instrument in [0.05, 0.23]: [0.1228, 0.0979, 0.196] (eps [0.12, 0.1, 0.19])
+hidden trade counts [31990, 33608, 33092, 32982, 33074, 31514]: 31514-33608; development [33762, 32528, 33563]; max hidden / max development = 0.9954
+suggested instruction values: <NLO> 31,000  <NHI> 34,000  <RATIO> 1.00
+[OK] instruction: hidden trade counts within the stated range and ratio: stated 31000-34000, 1.0
+truth: endogenous fraction 0.456-0.622; trades per instrument 9902-11839
+== recorded signed flow: autocorrelation of the net buy-minus-sell trade count in 60-s bins (diagnostic, physical-premise review)
+file              | pooled lag 1 min / 10 min / 1 h | per instrument (10 min, 1 h)
+dev/dataset_1     | +0.0662 / +0.0069 / -0.0040 | +0.0050, -0.0025  -0.0049, -0.0081  +0.0068, +0.0023
+dev/dataset_2     | +0.0661 / -0.0002 / -0.0019 | -0.0072, -0.0058  +0.0052, -0.0031  -0.0046, +0.0002
+dev/dataset_3     | +0.0436 / -0.0087 / +0.0039 | -0.0066, +0.0119  -0.0116, +0.0009  +0.0017, +0.0015
+hidden/dataset_1  | +0.0597 / -0.0137 / -0.0043 | -0.0004, -0.0078  -0.0098, -0.0008  -0.0119, +0.0008
+hidden/dataset_2  | +0.0711 / -0.0121 / -0.0047 | -0.0023, -0.0099  -0.0050, +0.0026  -0.0025, +0.0067
+hidden/dataset_3  | +0.0402 / -0.0002 / +0.0015 | +0.0088, -0.0111  -0.0066, +0.0100  -0.0087, -0.0028
+hidden/dataset_4  | +0.0404 / +0.0035 / -0.0030 | -0.0031, -0.0004  +0.0058, -0.0027  +0.0035, -0.0021
+hidden/dataset_5  | +0.0676 / +0.0015 / +0.0094 | +0.0013, +0.0030  +0.0082, +0.0001  -0.0089, +0.0078
+hidden/dataset_6  | +0.0756 / +0.0112 / -0.0056 | -0.0000, -0.0045  +0.0077, -0.0063  +0.0037, -0.0091
+(sampling sd of one lag under independence about 1/sqrt(43200) = 0.0048); range lag 10 min -0.0137..+0.0112, lag 1 h -0.0056..+0.0094
+[OK] instruction tolerances equal TOL_S, TOL_O, TOL_RI, TOL_F, TOL_E of tests/test_state.py (the fifth bound: misclassified fraction): instruction {'TOL_S': 0.035, 'TOL_O': 0.025, 'TOL_RI': 0.035, 'TOL_F': 0.03, 'TOL_E': 0.035}, tests {'TOL_S': 0.035, 'TOL_O': 0.025, 'TOL_RI': 0.035, 'TOL_F': 0.03, 'TOL_E': 0.035}
+ALL OK
+== alternating true sides within a frame (README idealisations): share of trades that are the third of a
+   buy-sell-buy / sell-buy-sell run of consecutive same-instrument trades in one 2-s snapshot frame
+hidden_1: 0.0041 of 31990 trades; trades with a frame predecessor 0.148
+hidden_2: 0.0026 of 33608 trades; trades with a frame predecessor 0.166
+hidden_3: 0.0027 of 33092 trades; trades with a frame predecessor 0.188
+hidden_4: 0.0042 of 32982 trades; trades with a frame predecessor 0.275
+hidden_5: 0.0016 of 33074 trades; trades with a frame predecessor 0.128
+hidden_6: 0.0037 of 31514 trades; trades with a frame predecessor 0.244
