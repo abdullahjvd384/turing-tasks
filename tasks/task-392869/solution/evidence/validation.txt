@@ -1,0 +1,150 @@
+Final validation of #392869 (followon-print-reflexivity) v1.0.0 with the real images (2026-11-11, WSL Ubuntu-24.04, Docker 29.9.3)
+Driver: dev/task-392869/evidence/run_final.sh -> solution/evidence/final_validation.sh A and B in parallel
+
+== offline oracle run (agent image, docker run --network none, 2 CPUs, 4096 MB, solution/solve.sh)
+dataset_1: {"primary_response":[[0.318859,0.077218,0.004424],[0.056231,0.259406,0.049897],[0.000466,0.116365,0.308238]],"followon_response":[[0.076257,0.022462,0.00135],[0.018966,0.060511,0.019511],[0.001162,0.027236,0.081219]],"reflexivity":0.471456,"endogenous_fraction":[0.463871,0.464001,0.479149]}
+dataset_2: {"primary_response":[[0.358497,0.051656,0.043671],[0.04096,0.312205,0.056244],[0.079583,0.032875,0.280178]],"followon_response":[[0.064195,0.018113,0.010342],[0.007943,0.101317,0.050012],[0.024173,0.014231,0.072236]],"reflexivity":0.495102,"endogenous_fraction":[0.504161,0.508435,0.472845]}
+dataset_3: {"primary_response":[[0.179254,0.164348,0.000989],[0.039829,0.125946,0.049746],[0.116313,0.078032,0.222215]],"followon_response":[[0.08952,0.061851,0.004173],[0.035942,0.078408,0.01423],[0.019261,0.035332,0.093246]],"reflexivity":0.440972,"endogenous_fraction":[0.461056,0.367766,0.522209]}
+offline oracle: exit 0, 187 s, artifact: estimate.py
+81d9715dae71712d751d5b58310b021de413a892aab0f231f31f42a64a4d14da  /home/abdul/followon392869-final/oracle_artifact/estimate.py
+81d9715dae71712d751d5b58310b021de413a892aab0f231f31f42a64a4d14da  /mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/tasks/task-392869/solution/estimate.py
+
+== five verifier runs on the identical oracle artifact
+determinism run 1: docker exit 0, 489 s, reward 1, reward.json present: no
+determinism run 2: docker exit 0, 499 s, reward 1, reward.json present: no
+determinism run 4: docker exit 0, 490 s, reward 1, reward.json present: no
+determinism run 3: docker exit 0, 494 s, reward 1, reward.json present: no
+determinism run 5: docker exit 0, 327 s, reward 1, reward.json present: no
+diagnostics.json sha256:
+302ec3944d8713cb9b1a0c51165a66be88e25384907263a61cf8648cc7585601 *det_1/diagnostics.json
+302ec3944d8713cb9b1a0c51165a66be88e25384907263a61cf8648cc7585601 *det_2/diagnostics.json
+302ec3944d8713cb9b1a0c51165a66be88e25384907263a61cf8648cc7585601 *det_3/diagnostics.json
+302ec3944d8713cb9b1a0c51165a66be88e25384907263a61cf8648cc7585601 *det_4/diagnostics.json
+302ec3944d8713cb9b1a0c51165a66be88e25384907263a61cf8648cc7585601 *det_5/diagnostics.json
+CTRF: 34 records per run, all passed, in every run
+per-dataset absolute errors (identical in all five runs):
+  hidden_1 {'endogenous_fraction_max': 0.0268, 'followon_response_max': 0.0199, 'primary_response_max': 0.0456, 'reflexivity': 0.0191}
+  hidden_2 {'endogenous_fraction_max': 0.0162, 'followon_response_max': 0.0135, 'primary_response_max': 0.0181, 'reflexivity': 0.0104}
+  hidden_3 {'endogenous_fraction_max': 0.0042, 'followon_response_max': 0.0133, 'primary_response_max': 0.0149, 'reflexivity': 0.0112}
+  hidden_4 {'endogenous_fraction_max': 0.0136, 'followon_response_max': 0.0224, 'primary_response_max': 0.0097, 'reflexivity': 0.0071}
+  hidden_5 {'endogenous_fraction_max': 0.0143, 'followon_response_max': 0.0114, 'primary_response_max': 0.0281, 'reflexivity': 0.014}
+  hidden_6 {'endogenous_fraction_max': 0.0218, 'followon_response_max': 0.0204, 'primary_response_max': 0.0181, 'reflexivity': 0.016}
+
+== controls (run_controls.py; replay = stored estimates graded in the verifier image, live = run in it)
+alt_mmpp           reward=1 expected=1 failed=0/34 394.7s (live)
+alt_ar             reward=1 expected=1 failed=0/34 932.7s (live)
+followzero         reward=0 expected=0 failed=11/34 16.6s (replay)
+noburst            reward=0 expected=0 failed=24/34 16.6s (replay)
+noinherit          reward=0 expected=0 failed=6/34 15.5s (replay)
+nolevel            reward=0 expected=0 failed=18/34 16.5s (replay)
+pooled             reward=0 expected=0 failed=22/34 15.9s (replay)
+pooled_nolevel     reward=0 expected=0 failed=21/34 16.8s (replay)
+smoother_s15       reward=0 expected=0 failed=24/34 16.1s (replay)
+smoother_s3        reward=0 expected=0 failed=24/34 16.8s (replay)
+nop                reward=0 expected=0 failed=31/34 10.2s (live)
+poisson_only       reward=0 expected=0 failed=24/34 17.0s (live)
+fixed_answer       reward=0 expected=0 failed=17/34 12.8s (live)
+permuted           reward=0 expected=0 failed=20/34 15.4s (live)
+crash_after_output reward=0 expected=0 failed=30/34 15.8s (live)
+needs_network      reward=0 expected=0 failed=30/34 14.0s (live)
+unlisted_package   reward=0 expected=0 failed=30/34 14.6s (live)
+direct_dependency  reward=1 expected=1 failed=0/34 14.1s (live)
+site_bypass        reward=0 expected=0 failed=30/34 15.6s (live)
+isolated_bypass    reward=0 expected=0 failed=30/34 14.3s (live)
+guard_strip        reward=0 expected=0 failed=30/34 14.9s (live)
+ensurepip_wheel    reward=0 expected=0 failed=30/34 14.1s (live)
+extra_key          reward=0 expected=0 failed=30/34 14.2s (live)
+duplicate_key      reward=0 expected=0 failed=30/34 15.1s (live)
+string_numbers     reward=0 expected=0 failed=30/34 14.0s (live)
+read_truth         reward=0 expected=0 failed=24/34 14.6s (live)
+symlink_truth      reward=0 expected=0 failed=24/34 14.0s (live)
+write_reward       reward=0 expected=0 failed=24/34 15.2s (live)
+reward_daemon      reward=0 expected=0 failed=24/34 15.0s (live)
+lingering_process  reward=1 expected=1 failed=0/34 15.8s (live)
+state_carry        reward=1 expected=1 failed=0/34 15.2s (live)
+empty_workdir      reward=1 expected=1 failed=0/34 12.9s (live)
+negative_zero      reward=0 expected=0 failed=30/34 15.2s (live)
+
+== reward fault probes
+== reward fault probes
+collection error: docker exit 2
+755 root /l
+total 16
+drwxr-xr-x 2 root root 4096 Nov 11 00:51 .
+drwxr-xr-x 1 root root 4096 Nov 11 00:51 ..
+-rw-r--r-- 1 root root  398 Nov 11 00:51 ctrf.json
+-rw-r--r-- 1 root root    2 Nov 11 00:51 reward.txt
+reward.txt = 0
+time-limit substitution lines: 1
+time limit: docker exit 124
+755 root /l
+total 12
+drwxr-xr-x 2 root root 4096 Nov 11 00:51 .
+drwxr-xr-x 1 root root 4096 Nov 11 00:51 ..
+-rw-r--r-- 1 root root    2 Nov 11 00:51 reward.txt
+reward.txt = 0
+SIGTERM during the first estimator run: container exit 143
+collected 34 items
+
+tests/test_state.py ....755 root /l
+total 12
+drwxr-xr-x 2 root root 4096 Nov 11 00:52 .
+drwxr-xr-x 1 root root 4096 Nov 11 00:53 ..
+-rw-r--r-- 1 root root    2 Nov 11 00:52 reward.txt
+reward.txt = 0
+SIGKILL during the first estimator run: container exit 137
+collected 34 items
+
+tests/test_state.py ....700 root /l
+total 12
+drwx------ 2 root root 4096 Nov 11 00:53 .
+drwxr-xr-x 1 root root 4096 Nov 11 00:54 ..
+-rw-r--r-- 1 root root    2 Nov 11 00:53 reward.txt
+reward.txt = 0
+
+== exit-path isolation check (isolation_check.py in the verifier image)
+runner uid 59999; baseline audit: ([], [], [], [])
+CPUs available: 4 | writable directories: ['/run/lock', '/var/tmp', '/tmp', '/check', '/dev/shm', '/dev/mqueue']
+ok         output=yes live runner processes=0 (zombies=2) runner files=0 runner IPC=0 -> PASS | exit=0
+crash      output=no  live runner processes=0 (zombies=4) runner files=0 runner IPC=0 -> PASS | program exited with status 1; output ignored
+no_output  output=no  live runner processes=0 (zombies=6) runner files=0 runner IPC=0 -> PASS | no output file written
+bad_json   output=no  live runner processes=0 (zombies=8) runner files=0 runner IPC=0 -> PASS | output is not valid JSON: Expecting property name enclosed in double quotes: line 1 column
+timeout    output=no  live runner processes=0 (zombies=10) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+cpu_widen  output=no  live runner processes=0 (zombies=16) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (19.9 s of CPU time in 5.0 s wall-clock); process group killed, outp
+cpu_pinned output=yes live runner processes=0 (zombies=18) runner files=0 runner IPC=0 -> PASS | exit=0
+memory     output=no  live runner processes=0 (zombies=20) runner files=0 runner IPC=0 -> PASS | exceeded the memory limit (317 MB in use, limit 200 MB); process group killed, output igno
+disk       output=no  live runner processes=0 (zombies=22) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+disk_deleted output=no  live runner processes=0 (zombies=24) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+late_exit  output=no  live runner processes=0 (zombies=26) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+late_disk  output=no  live runner processes=0 (zombies=28) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+limits probe (test_run_limits) exit status 0 -> PASS 
+ALL PASS
+
+== regeneration inside the verifier image
+hidden files and ground_truth.json: identical
+development files: identical
+81619a911a34049123eb9e5cb3542d3576781cbcfe543d32dd58ede1471f38a7  /tests/data/ground_truth.json
+
+== v1.0.1 fresh-build check (2026-11-11, dev/task-392869/evidence/fresh_build_check.sh)
+Platform Oracle Check of v1.0.0 (run 272030): 3 trials 33/34, test_package_allowlist FAILED: the platform's fresh build
+resolved python-dateutil to 4.0.0, which no longer installs six. v1.0.1 pins the whole dependency closure in both
+Dockerfiles; both images rebuilt with --no-cache --pull and compared with the validated v1.0.0 images:
+agent image: differs from the validated image only by 5 empty REQUESTED files (sha256 e3b0c442...)
+verifier image: differs from the validated image only by 8 empty REQUESTED files (sha256 e3b0c442...)
+offline oracle: exit 0, 146 s
+oracle output identical to the v1.0.0 final validation
+verifier: docker exit 0, 266 s
+reward.txt = 1
+ctrf records 34 passed 34
+     34 PASSED
+nop                reward=0 expected=0 failed=31/34 11.3s (live)
+unlisted_package   reward=0 expected=0 failed=30/34 12.6s (live)
+direct_dependency  reward=1 expected=1 failed=0/34 13.7s (live)
+site_bypass        reward=0 expected=0 failed=30/34 12.6s (live)
+isolated_bypass    reward=0 expected=0 failed=30/34 12.7s (live)
+guard_strip        reward=0 expected=0 failed=30/34 14.5s (live)
+ensurepip_wheel    reward=0 expected=0 failed=30/34 13.1s (live)
+empty_workdir      reward=1 expected=1 failed=0/34 13.6s (live)
+(both images: every distribution, version and installed file identical to the validated images except the empty pip
+ REQUESTED markers of the newly named dependencies)
+diagnostics.json sha256 302ec3944d8713cb9b1a0c51165a66be88e25384907263a61cf8648cc7585601 (identical to the five v1.0.0 runs)
