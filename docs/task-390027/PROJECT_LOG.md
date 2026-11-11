@@ -204,3 +204,11 @@ Regenerable data (dev/task-390027/val, val2, shipped, alt, edge, cal, valout*, p
    alternatives share the reference's label sampler and cluster likelihood (stated in README); cpu_pinned isolation
    path fails on this laptop's Docker VM (section 9); README longer than the 40-90-line guide (premise and controls
    tables required).
+
+## 11. Upload (2026-11-11)
+
+The author uploaded uploads/task-390027.zip (v1.0.0, sha256 8f6c8766...) to the platform; recorded with
+`make_upload.py --mark-uploaded 390027` (uploads/submitted/task-390027.zip). The author reports Pass@1 reward
+validation passed; the remaining platform checks were running. Regenerable scratch data of dev/task-390027 (val, val2,
+shipped, edge, alt, proto/data, proto/out) deleted at the author's request; rebuild with tests/generate_data.py
+(--only / --seed-offset), edge_gen.py / edge_gen2.py, proto/gen.py if a rework needs them.
