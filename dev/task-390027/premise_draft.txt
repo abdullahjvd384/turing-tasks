@@ -1,0 +1,32 @@
+Physical premise draft (task 390027, common-shock-contagion)
+
+Story: one exchange trading around the clock (a crypto-asset venue), three thin, related instruments (e.g. three
+altcoin pairs quoted in one regional currency), 30 days, about 33,000 trades per file (about 360-380 trades per
+instrument per day). A trading decision is executed as one trade or as a burst: its primary trade, then follow-on
+trades within 2 s (algorithmic order runs, sub-second child orders, cross-instrument hedge legs). Every trade of the
+venue can evoke reactions by other traders (contagion, the Hawkes part). In addition, COMMON SHOCKS: market-wide
+signals that originate OFF this venue (a sharp move of the lead asset on a large venue, a headline) reach the
+traders of several of the three instruments at once; each affected instrument gets one decision within 5 s of the
+signal (reaction latency of bots and fast discretionary traders). Shocks are not recorded. The scientific question is
+the classic contagion vs common-shock decomposition of co-movement.
+
+| Quantity | Generated | Real-world range | Source / status |
+|---|---|---|---|
+| background decisions | 34-66 per day per instrument | thin instruments: tens to hundreds per day | assumption (sets the trade count) |
+| common shocks | 51-82 per day (2.1-3.4 per hour); each triggers 2 or 3 instruments (all three with probability 0.2-0.55) | market-wide jumps / cojumps of related assets; crypto lead-lag from BTC/large venues to small venues and altcoins | Bormetti et al. 2015 (Hawkes factor models, systemic cojumps); Ait-Sahalia, Cacho-Diaz and Laeven 2015; Makarov and Schoar 2020 (cross-exchange co-movement); frequency is an assumption |
+| shock decisions | 35-63 % of the exogenous decisions; 15-36 % of all trades | share of activity explained by common factors | assumption |
+| shock reaction lags | within 5 s of the (latent) shock time; truncated exponential (scale 1-2 s), uniform, beta(1.2, 2.5), beta(1.5, 3), beta(2, 2) on [0, 5] s | algorithmic reaction to news / cross-venue moves: milliseconds to seconds | Chordia, Green and Kottimukkalur 2018 (trading within ms-s after macro announcements); Hasbrouck 2003 / cross-venue latency; assumption for the 5-s cap |
+| daily shape | amplitude 0.3-0.9, peak 12-18 h | time-zone cycle of a 24-h venue | Andersen and Bollerslev 1998 |
+| activity level | log-sd 0.60-0.75, regimes / correlation time 1500-3600 s | news / volatility regimes of tens of minutes | Bacry et al. 2015 |
+| reaction delay (contagion) | truncated Lomax, c 2.2-16 s, gamma 0.4-0.88, cut at 600 s | liquid futures: power law from sub-ms lags, tail exponent ~1.1-1.2 | Hardiman et al. 2013; thin-market assumption (slower, steeper) |
+| bursts | 20-35 % of decisions; 1 + Poisson(1.5-2), geometric (mean 2.8-3.2) or uniform (1..5, 1..6) follow-on trades 0.01-2 s after the primary | algorithmic order runs | Hasbrouck and Saar 2013 |
+| follow-on legs | 15-40 % on another instrument | hedge / triangular-arbitrage legs | assumption |
+| B (responses) | diagonal 0.14-0.33, cross 0-0.12 | cross-instrument lead-lag | Huth and Abergel 2014 |
+| R (decision level) | 0.385-0.561 | branching ratios 0.3-0.8 | Filimonov and Sornette 2012; Hardiman et al. 2013 |
+| endogenous share | 0.38-0.65 | 0.3-0.8 | Filimonov and Sornette 2012 |
+
+Shock law: shock times homogeneous Poisson (not modulated by the daily shape or the level); lags iid with one law,
+independent of the instrument set; at most one decision per instrument per shock; independent of trades and levels.
+Idealisations: shocks have no size (each affected instrument gets exactly one decision), the shock rate is constant
+over day and level, linear excitation, independent instrument levels, parameters fixed over 30 days, no weekly
+cycle, complete record. Shock decisions behave like any other decision once placed (they may burst and they evoke).
