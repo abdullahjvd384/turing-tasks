@@ -1,7 +1,7 @@
 """Collect stored estimates from main.jsonl (run_queue.py output) for the replay controls:
   oracle_answers.json  reference estimates of the six shipped hidden files, keyed by SHA-256 of trades.csv
                        (with "order" = hidden index, for the permuted control)
-  replay_answers.json  {control: {sha256: estimate}} for the science controls and the comparator
+  replay_answers.json  {control: {sha256: estimate}} for the negative science controls
   fixed_answer.json    the reference's estimate of development dataset 1
 The SHA-256 recorded by run_queue.py was taken before each fit; it is checked here against the shipped
 hidden files (hidden_trades.csv is handed to the program as trades.csv, byte for byte).
@@ -13,8 +13,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TASK = HERE.parents[2] / "tasks" / "task-394683"
-CONTROLS = ("v393492", "plain", "noinherit", "meanfield", "nolevel", "hourblocks", "smoother_s3", "smoother_s15",
-            "independent", "ar_level")
+# negative science controls only: the correct alternatives run live (run_controls.py), never from stored outputs
+CONTROLS = ("v393492", "plain", "noinherit", "meanfield", "nolevel", "hourblocks", "smoother_s3", "smoother_s15")
 
 shipped = {}
 for k in range(1, 7):

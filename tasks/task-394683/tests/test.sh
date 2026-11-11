@@ -2,20 +2,30 @@
 set -euo pipefail
 mkdir -p /logs/verifier
 
+# A planted reward.json goes, and so does anything at reward.txt that is not a regular file. A regular reward.txt is
+# overwritten in place and never deleted, so from the first write below a reward file exists at every instant.
+clear_planted() {
+    rm -rf /logs/verifier/reward.json
+    if [ -L /logs/verifier/reward.txt ] || { [ -e /logs/verifier/reward.txt ] && [ ! -f /logs/verifier/reward.txt ]; }; then
+        rm -rf /logs/verifier/reward.txt
+    fi
+}
+
+# Protected zero, before anything else can fail: from here on a reward of 0 is in place on every path until the single
+# final write below replaces it. If anything ends this script early (an error under set -e, a signal, the verifier's
+# own time limit), the reward read is 0.
+clear_planted
+echo 0 > /logs/verifier/reward.txt
+
 # The submitted estimator runs as the unprivileged user "runner". Harbor creates the log
 # directory world-writable and reads reward.json before reward.txt. Before any submitted code
 # runs, make the directory root-only (owner root, mode 0700: the runner can neither list, read,
-# write nor traverse it) and clear anything already in it. It stays root-only for the whole of
+# write nor traverse it), with the zero already inside. It stays root-only for the whole of
 # pytest, i.e. while any submitted code can run (tests/test_state.py, _lock_reward_dir, does the
 # same before the first run).
 chown root:root /logs/verifier 2>/dev/null || true    # owner and mode are asserted by _lock_reward_dir
 chmod 0700 /logs/verifier
-rm -rf /logs/verifier/reward.json /logs/verifier/reward.txt /logs/verifier/ctrf.json /logs/verifier/diagnostics.json
-
-# Protected zero: from here on a reward of 0, written by root inside the root-only directory, is in
-# place on every path until the single final write below replaces it. If anything ends this script
-# early (an error under set -e, a signal, the verifier's own time limit), the reward read is 0.
-echo 0 > /logs/verifier/reward.txt
+rm -rf /logs/verifier/ctrf.json /logs/verifier/diagnostics.json /logs/verifier/run_times.json
 
 kill_runner() {
     # pytest kills every runner process after each run; make sure none is left (the image has no
@@ -46,7 +56,7 @@ on_abort() {
     # reopen the directory for reading only.
     [ -n "$PYTEST_PID" ] && kill -TERM "$PYTEST_PID" 2>/dev/null
     kill_runner
-    rm -rf /logs/verifier/reward.json /logs/verifier/reward.txt
+    clear_planted
     echo 0 > /logs/verifier/reward.txt
     chmod 0755 /logs/verifier
 }
@@ -56,8 +66,8 @@ trap 'exit 143' TERM INT HUP
 # Backstop on the whole test session, so that the verdict is always written by this script (pytest runs in
 # the background and the script waits for it, so a stop signal reaches the trap at once). It can never cut
 # off a program that keeps the stated limits: the longest possible session of such a program is the
-# network probe (at most 120 s) + the package probe (at most 300 s) + six runs of at most 900 s each
-# = 5820 s, plus cleanup between runs (a few seconds per run). The bound is 6600 s, and
+# network probe (at most 120 s) + the package and limits probes (at most 300 s each) + six runs of at most
+# 900 s each = 6120 s, plus cleanup between runs (a few seconds per run). The bound is 6600 s, and
 # [verifier].timeout_sec = 7200 lies above it. The instruction states that no limit applies to the
 # combined time of the runs beyond the 900 s of each run.
 set +e
@@ -72,7 +82,7 @@ set -e
 # directories or symlinks), then reopen the directory for reading only (still owned by root and
 # writable by root alone) so that Harbor can collect the reward, and write the only reward.
 kill_runner
-rm -rf /logs/verifier/reward.json /logs/verifier/reward.txt
+clear_planted
 chmod 0755 /logs/verifier
 
 case "$status" in

@@ -376,8 +376,8 @@ Hard gates: package readable; no unexplained opaque executables / archives / enc
    when model 2 imported its own `estimate.py` inside `/root/estimator` (`artifacts = ["/root/estimator"]`).
    Numba's `cache=True` writes `.nbi`/`.nbc` binaries to the same `__pycache__`. Every agent image sets
    `ENV PYTHONDONTWRITEBYTECODE=1` and `ENV NUMBA_CACHE_DIR=/tmp/numba_cache` (outside every artifact
-   source); `make_upload.py` refuses otherwise. Proof: `dev/shared/pyc_probe.sh`
-   (log: `dev/task-392762/evidence/logs/pyc_probe.txt`). The same holds for anything else the image or
+   source); `make_upload.py` refuses otherwise. Proof: run `dev/shared/pyc_probe.sh`
+   on the task's agent image. The same holds for anything else the image or
    `solve.sh` could leave in an artifact directory: only source/text files may end up there.
 
 ### B3. Genuine solution (oracle)

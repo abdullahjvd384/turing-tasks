@@ -761,7 +761,7 @@ def main(task_id, write=True, src=None):
     # latent-period family ship an identifiability programme; they must also ship the profile likelihood of the
     # scored quantiles on the real hidden files (dev/shared/profile_quantiles.py) with every boundary >= 3.0 units.
     # Hawkes-family tasks scored on functions of the branching matrix ship profile_scored.txt instead
-    # (dev/task-392762/evidence/profile_scored.py: the reference's ECM with each scored quantity pinned).
+    # (the reference's fit with each scored quantity pinned at truth +- tolerance).
     ev = src / "solution" / "evidence"
     if (ev / "identifiability.py").is_file() and WAIVE_PROFILE:
         print(f"{task_id}: WAIVED by the author (--waive-profile): profile-likelihood check of the hidden files")
@@ -769,7 +769,7 @@ def main(task_id, write=True, src=None):
         recs = [ev / n for n in ("profile_quantiles.txt", "profile_scored.txt") if (ev / n).is_file()]
         if not any("ALL FILES PASS" in p.read_text(encoding="utf-8") for p in recs):
             fail("solution/evidence/profile_quantiles.txt (latency quantiles: dev/shared/profile_quantiles.py) or "
-                 "profile_scored.txt (functions of a branching matrix: dev/task-392762/evidence/profile_scored.py) "
+                 "profile_scored.txt (functions of a branching matrix: the reference's fit with each scored quantity pinned) "
                  "missing or not 'ALL FILES PASS': run it on the final hidden files at the stated tolerances; a file "
                  "whose boundary (truth +- tolerance) is within 3.0 log-likelihood units of the best fit fails Test "
                  "Accuracy (#392871); change that file's data, not the tolerance (CLAUDE.md)")
