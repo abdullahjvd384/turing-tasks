@@ -266,7 +266,7 @@ def main(task_id, write=True, src=None):
         fail("tests/test_state.py _run grades a run that exits inside the last watch interval after the time limit "
              "(Runtime gate FAIL on #393448): port the exit branch of dev/shared/verifier_template/test_state.py "
              "(refuse an exit after CALL_TIMEOUT_SEC, final limits check) and the late_exit / late_disk paths of "
-             "tasks/task-404488/tests/isolation_check.py; re-run the isolation check and the verifier runs")
+             "tasks/task-393448/tests/isolation_check.py; re-run the isolation check and the verifier runs")
     # Stated tolerances must equal the test constants (CLAUDE.md "State the tolerances"; #392871 widened
     # TOL_Q95 0.40 -> 0.60 on 2026-10-19 and the check passed while the instruction still said 0.40).
     stated = {round(float(x), 9) for x in re.findall(r"(?<![\w.=])(\d+\.\d+)(?!\w|\.\d)", instruction)}   # not versions
