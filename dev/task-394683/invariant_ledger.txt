@@ -1,0 +1,56 @@
+#394683 input-domain ledger (2026-11-10): every relation and invariant tests/generate_data.py fixes for ALL datasets,
+where instruction.md states it (P = paragraph number of instruction.md), and whether the reference
+(solution/estimate.py) relies on it.
+Parameter scan: python dev/shared/invariant_audit.py tasks/task-394683: no SPECS parameter is constant across the 9
+specifications; level form (jump / logou / semimarkov), plan-length law (geom / poisson / fixed), gap law (gamma / unif /
+lognorm), burst-size law (poisson / geom / fixed) and burst-delay shape (exp / unif / beta) each take 3 families. Module
+constants: D = 3, N_DAYS = 60, T_END = 5184000 (P1, P2), BURST_MIN = 0.01 and W_BURST = 2 (BURST_SPAN = 1.99 is their
+difference; P4), GAP_LO / GAP_HI = 30 / 300 (P3), KMAX = 12 (P3), L_CUT = 600 (P5), DAY = 86400 (a day; P3 "same on every
+day"), BURN = 10800 = the level is simulated from 3 h before the record so that it is stationary at time 0 (P3 "the
+distribution of L_i(t) is ... the same at every time t").
+
+Two clauses were added on 2026-11-10 after this audit (R8, R20; PROJECT_LOG section 10): before that, R8 (log-normal
+marginal, used by the reference's redraw prior) and R20 (bursts independent of the plan's length and gaps, used by the
+reference's single burst law for every decision) held in every dataset without being stated.
+
+relation / invariant (generator)                                          | stated in instruction.md                                   | reference relies
+R1  a plan's decisions are all on one instrument                          | P3 "a sequence of one or more decisions on the same instrument" | yes
+R2  continuation primary trade 30-300 s after the previous one (true time)| P3 "between 30 and 300 seconds after ... measured on the true times" | yes
+R3  at most one continuation per decision (a plan is a chain)             | P3 "a sequence of ... decisions"; "the previous decision of the same plan" | yes
+R4  one plan-length law per dataset for every instrument, <= 12, mean <= 3 | P3 "has one law for every instrument, with at most 12 decisions and a mean of at most 3" | yes (r_p per position, KMAX 12)
+R5  gaps i.i.d., one law on [30, 300], independent of the plan length     | P3 "mutually independent, independent of the number of decisions, and drawn from one distribution" | yes (one gap histogram)
+R6  exogenous plan starts: Cox, intensity L_i(t) m_i s_i(hour)            | P3 "occur with intensity L_i(t) s_i(t)" (m_i is a scale of s_i) | yes
+R7  s_i the same every day, per instrument; hourly max/min <= 1.8         | P3 "The shape is the same on every day ... at most 1.8 times" | yes (24-bin profile)
+R8  L_i(t) log-normal, the same law at every t (stationary start)         | P3 "the distribution of L_i(t) is log-normal and the same at every time t" (added) | yes (log-normal redraw prior)
+R9  levels exogenous, independent between instruments, one law           | P3 "exogenous (its path is not influenced by the trades); ... mutually independent processes with the same law" | yes
+R10 level sd <= 0.9 mean (generated <= 0.80), corr >= 1 - u/1200, u >= 30 | P3 (both bounds)                                            | yes (persistence)
+R11 evocation from every trade, whatever its role or cause, same B[i][j]  | P5 "Every trade, whatever its role, can evoke"; "a trade of instrument j ... adds B[i][j] g" | yes
+R12 Poisson number of evoked plans (linear Hawkes), independent of level  | P5 "follow a three-instrument linear Hawkes process"         | yes
+R13 one delay density for every pair: truncated Lomax, c, gamma ranges    | P5 "the same for every pair of instruments ... 2 <= c <= 20 and 0.4 <= gamma <= 0.9", "zero beyond 600 seconds" | yes
+R14 evocation adds intensity to the FIRST decisions of evoked plans only  | P5 "the primary trades of the first decisions of evoked plans" | yes
+R15 every trade has its plan's cause; parent = the plan's parent          | P5 "Every trade has the cause of its plan ..."               | yes
+R16 burst: later trades 0.01-2 s after the primary trade, any instrument  | P4                                                          | yes
+R17 one burst-size law (incl. "no burst") for every primary instrument    | P4 "has one law for every primary instrument"               | yes (one p_n)
+R18 given the size: instruments i.i.d. from a row depending on the primary| P4 "each instrument drawn from a distribution that may depend on the instrument of the primary trade" | yes (free q matrix)
+    instrument, delays i.i.d. from one law, instruments and delays indep.  | P4 "mutually independent ... each delay from one distribution on the window" | yes (one delay histogram)
+R19 later trades of a burst never start bursts; burst-size variance <= 10 | P4                                                          | yes / no (cap 15: approximation, README)
+R20 bursts independent of the plan's length and gaps, of position, cause, | P4 "independent of the number of decisions and the gaps of their plans" (added); "neither the burst law nor the gap distribution depends on the position"; "None of the plan and burst laws depends on the time, on the activity level, or on whether the plan is exogenous or evoked" | yes
+    time and level; bursts of different decisions independent              | P4 "the bursts of different decisions are mutually independent" | yes
+R21 plan laws independent of time, level and cause; plans independent    | P4 "None of the plan and burst laws depends on ...", "different plans are mutually independent" | yes
+R22 trades after the end of the record are not recorded (plans censored)  | P2 "Every trade between start and end is recorded"; record end 5184000 | yes (end-of-record censoring)
+R23 no trade before time 0                                               | P2 "no trade before start influences the record"            | yes
+R24 times rounded to 1 ms after drawing; sorted (ties by instrument)      | P2 "sorted, and recorded to millisecond resolution"; P4 "a recorded delay or gap can lie up to 1 ms outside its interval" | no
+R25 record: 60 days, start 0, end 5184000, three instruments 0, 1, 2      | P1, P2                                                      | yes
+R26 additional datasets: 64,779-86,826 trades                             | P7 "between 64,000 and 87,000 trades"                       | no
+Fixed in every dataset but neither stated nor used by the reference (the stated class is wider; a program that assumed
+them would gain nothing the stated model does not already allow):
+F1  burst instrument rows of the form (d, (1 - d)/2, (1 - d)/2) (symmetric mixing matrix); the reference estimates a free
+    3 x 3 row-stochastic matrix q (P4 "may depend on the instrument of the primary trade").
+F2  time-of-day shape a single cosine 1 + amp cos(2 pi (h - peak)/24); the reference uses a free 24-bin profile (P3 states
+    only the hourly ratio bound, generated at most 1.71).
+F3  burst probability p and the size law as two parameters; the reference estimates the count law p_0..p_15 freely.
+F4  the plan-length, gap, burst-size, burst-delay and level forms come from three families each (varied across datasets;
+    the reference uses r_p per position, a 27-bin gap histogram, free p_n, an 8-bin delay histogram, a 41-point grid).
+Free (form unstated, varied, or nonparametric in the reference): level form (3 families), plan-length law (3), gap law
+(3), burst-size law (3), burst-delay shape (3), time-of-day shape, burst instrument rows, B, c, gamma, m_i.
+ALL STATED

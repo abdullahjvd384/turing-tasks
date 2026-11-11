@@ -1,0 +1,921 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 28 items
+
+tests/test_state.py ...FFFFFFFFFFFFFFFFFFFFFFFFF                         [100%]
+
+=================================== FAILURES ===================================
+____________________________ test_estimator_present ____________________________
+
+    def test_estimator_present():
+        """The deliverable /root/estimator/estimate.py exists."""
+>       assert (ESTIMATOR_DIR / ENTRY).is_file(), f"missing {ESTIMATOR_DIR / ENTRY}"
+E       AssertionError: missing /root/estimator/estimate.py
+E       assert False
+E        +  where False = is_file()
+E        +    where is_file = (PosixPath('/root/estimator') / 'estimate.py').is_file
+
+tests/test_state.py:1069: AssertionError
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x7216463caed0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers) and endogenous_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, branching ratios non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1085: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+______________________ TestHidden1.test_branching_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x7216463cb650>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching matrix is within TOL_A of the true expected number of
+        endogenous instrument-i trades whose parent is one instrument-j trade (every trade of every decision of each
+        evoked plan counted)."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1091: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x7216463cbd90>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted branching matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x7216463d4550>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous fraction is within TOL_F of the realised share of
+        its recorded trades that are endogenous (their plan was evoked by an earlier trade)."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x7216463d4cd0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers) and endogenous_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, branching ratios non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1085: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+______________________ TestHidden2.test_branching_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x7216463c7850>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching matrix is within TOL_A of the true expected number of
+        endogenous instrument-i trades whose parent is one instrument-j trade (every trade of every decision of each
+        evoked plan counted)."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1091: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x72164dbf6390>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted branching matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x7216463a74d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous fraction is within TOL_F of the realised share of
+        its recorded trades that are endogenous (their plan was evoked by an earlier trade)."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x7216463c85d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers) and endogenous_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, branching ratios non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1085: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+______________________ TestHidden3.test_branching_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x7216463cba90>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching matrix is within TOL_A of the true expected number of
+        endogenous instrument-i trades whose parent is one instrument-j trade (every trade of every decision of each
+        evoked plan counted)."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1091: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x7216463d4d90>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted branching matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x7216463d5490>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous fraction is within TOL_F of the realised share of
+        its recorded trades that are endogenous (their plan was evoked by an earlier trade)."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x7216463d5c50>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers) and endogenous_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, branching ratios non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1085: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+______________________ TestHidden4.test_branching_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x7216463d6290>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching matrix is within TOL_A of the true expected number of
+        endogenous instrument-i trades whose parent is one instrument-j trade (every trade of every decision of each
+        evoked plan counted)."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1091: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x7216463d6950>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted branching matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x7216463d7050>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous fraction is within TOL_F of the realised share of
+        its recorded trades that are endogenous (their plan was evoked by an earlier trade)."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x7216463d7790>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers) and endogenous_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, branching ratios non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1085: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+______________________ TestHidden5.test_branching_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x7216463d7dd0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching matrix is within TOL_A of the true expected number of
+        endogenous instrument-i trades whose parent is one instrument-j trade (every trade of every decision of each
+        evoked plan counted)."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1091: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x7216463dc4d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted branching matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x7216463dcbd0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous fraction is within TOL_F of the realised share of
+        its recorded trades that are endogenous (their plan was evoked by an earlier trade)."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x7216463dd2d0>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers) and endogenous_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, branching ratios non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1085: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+______________________ TestHidden6.test_branching_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x7216463dd910>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching matrix is within TOL_A of the true expected number of
+        endogenous instrument-i trades whose parent is one instrument-j trade (every trade of every decision of each
+        evoked plan counted)."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1091: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x7216463d7310>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted branching matrix is within TOL_RHO
+        of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1101: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x721648dbb790>
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous fraction is within TOL_F of the realised share of
+        its recorded trades that are endogenous (their plan was evoked by an earlier trade)."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 2; output ignored\nexit=2\nstderr (last 4000 bytes):\npython3: can't o...ast 4000 bytes):\npython3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix and endogenous_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and endogenous_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; branching ratios are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 2; output ignored
+E         exit=2
+E         stderr (last 4000 bytes):
+E         python3: can't open file '/root/estimator/estimate.py': [Errno 2] No such file or directory
+E         
+E       assert None is not None
+
+tests/test_state.py:1003: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+FAILED tests/test_state.py::test_estimator_present - AssertionError: missing ...
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+========================= 25 failed, 3 passed in 6.35s =========================

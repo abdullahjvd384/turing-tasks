@@ -1,6 +1,6 @@
 """Exit-path isolation check for tests/test_state.py (run as root inside the verifier image).
 
-usage (from WSL):  docker run --rm --network none -v <this dir>:/check:ro split394683-verifier:local \
+usage: inside the verifier image, without a container CPU limit, with this file copied to /check:
                        python3 /check/isolation_check.py
 
 Calls the verifier's own _run() on hidden_1 once per exit path, with the time limit shortened to
@@ -14,7 +14,10 @@ by it anywhere, no IPC object owned by it, and only the 'ok' and 'cpu_pinned' pa
 Resource paths: cpu_widen widens its own CPU affinity and keeps four processes busy (must be stopped
 for using more than two CPUs); cpu_pinned keeps four processes busy without widening (stays on two
 CPUs: must pass); memory holds 300 MB; disk stores 2 x 60 MB under /tmp; disk_deleted holds 2 x 60 MB
-in files it has deleted (each must be stopped). Prints one line per path and exits non-zero if any
+in files it has deleted (each must be stopped). Exit-observation paths, with the watch interval set to
+30 s (longer than the 20-s limit) so that only the final check after the exit can catch them: late_exit
+writes a valid output and exits 0 after 22 s (must be refused: over the time limit); late_disk stores
+2 x 60 MB under /tmp and exits 0 at once (must be refused: over the disk limit at exit). Prints one line per path and exits non-zero if any
 audit fails. Finally runs the verifier's own test_run_limits probe (LIMITS_PROBE) through _probe.
 """
 import json
@@ -46,7 +49,7 @@ ctypes.CDLL(None).shmget(0x50524F42, 4096, 0o1000 | 0o600)
 sleeper = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(3600)"
 subprocess.Popen([sys.executable, "-c", sleeper])                          # same process group
 subprocess.Popen([sys.executable, "-c", sleeper], start_new_session=True)  # detached
-answer = {"median": 5.0, "q95": 10.0}
+answer = {"branching_matrix": [[0.1, 0.1, 0.1]] * 3, "endogenous_fraction": [0.3, 0.3, 0.3]}
 busy = "import time; t = time.time(); all(iter(lambda: time.time() - t < SEC, False))"
 if mode == "cpu_widen":
     os.sched_setaffinity(0, range(os.cpu_count()))
@@ -79,6 +82,14 @@ if mode == "crash":
 if mode == "timeout":
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     time.sleep(3600)
+if mode == "late_exit":
+    time.sleep(22)
+    json.dump(answer, open(a.output, "w"))
+if mode == "late_disk":
+    for k in range(2):
+        with open(f"/tmp/probe_big_{k}", "wb") as fh:
+            fh.write(os.urandom(60 * 2**20))
+    json.dump(answer, open(a.output, "w"))
 '''
 
 
@@ -120,12 +131,17 @@ def main():
     T._record_preexisting()
     T._expose_estimator()
     ok = True
+    watch = T.WATCH_SEC
     print(f"runner uid {uid}; baseline audit:", audit(uid))
     print("CPUs available:", len(os.sched_getaffinity(0)), "| writable directories:", T.WRITABLE)
     for mode, want_output in (("ok", True), ("crash", False), ("no_output", False),
                               ("bad_json", False), ("timeout", False), ("cpu_widen", False),
                               ("cpu_pinned", True), ("memory", False), ("disk", False),
-                              ("disk_deleted", False)):
+                              ("disk_deleted", False), ("late_exit", False), ("late_disk", False)):
+        # late_*: the watch interval is made longer than the time limit, so the program's exit is observed
+        # by the wait itself and never by a watch check; the run must still be refused (exit after the
+        # limit; disk over the limit at exit)
+        T.WATCH_SEC = 30 if mode.startswith("late_") else watch
         (T.ESTIMATOR_DIR / "mode.txt").write_text(mode)
         os.chmod(T.ESTIMATOR_DIR / "mode.txt", 0o644)
         res, log = T._run("hidden_1")

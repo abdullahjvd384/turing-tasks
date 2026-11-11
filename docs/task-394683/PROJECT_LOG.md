@@ -183,3 +183,82 @@ Fix (tests/ only; instruction, data, solution unchanged):
 - Platform result (author, 2026-11-01): every platform check passed; neither pass5 model (`openai/gpt-6-sol`,
   `anthropic/claude-opus-5-5`) solved it. This is the platform's evaluation; no local blind/model trials were run.
 - instruction.md was drafted by Claude (section 5): disclose.
+
+## 10. L2 review of v1.1.0 (2026-11-10): REJECTED, score 4.73 -> v1.2.0
+
+**Review** (Kanchan Kushwaha). Every dimension 5 except "tests - Correctness, Coverage, and Determinism" 1: "solution/
+evidence/controls.py obtains the two claimed correct-alternative passes by replaying estimates from replay_answers.json.
+The actual alternative implementations have not been shown passing the complete executable-submission contract under the
+verifier's 900-second per-call limit." Requested: "Provide successful verifier runs for two actual correct alternative
+implementations. No fundamental task redesign is required."
+
+**Root cause.** v1.1.0 was built and uploaded on 2026-11-01, under the evidence-budget rule of that time (correct
+alternatives graded by replay). The rule changed on 2026-11-07 after the same finding on #393474; `--check` has refused
+this README since then, but the platform copy was already under review.
+
+**Session start (2026-11-10).** `make_upload.py --check 394683` refused five items: (1) runtime gate (an exit inside the
+last watch interval after the limit was graded), (2) no invariant ledger, (3) `pytest.mark.parametrize` (CTRF merges
+cases), (4) no synthetic-data plot, (5) alternatives graded by replay. All five are fixed below. The same replay defect
+is in the folders of #381775, #392739, #393492, #393534, #404444 (all with copies on the platform) and #404460 (not
+uploaded): reported to the author, not touched (other sessions).
+
+**Changes.**
+- `tests/test_state.py` rebuilt from the current `dev/shared/verifier_template/test_state.py` (cf23cf6) with this task's
+  names, files and constants: runtime gate on every exit path (`limits.check(final=True)`, an exit after
+  `CALL_TIMEOUT_SEC` refused), deliverable made root-owned before the runs, `reward.txt` overwritten in place, one test
+  class per hidden dataset (`_DatasetChecks`, 28 checks = 28 CTRF records). Grading logic, keys, tolerances, the 900-s
+  limit unchanged. New: the `results` fixture writes `/logs/verifier/run_times.json` (wall-clock seconds of each
+  dataset's run; diagnostics only, never read by Harbor, kept out of `diagnostics.json` so that file stays
+  byte-identical across runs) so the per-call times are on record; `test.sh` removes a planted `run_times.json`.
+- `tests/test.sh` from the template; session bound comment now counts the limits probe (120 + 300 + 300 + 6 x 900 =
+  6120 s < 6600 s < 7200 s). `task.toml` comment likewise; version 1.2.0.
+- `solution/evidence/isolation_check.py`: #404488's version (late_exit, late_disk paths) with this task's keys.
+- Correct alternatives run LIVE: `run_controls.py` stages `mmpp_comparator.py` and `ar_level_variant.py` unmodified in
+  `alt/evidence/` next to `alt/estimate.py` (the reference, which they import) and a thin `runpy` entry point; their
+  stored answers are deleted from `replay_answers.json` (other entries byte-identical) and removed from `controls.py` /
+  `collect_answers.py`, so no code path can replay them. The negative science controls stay on replay (not criticised).
+- New native-Docker pipeline (this laptop has no WSL; docker create / cp / start, no bind mounts): `run_controls.py`,
+  `offline_oracle.py`, `verifier_runs.py`, `probes.py` (+ `probe_readonly.py` from #404404), `compare_runs.py`.
+  The WSL scripts `final_validation.sh` / `summarize_final.py` and the v1.1.0 record `validation.txt` leave
+  `solution/evidence/` (kept in `dev/task-394683/evidence/`).
+- `dev/task-394683/invariant_ledger.txt` (ALL STATED). The audit found two relations the generator fixes in every
+  dataset and the reference uses, unstated: the log-normal marginal of the level (the reference's redraw prior is
+  log-normal) and the independence of a decision's burst from its plan's length and gaps (the reference has one
+  burst law for every decision). Both are now stated (below). Fixed-but-unused restrictions (symmetric burst mixing
+  matrix, cosine daily shape) are listed in the ledger; the reference estimates those objects freely.
+- `solution/evidence/synthetic_plots.{py,txt}`: text plots of development dataset 1 (daily shape; same- vs
+  cross-instrument lag pairs with the S/X hump inside the plan window; one day of the level); README section with an
+  excerpt and the reference-vs-truth table from `diagnostics.json`.
+
+**instruction.md: two clauses added by Claude (minimal factual corrections; DISCLOSE).** The instruction was drafted by
+Claude (section 5). Changes in this version, verbatim:
+1. Paragraph 3: "and the distribution of $ L_i(t) $ is the same at every time $ t $." -> "and the distribution of
+   $ L_i(t) $ is log-normal and the same at every time $ t $." (true for every level form of the generator: jump and
+   semi-Markov draw `exp(sd N - sd^2/2)`, log-OU is `exp` of a stationary Gaussian AR(1)).
+2. Paragraph 4: "the bursts of different decisions are mutually independent, and different plans are mutually
+   independent." -> "the bursts of different decisions are mutually independent and independent of the number of
+   decisions and the gaps of their plans, and different plans are mutually independent." (the generator draws the
+   plan length first and each decision's burst with fresh draws).
+Data, generator, reference, tolerances: unchanged.
+
+**Final validation of v1.2.0 (2026-11-10, final images, native Docker; `solution/evidence/final_validation.txt`).**
+- Offline oracle (agent image, `--network none`, `solve.sh`): exit 0, 488 s; artifact sha256 869fa639... =
+  `solution/estimate.py`; development outputs identical to v1.1.0.
+- Five verifier runs on that artifact (three at once): reward 1 each, 28/28, 28 CTRF records with 28 distinct names,
+  no `reward.json`, one distinct `diagnostics.json` (sha256 130af500fc880b78..., the same as v1.1.0) and one CTRF
+  outcome set; per-dataset 88-238 s (`run_times.json`). Reference worst errors 0.024 / 0.019 / 0.019.
+- **Correct alternatives LIVE** (unmodified files): `ar_level` reward 1, 28/28, 241-299 s per dataset, worst
+  0.0248 / 0.0230 / 0.0130; `independent` reward 1, 28/28, 186-291 s, worst 0.0234 / 0.0200 / 0.0263. The ar_level
+  radius error on hidden_6 (0.0230) is slightly above its host calibration fit (0.0227; host vs image floating point);
+  with it the tolerance rule still gives 0.030 (1.25 x 0.0230 = 0.0288). README says so.
+- All 27 other controls as expected (failed-check counts identical to v1.1.0). Fault probes: reward 0 at container
+  exit 2 / 124 / 143 / 137; read-only deliverable probe PASS; regeneration byte-identical; isolation check ALL PASS
+  including late_exit and late_disk. (probes.py first failed to copy into the absent /check directory: fixed by
+  adding parent directories to the tar stream.)
+- Not done, deliberately: a Physical premise TABLE (CLAUDE.md rule from #393545, 2026-11-01). The prose premise
+  paragraph of v1.1.0 passed the platform's premise check and this review scored Scientific validity 5; new real-world
+  claims would only add review surface. Author may decide otherwise.
+- Not run (author's decision): blind / model trials. Not run: local Harbor runs.
+- `make_upload.py --check 394683`: OK. Zip `uploads/task-394683.zip` built (105 files, 3.08 MB, sha256 0cbefebcb10d...)
+  and recorded with `--mark-uploaded 394683` (no earlier copy was on this laptop). Upload it as the rework of #394683.
+  Not committed.

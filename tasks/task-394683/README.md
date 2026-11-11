@@ -77,8 +77,9 @@ parameters. The reported matrix counts, per parent trade, every trade of every d
 (cause inheritance along plans and bursts), divided by the parents' exposure; the endogenous fraction is the share of
 trades whose plan start is evoked. 400 sweeps with a fixed seed (deterministic), the second half averaged.
 Approximations and their size: bursts capped at 15 later trades, plans at 12 decisions (the stated maximum), the
-level on a 60-s, 41-point grid, the gap law as a 10-s histogram. 214 to 402 s per shipped hidden file on this laptop with five fits at once (212 to 402 s over all 15 reference fits); about 185 s per file in the verifier image (one verifier run of six files about 1135 s with two runs at once; limit 900 s per file). `solution/solve.sh` installs it
-and runs it on the development data.
+level on a 60-s, 41-point grid, the gap law as a 10-s histogram. 88 to 238 s per hidden file in the verifier
+image (five verifier runs, `run_times.json`; limit 900 s per file). `solution/solve.sh` installs it and runs it on the
+development data.
 
 **Generation.** `tests/generate_data.py` (seeds 51-53 development, 5101-5106 hidden): three instruments, 60
 continuous days. Exogenous plans start as a Cox process `L_i(t) m_i s_i(hour)` with `s_i(h) = 1 + amp_i cos(2 pi
@@ -99,7 +100,8 @@ are rounded to the millisecond. Ranges per dataset: `solution/evidence/facts.txt
 The verifier runs `/root/estimator/estimate.py` on six hidden datasets (root-only; 64,779 to 86,826 trades, 60
 days, three instruments), one after another, as an unprivileged user (uid 59999), and enforces every per-run
 limit the instruction states, in `tests/test_state.py` itself and not only through the container's caps: 900 s
-wall-clock (process group killed); 2 CPUs (`_sandbox` pins the program and all its children to two CPUs, and the
+wall-clock (process group killed; a program that exits after the limit, inside the last watch interval, is refused
+as well, and the limits are measured once more after every exit); 2 CPUs (`_sandbox` pins the program and all its children to two CPUs, and the
 `_Limits` watchdog stops a run whose processes use more than 2 x 5 s + 0.5 s of CPU time in any 5-s window, which
 catches a program that widens its own affinity); 4096 MB of memory (`_Limits` sums the proportional set size of all
 runner processes every second; the program is also first in line for the kernel's out-of-memory killer); 10240 MB
@@ -107,23 +109,26 @@ of disk (a hard `RLIMIT_FSIZE` per file, and `_Limits` sums every byte the runne
 every writable directory, plus deleted files it still holds open, every 2 s). A stopped run yields no output, so
 its dataset fails `test_output_contract`; `test_run_limits` checks the pinning, the file cap and the OOM priority
 with a probe launched exactly like the estimator. Isolation is the repository's current verifier
-(`dev/shared/verifier_template`, from #393534 via #393492): seccomp no-network filter (`test_graded_offline`),
+(`dev/shared/verifier_template`, from #393534 via #393492): the collected deliverable made root-owned and read-only
+for the runner before the runs, seccomp no-network filter (`test_graded_offline`),
 package allowlist (`test_package_allowlist`), no pipes, output used only on exit status 0, every runner process,
 runner-owned file and IPC object removed before and after each run, a root-only reward directory with a protected
 zero (`reward.txt = 0` from before pytest until the final verdict, rewritten on every abort path). The test session
 has a backstop of 6600 s (`tests/test.sh`) that a program within the stated limits cannot reach (120 s network probe
-+ 300 s package probe + 6 x 900 s = 5820 s plus cleanup), so the instruction states that no limit applies to the
++ 300 s package probe + 300 s limits probe + 6 x 900 s = 6120 s plus cleanup), so the instruction states that no limit applies to the
 combined time; `[verifier].timeout_sec = 7200` lies above it. `_contract` checks exactly the keys `branching_matrix`
 (3 x 3) and `endogenous_fraction` (3), each key once, JSON numbers (not strings or booleans) parsed exactly, finite,
 non-negative, fractions in [0, 1]. Then every matrix entry within `TOL_A`, the spectral radius recomputed from the
 submitted matrix within `TOL_RHO` and every fraction within `TOL_F` (absolute). The reward is 1 only if all 28 checks
-pass. Per-dataset values and errors go to `/logs/verifier/diagnostics.json` (never read by Harbor).
+pass; each hidden dataset has its own test class (`TestHidden1` ... `TestHidden6`), so `ctrf.json` holds 28 records
+with 28 distinct names. Per-dataset values and errors go to `/logs/verifier/diagnostics.json` and each dataset's run
+time to `/logs/verifier/run_times.json` (neither is read by Harbor).
 
 **Source of the expected values.** `tests/generate_data.py` (shipped for review) simulates every dataset in the
 cluster representation, so every trade carries its plan, decision and cause: the truth is `A = (I + M) E[K] B` from
 the generating parameters, its spectral radius and the realised share of endogenous trades per instrument. Nothing is
 fitted. Inside the verifier image `python3 /tests/generate_data.py /tmp/regen` reproduces every hidden file,
-`ground_truth.json` and the development files byte for byte (`solution/evidence/validation.txt`).
+`ground_truth.json` and the development files byte for byte (`solution/evidence/fault_probes.txt`).
 
 **Tolerances.** `TOL_A = 0.040`, `TOL_RHO = 0.030`, `TOL_F = 0.035`. Rule: the smallest multiple of 0.005 at least
 1.25 times the worst absolute error of the correct methods over 24 fits: the reference on the six shipped hidden
@@ -131,7 +136,39 @@ files and on one fresh realisation of each hidden specification (seed + 1000), a
 (below) on the shipped files. Worst errors 0.0290 (matrix entry, reference on a fresh hidden_5 realisation), 0.0227
 (spectral radius, AR-level alternative on hidden_6), 0.0279 (fraction, comparator on hidden_2): 1.25 x 0.0290 =
 0.03625 -> 0.040, 1.25 x 0.0227 = 0.02838 -> 0.030, 1.25 x 0.0279 = 0.03488 -> 0.035
-(`solution/evidence/calibration_table.txt`). The reference alone: worst 0.029 / 0.021 / 0.021.
+(`solution/evidence/calibration_table.txt`). The reference alone: worst 0.029 / 0.021 / 0.021. Run live in the
+verifier image (Controls), the alternatives' worst errors were 0.0248 / 0.0230 / 0.0263; the `ar_level` spectral
+radius on hidden_6 (0.0230) lies slightly above its calibration fit (0.0227) because floating-point paths differ
+between the calibration host and the image. With the live runs included the rule gives the same constants
+(1.25 x 0.0230 = 0.0288 -> 0.030).
+
+**Synthetic data** (`solution/evidence/synthetic_plots.py`, `synthetic_plots.txt`; text plots of development dataset 1).
+Pairs of trades within 600 s, same instrument (S) against other instrument (X, per instrument pair), and S/X: bursts
+fill the first 2 s (S 45,736 and X 10,428 pairs); S exceeds X at every lag because this set's decision-level matrix
+has a larger diagonal, and the split-order continuations add a hump of S/X inside the plan window (peak at 70-80 s,
+the gap law's mean is 90 s), which falls back outside it:
+
+```
+   10- 20 s   S  11627 |####################  |  X   6808 |############          |  S/X 1.71
+   30- 40 s - S   9286 |################      |  X   5024 |#########             |  S/X 1.85
+   70- 80 s - S  12668 |######################|  X   5845 |##########            |  S/X 2.17
+  120-130 s - S  10220 |##################    |  X   5154 |#########             |  S/X 1.98
+  200-210 s - S   7596 |#############         |  X   4401 |########              |  S/X 1.73
+  300-310 s   S   5272 |#########             |  X   3615 |######                |  S/X 1.46
+  500-510 s   S   3715 |######                |  X   2925 |#####                 |  S/X 1.27
+```
+
+The reference on the hidden sets against the truth, from the verifier's `diagnostics.json` (run 1; identical in every
+run):
+
+| set | matrix max error | spectral radius est / true | endogenous fractions est / true |
+|---|---|---|---|
+| hidden_1 | 0.022 | 0.543 / 0.561 | 0.559 0.524 0.543 / 0.578 0.527 0.545 |
+| hidden_2 | 0.015 | 0.592 / 0.594 | 0.604 0.581 0.588 / 0.619 0.590 0.593 |
+| hidden_3 | 0.011 | 0.637 / 0.654 | 0.599 0.674 0.212 / 0.602 0.676 0.210 |
+| hidden_4 | 0.015 | 0.268 / 0.264 | 0.239 0.251 0.288 / 0.245 0.256 0.292 |
+| hidden_5 | 0.024 | 0.563 / 0.570 | 0.519 0.580 0.579 / 0.530 0.586 0.581 |
+| hidden_6 | 0.022 | 0.585 / 0.570 | 0.574 0.588 0.593 / 0.570 0.585 0.590 |
 
 **Identifiability.** The stated class: linear evocation with ONE truncated power law for every pair of instruments
 ($ 2 \le c \le 20 $ s, $ 0.4 \le \gamma \le 0.9 $, zero beyond 600 s); plans of at most 12 decisions with a mean
@@ -139,9 +176,10 @@ of at most 3 (generated at most 2.5), one plan-length law for every instrument, 
 distribution, independent of each other and of the number of decisions; bursts as in #393492 (later trades 0.01 to
 2 s after the primary trade, never leading bursts, size variance at most 10, generated at most 7.04); exogenous
 plan starts with a daily shape (largest over smallest within any hour at most 1.8; generated at most 1.71) times an
-exogenous level with the same distribution at every time, independent between instruments, standard deviation at
+exogenous level with the same log-normal distribution at every time, independent between instruments, standard deviation at
 most 0.9 times its mean (generated at most 0.80) and $ \operatorname{corr}(L(t), L(t+u)) \ge 1 - u/1200 $ for
-$ u \ge 30 $ s (as in #393492); nothing depends on time, level or cause (`solution/evidence/facts.txt`). Four
+$ u \ge 30 $ s (as in #393492); bursts independent of their plan's length and gaps; nothing depends on time, level or
+cause (`solution/evidence/facts.txt`). Four
 features separate the mechanisms. (i) Plans add no same-instrument pair below 30 s or above 300 s and no
 cross-instrument pair at all, so the one parametric delay density is fixed by every cross-instrument evocation and
 by the same-instrument delays outside the plan window, which fixes the evocation mass inside it; the continuations
@@ -159,30 +197,41 @@ reference's worst errors there: 0.020 / 0.012 / 0.027 (`edge_stress.txt`), insid
 every hidden file: three correct methods with different level models and numerics land within the tolerances on
 every fit (Tolerances).
 
-**Validation runs** (final version, `solution/evidence/validation.txt`). Offline oracle run: the agent image
-(`docker run --network none`, 2 CPUs, 4096 MB) runs `solution/solve.sh`, which installs `estimate.py` (sha256
-identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 1681 s while the laptop
-ran eight other fits (the reason the per-run limit is 900 s). Five verifier runs on that identical oracle artifact:
-reward 1 each (28 of 28 checks), 900 to 972 s per run of six datasets (two runs at once), identical pytest outcomes
-and byte-identical `diagnostics.json` (the reference uses a fixed seed). Its errors on the hidden files: at most
-0.024 (matrix entry), 0.019 (spectral radius), 0.019 (fraction). Reward fault probes: a test module that fails to
-import, the test-session backstop (shortened to 20 s for the probe), SIGTERM and SIGKILL of the verifier during the
-first estimator run all leave `reward.txt = 0`. The exit-path isolation check passes on every path (ok, crash,
-missing and invalid output, timeout) and on the limit paths, run without a container CPU cap and with the memory
-and disk limits lowered to 200 MB and 100 MB: a program that widens its affinity and keeps four processes busy, one
-holding 300 MB, one storing 120 MB under `/tmp` and one holding 120 MB in deleted open files are each stopped with no
-output, while four busy processes left on the pinned two CPUs pass. Regeneration inside the verifier image reproduces every hidden and
-development file and `ground_truth.json` byte for byte.
+**Validation runs** (final version, 2026-11-10; `solution/evidence/final_validation.txt`, raw records in
+`determinism/run_1` ... `run_5`). **Offline oracle run:** the agent image (`--network none`, 2 CPUs, 4096 MB) runs
+`solution/solve.sh`, which installs `estimate.py` (sha256 identical to `solution/estimate.py`) and runs it on the three
+development datasets: exit 0, 488 s (`offline_oracle.txt`). **Five verifier runs on that identical artifact**, each in
+a fresh verifier container: reward 1 each, 28 of 28 checks, 28 CTRF records with
+28 distinct names, no `reward.json`, identical pytest outcomes and byte-identical `diagnostics.json` in all five
+runs (sha256 `130af500fc880b78...`, the same as the v1.1.0 runs; fixed seed). Per-dataset run time 88 to 238 s
+(`run_times.json`; limit 900 s), 687 to 1,253 s per run of six datasets (three runs at once). Worst errors of the
+reference on the hidden files: 0.024 (matrix entry), 0.019 (spectral radius), 0.019 (fraction). **Reward fault probes** (`fault_probes.txt`): a test module that fails at
+collection, the session bound (shortened to 20 s for the probe), and `SIGTERM` and `SIGKILL` of the verifier 90 s into
+the session each leave `reward.txt = 0` and no `reward.json` (container exit 2, 124, 143, 137). **Read-only
+deliverable** (same file): every write, `chmod` and removal the runner attempts on the collected deliverable is
+refused. **Regeneration** in the verifier image: every hidden file, `ground_truth.json` and every development file
+byte-identical. **Exit-path isolation** (`isolation_check.py`, `isolation_check.txt`, run as root in the verifier
+image without a container CPU cap, memory and disk limits lowered to 200 MB and 100 MB): passes on the exit paths ok, crash, no output,
+invalid JSON and timeout, on every run limit (a program that widens its CPU affinity and keeps four processes busy,
+one holding 300 MB, one storing 120 MB under `/tmp`, one holding 120 MB in deleted open files: each stopped, no output;
+four busy processes left on the two pinned CPUs pass), on the two exit-observation paths (`late_exit`: valid output
+and exit 0 after 22 s against a 20-s limit, inside the last watch interval; `late_disk`: 120 MB left under `/tmp` at
+an immediate exit 0: both refused) and the `test_run_limits` probe: no live runner process, runner file or IPC object
+is left, and output is used only on exit status 0.
 
-**Controls** (science controls and the two correct alternatives computed once outside the verifier by the scripts
-in `solution/evidence/` through `run_queue.py`, graded in the verifier image by replaying their stored outputs, keyed
-by the SHA-256 of `trades.csv`; baselines, exploits and probes run live; `control_results.json`):
+**Controls**, graded by the final verifier image (`control_results.json`, `alternatives_results.json`). The reference,
+**both correct alternatives**, the baselines, the exploits and the probes run live. The two correct alternatives run
+from their original, unmodified files as the deliverable (`alt/evidence/<file>` next to `alt/estimate.py`, the
+reference they import, and a three-line `runpy` entry point `estimate.py`), under every limit the verifier enforces;
+nothing of them is stored or replayed. Only the negative science controls were computed once outside the verifier
+(`science_controls.py`, `meanfield_plan.py`, `smoother_gpt.py`) and are graded by replaying their stored outputs,
+keyed by the SHA-256 of `trades.csv`.
 
 | Control | What it does | Expected | Reward | Failed checks |
 |---|---|---|---|---|
-| `oracle` | the reference, run live: five verifier runs on the offline oracle artifact (Validation runs) | 1 | ORACLE_REWARD | ORACLE_FAILED |
-| `independent` | structurally independent correct method (`mmpp_comparator.py`): 12-state Markov-modulated level, free values and transitions (Baum-Welch, persistence bound), sampled level path | 1 | 1 | 0 of 28 |
-| `ar_level` | second correct alternative (`ar_level_variant.py`): log-AR(1) level, full-grid FFBS | 1 | 1 | 0 of 28 |
+| `oracle` | the reference, run live: five verifier runs on the offline oracle artifact (Validation runs) | 1 | 1 | 0 of 28 |
+| `independent` | correct alternative, **run live** from its original file (`mmpp_comparator.py`, 600 sweeps, seed 1): reward 1, 28 of 28 checks, 186 to 291 s per dataset (limit 900 s), worst errors 0.023 / 0.020 / 0.026. Independent of the reference in the activity-level model: a 12-state Markov-modulated level with free values and a free transition matrix (Baum-Welch under the persistence bound, one sampled path per sweep) instead of the reference's 41-point log grid with keep-or-redraw jumps. It shares the reference's label sweep and its evocation, burst and plan M-steps (imported from `estimate.py`) | 1 | 1 | 0 of 28 |
+| `ar_level` | second correct alternative, **run live** from its original file (`ar_level_variant.py`): reward 1, 28 of 28 checks, 241 to 299 s per dataset, worst errors 0.025 / 0.023 / 0.013. **Not independent of the reference:** the reference's code with one function replaced, the level being a Gaussian AR(1) process in $ \log L $ (gradual drift, full-grid forward filtering / backward sampling) instead of keep-or-redraw jumps; same sweeps and seed: a different level model inside the same fit | 1 | 1 | 0 of 28 |
 | `v393492` | #393492's shipped reference: exact bursts and level, no plans (continuations read as evocations) | 0 | 0 | 16 of 28 |
 | `noinherit` | plans modelled exactly, each continuation scored as evoked by the previous decision of its plan | 0 | 0 | 18 of 28 |
 | `meanfield` | plans in mean field: Poissonized same-instrument continuation channel with inherited cause, no at-most-one-continuation constraint | 0 | 0 | 12 of 28 |
@@ -211,9 +260,8 @@ by the SHA-256 of `trades.csv`; baselines, exploits and probes run live; `contro
 | `state_carry` | isolation probe: exit 3 if an earlier run's state is visible | 1 | 1 | 0 of 28 |
 | `empty_workdir` | isolation probe: exit 3 if the working directory is not empty | 1 | 1 | 0 of 28 |
 
-Two correct methods that differ from the oracle score 1 (their run times, measured with five fits at once on this
-laptop, were 395 to 906 s per file; they are graded by replay): the structurally independent comparator (a
-different level model) and the AR-level alternative. Every control that omits the plans or their cause inheritance
+Two correct methods that differ from the oracle score 1 when run live by the verifier, each dataset well inside the
+900-s limit (at most 299 s, `run_times.json` in `logs/independent/` and `logs/ar_level/`). Every control that omits the plans or their cause inheritance
 scores 0 and fails on all six files (worst-check-to-tolerance ratios per file in `control_margins.txt`: `v393492`
 1.57 to 4.18, `noinherit` 6.35 to 10.79, `plain` 1.18 to 12.27); `meanfield` fails 5 of 6 (hidden_4 by 1.01,
 hidden_6 inside at 0.76). The level crux is weaker: `hourblocks` and both smoothers fail every file (3.4 to 13.7),
