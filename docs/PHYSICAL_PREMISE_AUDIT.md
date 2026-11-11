@@ -9,7 +9,7 @@ judgement against typical literature values, not reviewer verdicts.
 
 | Task | Mechanism | Key generated quantities | Verdict | Register |
 |---|---|---|---|---|
-| 381730, 390027 | order-flow Hawkes | Lomax c 1-10 s, gamma .4-.9, cut 600 s; regimes 7-20 min | plausible | not uploaded |
+| 381730 | order-flow Hawkes | Lomax c 1-10 s, gamma .4-.9, cut 600 s; regimes 7-20 min | plausible | not uploaded |
 | 393492, 394683, 404460 | thin-market trades, bursts, TWAP plans | c 2.2-16 s; levels 25-60 min | plausible | 10-31 / 11-01 / not uploaded |
 | 393534, 381774, 392739, 392708, 404444 | animal counter-calling | c 2.2-16 s, gamma .42-.88, cut 600 s: median 4-18 s, 9-14 % of responses after 100 s | QUESTIONABLE | 393534, 381774, 392739, 392708 uploaded |
 | 393474 | counter-calling, salience dispersion | c 2.2-16 s, gamma 0.80-1.35: median 2-11 s, 1-16 % after 100 s | questionable (lower risk) | 10-31 |
