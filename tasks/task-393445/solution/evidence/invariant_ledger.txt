@@ -1,0 +1,47 @@
+#393445 input-domain ledger (2026-11-11): every relation and invariant tests/generate_data.py fixes for ALL datasets,
+where instruction.md states it, and whether the oracle (solution/estimate.py) relies on it.
+Paragraphs: P1 development data, P2 files, P3 decisions / exogenous intensity / level, P4 bursts, P5 reactions,
+P6 definitions, P7 deliverable, P8 execution, P10 accuracy.
+Parameter scan: python dev/shared/invariant_audit.py tasks/task-393445 (constant SPECS leaves only the parameters of
+the single two-peak fast law, i.e. one form used once; level forms 3 families, burst laws 3 families, leg-delay laws 3
+families, fast-delay laws 4 families; module constants D, N_DAYS, T_END, L_CUT, D0, W_LO / W_HI, F_LO / F_HI all
+stated; DAY and BURN are the clock and the stationary start, both stated: "repeats every day", "same distribution
+at every time t").
+
+relation / invariant (generator)                                              | stated in instruction.md                                   | oracle relies
+R1  three instruments, labels 0-2, one venue, 28 days, ms resolution, sorted  | P1, P2                                                     | yes
+R2  record start 0, end 2419200, complete, no earlier history                 | P2 "which are 0 and 2419200 in every dataset", "no trade before start affects it" | yes
+R3  exogenous primaries: Poisson given the level, intensity L_i(t) s_i(t)    | P3 "arrive with intensity L_i(t) s_i(t)"                    | yes
+R4  daily profile repeats every day; per instrument / dataset; 1-h ratio      | P3 "repeats every day and may differ ...; at most 1.3 times" (generated <= 1.19) | 24 hourly bins
+R5  levels exogenous                                                          | P3 "The levels are exogenous: no trade influences them"    | yes
+R6  three levels mutually independent, one law                               | P3 "mutually independent and share one law"                | yes (one sigma, one p)
+R7  level stationary, SD <= 0.9 mean, corr >= 1 - u/1200 for u >= 30 s       | P3 (generated CV <= 0.795; corr bound as in #393492: jump / semi-Markov for all u, log-OU 10-s grid from u = 25 s) | jump-process prior
+R7b level value law log-normal at every time (every form: exp of a normal draw)    | P3 "has the same log-normal distribution at every time" (added 2026-11-11 after the checklist review: the oracle's level prior is log-normal) | yes (log-normal prior on the level grid)
+R8  every decision a burst or a single trade; legs on any instrument          | P4                                                         | yes
+R9  leg delays 0.01-2 s after the primary on true times, ms rounding         | P4 (+ "up to 1 ms outside this range")                     | yes (window 2.001 s)
+R10 legs never have legs                                                      | P4 "A leg never has legs of its own"                     | yes (asymmetry)
+R11 ONE leg-count law for all primary instruments, variance <= 10            | P4 "follows one law for all three primary instruments, and its variance is at most 10" (generated <= 4.29 incl. zeros: below) | yes (one p_n)
+R12 given the count: instruments and delays mutually independent; instrument  | P4 "the legs' instruments and delays are all mutually independent: each leg's instrument comes from a distribution that may depend on the primary trade's instrument, and each delay comes from a single distribution on the window" | yes (q x h)
+    law per primary instrument; one delay law
+R13 burst laws the same for exogenous, power-law and fast decisions           | P4 "do not depend ... on how the decision was started (exogenously, or by either kind of reaction below)" | yes
+R14 burst laws independent of time and level; decisions independent          | P4                                                         | yes
+R15 every trade (primary or leg) evokes, in the same way                      | P5 "Every trade evokes new decisions in the same way, whatever its role" | yes (asymmetry)
+R16 two channels, independent, additive (linear Hawkes, Poisson counts)       | P5 "through two independent channels; together they form a three-instrument linear Hawkes process" + display | yes
+R17 power-law family: (1 + (s - 0.02)/c_j)^-(1+gamma_j) on [0.02, 600] s,    | P5                                                         | yes (exact family)
+    2 <= c_j <= 20, 0.4 <= gamma_j <= 0.9, depends only on the parent instrument
+R18 ONE fast law for every pair (i, j), support [0.02, 0.5] s, form free      | P5 "supported in [0.02, 0.5] seconds. It is the same for every pair of instruments" | yes (one histogram)
+R19 fast law independent of time, level, cause, role                          | P5 (phi is a fixed density in the Hawkes intensity; "whatever its role") | yes
+R20 cause inheritance: trades of evoked decisions endogenous, parent = the    | P5 last two sentences                                      | yes
+    decision's parent; exogenous decisions' trades exogenous
+R21 spectral radius of A at most 0.75 (generated <= 0.716)                    | P6                                                         | no
+R22 definitions of A, endogenous fraction, fast share                         | P6                                                         | yes (outputs)
+Free (form not stated, varied or estimated nonparametrically by the oracle): level form (jump / log-OU / semi-Markov),
+daily profile shape (two harmonics, phases vary; oracle 24 bins), leg-count law (1 + Poisson / geometric / uniform;
+oracle free p_n), leg-instrument rows (asymmetric matrices vary; oracle free q), leg-delay law (exp / unif / beta;
+oracle 40-bin histogram), fast-delay law (log-normal / uniform / gamma / two-peak; oracle 12-bin histogram), P and F
+(vary; zero entries vary between sets: hidden_2 zero diagonal F, hidden_3 instrument 2 without power-law cross
+reactions), c_j, gamma_j (vary within the stated ranges).
+Note R11: the instruction's bound is on the per-decision count INCLUDING zeros; generated variance p E[n^2] - (p E[n])^2
+<= 4.29 (exact; hidden_3: p 0.20, uniform 1..8), well inside 10.
+
+ALL STATED

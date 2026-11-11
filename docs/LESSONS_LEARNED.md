@@ -580,6 +580,9 @@ Apply on every design, and every time a blind trial or pass5 shows an agent pass
   `powershell -File dev/shared/docker_precheck.ps1` (refuses below 1500 MB free or above 70 % load, lists the python
   PIDs to stop) and `bash dev/shared/docker_wait.sh` (polls `docker info` for 4 minutes). Recovery: stop the heavy
   processes by PID, `wsl --shutdown`, restart Docker Desktop, wait for `docker info`.
+- **2026-11-11: the concurrency limits above are retired by the author** (at most two CPU-heavy processes, at most two
+  verifier containers counting every session, no two tasks' controls at once): removed from CLAUDE.md because they
+  blocked work under time pressure. The incidents above stay as history; the recovery steps still apply.
 - Windows Python writes files with cp1252 by default → use `encoding="utf-8"` / `PYTHONUTF8=1`.
 - `run_controls.py` mounts each control read-only into the real verifier image; results go to
   `dev/task-<id>/evidence/control_results.json`.

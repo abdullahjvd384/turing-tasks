@@ -1,0 +1,46 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/hedge-burst-reflexivity"
+description = "Write an estimator that recovers the trade-level branching matrix (reflexivity), the endogenous fractions and the fast-reaction share of three instruments from 28-day trade records in which latency-bound fast reactions (hedges within 0.02-0.5 s) overlap unlabelled execution bursts (legs within 2 s that inherit their decision's cause), on top of power-law reactions and a randomly varying activity level, graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "cox-process", "market-microstructure", "reflexivity", "latent-clusters", "stochastic-em", "latency"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: separating latency-bound fast reactions from unlabelled execution bursts in self-exciting trade arrivals with a latent activity-driven rate"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call + 720 s of probes = 4320 s; tests/test.sh bounds the
+# session at 4800 s (never binding for a program within the stated limits); this limit lies above it
+timeout_sec = 5400
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs, 4096 MB and 10240 MB of disk, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240

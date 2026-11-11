@@ -1,0 +1,29 @@
+Physical premise table, #393445 (v2 after the check-10 review of 2026-11-10; numbers from generate_data.py --facts)
+
+Story: one crypto venue that trades around the clock; three thinly traded instruments (small-cap tokens quoted in a
+common asset), 28 days of trade times (ms; one record per aggressive taker order, fills of one order aggregated).
+Every trade belongs to a trading decision. Decisions are exogenous (news, flows) or evoked by an earlier trade
+through two channels: power-law reactions of algorithms and humans (20 ms to 10 minutes, mostly seconds to
+minutes) and latency-bound fast reactions 20-500 ms after the trade (market makers hedging each fill on a related
+instrument; on the same instrument, quote-matching bots). Every reaction needs at least the 20-ms latency of the
+venue's API. A decision may be executed as a burst: child orders and basket/pairs legs on any instrument, 10 ms to
+2 s after its first trade.
+
+| quantity | generated range | real-world range | citation |
+|---|---|---|---|
+| record, resolution | 28 days, ms, around the clock, no weekly cycle (idealisation) | crypto venues trade 24/7; weekend activity somewhat lower | Eross et al. 2019 |
+| trades per instrument per day | 375-525 (31.5-44.0k trades / 3 / 28 days; one per 2.7-3.8 min) | small-cap pairs: hundreds to thousands of trades per day | Brauneis, Mestel, Riordan and Theissen 2021 (J. Banking Finance 124, 106041) |
+| exogenous decisions per instrument per day | 69-130 | (follows from the two rows around it) | - |
+| daily shape (two harmonics) | first 0.20-0.40, second 0.05-0.10; peaks 13-17 h; full-day peak/trough 1.9-2.6; within any hour <= 1.19 | bitcoin intraday activity: peak/trough about 2-3, peaks in European/US hours | Eross, McGroarty, Urquhart and Wolfe 2019 (Res. Int. Bus. Finance 49, 71-81) |
+| activity level | CV 0.59-0.80, regimes / correlation time 25-60 min, three instruments independent (a common factor would mimic cross-excitation; stated idealisation) | news-driven activity surges lasting tens of minutes | Rambaldi, Pennesi and Lillo 2015 (Phys. Rev. E 91, 012819) |
+| execution bursts | 20-33 % of decisions; legs n >= 1, mean 2.5-4.5, variance <= 6, P(n > 8) <= 3.9 %; 17-40 % of legs on another instrument; leg delays 10 ms-2 s (truncated exponential scale 0.3-0.6 s, beta, uniform) | "strategic runs": linked order messages of one trader at millisecond intervals | Hasbrouck and Saar 2013 (J. Financial Markets 16, 646-679) |
+| power-law reactions | shifted truncated Lomax on [0.02, 600] s, scale 2.2-16 s, exponent 0.42-0.88; 2.7-9.2 % of these reactions within 0.5 s, 10-27 % within 2 s | power-law Hawkes kernels from milliseconds to minutes in trade data (measured exponent ~0.15 on E-mini; lighter tails here: an idealisation of a thin market) | Hardiman, Bercot and Bouchaud 2013 (Eur. Phys. J. B 86, 442); Bacry, Mastromatteo and Muzy 2015 (Market Microstructure and Liquidity 1, 1550005) |
+| fast reaction latency | 20-500 ms, medians 40-250 ms (log-normal, uniform, gamma, two-peak = colocated / remote mix) | automated cross-market reactions at technologically determined millisecond lags; public crypto API round trips from about 6 ms to over 1 s depending on location | Dobrev and Schaumburg 2017 (Federal Reserve working paper, high-frequency cross-market trading); Budish, Cramton and Shim 2015 (Q. J. Econ. 130, 1547-1621); CCXT latency measurement ("How far is your exchange?", docs.ccxt.com) |
+| fast reactions per trade | 0.10-0.25 (sum over instruments; per pair <= 0.11; 30-73 % of all evoked decisions); same-instrument entries 0-0.05 (quote matching) | market makers hedge fills at once on correlated instruments (ES-SPY arbitrage) | Budish et al. 2015; Baron, Brogaard, Hagstromer and Kirilenko 2019 (J. Financial Quant. Anal. 54, 993-1024) |
+| structure of B | mostly diagonal-dominant; hidden_6 a one-way lead-lag cycle on top of a 0.09 diagonal; hidden_2 no same-instrument fast reactions; hidden_3 instrument 2 no power-law cross reactions | lead-lag between related assets | Huth and Abergel 2014 (J. Empirical Finance 26, 41-58) |
+| trade-level reflexivity rho(A) | 0.56-0.72 | Hawkes branching ratios about 0.6-0.9 in trade data | Filimonov and Sornette 2012 (Phys. Rev. E 85, 056108); Hardiman et al. 2013 |
+
+Idealisations (stated in the instruction): linear evocation, identical for every trade whatever its role (a market
+maker hedges each fill separately, also the fills of one burst); one fast-delay law for every instrument pair; the
+record has no side or size, so the hedge side is not represented; levels independent between instruments, no weekly
+cycle; burst laws independent of time, level and cause; legs do not have legs of their own; complete record.

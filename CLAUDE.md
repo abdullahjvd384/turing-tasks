@@ -181,10 +181,9 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 - Harbor runs in WSL Ubuntu-24.04 (`~/.local/bin/harbor`); call it via a script file:
   `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash /mnt/c/.../script.sh`; stream output. Run from `~/hawkes-runs`.
 - Docker Desktop does not auto-start after reboot; run `docker info` 2-3 times before Harbor.
-- Before Docker work: `powershell -File dev/shared/docker_precheck.ps1` and `bash dev/shared/docker_wait.sh`. While
-  Docker/WSL is needed run at most TWO CPU-heavy local processes; in the 2 GB VM at most two verifier streams.
+- Before Docker work: `powershell -File dev/shared/docker_precheck.ps1` and `bash dev/shared/docker_wait.sh`.
   `CreateVm/ERROR_TIMEOUT` recovery: stop heavy processes by PID, `wsl --shutdown`, restart Docker Desktop.
 - Control timeouts are usually laptop load (OneDrive sync): read the control log, re-run alone before concluding.
-  Don't run two tasks' controls at once. Kill processes by PID only.
+  Kill processes by PID only.
 - Use `encoding="utf-8"` / `PYTHONUTF8=1`. Pin BLAS to 1 thread in fit processes.
 - `.venv` (numpy 1.26 / scipy 1.13 pinned stack) is used by the run scripts in `dev/task-*/evidence/`: keep it.
