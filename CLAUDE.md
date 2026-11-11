@@ -113,6 +113,10 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   solution / reference / ground). Hidden files are `hidden_*` (no same basename in `environment/` and `tests/`).
 - `solution/` holds only `solve.sh` and code/data files.
 - Pin base images by digest. Each Dockerfile `pip install` is its own `RUN` line of `name==x.y.z` pins.
+  **Pin the whole dependency closure too** (`llvmlite`, `python-dateutil`, `six`, `pytz`, `tzdata`, `iniconfig`,
+  `pluggy`, `Pygments`; `make_upload.py` PIN_REQUIRES): platform oracle check of #404444 failed 2026-11-11 because
+  its fresh build got `python-dateutil` 4.0.0, which dropped `six`. Before an upload, build both images with
+  `--no-cache --pull` and compare them with the validated ones (`dev/task-404444/evidence/fresh_build_check.sh`).
   `tests/Dockerfile`: `RUN pip install pytest==8.4.1 pytest-json-ctrf==0.3.5`.
 - Every `environment/Dockerfile`: `ENV PYTHONDONTWRITEBYTECODE=1`, `ENV NUMBA_CACHE_DIR=/tmp/numba_cache`,
   `ENV PYTHONPYCACHEPREFIX=/tmp/pycache` (the security sweep scans eval artifacts for binaries).

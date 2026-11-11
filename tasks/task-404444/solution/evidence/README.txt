@@ -27,6 +27,8 @@ replay_answers.json     stored estimates of the negative science controls on the
 oracle_answers.json     the reference's stored estimates (exploit / isolation controls); fixed_answer.json: dev set 1
 run_controls.py         grades every control with the verifier image; final_validation.sh: the final-version run
 isolation_check.py      exit-path and resource-limit isolation check (run as root inside the verifier image)
+fresh_build.txt         both images built from scratch (--no-cache --pull) equal the validated ones file for file;
+                        oracle output and diagnostics.json unchanged (fresh_build_check.sh)
 run_queue.py, facts.py, calibrate_table.py, collect_answers.py, control_margins.py, summarize_final.py
                         the job runner that produced every estimate (SHA-256 of calls.csv taken before each fit) and
                         the scripts that produced the tables above

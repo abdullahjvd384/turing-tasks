@@ -137,7 +137,10 @@ the installed metadata; this leaves pytest and its plugins, pip, setuptools, whe
 `/opt/verifier-site`, which only root can enter, and makes the pip and setuptools wheels bundled for `ensurepip`
 root-only. The runner can neither list, open nor stat them, so `python3 -S` or `-I`, a changed `sys.path`, a file-path
 loader, zipimport or removing the `sitecustomize` guard (a second layer) cannot load them. `test_package_allowlist`
-checks this as the runner on every grading run and tries each of these bypasses. The test session has a backstop of
+checks this as the runner on every grading run and tries each of these bypasses. Both Dockerfiles pin every
+installed distribution, the dependencies included (`python-dateutil==2.9.0.post0`, `six==1.17.0`, `pytz`, `tzdata`,
+`llvmlite`, pytest's own), so an image built from scratch equals the validated one file for file
+(`solution/evidence/fresh_build.txt`). The test session has a backstop of
 4800 s (`tests/test.sh`) that a program within the stated limits never reaches (120 s network probe + 300 s package
 probe + 300 s limits probe + 6 x 600 s = 4320 s); `[verifier].timeout_sec = 5400` lies above it. `_contract` checks
 exactly the keys `response_matrix` (3 x 3) and `response_fraction` (3), each key once, JSON numbers (not strings or
@@ -196,7 +199,7 @@ co-evoked delays piled up at the end of the window, the level at the correlation
 (`edge_stress.txt`), inside the tolerances. Attainability on every hidden file: three correct methods with different
 level models and numerics land within the tolerances on every fit.
 
-**Validation runs** (final version 1.2.2, `solution/evidence/validation.txt`). Offline oracle run: the agent image
+**Validation runs** (version 1.2.2, `solution/evidence/validation.txt`; 1.2.3 only pins the dependencies, and its images built from scratch equal those file for file with byte-identical oracle output and `diagnostics.json`, `fresh_build.txt`). Offline oracle run: the agent image
 (`docker run --network none`, 2 CPUs, 4096 MB) runs `solution/solve.sh`, which installs `estimate.py` (sha256
 identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 257 s. Five verifier runs
 on that identical oracle artifact: reward 1 each (28 of 28 checks), 507 to 523 s per run of six datasets, identical

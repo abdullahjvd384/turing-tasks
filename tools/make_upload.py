@@ -72,6 +72,15 @@ WAIVE_PROFILE = False
 ALLOWED = {"environment", "solution", "tests", "instruction.md", "README.md", "task.toml"}
 REQUIRED = {"environment", "solution", "tests", "instruction.md", "task.toml"}
 SKIP_DIRS = {"__pycache__", ".numba", ".pytest_cache", ".ipynb_checkpoints"}
+# Requires-Dist (no extras, markers true on Linux / Python 3.11) of each distribution at the version our Dockerfiles pin,
+# read from the validated images; every one must be pinned as well (or come with the digest-pinned base image).
+BASE_IMAGE_DISTS = {"pip", "setuptools", "wheel", "packaging"}     # python:3.11-slim@sha256:9534e5a8...
+PIN_REQUIRES = {
+    "pip": set(), "numpy": set(), "scipy": {"numpy"}, "pandas": {"numpy", "python-dateutil", "pytz", "tzdata"},
+    "numba": {"llvmlite", "numpy"}, "llvmlite": set(), "python-dateutil": {"six"}, "six": set(), "pytz": set(),
+    "tzdata": set(), "pytest": {"iniconfig", "packaging", "pluggy", "pygments"}, "pytest-json-ctrf": {"pytest"},
+    "iniconfig": set(), "pluggy": set(), "pygments": set(),
+}
 # extensions Turing's script validation accepts in solution/ besides solve.sh
 SOLUTION_EXT = set(".py .sh .r .jl .c .h .cpp .hpp .f .f90 .m .csv .tsv .json .jsonl .ndjson .npy .npz "
                    ".parquet .parq .h5 .hdf5 .fits .pkl .txt .dat .nc .mat .xyz .pdb .cif .fasta .fa "
@@ -758,6 +767,7 @@ def main(task_id, write=True, src=None):
             continue
         text = df.read_text(encoding="utf-8")
         logical = re.sub(r"\\\n", " ", text).splitlines()
+        pins = set()
         for line in logical:
             if "pip install" not in line:
                 continue
@@ -771,6 +781,20 @@ def main(task_id, write=True, src=None):
                     continue
                 if not re.fullmatch(r"[A-Za-z0-9_.\-\[\]]+==[0-9][A-Za-z0-9_.+\-]*", tok):
                     fail(f"{df.relative_to(src)}: '{tok}' is not pinned as name==x.y.z")
+                pins.add(re.sub(r"[-_.]+", "-", tok.split("==")[0].split("[")[0]).lower())
+        # Every dependency is pinned too (platform oracle check of #404444, 2026-11-11: python-dateutil 4.0.0 dropped
+        # six, so the platform's fresh build lacked a package the validated, cached image had and the instruction
+        # names; test_package_allowlist failed in all three oracle trials). Floating dependencies make the platform's
+        # image differ from the validated one.
+        for name in sorted(pins):
+            if name not in PIN_REQUIRES:
+                fail(f"{df.relative_to(src)}: {name} is pinned but its dependencies are unknown to make_upload: add its "
+                     "Requires-Dist (at the pinned version, without extras) to PIN_REQUIRES and pin each of them")
+                continue
+            for dep in sorted(PIN_REQUIRES[name] - pins - BASE_IMAGE_DISTS):
+                fail(f"{df.relative_to(src)}: {name} depends on {dep}, which is not pinned: pin it at the version of "
+                     "the validated image (an unpinned dependency resolves to whatever is newest when the platform "
+                     "builds the image; python-dateutil 4.0.0 dropped six, failing #404444's oracle check 2026-11-11)")
     # Security hard gate "no-opaque-executable" (#392762 L2 review, 2026-10-20): the platform sweeps the
     # collected artifacts of every eval run; a model that imported its own estimate.py left
     # /root/estimator/__pycache__/estimate.cpython-311.pyc, and Numba's cache=True writes .nbi/.nbc

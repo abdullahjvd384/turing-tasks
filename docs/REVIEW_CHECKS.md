@@ -57,6 +57,10 @@ files as text, so satisfy it literally (`tools/make_upload.py` enforces all of t
 2. Every `pip install` in a Dockerfile is **its own `RUN` line of exact `name==x.y.z` pins**: no
    `-r requirements.txt`, no `&&` chains, no line continuations (it read `python`, `pip`,
    `install`, `rm` after `&&` as unpinned packages).
+   **Every dependency is pinned as well** (the closure in `make_upload.py` PIN_REQUIRES; pip, setuptools, wheel and
+   packaging come with the digest-pinned base image): a fresh platform build resolves anything unpinned to its
+   newest release (#404444 oracle check FAIL 2026-11-11: `python-dateutil` 4.0.0 dropped `six`). A `--no-cache
+   --pull` build must equal the validated image file for file.
 3. `tests/Dockerfile` literally contains `RUN pip install pytest==8.4.1 pytest-json-ctrf==0.3.5`
    (pins inside a requirements file are not seen).
 4. `tests/test.sh` literally contains `pytest -rA --ctrf /logs/verifier/ctrf.json` and

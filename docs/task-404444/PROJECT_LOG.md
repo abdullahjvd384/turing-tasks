@@ -315,3 +315,29 @@ controls as expected (direct_dependency 1; unlisted_package, site_bypass, isolat
 ensurepip_wheel 0). Fault probes reward 0; regeneration identical; isolation check ALL PASS (alone). README
 Validation numbers updated; synthetic plots unchanged (oracle output identical). `--check 404444` OK; zip rebuilt
 (60 files, sha256 5f0c55e413951c8d...). Next: author uploads, then `--mark-uploaded 404444`; disclose edits 1-4.
+
+## 14. Platform Oracle Check FAILED (2026-11-11) and v1.2.3: dependency pins
+
+**Result:** Run #271938, oracle trials 3 of 3 reward 0, 27 of 28 checks each. `test_package_allowlist`:
+"permitted six failed: ModuleNotFoundError", visible distributions without `six` (logs in the author's
+`root-folder.zip`).
+
+**Cause:** both Dockerfiles pinned numpy/scipy/pandas/numba and pytest only. The platform builds from scratch, and pip
+resolved `python-dateutil` to 4.0.0 (Requires-Python >=3.11, depends on tzdata only: `six` dropped). The local images
+of every validation came from the Docker cache with 2.9.0.post0 + six 1.17.0, so the drift was invisible locally. The
+probe was right: instruction edit 4 names `six` as installed.
+
+**Fix (v1.2.3):**
+- Both Dockerfiles pin the full closure at the validated versions: `llvmlite==0.43.0 python-dateutil==2.9.0.post0
+  six==1.17.0 pytz==2026.5 tzdata==2026.5`; the verifier also `iniconfig==2.3.1 pluggy==1.7.0 Pygments==2.21.0`
+  (pip, setuptools, wheel, packaging come from the digest-pinned base image). Same in the template.
+- `make_upload.py`: PIN_REQUIRES / BASE_IMAGE_DISTS; a pinned distribution with an unpinned dependency is refused
+  (flags all 25 other task folders).
+- `fresh_build_check.sh`: `--no-cache --pull` builds of both images. Distributions and every installed file are
+  identical to the validated images (only pip's empty REQUESTED markers differ). Offline oracle exit 0, 258 s, output
+  identical. Verifier on the fresh image: reward 1, 28/28, 478 s, diagnostics.json byte-identical to the v1.2.2
+  final validation. Package controls: nop 0, unlisted_package 0, direct_dependency 1, site_bypass 0,
+  isolated_bypass 0, guard_strip 0, ensurepip_wheel 0, empty_workdir 1. So validation.txt and control_results.json
+  carry over unchanged.
+- README: one sentence on the pins (Verification); evidence `fresh_build.txt`. No instruction change.
+- CLAUDE.md, REVIEW_CHECKS A-2, LESSONS_LEARNED, memory `pin-dependency-closure`.

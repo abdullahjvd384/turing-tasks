@@ -710,3 +710,18 @@ Lessons: (1) a prohibition the program can switch off is not enforced; use the k
 judge's "import pytest" would look successful; move the files into a root-only directory instead. (3) state exactly
 what can be enforced: the allowed packages' own dependencies must stay readable, so the instruction now permits them
 by name. Template: dev/shared/verifier_template/isolate_packages.py + Dockerfile + test.sh + test_state.py.
+
+## #404444 platform Oracle Check, 2026-11-11: unpinned dependency drifted (python-dateutil 4.0.0 dropped six)
+
+- Symptom: the platform's oracle trials (3 of 3) scored 0 with 27 of 28 checks passed; `test_package_allowlist`
+  reported `permitted six failed: ModuleNotFoundError` and the visible distributions lacked `six`.
+- Cause: the Dockerfiles pinned numpy, scipy, pandas, numba and the test tooling but not their dependencies. The
+  platform builds from scratch; pip resolved `python-dateutil` to 4.0.0 (released after our images were cached,
+  `Requires-Python >=3.11`, no `six` dependency). Our local images, built earlier and reused from the Docker cache, had
+  2.9.0.post0 + six 1.17.0, so every local validation passed. The probe was right: the instruction names `six` as
+  installed, the fresh image had none.
+- Fix (v1.2.3): pin the full closure in both Dockerfiles at the validated versions; `make_upload.py` refuses a pinned
+  distribution whose dependencies are not all pinned (PIN_REQUIRES, BASE_IMAGE_DISTS); before an upload build both
+  images with `--no-cache --pull` and compare every distribution and installed file with the validated images.
+- Rule: a validation done on cached images proves nothing about the platform's build. Pin everything, then prove the
+  fresh build equals what was validated.
