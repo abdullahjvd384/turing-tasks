@@ -751,3 +751,28 @@ drawn from the corresponding law above, independently of the call's time, of whe
 response, and of every other call." Both rules are now in CLAUDE.md (instruction.md section); `make_upload.py` refuses
 "independent(ly) of its ... cause/kind/type/class". Both sentences had passed three earlier reviews of the same
 instruction: the judges are not deterministic, so lint for the pattern instead of trusting an earlier PASS.
+
+## #390027 Pass@1 Reward Validation AR, 2026-11-11 (Test Accuracy FAIL 4.5): the CPU watchdog stopped a compliant program
+
+Judge: "_sandbox pins the estimator and descendants to two CPUs, yet _Limits.check rejects measured CPU time above
+2 x wall time + 0.5 s per roughly five-second window. The repository's cpu_pinned isolation probe keeps its four
+workers pinned to those two CPUs and expects usable output, but solution/evidence/validation.txt records output
+ignored, with 11.5 CPU-seconds charged in 5.5 wall-seconds. Its separate pinned-CPU measurement reports 2.097 charged
+CPUs despite only two available. Thus a valid CPU-bound two-CPU estimator can receive reward 0 on the validated host.
+This is a false-negative path". Every other dimension passed (both models had failed Pass@1).
+
+Root cause: CPU-time accounting is not exact on a virtualised host (this laptop's Docker Desktop VM charged 2.097 CPUs
+to four busy processes pinned to two CPUs; `cpu_skew.sh`), and the template watchdog's only CPU rule was CPU time
+against `CPU_LIMIT` x wall-clock with 5 % slack. Second cause: the failing probe was shipped in validation.txt with an
+explanation ("environment, not the task"), and the judge read it as a demonstrated false negative, correctly.
+
+Fix (template, `dev/shared/cpu_watchdog_fix.py`, ported into #390027 v1.0.1): the limit is what the kernel allows.
+`_sandbox` pins every runner process to `PINNED_CPUS`; each check reads `Cpus_allowed_list` of every LIVE thread
+(state Z / X skipped: a zombie keeps its last affinity but never runs) of every runner process and stops the run if one
+is not a subset of `PINNED_CPUS`; CPU time stays as a backstop with `CPU_ACCOUNTING_MARGIN = 1.25`, which a pinned
+program cannot reach. New isolation paths: `cpu_pinned_long` (4 busy processes on 2 CPUs for 15 s, must PASS with
+output), `cpu_thread_widen` (one thread widens its own affinity, must be stopped). On the same skewed host: ALL PASS.
+`make_upload.py` refuses a `_Limits` without the affinity check, and any shipped evidence `.txt` recording `-> FAIL`,
+`SOME FAILED` or `[FAIL]`.
+Lessons: (1) a verifier limit must be enforced by an exact mechanism, never by a measurement that can drift past it;
+(2) a failing probe is a defect to fix, never a caveat to document; (3) the judge reads every shipped evidence file.

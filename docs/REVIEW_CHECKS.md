@@ -439,6 +439,12 @@ two more reasons. Both are now required in every verifier that runs submitted co
 
 ### C2. Correctness, coverage and determinism
 Hard gates: instruction and verifier present.
+**Compliant programs must never be stopped (Pass@1 Reward Validation AR of #390027, Test Accuracy FAIL 2026-11-11).**
+Every resource rule in `tests/` is checked from both sides: a program at the stated limit (`cpu_pinned`,
+`cpu_pinned_long`) must PASS with output on the validation host, one beyond it must be stopped. The CPU limit is
+enforced by the affinity check (`dev/shared/cpu_watchdog_fix.py`), not by CPU time against wall-clock (a VM
+charged 2.097 CPUs to a 2-CPU load). The isolation check must print ALL PASS; shipped evidence never records a
+failing probe (`make_upload.py` refuses both).
 0. **Input-domain coverage (Check 2; failed #382838 auto review 2026-10-17, score 4.6).** For
    every object the instruction leaves "of unknown form", the hidden suite must exercise more than
    the special case the data actually use, and the oracle must be able to represent the stated

@@ -26,3 +26,8 @@ initialized reward until atomic final replacement"). test.sh: publish_reward wri
 reward.txt (mv -f -T); _lock_reward_dir does the same with os.replace. reward.txt is never deleted or truncated once written
 (only a planted directory is removed, before the first publish). Also, on 2026-11-10 (#404488): _run re-checks the elapsed
 time when proc.wait returns and runs a final unthrottled limits check (watch-loop exit gate).
+2026-11-11 (Pass@1 Reward Validation AR of #390027, Test Accuracy FAIL): the CPU rule of _Limits charged CPU time
+against CPU_LIMIT x wall-clock + 0.5 s and stopped a compliant program on a host whose CPU accounting runs fast (2.097
+CPUs charged to a load pinned to 2). Now exact: every live runner thread's Cpus_allowed_list must lie within
+PINNED_CPUS (the set _sandbox pins); CPU time is only a backstop with CPU_ACCOUNTING_MARGIN = 1.25. Port into a task
+with dev/shared/cpu_watchdog_fix.py (also adds the isolation paths cpu_pinned_long and cpu_thread_widen).

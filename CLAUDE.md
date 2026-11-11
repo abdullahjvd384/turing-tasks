@@ -152,6 +152,13 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 - Every "must / only / without / read-only / limit / reset" sentence in the instruction maps to enforcing code in
   `tests/` (`REVIEW_CHECKS.md` C2.3). The stated CPU / memory / disk caps of each run too: `_sandbox` + `_Limits` +
   `test_run_limits` from the template (container caps alone fail "requirement to verifier"); isolation check limit paths.
+- **Enforcement must never stop a compliant program** (Pass@1 Reward Validation AR of #390027, Test Accuracy FAIL
+  2026-11-11): the old watchdog charged CPU time against `CPU_LIMIT` x wall-clock + 0.5 s, and a virtualised host
+  charged 2.097 CPUs to a load pinned to 2 (`cpu_pinned` stopped). The CPU limit is enforced exactly (every runner
+  thread's `Cpus_allowed_list` within `PINNED_CPUS`; CPU time only as a backstop with `CPU_ACCOUNTING_MARGIN`):
+  port with `python dev/shared/cpu_watchdog_fix.py tests/test_state.py solution/evidence/isolation_check.py`. Every
+  isolation path must PASS (incl. `cpu_pinned_long`, `cpu_thread_widen`). Never ship evidence that records a failing
+  probe or check with an explanation (the judge read `validation.txt` and failed the task): fix the cause, re-run.
 - Required controls: `crash_after_output` (0), `state_carry` (1), `empty_workdir` (1), `negative_zero` (0), correct
   values as strings (0), `unlisted_package` (0), `direct_dependency` (1), `site_bypass` / `isolated_bypass` /
   `guard_strip` / `ensurepip_wheel` (0); check `reward.json` with Harbor precedence.

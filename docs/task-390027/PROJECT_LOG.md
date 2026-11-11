@@ -212,3 +212,39 @@ The author uploaded uploads/task-390027.zip (v1.0.0, sha256 8f6c8766...) to the 
 validation passed; the remaining platform checks were running. Regenerable scratch data of dev/task-390027 (val, val2,
 shipped, edge, alt, proto/data, proto/out) deleted at the author's request; rebuild with tests/generate_data.py
 (--only / --seed-offset), edge_gen.py / edge_gen2.py, proto/gen.py if a rework needs them.
+
+## 12. Pass@1 Reward Validation AR FAIL (Test Accuracy 4.5) and v1.0.1 (2026-11-11)
+
+Both models failed Pass@1; the Pass@1 Reward Validation auto review then FAILED Test Accuracy (every other dimension
+PASS): "The CPU watchdog in tests/test_state.py rejects a documented compliant run. _sandbox pins the estimator and
+descendants to two CPUs, yet _Limits.check rejects measured CPU time above 2 x wall time + 0.5 s per roughly
+five-second window. The repository's cpu_pinned isolation probe ... validation.txt records output ignored, with 11.5
+CPU-seconds charged in 5.5 wall-seconds. Its separate pinned-CPU measurement reports 2.097 charged CPUs despite only two
+available. Thus a valid CPU-bound two-CPU estimator can receive reward 0 on the validated host." The judge also
+confirmed the references (recomputed C, K, R from the specs; regenerated hidden_1 byte for byte; calibration sound).
+
+Diagnosis: correct. The template watchdog's only CPU rule was CPU time against CPU_LIMIT x wall + 0.5 s (5 % slack at
+2 CPUs); this host's CPU accounting runs 4.9 % fast, so a compliant two-CPU program could be stopped. My error in
+section 9: I shipped the failing probe with an explanation instead of fixing it.
+
+Fix (tests/ only; estimate.py, data and truth unchanged), `dev/shared/cpu_watchdog_fix.py`, applied to the template
+and this task: `PINNED_CPUS` (the two CPUs _sandbox pins); every _Limits check reads `Cpus_allowed_list` of every LIVE
+thread (state Z / X skipped: a zombie keeps its last affinity but never runs; the first port flagged a cpu_widen zombie
+in every later path) of every runner process and stops the run only if one is not a subset of PINNED_CPUS; CPU time
+is a backstop with `CPU_ACCOUNTING_MARGIN = 1.25`. New isolation paths: `cpu_pinned_long` (4 busy processes on 2
+CPUs, 15 s, must finish with output) and `cpu_thread_widen` (one thread widens its own affinity, must be stopped).
+task.toml version 1.0.1. No instruction change ("using at most 2 CPUs" is exactly what is enforced now).
+
+Validation v1.0.1 (same laptop VM; `dev/task-390027/evidence/run_v101.sh`, logs in `evidence/logs/final_v101/`,
+`solution/evidence/validation.txt`): isolation ALL PASS (cpu_pinned and cpu_pinned_long with output; cpu_widen and
+cpu_thread_widen stopped, the latter on a non-main thread); five verifier runs on the unchanged oracle artifact
+(sha256 ddb18ce3...) reward 1, 34/34, diagnostics.json byte-identical to the v1.0.0 runs (6d69c66c...); alt_mmpp
+(712 s) and alt_ar (1240 s, 207 s per file) live reward 1; all 39 controls as expected; fault probes reward 0;
+regeneration identical.
+
+Prevention (repository): template fixed (dev/shared/verifier_template/test_state.py + README.txt);
+`make_upload.py` refuses a _Limits without the affinity check and any shipped evidence .txt recording "-> FAIL",
+"SOME FAILED" or "[FAIL]"; CLAUDE.md (Verifier), REVIEW_CHECKS C2, LESSONS_LEARNED, memory `exact-limit-enforcement`.
+Audit (CLAUDE.md: a flagged defect is checked in every task): `--check all` now flags 15 other task folders for the
+old watchdog (port with cpu_watchdog_fix.py) and evidence with failing records in 392870 and 404488; owned by other
+sessions, reported to the author, not changed here.

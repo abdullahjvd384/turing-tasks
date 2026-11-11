@@ -921,6 +921,30 @@ def main(task_id, write=True, src=None):
             fail("tests/test_state.py _lock_reward_dir must re-publish the zero by atomic replacement (write "
                  "reward.txt.new, os.replace onto reward.txt) and never unlink reward.txt (L2 review of #404444; copy "
                  "dev/shared/verifier_template/test_state.py)")
+    # Pass@1 Reward Validation AR of #390027 (2026-11-11, Test Accuracy FAIL): the CPU watchdog charged CPU time
+    # against CPU_LIMIT x wall-clock + 0.5 s; CPU-time accounting is not exact (a virtualised host charged 2.097 CPUs
+    # to a load pinned to 2), so a COMPLIANT program was stopped ("a valid CPU-bound two-CPU estimator can receive
+    # reward 0 ... a false-negative path"). The limit must be enforced exactly (every runner thread's allowed CPU set
+    # against the pinned set) with CPU time only as a backstop with an accounting margin.
+    if "class _Limits" in test_code and ("Cpus_allowed_list" not in test_code
+                                         or "CPU_ACCOUNTING_MARGIN" not in test_code):
+        fail("tests/test_state.py enforces the CPU limit by charging CPU time against wall-clock, which stops compliant "
+             "programs on hosts whose CPU accounting runs fast (Pass@1 Reward Validation AR of #390027, Test Accuracy "
+             "FAIL: 'a valid CPU-bound two-CPU estimator can receive reward 0'). Port the exact affinity check: "
+             "python dev/shared/cpu_watchdog_fix.py tests/test_state.py solution/evidence/isolation_check.py, then "
+             "re-run the isolation check (every path PASS, incl. cpu_pinned_long and cpu_thread_widen)")
+    # Same review: the judge read solution/evidence/validation.txt, found an isolation path recorded as FAIL and
+    # failed the task for it. Shipped evidence must never record a failing probe or check: fix the cause first.
+    if ev.is_dir():
+        bad = []
+        for f in sorted(ev.rglob("*.txt")):
+            txt = f.read_text(encoding="utf-8", errors="replace")
+            if re.search(r"->\s*FAIL\b|\bSOME FAILED\b|^\s*\[FAIL\]|\bSOME CHECKS FAILED\b", txt, re.M):
+                bad.append(f.relative_to(src).as_posix())
+        if bad:
+            fail(f"shipped evidence records a failed probe or check ({', '.join(bad)}): the auto review reads the "
+                 "evidence and fails the task for it (Pass@1 Reward Validation AR of #390027: cpu_pinned recorded as FAIL "
+                 "in validation.txt). Fix the cause and re-run; never ship a failing record with an explanation")
 
     # Trainer guidelines v2 ("three words at most"), L2 review of #393448 2026-10-30: "shorten the canonical task name
     # to comply with the naming rule".
