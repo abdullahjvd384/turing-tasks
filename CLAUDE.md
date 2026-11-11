@@ -66,8 +66,11 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 - **Requirements on the program, never the evaluation.** No "hidden", "grading", "scoring", "evaluation", "verifier",
   "tolerance", "partial credit", "binary", "outcome", "all-or-nothing", "pass or fail". Write "The program must handle
   six additional datasets from the same family ...", "Absolute error must not exceed 0.12 for ...".
-- **Pass/fail sentence (variant 13, use exactly this form):** "The task is solved only if the deliverable meets every
-  listed bound on each of the six additional datasets; meeting only some bounds does not satisfy the task."
+- **Pass/fail sentence (variant 15, use exactly this form):** "The deliverable must meet every listed bound on each of
+  the six additional datasets; meeting only some bounds is insufficient." Variant 13 ("The task is solved only if the
+  deliverable meets ...") FAILED Evaluation framing twice ("frames the requirement as a condition for solving the
+  task": #393448 AR 2026-11-11, #392708 AR 2026-11-10); never use it. Judges are not deterministic: when one flags
+  the sentence, use that judge's own rewrite and record it in `tools/make_upload.py` (ledger next to `v15`).
 - **Execution contract:** state every cap of `[verifier.environment]` in the time-limit sentence: "Each run, one per
   additional dataset, must finish within 600 seconds wall-clock using at most 2 CPUs, 4096 MB of memory and 10240 MB
   of disk storage." State what is reset between runs (literally true on every exit path: what is stopped and deleted;

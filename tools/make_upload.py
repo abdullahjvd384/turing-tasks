@@ -486,19 +486,39 @@ def main(task_id, write=True, src=None):
     #    meeting only some bounds does not satisfy the task."
     v13 = re.search(r"\bThe task is solved only if the deliverable meets every listed bound on each of the \w+ additional "
                     r"(datasets?|line lists?); meeting only some bounds does not satisfy the task\.", flat, re.I)
-    v9 = v9 or v11 or v12 or v13
+    # Variant 13 FAILED Evaluation framing on #393448 (Task Data Validation AR 2026-11-11) and again on #392708 (AR
+    # 2026-11-10, 4.7; every other dimension PASS, Output contract included): "instruction.md:27 frames the requirement
+    # as a condition for solving the task". The #392708 judge's rewrite, used verbatim as variant 15 (requirement form):
+    #   "The deliverable must meet every listed bound on each of the six additional datasets; meeting only some bounds
+    #    is insufficient."
+    # Its "only some ... is insufficient" clause is the whole consequence of a requirement sentence, not a restatement
+    # of a result sentence (the check-1 padding of #393545 / #393474 followed "The task is solved only if ..."), so the
+    # padding test below exempts it. Ledger: v13 FAILED framing twice (#393448, #392708) after passing on #404404 and
+    # #404510: refused from now on, so every task carrying it shows up in --check all.
+    v15 = re.search(r"\bThe deliverable must meet every listed bound on each of the \w+ additional "
+                    r"(datasets?|line lists?); meeting only some bounds is insufficient\.", flat, re.I)
+    if toml.get("metadata", {}).get("reward_type") == "binary" and v13 and not v15:
+        fail('instruction.md uses variant 13 of the pass/fail sentence ("The task is solved only if the deliverable '
+             'meets ..."), which FAILED Evaluation framing twice ("frames the requirement as a condition for solving '
+             'the task": #393448 AR 2026-11-11, #392708 AR 2026-11-10): replace it with variant 15, the judge\'s own '
+             'rewrite: "The deliverable must meet every listed bound on each of the six additional datasets; meeting '
+             'only some bounds is insufficient." (adapt the dataset count and noun)')
+    v9 = v9 or v11 or v12 or v13 or v15
     padding = re.search(r"\b(only some\b[^.;]{0,80}\b(is|are) insufficient|not solved otherwise|"
                         r"unsolved rather than partly solved|leaves the requirement unmet)\b", flat, re.I)
+    if v15 and padding and padding.group(0).lower().startswith("only some") and not re.search(
+            r"\bThe task is solved only if\b", flat, re.I):
+        padding = None                   # variant 15's own consequence clause, not a restating clause
     if toml.get("metadata", {}).get("reward_type") == "binary" and (not v9 or padding):
         fail('instruction.md must state the task\'s two-valued result in the rubric\'s form and nothing more (check 10 '
              'FAIL on #392762, #393474, #393492 for requirement-only sentences; Evaluation framing FAIL on #393490 for '
              '"not solved otherwise"; Writing quality check 1 FAIL on #393545 for restating clauses'
              + (f', found "{padding.group(0)}"' if padding else '') + '; L2 rejection 496983 of #393474 for '
-             'variant 6; check 10 FAIL on #393474 AR 2026-10-27 for variant 12): end the accuracy paragraph with "The task is '
-             'solved only if the deliverable meets every listed bound on each of the six additional datasets; meeting '
-             'only some bounds does not satisfy the task." (variant 13: the rubric example form "solved only if" plus '
-             'the variant 12 clause; adapt the dataset count and noun; never "all-or-nothing", "binary", "outcome", '
-             '"is a failure", "pass or fail", "otherwise", "insufficient" or "partial credit")')
+             'variant 6; check 10 FAIL on #393474 AR 2026-10-27 for variant 12): end the accuracy paragraph with "The '
+             'deliverable must meet every listed bound on each of the six additional datasets; meeting only some '
+             'bounds is insufficient." (variant 15, the framing judge\'s own rewrite on #392708; adapt the dataset '
+             'count and noun; never "The task is solved only if", "all-or-nothing", "binary", "outcome", "is a '
+             'failure", "pass or fail", "otherwise" or "partial credit")')
     # Writing quality check 1 (removable scenario repetition), #382828 Task Data Validation 2026-10-19: "Each
     # involves a plant nursery whose irrigation supply carried a waterborne pathogen" restated the objective.
     # Every sentence must add a contract fact; the data section lists files, not the story again.

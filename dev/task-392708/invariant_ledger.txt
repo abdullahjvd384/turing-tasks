@@ -1,0 +1,43 @@
+#392708 input-domain ledger (2026-11-10): every relation and invariant tests/generate_data.py fixes for ALL datasets,
+where instruction.md states it (paragraph numbers P1-P9 in order of the file), and whether the oracle
+(solution/estimate.py) relies on it.
+Parameter scan: python dev/shared/invariant_audit.py tasks/task-392708 (no SPECS parameter constant across the 9
+specifications; burst count laws, delay laws, level forms and value forms vary over 3 families each; module
+constants: D, N_DAYS, MIN_NOTIONAL, WIN_LO stated; SUPPORT = 600 s, T_END = 2592000, WIN_HI = 2 s stated in words or
+numbers; DAY = the daily period of the shape ("the same on every day"); WARMUP = stationary start ("the distribution
+of L_i(t) is the same at every time"); LOG_GRID_DT = construction detail of the logou form, a form the instruction
+leaves free).
+
+relation / invariant (generator)                                        | stated in instruction.md                         | oracle relies
+R1  one later-trade count law per dataset, same for every primary inst. | P3 "follows one unspecified law, the same for all three primary instruments" | yes (one p_n)
+R2  later-trade instruments iid given the count, law by primary inst.   | P3 "mutually independent, each instrument drawn from ... may depend on the instrument of the primary trade" | yes (q matrix)
+R3  later-trade delays iid, one law, independent of their instruments   | P3 "each delay from one unspecified distribution on the window" | yes (one histogram)
+R4  burst laws independent of time, values, level, cause                | P3 "do not depend on time, on values, on the activity level or on whether the decision is exogenous or evoked" | yes
+R5  decisions mutually independent                                      | P3 "the burst draws of different decisions are mutually independent" | yes
+R6  later trades never lead bursts                                      | P3 "A later trade is never followed by later trades of its own" | yes
+R7  later trades on the same side (unsigned impact)                     | P3 "all on the same side of the market"           | no (no sign in the data)
+R8  later-trade count variance <= 10 (generated <= 4.7); more than 15   | P3 "a decision has more than 15 later trades with probability at most 0.002" | yes (cap 15 later trades)
+    later trades with probability <= 0.002 (generated <= 0.001)
+R9  values iid by an instrument-only law, independent of role, time,    | P4 "drawn from an unspecified law that depends only on the trade's instrument ..., independently of the trade's time, role and cause, of the activity levels, of the burst draws and of the values of all other trades" | yes (values ancillary: their law cancels)
+    cause, level, other draws
+R10 values >= 0.005 (5 USDT) and recorded to 4 decimals                 | P2, P4                                            | no
+R11 impact weight per instrument within the decision, (S + v)^a - S^a   | P4 (display formula)                              | yes
+R12 alpha one per dataset, 0.30-0.60 generated                          | P4 "one value per dataset, with 0.25 <= alpha <= 0.75" | yes (bounded search)
+R13 exogenous primaries: Cox, L_i(t) s_i(t), shape the same every day,  | P5                                                | yes (24-bin profile)
+    within-hour max/min <= 1.8 (generated <= 1.25)
+R14 level exogenous, three instruments independent, same law, stationary,| P5 "exogenous: no trade influences its path", "mutually independent processes with the same law, independent of the values and of the burst draws", "the same at every time", SD and corr bounds | yes
+    independent of values and bursts, SD <= 0.9 mean, corr >= 1 - u/1200
+R15 every trade can be a parent; intensity B[i][j] w g_j                 | P6                                                | yes
+R16 kernel by parent instrument only; truncated power law, 600 s,       | P6                                                | yes
+    2 <= c <= 20, 0.4 <= gamma <= 0.9 (generated 2.2-16, 0.40-0.88)
+R17 cause inheritance (all trades of a decision share its cause)        | P3 "all trades of an evoked decision are endogenous and all trades of an exogenous decision are exogenous" | yes
+R18 complete record, nothing before start, record 30 days 0-2592000     | P2                                                | yes
+R19 times rounded to 1 ms; the burst window applies to the true times;  | P2, P3                                            | yes (2.0015-s window; stable time order)
+    equal recorded times listed by instrument, a decision's trades on one
+    instrument in true order; the weight uses the recorded values
+R20 exogenous and evoked decisions share one burst law                  | P3 (R4)                                           | yes
+Free (form unstated, varied across the datasets, nonparametric in the oracle): level form (jump / logou / semimarkov),
+value law (lognormal / gamma / log-normal body with a Pareto tail; never used by the oracle), later-trade count law
+(poisson / geom / fixed; oracle p_n), delay law (exp / unif / beta; oracle histogram), instrument law (symmetric and
+asymmetric rows; oracle 3 x 3 matrix), daily shapes (one or two harmonics; oracle 24-bin profile).
+ALL STATED

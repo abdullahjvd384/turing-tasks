@@ -1,0 +1,320 @@
+{
+    "results": {
+        "tool": {
+            "name": "pytest",
+            "version": "8.4.1"
+        },
+        "summary": {
+            "tests": 28,
+            "passed": 12,
+            "failed": 16,
+            "skipped": 0,
+            "pending": 0,
+            "other": 0,
+            "start": 1794321230.6827984,
+            "stop": 1794321239.1130722
+        },
+        "tests": [
+            {
+                "name": "test_state.py::test_graded_offline",
+                "status": "passed",
+                "duration": 0.4812103230001412,
+                "start": 1794321230.8095384,
+                "stop": 1794321231.2913349,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::test_package_allowlist",
+                "status": "passed",
+                "duration": 1.3896866189998036,
+                "start": 1794321231.2917445,
+                "stop": 1794321232.682192,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::test_run_limits",
+                "status": "passed",
+                "duration": 0.14423348400009672,
+                "start": 1794321232.6828,
+                "stop": 1794321232.8275156,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::test_estimator_present",
+                "status": "passed",
+                "duration": 0.0006605479998142982,
+                "start": 1794321232.8291945,
+                "stop": 1794321232.8300838,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden1::test_output_contract",
+                "status": "passed",
+                "duration": 5.971593021999752,
+                "start": 1794321232.8304687,
+                "stop": 1794321238.802574,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden1::test_reaction_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.001813272999925175,
+                "start": 1794321238.8030713,
+                "stop": 1794321238.836605,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden1 object at 0x7378b9bc7a90>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_reaction_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of the reaction\n        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked\n        by an instrument-j trade per unit of impact weight.\"\"\"\n        Bm, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"reaction_matrix\"])\n        err = np.abs(Bm - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_B, (f\"{self.ds}: reaction_matrix[{i}][{j}] = {Bm[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_B}\")\nE       AssertionError: hidden_1: reaction_matrix[2][2] = 0.3280, abs error 0.1180 > 0.035\nE       assert 0.118032 <= 0.035\nE        +  where 0.118032 = <built-in method max of numpy.ndarray object at 0x7378bd9a7390>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378bd9a7390> = array([[0.097206, 0.00733 , 0.07    ],\\n       [0.012592, 0.105841, 0.051649],\\n       [0.03    , 0.05664 , 0.118032]]).max\n\ntests/test_state.py:1100: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden1::test_impact_exponent",
+                "status": "passed",
+                "duration": 0.000517504000072222,
+                "start": 1794321238.8368812,
+                "stop": 1794321238.8376482,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden1::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0017441040001813235,
+                "start": 1794321238.8378882,
+                "stop": 1794321238.8539164,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden1 object at 0x7378b9bd0990>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked\n        decisions.\"\"\"\n        _, _, f = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_1: endogenous_fraction[2] = 0.4231, abs error 0.0769 > 0.04\nE       assert 0.07685437061983119 <= 0.04\nE        +  where 0.07685437061983119 = <built-in method max of numpy.ndarray object at 0x7378b71835d0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b71835d0> = array([0.05766446, 0.01134589, 0.07685437]).max\n\ntests/test_state.py:1119: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden2::test_output_contract",
+                "status": "passed",
+                "duration": 0.0004369009998299589,
+                "start": 1794321238.8541632,
+                "stop": 1794321238.8547966,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden2::test_reaction_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.000968499000009615,
+                "start": 1794321238.8549883,
+                "stop": 1794321238.870031,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden2 object at 0x7378b9bbc510>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_reaction_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of the reaction\n        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked\n        by an instrument-j trade per unit of impact weight.\"\"\"\n        Bm, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"reaction_matrix\"])\n        err = np.abs(Bm - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_B, (f\"{self.ds}: reaction_matrix[{i}][{j}] = {Bm[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_B}\")\nE       AssertionError: hidden_2: reaction_matrix[0][0] = 0.2137, abs error 0.1563 > 0.035\nE       assert 0.15628 <= 0.035\nE        +  where 0.15628 = <built-in method max of numpy.ndarray object at 0x7378b7183930>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b7183930> = array([[0.15628 , 0.062164, 0.      ],\\n       [0.079152, 0.06339 , 0.05    ],\\n       [0.      , 0.05    , 0.15469 ]]).max\n\ntests/test_state.py:1100: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden2::test_impact_exponent",
+                "status": "passed",
+                "duration": 0.00047476799977630435,
+                "start": 1794321238.870263,
+                "stop": 1794321238.8709166,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden2::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.001010114000109752,
+                "start": 1794321238.8711383,
+                "stop": 1794321238.8857994,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden2 object at 0x7378b9bc7410>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked\n        decisions.\"\"\"\n        _, _, f = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_2: endogenous_fraction[2] = 0.2937, abs error 0.1210 > 0.04\nE       assert 0.12099938554216871 <= 0.04\nE        +  where 0.12099938554216871 = <built-in method max of numpy.ndarray object at 0x7378b7183a50>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b7183a50> = array([0.03953095, 0.0914597 , 0.12099939]).max\n\ntests/test_state.py:1119: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden3::test_output_contract",
+                "status": "passed",
+                "duration": 0.0004941790000430046,
+                "start": 1794321238.8863814,
+                "stop": 1794321238.8870904,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden3::test_reaction_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0010335060001125385,
+                "start": 1794321238.8872738,
+                "stop": 1794321238.908557,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden3 object at 0x7378b9bd0c10>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_reaction_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of the reaction\n        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked\n        by an instrument-j trade per unit of impact weight.\"\"\"\n        Bm, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"reaction_matrix\"])\n        err = np.abs(Bm - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_B, (f\"{self.ds}: reaction_matrix[{i}][{j}] = {Bm[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_B}\")\nE       AssertionError: hidden_3: reaction_matrix[0][1] = 0.0000, abs error 0.1100 > 0.035\nE       assert 0.11 <= 0.035\nE        +  where 0.11 = <built-in method max of numpy.ndarray object at 0x7378b72640f0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b72640f0> = array([[0.008033, 0.11    , 0.085955],\\n       [0.056282, 0.026482, 0.      ],\\n       [0.      , 0.09163 , 0.097808]]).max\n\ntests/test_state.py:1100: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden3::test_impact_exponent",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0009262650000891881,
+                "start": 1794321238.9088962,
+                "stop": 1794321238.9242947,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden3 object at 0x7378b9bd0f90>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_impact_exponent(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the impact exponent is within\n        TOL_ALPHA of the true exponent alpha of the impact law.\"\"\"\n        _, al, _ = _contract(results, self.ds)\n        true_al = TRUTH[self.ds][\"impact_exponent\"]\n>       assert abs(al - true_al) <= TOL_ALPHA, (\n            f\"{self.ds}: impact_exponent {al:.4f}, abs error {abs(al - true_al):.4f} > {TOL_ALPHA}\")\nE       AssertionError: hidden_3: impact_exponent 0.4399, abs error 0.0899 > 0.05\nE       assert 0.08985600000000005 <= 0.05\nE        +  where 0.08985600000000005 = abs((0.439856 - 0.35))\n\ntests/test_state.py:1108: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden3::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0009234629999355093,
+                "start": 1794321238.924565,
+                "stop": 1794321238.9434903,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden3 object at 0x7378b9bd1690>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked\n        decisions.\"\"\"\n        _, _, f = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_3: endogenous_fraction[2] = 0.4828, abs error 0.1852 > 0.04\nE       assert 0.18518925706313222 <= 0.04\nE        +  where 0.18518925706313222 = <built-in method max of numpy.ndarray object at 0x7378b7267f30>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b7267f30> = array([0.05547353, 0.11679917, 0.18518926]).max\n\ntests/test_state.py:1119: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden4::test_output_contract",
+                "status": "passed",
+                "duration": 0.0004987340003026475,
+                "start": 1794321238.9437704,
+                "stop": 1794321238.944496,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden4::test_reaction_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0024732239999138983,
+                "start": 1794321238.9446993,
+                "stop": 1794321238.9709334,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden4 object at 0x7378b9bd2490>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_reaction_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of the reaction\n        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked\n        by an instrument-j trade per unit of impact weight.\"\"\"\n        Bm, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"reaction_matrix\"])\n        err = np.abs(Bm - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_B, (f\"{self.ds}: reaction_matrix[{i}][{j}] = {Bm[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_B}\")\nE       AssertionError: hidden_4: reaction_matrix[0][1] = 0.0977, abs error 0.0977 > 0.035\nE       assert 0.097663 <= 0.035\nE        +  where 0.097663 = <built-in method max of numpy.ndarray object at 0x7378b7264630>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b7264630> = array([[0.055214, 0.097663, 0.08    ],\\n       [0.001644, 0.013278, 0.097335],\\n       [0.      , 0.076039, 0.037742]]).max\n\ntests/test_state.py:1100: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden4::test_impact_exponent",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0011167130001012993,
+                "start": 1794321238.971525,
+                "stop": 1794321238.988361,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden4 object at 0x7378b9bd2b50>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_impact_exponent(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the impact exponent is within\n        TOL_ALPHA of the true exponent alpha of the impact law.\"\"\"\n        _, al, _ = _contract(results, self.ds)\n        true_al = TRUTH[self.ds][\"impact_exponent\"]\n>       assert abs(al - true_al) <= TOL_ALPHA, (\n            f\"{self.ds}: impact_exponent {al:.4f}, abs error {abs(al - true_al):.4f} > {TOL_ALPHA}\")\nE       AssertionError: hidden_4: impact_exponent 0.5003, abs error 0.0503 > 0.05\nE       assert 0.05033300000000002 <= 0.05\nE        +  where 0.05033300000000002 = abs((0.500333 - 0.45))\n\ntests/test_state.py:1108: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden4::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0010513509996599169,
+                "start": 1794321238.989342,
+                "stop": 1794321239.0171072,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden4 object at 0x7378b9bd3250>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked\n        decisions.\"\"\"\n        _, _, f = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_4: endogenous_fraction[1] = 0.4952, abs error 0.0535 > 0.04\nE       assert 0.05352079511841035 <= 0.04\nE        +  where 0.05352079511841035 = <built-in method max of numpy.ndarray object at 0x7378b7264a50>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b7264a50> = array([0.04971272, 0.0535208 , 0.03844691]).max\n\ntests/test_state.py:1119: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden5::test_output_contract",
+                "status": "passed",
+                "duration": 0.00046521700028279156,
+                "start": 1794321239.017544,
+                "stop": 1794321239.0181901,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden5::test_reaction_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0010023700001511315,
+                "start": 1794321239.0183704,
+                "stop": 1794321239.0325844,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden5 object at 0x7378b9bd3ed0>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_reaction_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of the reaction\n        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked\n        by an instrument-j trade per unit of impact weight.\"\"\"\n        Bm, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"reaction_matrix\"])\n        err = np.abs(Bm - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_B, (f\"{self.ds}: reaction_matrix[{i}][{j}] = {Bm[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_B}\")\nE       AssertionError: hidden_5: reaction_matrix[2][0] = 0.1337, abs error 0.1337 > 0.035\nE       assert 0.133666 <= 0.035\nE        +  where 0.133666 = <built-in method max of numpy.ndarray object at 0x7378b7264f90>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b7264f90> = array([[0.084102, 0.073185, 0.      ],\\n       [0.10352 , 0.071664, 0.09    ],\\n       [0.133666, 0.045853, 0.113744]]).max\n\ntests/test_state.py:1100: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden5::test_impact_exponent",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0006399670000973856,
+                "start": 1794321239.032812,
+                "stop": 1794321239.046887,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden5 object at 0x7378b9bd85d0>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_impact_exponent(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the impact exponent is within\n        TOL_ALPHA of the true exponent alpha of the impact law.\"\"\"\n        _, al, _ = _contract(results, self.ds)\n        true_al = TRUTH[self.ds][\"impact_exponent\"]\n>       assert abs(al - true_al) <= TOL_ALPHA, (\n            f\"{self.ds}: impact_exponent {al:.4f}, abs error {abs(al - true_al):.4f} > {TOL_ALPHA}\")\nE       AssertionError: hidden_5: impact_exponent 0.3251, abs error 0.1749 > 0.05\nE       assert 0.174854 <= 0.05\nE        +  where 0.174854 = abs((0.325146 - 0.5))\n\ntests/test_state.py:1108: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden5::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0011755660000289936,
+                "start": 1794321239.047329,
+                "stop": 1794321239.0627763,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden5 object at 0x7378b9bd8cd0>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked\n        decisions.\"\"\"\n        _, _, f = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_5: endogenous_fraction[0] = 0.3457, abs error 0.1557 > 0.04\nE       assert 0.15571372394183114 <= 0.04\nE        +  where 0.15571372394183114 = <built-in method max of numpy.ndarray object at 0x7378b72654d0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b72654d0> = array([0.15571372, 0.06051538, 0.09289721]).max\n\ntests/test_state.py:1119: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden6::test_output_contract",
+                "status": "passed",
+                "duration": 0.0004814690000785049,
+                "start": 1794321239.0633094,
+                "stop": 1794321239.063996,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden6::test_reaction_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0015896450001946505,
+                "start": 1794321239.0648491,
+                "stop": 1794321239.0808556,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden6 object at 0x7378b9bd9a90>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_reaction_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of the reaction\n        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked\n        by an instrument-j trade per unit of impact weight.\"\"\"\n        Bm, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"reaction_matrix\"])\n        err = np.abs(Bm - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_B, (f\"{self.ds}: reaction_matrix[{i}][{j}] = {Bm[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_B}\")\nE       AssertionError: hidden_6: reaction_matrix[1][0] = 0.0736, abs error 0.1264 > 0.035\nE       assert 0.12640400000000002 <= 0.035\nE        +  where 0.12640400000000002 = <built-in method max of numpy.ndarray object at 0x7378b72659b0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b72659b0> = array([[0.03571 , 0.029108, 0.066642],\\n       [0.126404, 0.041496, 0.      ],\\n       [0.104902, 0.006635, 0.045142]]).max\n\ntests/test_state.py:1100: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden6::test_impact_exponent",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.000977833000206374,
+                "start": 1794321239.081359,
+                "stop": 1794321239.096342,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden6 object at 0x7378b9bd2210>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_impact_exponent(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the impact exponent is within\n        TOL_ALPHA of the true exponent alpha of the impact law.\"\"\"\n        _, al, _ = _contract(results, self.ds)\n        true_al = TRUTH[self.ds][\"impact_exponent\"]\n>       assert abs(al - true_al) <= TOL_ALPHA, (\n            f\"{self.ds}: impact_exponent {al:.4f}, abs error {abs(al - true_al):.4f} > {TOL_ALPHA}\")\nE       AssertionError: hidden_6: impact_exponent 0.4190, abs error 0.1190 > 0.05\nE       assert 0.11897400000000002 <= 0.05\nE        +  where 0.11897400000000002 = abs((0.418974 - 0.3))\n\ntests/test_state.py:1108: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden6::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0010597220002637187,
+                "start": 1794321239.0968885,
+                "stop": 1794321239.112773,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden6 object at 0x7378bd93d850>\nresults = {'hidden_1': ({'endogenous_fraction': [Decimal('0.461082'), Decimal('0.48458'), Decimal('0.423103')], 'impact_exponent...0.097335')], [Decimal('0.0'), Decimal('0.156039'), Decimal('0.297742')]]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked\n        decisions.\"\"\"\n        _, _, f = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_6: endogenous_fraction[0] = 0.5206, abs error 0.1459 > 0.04\nE       assert 0.14593804413526212 <= 0.04\nE        +  where 0.14593804413526212 = <built-in method max of numpy.ndarray object at 0x7378b7265dd0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x7378b7265dd0> = array([0.14593804, 0.09496567, 0.09756305]).max\n\ntests/test_state.py:1119: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            }
+        ]
+    }
+}

@@ -113,6 +113,13 @@ datasets; meeting only some bounds does not satisfy the task." `make_upload.py` 
 and refuses "binary", "outcome", "all-or-nothing", "otherwise", "insufficient" and the other failed phrasings; the
 full verdict ledger is a comment next to its `v12` pattern.
 
+**Update 2026-11-10 (supersedes the variant advice above):** variant 13 ("The task is solved only if the deliverable
+meets every listed bound ...; meeting only some bounds does not satisfy the task.") FAILED Evaluation framing twice
+(#393448 AR 2026-11-11; #392708 AR 2026-11-10, 4.7, every other dimension PASS: "frames the requirement as a condition
+for solving the task"). **Use variant 15, that judge's own rewrite:** "The deliverable must meet every listed bound on
+each of the six additional datasets; meeting only some bounds is insufficient." `make_upload.py` refuses variant 13.
+If a later judge flags variant 15 (A0 or A5.10), use that judge's own rewrite and add it to the ledger next to `v15`.
+
 ### A1. Writing quality and form
 Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector signal.
 1. **Expert voice.** Correct field terms. Length is parsing, model or execution-contract

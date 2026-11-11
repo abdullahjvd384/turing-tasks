@@ -725,3 +725,29 @@ by name. Template: dev/shared/verifier_template/isolate_packages.py + Dockerfile
   images with `--no-cache --pull` and compare every distribution and installed file with the validated images.
 - Rule: a validation done on cached images proves nothing about the platform's build. Pin everything, then prove the
   fresh build equals what was validated.
+
+## Pass/fail sentence: variant 13 retired (#392708 Task Data Validation AR, 2026-11-10)
+
+Variant 13 ("The task is solved only if the deliverable meets every listed bound on each of the six additional
+datasets; meeting only some bounds does not satisfy the task."), mandated by CLAUDE.md, failed Evaluation framing on
+#392708 (score 4.7; every other dimension, Output contract included, passed): "frames the requirement as a condition
+for solving the task". It had already failed the same way on #393448 (2026-11-11), and that lesson reached
+`make_upload.py` (v14) but not CLAUDE.md, which still mandated v13, so the next task used it again. Fix: CLAUDE.md
+now mandates variant 15 (the #392708 judge's rewrite, requirement form): "The deliverable must meet every listed bound
+on each of the six additional datasets; meeting only some bounds is insufficient." `make_upload.py` accepts v15 (its
+"only some ... insufficient" clause is exempt from the padding test unless a "The task is solved only if" sentence is
+present) and refuses v13, so every folder and platform copy that carries it shows up in `--check all` (17 folders and
+the platform copies of #393445 and #394683 on 2026-11-10). Rule: when a judge's rewrite changes a mandated sentence,
+update CLAUDE.md and the checker in the same change; a lesson recorded only in the checker's comments does not stop
+the next session from copying the stale mandate.
+
+**#393448 v1.1.0 Auto Review (2026-11-11), Writing quality and form FAIL (score 4.7).** Check 1: "Seet calls are high,
+thin alarm calls given when a raptor is spotted." is a full sentence of removable background (it explains a story term
+and states no requirement). Check 6: "Each call's peak frequency is drawn independently of its time, its cause and every
+other call", right after sentences that give seet calls and contact calls different frequency laws, has two readings
+(independent of the cause unconditionally, or independent of everything else given the cause). Fix: the background
+sentence deleted; "Conditional on whether a call is a seet call and, if it is not, on its species, its peak frequency is
+drawn from the corresponding law above, independently of the call's time, of whether a non-seet call is spontaneous or a
+response, and of every other call." Both rules are now in CLAUDE.md (instruction.md section); `make_upload.py` refuses
+"independent(ly) of its ... cause/kind/type/class". Both sentences had passed three earlier reviews of the same
+instruction: the judges are not deterministic, so lint for the pattern instead of trusting an earlier PASS.

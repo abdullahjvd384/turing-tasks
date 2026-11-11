@@ -1,0 +1,1234 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 28 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFF                         [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x78d9a3e7fad0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys reaction_matrix (a list of 3 lists of 3 JSON
+        numbers), impact_exponent (one JSON number) and endogenous_fraction (a list of 3 JSON numbers);
+        strings and booleans are rejected; values finite, matrix entries non-negative, exponent and
+        fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1090: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_1: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99df8b4c0>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden1.test_reaction_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x78d99dfc7010>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reaction_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the reaction
+        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked
+        by an instrument-j trade per unit of impact weight."""
+>       Bm, _, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_1: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdc2e0>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden1.test_impact_exponent _______________________
+
+self = <test_state.TestHidden1 object at 0x78d99dfc7750>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_impact_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the impact exponent is within
+        TOL_ALPHA of the true exponent alpha of the impact law."""
+>       _, al, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_1: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdcd60>)
+
+tests/test_state.py:1019: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x78d99dfc7ed0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_1: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdd8c0>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x78d99dfc3cd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys reaction_matrix (a list of 3 lists of 3 JSON
+        numbers), impact_exponent (one JSON number) and endogenous_fraction (a list of 3 JSON numbers);
+        strings and booleans are rejected; values finite, matrix entries non-negative, exponent and
+        fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1090: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_2: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfde420>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden2.test_reaction_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x78d99dfc3590>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reaction_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the reaction
+        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked
+        by an instrument-j trade per unit of impact weight."""
+>       Bm, _, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_2: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfde880>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden2.test_impact_exponent _______________________
+
+self = <test_state.TestHidden2 object at 0x78d99df19fd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_impact_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the impact exponent is within
+        TOL_ALPHA of the true exponent alpha of the impact law."""
+>       _, al, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_2: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdf760>)
+
+tests/test_state.py:1019: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x78d99df26ad0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_2: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99d68c3c0>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x78d99dfc7790>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys reaction_matrix (a list of 3 lists of 3 JSON
+        numbers), impact_exponent (one JSON number) and endogenous_fraction (a list of 3 JSON numbers);
+        strings and booleans are rejected; values finite, matrix entries non-negative, exponent and
+        fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1090: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_3: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99d68c900>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden3.test_reaction_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x78d99dfc6590>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reaction_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the reaction
+        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked
+        by an instrument-j trade per unit of impact weight."""
+>       Bm, _, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_3: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99d68d1c0>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden3.test_impact_exponent _______________________
+
+self = <test_state.TestHidden3 object at 0x78d99dfd06d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_impact_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the impact exponent is within
+        TOL_ALPHA of the true exponent alpha of the impact law."""
+>       _, al, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_3: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdfa00>)
+
+tests/test_state.py:1019: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x78d99dfd0dd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_3: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdf140>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x78d99dfd1590>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys reaction_matrix (a list of 3 lists of 3 JSON
+        numbers), impact_exponent (one JSON number) and endogenous_fraction (a list of 3 JSON numbers);
+        strings and booleans are rejected; values finite, matrix entries non-negative, exponent and
+        fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1090: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_4: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfde960>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden4.test_reaction_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x78d99dfd1bd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reaction_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the reaction
+        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked
+        by an instrument-j trade per unit of impact weight."""
+>       Bm, _, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_4: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdd700>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden4.test_impact_exponent _______________________
+
+self = <test_state.TestHidden4 object at 0x78d99dfd2290>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_impact_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the impact exponent is within
+        TOL_ALPHA of the true exponent alpha of the impact law."""
+>       _, al, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_4: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdd0e0>)
+
+tests/test_state.py:1019: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x78d99dfd2990>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_4: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdc580>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x78d99dfd2fd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys reaction_matrix (a list of 3 lists of 3 JSON
+        numbers), impact_exponent (one JSON number) and endogenous_fraction (a list of 3 JSON numbers);
+        strings and booleans are rejected; values finite, matrix entries non-negative, exponent and
+        fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1090: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_5: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99df8aea0>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden5.test_reaction_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x78d99dfd3610>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reaction_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the reaction
+        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked
+        by an instrument-j trade per unit of impact weight."""
+>       Bm, _, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_5: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99d68dd20>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden5.test_impact_exponent _______________________
+
+self = <test_state.TestHidden5 object at 0x78d99dfd3cd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_impact_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the impact exponent is within
+        TOL_ALPHA of the true exponent alpha of the impact law."""
+>       _, al, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_5: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99d68c820>)
+
+tests/test_state.py:1019: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x78d99dfd8410>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_5: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99d68dee0>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x78d99dfd8b90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys reaction_matrix (a list of 3 lists of 3 JSON
+        numbers), impact_exponent (one JSON number) and endogenous_fraction (a list of 3 JSON numbers);
+        strings and booleans are rejected; values finite, matrix entries non-negative, exponent and
+        fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1090: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_6: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99d68e7a0>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden6.test_reaction_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x78d99dfd91d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reaction_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the reaction
+        matrix is within TOL_B of the true B[i][j]: the expected number of instrument-i decisions evoked
+        by an instrument-j trade per unit of impact weight."""
+>       Bm, _, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1096: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_6: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99df8b300>)
+
+tests/test_state.py:1019: AssertionError
+_______________________ TestHidden6.test_impact_exponent _______________________
+
+self = <test_state.TestHidden6 object at 0x78d99dfd2450>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_impact_exponent(self, results):
+        """The output first passes the complete contract (_contract); then the impact exponent is within
+        TOL_ALPHA of the true exponent alpha of the impact law."""
+>       _, al, _ = _contract(results, self.ds)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_6: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdc120>)
+
+tests/test_state.py:1019: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x78d9a3e7ec10>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1115: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.520581'), Decimal('0.46804'), Decimal('0.505406')], 'impact_exponent...imal('0.0')], [Decimal('0.0'), Decimal('0.09163'), Decimal('0.267808')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys reaction_matrix, impact_exponent and
+        endogenous_fraction; reaction_matrix is a list of 3 lists of 3 JSON numbers, impact_exponent one JSON
+        number and endogenous_fraction a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and the
+        exponent and the fractions lie in [0, 1], all checked on the exact written value (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (B, alpha, f) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"reaction_matrix", "impact_exponent", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, al, ef = res["reaction_matrix"], res["impact_exponent"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: reaction_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: reaction_matrix entries must be JSON numbers"
+        assert _is_number(al), f"{ds}: impact_exponent must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: reaction_matrix has non-finite entries"
+        assert _finite(al), f"{ds}: impact_exponent is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: reaction_matrix has negative entries"
+E       AssertionError: hidden_6: reaction_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x78d99dfdd0e0>)
+
+tests/test_state.py:1019: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_reaction_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_impact_exponent - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_reaction_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_impact_exponent - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_reaction_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_impact_exponent - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_reaction_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_impact_exponent - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_reaction_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_impact_exponent - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_reaction_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_impact_exponent - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+========================= 24 failed, 4 passed in 8.35s =========================
