@@ -1,0 +1,22 @@
+Physical premise draft for #404499 (patient-order-reflexivity). Story: one crypto exchange that trades around the
+clock, three thinly traded instruments (e.g. a token against USDT, against BTC and its perpetual), 30 days.
+
+Mechanism named by the story and every generated effect:
+
+| quantity | generated range (draft) | real-world range | citation |
+|---|---|---|---|
+| trades per instrument per day | 300-560 (one every 2.5-5 min) | thin altcoin pairs: hundreds to a few thousand per day | Makarov and Schoar (2020, JFE) on fragmented crypto venues; exchange APIs |
+| daily cycle amplitude | 0.3-0.9 (max/min within an hour <= 1.8) | 24-h crypto activity peaks at European/US overlap, trough in Asian night, ratio 2-4 | Eross et al. (2019); Hansen et al. (2022) |
+| activity level persistence | regimes / OU 25-60 min, log-sd 0.55-0.7 | volatility / news regimes of tens of minutes to hours | Andersen and Bollerslev (1997) |
+| burst probability, size | 20-35 % of decisions, 2-9 trades within 2 s | parent orders split into child orders, cross-instrument legs (triangular arbitrage) within 10 ms-2 s | Lillo et al. (2005); Bouchaud et al. (2009); Makarov and Schoar (2020) arbitrage |
+| reaction delays (evocation) | power law c 2-20 s, tail exponent 0.4-0.9, support 600 s | trade-to-trade reactions seconds to minutes, power-law kernels | Hardiman et al. (2013); Bacry et al. (2015) |
+| patient share of exogenous decisions | 0.3-0.65 (one instrument 0) | discretionary liquidity traders who time their trades to coincide with activity; liquidity-seeking / participation algorithms are a large share of exchange flow | Admati and Pfleiderer (1988); Hendershott et al. (2011) (algorithmic share); Johnson (2010) (liquidity-seeking algorithms) |
+| patience (wait limit) | mean 2-10 min (exp / gamma(2) / log-normal) | execution horizons of minutes for small parent orders; order resting times seconds to minutes | Kissell (2013); Hasbrouck and Saar (2009) (fleeting orders / resting times) |
+| release delay after the print | 0.05-3 s (exp scale 0.15-0.5, uniform, beta) | algorithmic reaction to a print 50-500 ms on retail-API crypto venues (REST/WebSocket round trips), discretionary human reaction 0.5-3 s | Hasbrouck and Saar (2013) (low-latency reaction); exchange API latency |
+| released share of trades | 5-20 % | not measured directly; liquidity timing makes trades cluster with activity | Admati and Pfleiderer (1988) |
+
+Idealisations (stated in the instruction): releases are triggered by any trade of the decision's own instrument
+(not by quotes or other instruments); every waiting decision is released by the first such trade; the patience and
+release-delay laws do not depend on time, level or cause; the release delay window is [0.05, 3] s on the true clock;
+a timed-out decision executes immediately when its patience runs out; patient and impatient decisions have the same
+burst law; nothing exists before the record starts.

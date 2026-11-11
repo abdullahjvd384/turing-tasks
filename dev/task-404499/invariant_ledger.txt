@@ -1,0 +1,77 @@
+Invariant ledger for #404499 (patient-order-reflexivity): every relation tests/generate_data.py fixes in all
+datasets, with the instruction.md sentence that states it. The oracle (solution/estimate.py) uses only these.
+`python dev/shared/invariant_audit.py tasks/task-404499` (2026-11-11): one constant leaf (patience[i].k = 2, the
+shape of the gamma patience form; the patience law's form is not given and varies: exp / gamma(2) / log-normal; the
+oracle uses a free piecewise-constant hazard, not k). Module constants: D, CUT, LAT, LEG_LO/HI, REL_LO/HI, N_DAYS,
+T_END stated below; DAY, BURN (level burn-in: stationary start, item 9) and the role codes are internal.
+
+1. Patient flag: each exogenous decision is patient with probability q_i depending only on its instrument,
+   independently of when it arises, of the level and of every other decision; q_i <= 0.7 (generated 0-0.6).
+   -> "Conditional on its instrument $ i $, an exogenous decision is patient with probability $ q_i \le 0.7 $ ...
+      the patient flag, the patience and the release delay are mutually independent and independent of the
+      decision's arrival time, of the activity level and of the flags, patiences and release delays of all other
+      decisions"
+2. Patient and impatient decisions arise from ONE Cox process (the flag is an independent thinning).
+   -> "Exogenous decisions on instrument $ i $ arise at rate $ L_i(t) \, s_i(t) $" + item 1.
+3. Patience and release delay: laws may depend on the instrument; independent of each other and of everything
+   else; patience law not given (exp / gamma(2) / log-normal), mean 60-900 s (generated 150-600 s).
+   Within a dataset the three instruments' patience laws share one family and shape (exp / gamma(2) / log-normal with
+   one s) and differ only by their means (pre-upload review finding).
+   -> "its patience and its release delay are drawn from laws that may depend on $ i $" / "Within a dataset the
+      patience laws of the three instruments differ only by a scale factor, and the mean patience lies between 60
+      and 900 seconds." / "The laws of patience, release delays and bursts are not given; they may change from one
+      dataset to another and do not depend on time or on the activity level."
+4. Release rule: the FIRST trade on the decision's OWN instrument after it arises, of any decision and any position
+   (primary or further trade, any kind); every waiting decision is released by that trade; delay 0.05-3 s on the
+   true clock (ms rounding).
+   -> "waits for the first trade on its own instrument after it arises, whatever that trade's decision and position
+      in it, and has its primary trade a delay of 0.05 to 3 seconds after that trade in true time" / "A trade
+      releases every patient decision on its instrument that is waiting at that moment" / rounding sentence of the
+      file paragraph.
+5. Timeout rule: a patient decision with no trade on its instrument within its patience trades when the patience
+   runs out (immediately, no delay).
+   -> "If no trade on its instrument occurs within its patience, a random waiting limit, it has its primary trade
+      at the moment its patience runs out."
+6. Causes: released and timed-out decisions are exogenous (the trigger is not a parent); trades of a decision have
+   its cause; the parent of an evoked decision is the parent of all its trades.
+   -> "a released decision stays exogenous: the releasing trade sets when it trades, not whether it trades." /
+      "evoked by one earlier trade, its parent, which is then the parent of every trade of the decision. Trades of
+      evoked decisions are endogenous and trades of exogenous decisions are exogenous."
+7. Bursts: one count law for every primary instrument and every kind of decision (impatient, timed-out, released,
+   evoked), burst probability <= 0.5 (generated 0.20-0.35; stated in v1.0.1 after the edge factorial, PROJECT_LOG 14),
+   variance <= 10 (generated 1.92-4.29, facts.txt); legs never lead legs; given the count and the primary's
+   instrument, instruments and delays mutually independent; own instrument with probability >= 0.6 (generated
+   0.6-0.85), other instruments by a distribution that may depend on the primary's instrument (unequal off-diagonals:
+   skew -0.2..0.2); one delay law on [0.01, 2] s (true clock). The instrument matrix is circulant in every dataset
+   (`mixmat`: the own-instrument probability is the same for every primary instrument, and the probability of
+   instrument (i + 1) mod 3 is the same for every i); the instrument and delay laws of further trades do not depend
+   on the decision's kind (pre-upload review findings).
+   -> the burst paragraph ("Every decision, of any kind, may be executed as a burst: ... under it a decision is a
+      burst with probability at most 0.5, and the variance is at most 10. ... each further trade is on
+      instrument $ i $ with a probability that is at least 0.6 and the same for every $ i $, and on instrument
+      $ (i + 1) \bmod 3 $ with a probability that is the same for every $ i $.")
+8. No law of patience, release or bursts depends on time or the level; legs of different decisions independent.
+   -> "None of the laws ... do not depend on time or on the activity level. The further trades of different
+      decisions are drawn independently of one another."
+9. Level: exogenous, the three instruments independent with one law, log-normal with the same law at every time
+   (stationary start), SD <= 0.9 x mean (generated 0.594-0.795), corr(L(t), L(t+u)) >= 1 - u/1200 for u >= 30 s; forms
+   jump / logou / semimarkov not given.
+   -> the level sentences of the rate paragraph.
+10. Daily shape: identical every day, may differ by instrument and dataset; max / min within any hour <= 1.8
+    (generated <= 1.216, facts.txt).
+    -> "The shape repeats identically every day and may differ by instrument and dataset; over any one-hour window
+       its largest value is at most 1.8 times its smallest."
+11. Evocation: every trade (any kind, any position) evokes by the same linear rule (Poisson offspring, summed rate
+    increments), kernel depends on the parent instrument only: truncated Lomax shifted by the 0.05-s latency,
+    support 0.05-600.05 s (true clock), 2 <= c <= 20 s, 0.4 <= gamma <= 0.9; spectral radius of A 0.314-0.642 (< 0.7).
+    -> "Every trade, whatever its decision and its place in it, evokes decisions in the same way. ..." / the kernel
+       sentence / "In every dataset the spectral radius of $ A $ is below 0.7."
+12. Record window: nothing exists before start (no waiting decision, no trade); trades after end are not recorded.
+    -> "The record contains every trade between `start` and `end`, and no trade or decision exists before `start`;
+       trades after `end` are not recorded."
+13. Development / hidden trade counts: hidden 31,402-44,357, at most 1.031 x the largest development file (43,029).
+    -> "between 31,000 and 45,000 trades, at most 1.04 times as many as the largest development dataset"
+14. Three instruments, labels 0-2, start 0 / end 2592000 in every dataset.
+    -> the file paragraph.
+
+ALL STATED

@@ -656,6 +656,17 @@ def main(task_id, write=True, src=None):
             left = placeholder.findall((src / doc).read_text(encoding="utf-8", errors="replace"))
             if left:
                 fail(f"{doc} still contains unfinished placeholders: {sorted(set(left))}")
+    # Writing quality check 7 (#404499 Task Data Validation AR 2026-11-11, FAIL 4.3): "The inline formula
+    # '$ (i + 1) \u0008mod 3 $' contains an ASCII backspace control character before mod". A Python edit wrote "\bmod"
+    # in a non-raw string, which is a backspace plus "mod". No text file of the task may hold a control character
+    # other than newline, tab or carriage return; write LaTeX into files with raw strings or the Edit tool.
+    for doc in docs:
+        if (src / doc).is_file():
+            txt = (src / doc).read_text(encoding="utf-8", errors="replace")
+            ctl = sorted({f"U+{ord(c):04X}" for c in txt if ord(c) < 32 and c not in "\n\t\r" or ord(c) == 127})
+            if ctl:
+                fail(f"{doc} contains control characters {ctl} (Writing quality check 7 FAIL on #404499: a backspace "
+                     "from '\\b' in a non-raw Python string corrupted '\\bmod'); remove them")
     # Threshold rationale (#393490 Task Data Validation AR 2026-10-22, Correctness/Coverage FAIL 4.7): "the Verification
     # section says the tests use 0.06/0.08 (README.md:127-130). The tests instead use 0.08/0.10". The README's bounds
     # were copied from v1 and only the calibration paragraph was updated. Every bound the README writes as a code span
