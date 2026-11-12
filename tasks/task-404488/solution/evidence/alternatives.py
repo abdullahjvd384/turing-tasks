@@ -8,10 +8,12 @@ burst factors) and differ from it in everything else:
          pseudo-count, from the counts of the sampled path); daily profile on 24 hourly bins; leg delays on 16 bins;
          M-step for B and the kernels from ONE SAMPLED PARENT per evoked primary (not responsibilities);
          fractions COUNTED from the sampled roles; 360 sweeps, seed 11.
-  alt_b  level: deterministic, a Gaussian smoother (sd 60 min) of the exogenous primary counts over their expected
-         counts under the profile, normalised to mean 1 (no level model at all); daily profile on 48 half-hour bins,
-         circularly smoothed; burst sizes capped at the stated 12 further trades; kernel M-step restarted from a 4 x 4 (c, gamma) grid every 40 sweeps;
-         420 sweeps, seed 23.
+  alt_b  level: a pure change-point (Markov-jump) level on a 61-point log grid, with no drift: at each 60-s step
+         the level keeps its value or, with a learned probability capped at the stated correlation bound
+         (60/1200 per step), jumps to a fresh value drawn from a learned NONPARAMETRIC law on the grid (the
+         occupancy histogram of the sampled paths, not a log-normal); daily profile on 48 half-hour bins,
+         circularly smoothed; burst sizes capped at the stated 12 further trades; kernel M-step restarted from a
+         4 x 4 (c, gamma) grid every 40 sweeps; 420 sweeps, seed 23.
 
 usage: python alternatives.py a|b --data-dir DIR --output FILE; in the verifier (run_controls.py) the estimator
 directory holds estimate.py (a wrapper calling alternatives.main("a" | "b")), alternatives.py and ref_core.py.
@@ -25,14 +27,13 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import numpy as np
 import pandas as pd
 from numba import njit
-from scipy.ndimage import gaussian_filter1d
 from scipy.optimize import minimize
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ref_core as R  # noqa: E402
 
 D = R.D
-SMOOTH_SEC = 3600.0           # alt_b: Gaussian smoothing width (sd) of the level, seconds
+QB = 61                       # alt_b: points of the log-level grid (log level in [-3, 3])
 SETTINGS = {"a": dict(HB=16, NMAX=15, sweeps=360, seed=11), "b": dict(HB=8, NMAX=12, sweeps=420, seed=23)}
 
 
@@ -161,8 +162,11 @@ def fit(data_dir, which):
         idx = np.zeros((D, nst), np.int64)
         level = lambda i: vals[idx[i]]
     else:
-        lev_b = np.ones((D, nst))
-        level = lambda i: lev_b[i]
+        Lqb = np.exp(np.linspace(-3.0, 3.0, QB))
+        prib = np.exp(-0.5 * (np.log(Lqb) / 0.5) ** 2); prib /= prib.sum()
+        pjb = DT / 2400.0
+        pathb = np.full((D, nst), QB // 2, np.int64)
+        level = lambda i: Lqb[pathb[i]]
     R.recompute_S(t, c, dec, nxt, R.MODE_FULL, S)
     sweeps = st["sweeps"]; burn = sweeps // 2
     acc = dict(A=np.zeros((D, D)), f=np.zeros(D), q=np.zeros(D), n=0)
@@ -186,11 +190,15 @@ def fit(data_dir, which):
             remap = np.empty(S8, np.int64); remap[o_] = np.arange(S8); idx = remap[idx]
             pi0 = np.maximum(occ[o_], 0.5); pi0 = pi0 / pi0.sum()
         else:
+            jumps = 0.0
             for i in range(D):
                 cnt = np.bincount(step[exo & (c == i)], minlength=nst).astype(float)
                 expo = phi[i, shour] * slen
-                lv = gaussian_filter1d(cnt, SMOOTH_SEC / DT, mode="nearest") / np.maximum(gaussian_filter1d(expo, SMOOTH_SEC / DT, mode="nearest"), 1e-12)
-                lev_b[i] = np.maximum(lv / max(np.mean(lv), 1e-12), 1e-6)
+                jumps += R.ffbs_level(cnt, expo, Lqb, prib, pjb, 0.0, rng.uniform(size=(nst, 2)), pathb[i])[0]
+            pjb = float(np.clip(jumps / (D * (nst - 1)), 1e-6, DT / 1200.0))
+            occ = np.bincount(pathb.ravel(), minlength=QB).astype(float) + 0.5
+            occ = 0.25 * np.r_[occ[0], occ[:-1]] + 0.5 * occ + 0.25 * np.r_[occ[1:], occ[-1]]
+            prib = occ / occ.sum()
         mu = np.empty(N)
         for i in range(D):
             sel = c == i

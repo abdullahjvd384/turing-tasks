@@ -13,7 +13,6 @@ def scale(m):
     return "m=[" + ", ".join(f"{0.85 * v:.5f}" for v in vals) + "]"
 
 
-body = re.sub(r"m=\[([0-9., ]+)\]", scale, body)
 body = body[:body.index("def write_dataset(")]
 body = body.replace(
     '    levgrid = np.zeros((D, int(np.ceil(t_end / 60.0))))\n    for i in range(D):\n'

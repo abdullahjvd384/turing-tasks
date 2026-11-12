@@ -15,6 +15,9 @@ negative science controls
   merge2_nolevel the two mistakes merge2 and nolevel together (opposite-sign spectral-radius biases)
   smoother_s3 GPT-6's pooled level smoother (smoother_gpt.py: plain Hawkes sum, no bursts), width 3 x 120 s; abandoned share 0
   smoother_s15 the same at width 15 x 120 s (30 min)
+  approx_em   an approximate EM that met every bound of v1.0.0 on its hidden files (an external solver's estimator,
+              kept unchanged in dev/task-404488/claude_sol: Gaussian-smoothed level at 60 and 90 min, soft burst and
+              reaction responsibilities, decisions by hard assignment, abandoned share from sampled partitions)
 fixed_answer from fits/ref/dev_1.json. Each fit output is a JSON object holding at least the three output keys
 (branching_matrix, endogenous_fraction, abandoned_share); extra keys (secs) are ignored.
 A control with a missing fit is dropped (and reported), never stored for only some files.
@@ -30,7 +33,8 @@ TASK = HERE.parents[1]
 DEV = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else TASK.parents[1] / "dev" / "task-404488"
 FITS = DEV / "fits"
 KEYS = ("branching_matrix", "endogenous_fraction", "abandoned_share")
-NEGATIVE = ("v393492", "lastprint", "linear", "merge2", "nolevel", "merge2_nolevel", "smoother_s3", "smoother_s15")
+NEGATIVE = ("v393492", "lastprint", "linear", "merge2", "nolevel", "merge2_nolevel", "smoother_s3", "smoother_s15",
+           "approx_em")
 
 
 def sha(p):

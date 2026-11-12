@@ -44,7 +44,8 @@ TASK = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).reso
 EVID = Path(__file__).resolve().parent
 IMAGE = os.environ.get("VERIFIER_IMAGE", "404488-verifier:local")
 LIVE_ALTERNATIVES = {"alt_a": "a", "alt_b": "b"}
-REPLAY = ("v393492", "lastprint", "linear", "merge2", "nolevel", "merge2_nolevel", "smoother_s3", "smoother_s15")
+REPLAY = ("v393492", "lastprint", "linear", "merge2", "nolevel", "merge2_nolevel", "smoother_s3", "smoother_s15",
+          "approx_em")
 # Correct methods, the permitted direct dependency and the isolation probes must score 1; everything else 0.
 POSITIVE = ("oracle", "alt_a", "alt_b", "lingering_process", "state_carry", "empty_workdir", "direct_dependency")
 NEGATIVE = REPLAY + ("nop", "poisson_only", "fixed_answer", "permuted", "negative_zero", "share_overflow",

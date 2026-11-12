@@ -44,6 +44,11 @@ elif method.startswith("smoother_s"):
                     method[len("smoother_s"):]], check=True)
     ans = json.load(open(out + ".tmp")); os.remove(out + ".tmp")
     ans["abandoned_share"] = [0.0, 0.0, 0.0]          # its model (plain Hawkes sum) abandons nothing
+elif method == "approx_em":                       # external solver artifact run on v1.0.0 (dev/task-404488/claude_sol)
+    import subprocess
+    subprocess.run([sys.executable, os.path.join(HERE, "claude_sol", "estimate.py"), "--data-dir", data,
+                    "--output", out + ".tmp"], check=True)
+    ans = json.load(open(out + ".tmp")); os.remove(out + ".tmp")
 elif method in ("alt_a", "alt_b"):
     A = load(os.path.join(TASK, "solution", "evidence", "alternatives.py"), "alts")
     ans = A.estimate(data, method)

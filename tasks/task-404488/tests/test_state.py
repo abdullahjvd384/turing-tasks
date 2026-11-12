@@ -12,8 +12,8 @@ The task passes only if every hidden dataset passes every check.
 Tolerance rule (README.md, Verification; solution/evidence/calibration_table.txt): each tolerance is the smallest
 multiple of 0.005 at least 1.25 x the worst absolute error of the correct methods (the reference on the six hidden files,
 three fresh realisations of each hidden specification and three of each of two class-edge specifications; the two
-correct alternatives on the hidden files and one fresh realisation each; 54 fits): worst 0.066559 / 0.050714 /
-0.033661 / 0.052269 -> 0.085 / 0.065 / 0.045 / 0.070.
+correct alternatives on the hidden files and one fresh realisation each; 54 fits): worst 0.067139 / 0.068636 /
+0.027470 / 0.029243 -> 0.085 / 0.090 / 0.035 / 0.040.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -70,9 +70,9 @@ D = 3
 
 # calibration_table.txt: ceil(1.25 x worst error x 200) / 200 for each quantity
 TOL_A = 0.085
-TOL_RHO = 0.065
-TOL_F = 0.045
-TOL_Q = 0.070
+TOL_RHO = 0.090
+TOL_F = 0.035
+TOL_Q = 0.040
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0

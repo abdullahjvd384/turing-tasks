@@ -281,3 +281,87 @@ files (0.90-0.95) and merge2 alone reaches 1.14 on its closest file: the 2-s heu
 (3) the tolerances (0.085 / 0.065 / 0.045 / 0.070) are wider than #393492's because A extrapolates the delay law
 beyond the liveness ends; the hidden_2 specification sets TOL_A / TOL_RHO; (4) the level's form is a nuisance
 (a 60-min smoothed level passes), so the task's difficulty rests on supersession and bursts; (5) no model trials.
+
+## 12. v2.0.0 hardening (2026-11-12): heavy bursts, fast levels, fast + slow kernels
+
+Trigger: the author reports that `anthropic/claude-opus-5-5` solved v1.0.0 (one trial, reward 1; trial artifact
+given to us, kept unchanged in `dev/task-404488/claude_sol/`). Its estimator: an approximate EM with a Gaussian-
+smoothed level (60 and 90 min, averaged), soft burst / reaction responsibilities, decisions by hard 0.5 assignment,
+the kernel fitted on lags above 2.05 s only, the abandoned share from 30 partitions sampled from the marginal
+responsibilities, and an endogenous fraction multiplied by 1.05 (tuned on its own simulations). On the v1 hidden
+files it passed by hairlines: worst 0.076 / 0.063 / 0.043 / 0.069 against 0.085 / 0.065 / 0.045 / 0.070. Its own
+notes name the two failure modes: heavy bursts ("same-decision probability ... barely separates") and the level vs
+kernel-tail confound ("no fixed bandwidth works").
+
+Diagnosis (laptop, `dev/task-404488/run_claude.py`, method `approx_em` in runfit.py): on the 30 v1 calibration
+files (hidden, 3 fresh realisations each, edges) its worst errors are 0.083 / 0.066 / 0.054 / 0.069, i.e. ~1.5-2x the
+reference's typical error, and v1's tolerances were set by the reference's variance on hidden_2 (k = 2) and by the
+smoothed-level alt_b. Its errors are systematic (q biased +0.04..+0.07 on every spec; rho +0.03..+0.07 on hidden_3,
+5, 6).
+
+Pilot (`dev/task-404488/proto/gen2.py`, `pilot/`, one realisation each, NOT shipped): p1-p6 = heavy bursts (p 0.38-0.5,
+legs per burst 3.5-5.5, M diagonal 1.0-1.9), one fast (c 2-3, gamma 0.8-0.9) and one slow (c 16-20, gamma 0.4-0.45)
+kernel per dataset, fast levels (tau 1300-1600, log-sd 0.72-0.75); q1-q6 = the same with slow levels (tau
+4000-6000). Reference: worst 0.043 / 0.019 / 0.013 / 0.025 over all 12. approx_em: fails all 12; p-family
+A 0.060-0.117, rho +0.036..+0.108, f 0.027-0.087, q 0.061-0.117; q-family rho fine (-0.031..+0.034) but f 0.043-0.093,
+q 0.039-0.095. So heavy bursts break its decision handling (f, q) and fast levels break its smoothed level (rho).
+
+Design v2.0.0 (model, verifier and instruction text unchanged except the tolerance numbers): all nine datasets
+re-specified in the p-family (`proto/gen.py` SHIP, literal values; `v2/specgen.py` scaled B to a target spectral
+radius 0.64-0.72 and m to target trade counts once, before any fit). Pre-registered seeds 4891-4893 (development),
+48911-48916 (hidden). `make_shipped_gen.py` no longer rescales m (the v2 m are for 30 days). Fact check
+(`solution/evidence/facts.py`) FAILED on the first draft: three log-OU levels (tau 1700-1800 at log-sd 0.70-0.74)
+violated corr >= 1 - u/1200 at u = 30 s by 0.003-0.005, and the semi-Markov hidden_3 (tau 1500) by 0.0014 on the first
+12 hours. Fixed before any accepted fit: log-OU tau 2100, hidden_3 tau 1700 (same seeds); every fit begun on the old
+files was discarded (`v2/stale/`). Re-check: ALL OK. Class-edge specifications unchanged (their files regenerate
+byte for byte, so the v1 edge fits of the unchanged reference are reused).
+
+Physical-premise review of v2 (read-only subagent, strict check 10): PASS on bursts (only if a burst is described as
+separate child orders of one decision, not the simultaneous fills of a sweeping order), PASS on the level regimes,
+FAIL until the README numbers are updated. Done: premise text and table rewritten (bursts 38-50 % of decisions,
+3.4-5.5 further trades per burst, 58-73 % of trades are further trades, labelled an assumption; slow-instrument median
+delay 44 s, 90th percentile 305 s; Andersen and Bollerslev 1997, Lillo, Mike and Farmer 2005, Toth et al. 2015,
+Makarov and Schoar 2020 added).
+
+alt_b changed (its 60-min smoother would be biased on 22-35-min levels, as smooth3600 was on v1 hidden_5): now a pure
+change-point level (no drift) on a 61-point log grid with a learned nonparametric value law and a jump probability
+capped at the stated correlation bound; old version in `dev/task-404488/superseded/alternatives_v1.py`.
+
+Reference outlier (v2 calibration): fresh realisation hidden_3 k = 1 gives a spectral-radius error of -0.069 (matrix
+entry 0.046). Seeds 1 and 2 give -0.060 / -0.063 (not Monte Carlo noise); the reference with a 60-min smoothed level
+gives -0.016. A verbose 120-sweep fit shows the jump-or-drift level fitted outside the stated class (log-sd 1.0,
+jump probability 0.063 per minute). A projection of the level parameters onto the stated class
+(`dev/task-404488/superseded/estimate_levelclass_try.py`) keeps it inside (log-sd 0.77, 0.049) but moves the
+spectral radius by only +0.011 on that file: the error is mostly realisation variance. Decision: the reference stays
+unchanged (byte-identical to v1.0.0's, so its edge fits remain valid); the tolerance rule absorbs the outlier.
+
+Calibration v2 (laptop, `dev/task-404488/jobs_v2*.txt` via runq.py; v1 fits / views moved to `dev/task-404488/v1/`):
+54 correct-method fits -> TOL_A 0.085 (ref hidden_3 k3, 0.0671), TOL_RHO 0.090 (ref hidden_3 k1, 0.0686; alt_a
+-0.068 and alt_b -0.066 on the same file), TOL_F 0.035 (ref hidden_3 k3, 0.0275), TOL_Q 0.040 (alt_a hidden_6,
+0.0292). v1: 0.085 / 0.065 / 0.045 / 0.070. Reference on the shipped hidden files: at most 0.71 of any bound.
+Controls (control_margins.txt, worst check / bound per file): approx_em 1.76-3.01 (fails f and q on 6/6 files and
+on 6/6 fresh realisations; A and rho inside), merge2 1.98-4.04, merge2_nolevel 1.44-4.01, nolevel 1.33-2.35,
+lastprint 6.62-8.08, linear / v393492 9.85-10.91, smoother_s3 / s15 10.88-12.80; every negative control fails 6/6
+files (v1: merge2_nolevel inside on 2 files). Level variants: smooth3600 0.59-0.85 of the bounds (passes, not a
+control), smooth600 2.42-3.78. Complete information (true partition): A 0.016, rho 0.015, q 0.010. Gibbs unit test
+on v2 development data: PASS (worst 1.4e-12).
+
+instruction.md v2 changes (Claude, for disclosure): only the four tolerance numbers in the "Absolute error must not
+exceed ..." sentence (0.065 -> 0.090 spectral radius, 0.045 -> 0.035 endogenous, 0.070 -> 0.040 abandoned; 0.085
+unchanged). Every other stated fact still holds for the v2 data (facts.txt ALL OK; trade counts 45,347-57,888, at most
+1.0692 x the largest development file).
+
+Final validation v2.0.0 (`run_final.sh all`, 2026-11-12; final_validation.txt: ALL AS EXPECTED): offline oracle exit 0,
+396 s for the three development files, artifact identical to solution/estimate.py; five verifier runs reward 1,
+34 / 34, sessions 509-722 s, one diagnostics.json (sha256 0f556c547647...); oracle worst 0.045 / 0.026 / 0.022 /
+0.027 (at most 0.68 of the bounds); alt_a live reward 1 (480 s for six files), alt_b live reward 1 (800 s); 33 / 33
+controls as expected (approx_em replayed: reward 0, 12 of 34 checks failed); fault probes, read-only probe,
+regeneration (byte-identical) and the exit-path isolation check all PASS. README controls row of alt_a states its
+independent level estimator (make_upload C2.3a). Not run (author's decision): blind / model trials.
+
+Open risks v2: (1) both alternatives share the reference's role conditional; (2) TOL_RHO 0.090 is wider than v1's
+0.065 (one hidden_3 realisation, all correct methods -0.066..-0.069), so the spectral radius alone does not separate
+approx_em (0.73 of the bound); the endogenous and abandoned checks do (1.76-3.01); (3) the level's form is still a
+nuisance (smooth3600 0.59-0.85 of the bounds); (4) a stronger solver that samples the joint decision partition
+(the reference's approach) can pass; the difficulty is building that sampler; (5) no model trials on v2.
+Zip v2.0.0 built 2026-11-12 (197 files, 2.37 MB, sha256 7a1a53234c6f); v1.0.0 platform copy moved to dev/task-404488/superseded/platform_copy_v1.0.0_1b46fd12.zip; registered with --mark-uploaded 404488 --on 2026-11-12 (the author uploads it); --check OK.
