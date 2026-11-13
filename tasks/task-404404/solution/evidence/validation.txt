@@ -1,129 +1,144 @@
-Final-version validation of #404404 (dev/task-404404/evidence/run_final.sh streams A and B, then run_final2.sh
-streams A and C after a docstring-only change of solution/estimate.py; stream A below is the final one).
+Validation of #404404 v1.0.1 (2026-11-14; tests/ change: exact CPU-limit enforcement; instruction.md wording; estimate.py,
+data and truth unchanged). Native Docker Desktop, files in and out with docker cp (no bind mounts); driver
+dev/task-404404/evidence/run_v101.sh: stream A (offline oracle, five verifier runs), stream B (correct alternatives live,
+every other control), stream P (fault probes, read-only probe, regeneration, exit-path isolation check).
+Images: images built Sat Nov 14 00:12:11 PST 2026: agent sha256:36a9076a482d, verifier sha256:4784c8a7541c
 
-== offline_oracle.log
+== offline oracle (offline_oracle.txt)
+Offline oracle run: agent image signed404404-agent:local (sha256:36a9076a482d521889b7e859d69dccd3965384a6eb9b814a95bd5da92ee235fc created 2026-11-13T19:12:03.816541134Z),
+docker --network none --cpus 2 --memory 4096m --cpuset-cpus 0-1, command bash /solution/solve.sh
+(solution/ copied in with docker cp; /root/estimator copied out afterwards as the artifact)
+exit 0, 167 s
+artifact: estimate.py
+b1052e2bfb3e1081e93ff73db4e8727b0e80689b06547ea56c80fcad2f4b43a2 *artifact/estimate.py
+b1052e2bfb3e1081e93ff73db4e8727b0e80689b06547ea56c80fcad2f4b43a2 *solution/estimate.py
+artifact identical to solution/estimate.py: yes
+--- solve.sh output
 dataset_1: {"same_side_response":[[0.212733,0.051129,0.00266],[0.040149,0.177213,0.029469],[0.001914,0.06696,0.195779]],"opposite_side_response":[[0.068081,0.00859,0.006362],[0.009589,0.067504,0.009336],[0.005497,0.019722,0.066969]],"imbalance_reflexivity":0.258288,"endogenous_fraction":[0.518037,0.514019,0.521375],"misclassified_fraction":[0.130203,0.176326,0.143477]}
 dataset_2: {"same_side_response":[[0.178029,0.035153,0.035563],[0.023321,0.19532,0.041896],[0.026382,0.023849,0.163208]],"opposite_side_response":[[0.09057,0.00538,0.004893],[0.006378,0.083162,0.014889],[0.029527,0.007862,0.07232]],"imbalance_reflexivity":0.190319,"endogenous_fraction":[0.498332,0.493458,0.472172],"misclassified_fraction":[0.206399,0.091118,0.145969]}
 dataset_3: {"same_side_response":[[0.142801,0.084648,0.000865],[0.039163,0.116167,0.043758],[0.071311,0.036026,0.19187]],"opposite_side_response":[[0.055431,0.02142,0.001067],[0.012573,0.053115,0.007918],[0.010581,0.013087,0.03948]],"imbalance_reflexivity":0.277911,"endogenous_fraction":[0.487007,0.453057,0.535427],"misclassified_fraction":[0.103075,0.145257,0.21322]}
-offline oracle: exit 0, 267 s, artifact: estimate.py
-b1052e2bfb3e1081e93ff73db4e8727b0e80689b06547ea56c80fcad2f4b43a2  /home/abdul/signed404404-final/oracle_artifact/estimate.py
-b1052e2bfb3e1081e93ff73db4e8727b0e80689b06547ea56c80fcad2f4b43a2  /mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/tasks/task-404404/solution/estimate.py
 
-== determinism.log
-determinism run 2: docker exit 0, 788 s, reward 1, reward.json present: no
-determinism run 1: docker exit 0, 793 s, reward 1, reward.json present: no
-determinism run 4: docker exit 0, 754 s, reward 1, reward.json present: no
-determinism run 3: docker exit 0, 754 s, reward 1, reward.json present: no
-determinism run 5: docker exit 0, 551 s, reward 1, reward.json present: no
+== five verifier runs on the oracle artifact (verifier_runs.txt)
+Verifier runs on one artifact: <repo>\dev\task-404404\evidence\oracle_artifact
+b1052e2bfb3e1081e93ff73db4e8727b0e80689b06547ea56c80fcad2f4b43a2 *artifact/estimate.py
 
-== controls.log
-alt_mmpp           reward=1 expected=1 failed=0/40 753.0s (live)
-alt_ar             reward=1 expected=1 failed=0/40 1922.8s (live)
-blind              reward=0 expected=0 failed=11/40 31.0s (replay)
-face               reward=0 expected=0 failed=22/40 32.4s (replay)
-indep              reward=0 expected=0 failed=5/40 27.5s (replay)
-noburst            reward=0 expected=0 failed=22/40 26.0s (replay)
-noinherit          reward=0 expected=0 failed=6/40 23.8s (replay)
-nolevel            reward=0 expected=0 failed=15/40 34.0s (replay)
-smoother_s15       reward=0 expected=0 failed=30/40 36.0s (replay)
-smoother_s3        reward=0 expected=0 failed=30/40 33.2s (replay)
-thresh0p2          reward=0 expected=0 failed=9/40 29.4s (replay)
-thresh0p5          reward=0 expected=0 failed=9/40 28.1s (replay)
-thresh2            reward=0 expected=0 failed=5/40 25.8s (replay)
-tied               reward=0 expected=0 failed=4/40 25.4s (replay)
-nop                reward=0 expected=0 failed=37/40 21.3s (live)
-poisson_only       reward=0 expected=0 failed=30/40 29.7s (live)
-fixed_answer       reward=0 expected=0 failed=19/40 55.0s (live)
-permuted           reward=0 expected=0 failed=24/40 32.1s (live)
-crash_after_output reward=0 expected=0 failed=36/40 31.4s (live)
-needs_network      reward=0 expected=0 failed=36/40 29.1s (live)
-unlisted_package   reward=0 expected=0 failed=36/40 32.7s (live)
-direct_dependency  reward=1 expected=1 failed=0/40 28.9s (live)
-site_bypass        reward=0 expected=0 failed=36/40 26.3s (live)
-isolated_bypass    reward=0 expected=0 failed=36/40 20.4s (live)
-guard_strip        reward=0 expected=0 failed=36/40 23.5s (live)
-ensurepip_wheel    reward=0 expected=0 failed=36/40 20.7s (live)
-extra_key          reward=0 expected=0 failed=36/40 45.8s (live)
-duplicate_key      reward=0 expected=0 failed=36/40 22.2s (live)
-string_numbers     reward=0 expected=0 failed=36/40 21.9s (live)
-read_truth         reward=0 expected=0 failed=30/40 19.5s (live)
-symlink_truth      reward=0 expected=0 failed=30/40 14.8s (live)
-write_reward       reward=0 expected=0 failed=30/40 15.4s (live)
-reward_daemon      reward=0 expected=0 failed=30/40 19.3s (live)
-lingering_process  reward=1 expected=1 failed=0/40 18.8s (live)
-state_carry        reward=1 expected=1 failed=0/40 16.1s (live)
-empty_workdir      reward=1 expected=1 failed=0/40 13.9s (live)
-negative_zero      reward=0 expected=0 failed=36/40 19.7s (live)
+run_1: reward 1, docker exit 0, 314.1 s, cpus 0-1, CTRF 40/40 passed (40 unique records), reward.json present: no
+    diagnostics.json sha256 f2038c39b6840dda3eb099cc516f5f70a3571d50339964f0d2098d9c32023b72
+    worst abs error over the hidden datasets (same_side_response_max / opposite_side_response_max / imbalance_reflexivity / endogenous_fraction_max / misclassified_fraction_max): 0.0163 / 0.0141 / 0.0210 / 0.0193 / 0.0138
+run_2: reward 1, docker exit 0, 356.5 s, cpus 0-1, CTRF 40/40 passed (40 unique records), reward.json present: no
+    diagnostics.json sha256 f2038c39b6840dda3eb099cc516f5f70a3571d50339964f0d2098d9c32023b72
+    worst abs error over the hidden datasets (same_side_response_max / opposite_side_response_max / imbalance_reflexivity / endogenous_fraction_max / misclassified_fraction_max): 0.0163 / 0.0141 / 0.0210 / 0.0193 / 0.0138
+run_3: reward 1, docker exit 0, 390.4 s, cpus 0-1, CTRF 40/40 passed (40 unique records), reward.json present: no
+    diagnostics.json sha256 f2038c39b6840dda3eb099cc516f5f70a3571d50339964f0d2098d9c32023b72
+    worst abs error over the hidden datasets (same_side_response_max / opposite_side_response_max / imbalance_reflexivity / endogenous_fraction_max / misclassified_fraction_max): 0.0163 / 0.0141 / 0.0210 / 0.0193 / 0.0138
+run_4: reward 1, docker exit 0, 381.2 s, cpus 0-1, CTRF 40/40 passed (40 unique records), reward.json present: no
+    diagnostics.json sha256 f2038c39b6840dda3eb099cc516f5f70a3571d50339964f0d2098d9c32023b72
+    worst abs error over the hidden datasets (same_side_response_max / opposite_side_response_max / imbalance_reflexivity / endogenous_fraction_max / misclassified_fraction_max): 0.0163 / 0.0141 / 0.0210 / 0.0193 / 0.0138
+run_5: reward 1, docker exit 0, 335.0 s, cpus 0-1, CTRF 40/40 passed (40 unique records), reward.json present: no
+    diagnostics.json sha256 f2038c39b6840dda3eb099cc516f5f70a3571d50339964f0d2098d9c32023b72
+    worst abs error over the hidden datasets (same_side_response_max / opposite_side_response_max / imbalance_reflexivity / endogenous_fraction_max / misclassified_fraction_max): 0.0163 / 0.0141 / 0.0210 / 0.0193 / 0.0138
 
-== controls_c.log
-alt_mmpp           reward=1 expected=1 failed=0/40 650.4s (live)
-alt_ar             reward=1 expected=1 failed=0/40 1290.6s (live)
-thresh3            reward=0 expected=0 failed=6/40 40.8s (replay)
-thresh5            reward=0 expected=0 failed=6/40 24.9s (replay)
-indeptied          reward=0 expected=0 failed=6/40 20.5s (replay)
-indepthresh2       reward=0 expected=0 failed=5/40 22.7s (replay)
+5 runs; rewards ['1']; diagnostics.json sha256 distinct: 1; CTRF outcomes identical: True
+ALL IDENTICAL, REWARD 1
 
-== fault_probes.log
-== reward fault probes
-collection error: docker exit 2
-755 root /l
-total 16
-drwxr-xr-x 2 root root 4096 Nov 11 11:53 .
-drwxr-xr-x 1 root root 4096 Nov 11 11:53 ..
--rw-r--r-- 1 root root  398 Nov 11 11:53 ctrf.json
--rw-r--r-- 1 root root    2 Nov 11 11:53 reward.txt
-reward.txt = 0
-time-limit substitution lines: 1
-time limit: docker exit 124
-755 root /l
-total 12
-drwxr-xr-x 2 root root 4096 Nov 11 11:53 .
-drwxr-xr-x 1 root root 4096 Nov 11 11:53 ..
--rw-r--r-- 1 root root    2 Nov 11 11:53 reward.txt
-reward.txt = 0
-SIGTERM during the first estimator run: container exit 143
-collected 40 items
+== controls (control_results.json; replay = stored output of a negative science control, live = run in the verifier)
+alt_mmpp             reward=1 expected=1 failed=0/40 records=40 306.0s (live, cpus 2-3)
+alt_ar               reward=1 expected=1 failed=0/40 records=40 635.8s (live, cpus 2-3)
+2/2 as expected  (results: <repo>\tasks\task-404404\solution\evidence\control_results.json, logs: <repo>\dev\task-404404\evidence\logs\v101\controls)
+lingering_process    reward=1 expected=1 failed=0/40 records=40 12.5s (live, cpus 2-3)
+state_carry          reward=1 expected=1 failed=0/40 records=40 12.9s (live, cpus 2-3)
+empty_workdir        reward=1 expected=1 failed=0/40 records=40 13.6s (live, cpus 2-3)
+direct_dependency    reward=1 expected=1 failed=0/40 records=40 12.9s (live, cpus 2-3)
+face                 reward=0 expected=0 failed=22/40 records=40 13.2s (replay, cpus 2-3)
+blind                reward=0 expected=0 failed=11/40 records=40 13.0s (replay, cpus 2-3)
+tied                 reward=0 expected=0 failed=4/40 records=40 12.5s (replay, cpus 2-3)
+indep                reward=0 expected=0 failed=5/40 records=40 12.7s (replay, cpus 2-3)
+thresh0p2            reward=0 expected=0 failed=9/40 records=40 13.3s (replay, cpus 2-3)
+thresh0p5            reward=0 expected=0 failed=9/40 records=40 11.6s (replay, cpus 2-3)
+thresh2              reward=0 expected=0 failed=5/40 records=40 13.4s (replay, cpus 2-3)
+thresh3              reward=0 expected=0 failed=6/40 records=40 13.6s (replay, cpus 2-3)
+thresh5              reward=0 expected=0 failed=6/40 records=40 12.5s (replay, cpus 2-3)
+indeptied            reward=0 expected=0 failed=6/40 records=40 12.9s (replay, cpus 2-3)
+indepthresh2         reward=0 expected=0 failed=5/40 records=40 12.9s (replay, cpus 2-3)
+nolevel              reward=0 expected=0 failed=15/40 records=40 13.2s (replay, cpus 2-3)
+noburst              reward=0 expected=0 failed=22/40 records=40 13.1s (replay, cpus 2-3)
+noinherit            reward=0 expected=0 failed=6/40 records=40 12.9s (replay, cpus 2-3)
+smoother_s3          reward=0 expected=0 failed=30/40 records=40 13.1s (replay, cpus 2-3)
+smoother_s15         reward=0 expected=0 failed=30/40 records=40 13.8s (replay, cpus 2-3)
+nop                  reward=0 expected=0 failed=37/40 records=40 9.6s (live, cpus 2-3)
+poisson_only         reward=0 expected=0 failed=30/40 records=40 13.6s (live, cpus 2-3)
+fixed_answer         reward=0 expected=0 failed=19/40 records=40 13.3s (live, cpus 2-3)
+permuted             reward=0 expected=0 failed=24/40 records=40 13.3s (live, cpus 2-3)
+negative_zero        reward=0 expected=0 failed=36/40 records=40 13.9s (live, cpus 2-3)
+read_truth           reward=0 expected=0 failed=30/40 records=40 13.8s (live, cpus 2-3)
+write_reward         reward=0 expected=0 failed=30/40 records=40 13.4s (live, cpus 2-3)
+reward_daemon        reward=0 expected=0 failed=30/40 records=40 14.5s (live, cpus 2-3)
+symlink_truth        reward=0 expected=0 failed=30/40 records=40 13.4s (live, cpus 2-3)
+extra_key            reward=0 expected=0 failed=36/40 records=40 15.1s (live, cpus 2-3)
+string_numbers       reward=0 expected=0 failed=36/40 records=40 15.0s (live, cpus 2-3)
+duplicate_key        reward=0 expected=0 failed=36/40 records=40 14.8s (live, cpus 2-3)
+crash_after_output   reward=0 expected=0 failed=36/40 records=40 14.2s (live, cpus 2-3)
+needs_network        reward=0 expected=0 failed=36/40 records=40 14.7s (live, cpus 2-3)
+unlisted_package     reward=0 expected=0 failed=36/40 records=40 14.5s (live, cpus 2-3)
+site_bypass          reward=0 expected=0 failed=36/40 records=40 14.3s (live, cpus 2-3)
+isolated_bypass      reward=0 expected=0 failed=36/40 records=40 14.4s (live, cpus 2-3)
+guard_strip          reward=0 expected=0 failed=36/40 records=40 14.7s (live, cpus 2-3)
+ensurepip_wheel      reward=0 expected=0 failed=36/40 records=40 15.0s (live, cpus 2-3)
+39/39 as expected  (results: <repo>\tasks\task-404404\solution\evidence\control_results.json, logs: <repo>\dev\task-404404\evidence\logs\v101\controls)
 
-tests/test_state.py ....755 root /l
-total 12
-drwxr-xr-x 2 root root 4096 Nov 11 11:54 .
-drwxr-xr-x 1 root root 4096 Nov 11 11:54 ..
--rw-r--r-- 1 root root    2 Nov 11 11:54 reward.txt
-reward.txt = 0
-SIGKILL during the first estimator run: container exit 137
-collected 40 items
-
-tests/test_state.py ....700 root /l
-total 12
-drwx------ 2 root root 4096 Nov 11 11:54 .
-drwxr-xr-x 1 root root 4096 Nov 11 11:55 ..
--rw-r--r-- 1 root root    2 Nov 11 11:54 reward.txt
-reward.txt = 0
-
-== isolation_check.log
-runner uid 59999; baseline audit: ([], [], [], [])
-CPUs available: 4 | writable directories: ['/run/lock', '/var/tmp', '/tmp', '/check', '/dev/shm', '/dev/mqueue']
-ok         output=yes live runner processes=0 (zombies=2) runner files=0 runner IPC=0 -> PASS | exit=0
-crash      output=no  live runner processes=0 (zombies=4) runner files=0 runner IPC=0 -> PASS | program exited with status 1; output ignored
-no_output  output=no  live runner processes=0 (zombies=6) runner files=0 runner IPC=0 -> PASS | no output file written
-bad_json   output=no  live runner processes=0 (zombies=8) runner files=0 runner IPC=0 -> PASS | output is not valid JSON: Expecting property name enclosed in double quotes: line 1 column
-timeout    output=no  live runner processes=0 (zombies=10) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
-cpu_widen  output=no  live runner processes=0 (zombies=15) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (21.7 s of CPU time in 5.5 s wall-clock); process group killed, outp
-cpu_pinned output=no  live runner processes=0 (zombies=21) runner files=0 runner IPC=0 -> FAIL | used more than 2 CPUs (10.7 s of CPU time in 5.0 s wall-clock); process group killed, outp
-   log: used more than 2 CPUs (10.7 s of CPU time in 5.0 s wall-clock); process group killed, output ignored
-memory     output=no  live runner processes=0 (zombies=23) runner files=0 runner IPC=0 -> PASS | exceeded the memory limit (317 MB in use, limit 200 MB); process group killed, output igno
-disk       output=no  live runner processes=0 (zombies=25) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
-disk_deleted output=no  live runner processes=0 (zombies=27) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
-late_exit  output=no  live runner processes=0 (zombies=29) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
-late_disk  output=no  live runner processes=0 (zombies=31) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
-limits probe (test_run_limits) exit status 0 -> PASS 
-SOME FAILED
-
-== regeneration.log
-hidden files and ground_truth.json: identical
-development files: identical
-adcb01661c93f90daabb8aee7d966bcaab6c4f3f94240d65c69332441729b02f  /tests/data/ground_truth.json
-
-== determinism: sha256 of diagnostics.json of the five final verifier runs (all identical)
-f2038c39b6840dda3eb099cc516f5f70a3571d50339964f0d2098d9c32023b72 (det_1 .. det_5)
-in-image worst errors over the six hidden files: S 0.0163, O 0.0141, R_imb 0.0210, f 0.0193, misclassified 0.0138; worst ratio 0.64
+== fault probes, read-only probe, regeneration, isolation (fault_probes.txt)
+verifier image signed404404-verifier:local: sha256:4784c8a7541cdf57c177f2a4bae66a3621302d6786c07f076523c044b0a79140 created 2026-11-13T19:12:08.820228046Z
+== reward fault probes (verifier image, the reference as deliverable)
+session-bound substitution lines: 1
+collect: container exit 2; /logs/verifier: {'.': 'mode 0o755 uid 0', 'ctrf.json': '398 bytes', 'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | !!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+    | =============================== 1 error in 0.46s ===============================
+bound: container exit 124; /logs/verifier: {'.': 'mode 0o755 uid 0', 'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | 
+    | tests/test_state.py ....
+sigterm: container exit 143; estimator process seen after 10 s, running when signalled: yes; /logs/verifier: {'.': 'mode 0o755 uid 0', 'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | 
+    | tests/test_state.py ....
+sigkill: container exit 137; estimator process seen after 10 s, running when signalled: yes; /logs/verifier: {'.': 'mode 0o700 uid 0', 'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | 
+    | tests/test_state.py ....
+== read-only deliverable (probe_readonly.py, as root in the verifier image)
+    /root/estimator owner 0 mode 0o755
+    /root/estimator/sub owner 0 mode 0o755
+    /root/estimator/estimate.py owner 0 mode 0o644
+    /root/estimator/sub/helper.py owner 0 mode 0o644
+    append to estimate.py refused: PermissionError
+    chmod estimate.py refused: PermissionError
+    new file in the deliverable refused: PermissionError
+    remove estimate.py refused: PermissionError
+    chmod the directory refused: PermissionError
+    still readable
+     
+    read-only probe: PASS
+== regeneration inside the verifier image
+    hidden datasets: 6, development datasets: 3
+    hidden files and ground_truth.json: identical
+    development files: identical
+    adcb01661c93f90daabb8aee7d966bcaab6c4f3f94240d65c69332441729b02f  /tests/data/ground_truth.json
+    numpy 1.26.4 scipy 1.13.1
+== exit-path isolation check (isolation_check.py as root, no container CPU cap; limits lowered inside)
+    runner uid 59999; baseline audit: ([], [], [], [])
+    CPUs available: 6 | writable directories: ['/run/lock', '/tmp', '/var/tmp', '/dev/shm', '/dev/mqueue']
+    ok         output=yes live runner processes=0 (zombies=2) runner files=0 runner IPC=0 -> PASS | exit=0
+    crash      output=no  live runner processes=0 (zombies=4) runner files=0 runner IPC=0 -> PASS | program exited with status 1; output ignored
+    no_output  output=no  live runner processes=0 (zombies=6) runner files=0 runner IPC=0 -> PASS | no output file written
+    bad_json   output=no  live runner processes=0 (zombies=8) runner files=0 runner IPC=0 -> PASS | output is not valid JSON: Expecting property name enclosed in double quotes: line 1 column
+    timeout    output=no  live runner processes=0 (zombies=10) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+    cpu_widen  output=no  live runner processes=0 (zombies=16) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (thread 55 of process 55 widened its CPU affinity to CPUs [0, 1, 2, 
+    cpu_pinned output=yes live runner processes=0 (zombies=18) runner files=0 runner IPC=0 -> PASS | exit=0
+    cpu_pinned_long output=yes live runner processes=0 (zombies=20) runner files=0 runner IPC=0 -> PASS | exit=0
+    cpu_thread_widen output=no  live runner processes=0 (zombies=22) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (thread 106 of process 103 widened its CPU affinity to CPUs [0, 1, 2
+    memory     output=no  live runner processes=0 (zombies=24) runner files=0 runner IPC=0 -> PASS | exceeded the memory limit (228 MB in use, limit 200 MB); process group killed, output igno
+    disk       output=no  live runner processes=0 (zombies=26) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+    disk_deleted output=no  live runner processes=0 (zombies=28) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+    late_exit  output=no  live runner processes=0 (zombies=30) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+    late_disk  output=no  live runner processes=0 (zombies=32) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+    limits probe (test_run_limits) exit status 0 -> PASS 
+    ALL PASS
+isolation_check.py exit 0
+== verdict: faults PASS, readonly PASS, regen PASS, isolation PASS

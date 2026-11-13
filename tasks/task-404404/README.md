@@ -109,8 +109,8 @@ Approximations: a 24-bin piecewise-constant daily profile (the generated cosine 
 most 1.29 within any hour), at most 15 follow-on trades, the burst delay law as an 8-bin histogram, the level on a
 60-s grid; `eps` and `kappa` by complete-data updates of the sampled sides (stochastic EM). Errors of `eps_i` against
 the realised misclassified shares: at most 0.022 over the 24 reference calibration fits; `kappa` within -0.060 to
-+0.042. Runtime: 135 to 175 s per file on this laptop with four fits at once; verifier sessions of 551 to 793 s for six files
-(probes included) in the verifier image (limit 600 s per file). `solution/solve.sh` installs it and runs it on the development data.
++0.042. Runtime: 135 to 175 s per file on the development laptop with four fits at once; verifier sessions of 314 to 390 s
+for six files (probes included) in the verifier image (limit 600 s per file). `solution/solve.sh` installs it and runs it on the development data.
 
 **Generation.** `tests/generate_data.py` (seeds 4041-4043 development, 40401-40406 hidden; with numpy 1.26.4 every
 file is reproduced byte for byte). Three instruments, 30 continuous days. Exogenous decisions: Cox process
@@ -233,20 +233,25 @@ starts at `eps` 0.05, `kappa` 0.7 (320 sweeps, seed 23).
 
 **Validation runs** (final version, `solution/evidence/validation.txt`). Offline oracle run: the agent image (`docker run --network
 none`, 2 CPUs, 4096 MB) runs `solution/solve.sh`, which installs `estimate.py` (sha256 identical to
-`solution/estimate.py`) and runs it on the three development datasets: exit 0, 267 s. Five verifier runs on that
-identical oracle artifact: reward 1 each (40 of 40 checks), pytest sessions of 551 to 793 s for six files (two runs at
-once), identical pytest outcomes and byte-identical `diagnostics.json` (sha256 f2038c39..., fixed seed). Its in-image
-errors on the hidden files: at most 0.016 (`S`), 0.014 (`O`), 0.021 (`R_imb`), 0.019 (endogenous fraction), 0.014
-(misclassified fraction), worst ratio 0.64 of the tolerances. Reward fault probes: a test module that fails to
-import, the test-session backstop (shortened to 20 s), SIGTERM and SIGKILL of the verifier during the first
-estimator run all leave `reward.txt = 0`. Regeneration inside the verifier image reproduces every hidden and
-development file and `ground_truth.json` byte for byte. Exit-path isolation check: every path passes (ok, crash,
-missing and invalid output, timeout, CPU widening, memory, disk, deleted-open files, late exit, late disk, the limits
-probe) except `cpu_pinned` on this laptop: its Docker VM over-reports CPU time (10.7 s of CPU in 5.0 s for a load
-pinned to two CPUs, `cpu_skew.sh`), just above the watchdog's 5 % slack; the check is the repository template's,
-unchanged, and the single-threaded reference is not affected (every oracle and alternative run passed
-`test_run_limits`). The correct alternatives run live within the per-run limit: six-file sessions of 650 s
-(`alt_mmpp`) and 1290 s (`alt_ar`, about 215 s per file), measured next to the oracle runs.
+`solution/estimate.py`) and runs it on the three development datasets: exit 0, 167 s (`offline_oracle.txt`). Five
+verifier runs on that identical oracle artifact: reward 1 each (40 of 40 checks, one CTRF record per check), pytest
+sessions of 314 to 390 s for six files, identical pytest outcomes and byte-identical `diagnostics.json` (sha256
+f2038c39..., fixed seed; `verifier_runs.txt`). Its in-image errors on the hidden files: at most 0.016 (`S`), 0.014
+(`O`), 0.021 (`R_imb`), 0.019 (endogenous fraction), 0.014 (misclassified fraction), worst ratio 0.64 of the
+tolerances. Every file goes into the containers and every log comes out with `docker cp` (no bind mounts;
+`run_controls.py`, `offline_oracle.py`, `verifier_runs.py`, `probes.py`). Reward fault probes: a test module that
+fails to import, the test-session backstop (shortened to 20 s), SIGTERM and SIGKILL of the verifier during the first
+estimator run all leave `reward.txt = 0` (`fault_probes.txt`). The deliverable is read-only for the runner
+(`probe_readonly.py`). Regeneration inside the verifier image reproduces every hidden and development file and
+`ground_truth.json` byte for byte. Exit-path isolation check (`isolation_check.py`): every path passes: ok, crash,
+missing and invalid output, timeout, CPU widening of the process and of one thread (stopped), four busy processes
+pinned to the two allowed CPUs for 5 s and for 15 s (completed with output: the CPU limit is enforced through the
+CPUs each thread may run on, CPU time only as a backstop with a 25 % accounting margin), memory, disk,
+deleted-open files, late exit, late disk and the limits probe. The correct alternatives run live within the per-run
+limit: six-file sessions of 306 s (`alt_mmpp`) and 636 s (`alt_ar`, about 106 s per file). Fresh build
+(`fresh_build.txt`): both images rebuilt with `--no-cache --pull` hold the same distributions and installed files
+as the validated ones; on them the offline oracle reproduces its outputs, a verifier run gives reward 1 with the
+same `diagnostics.json`, and the package controls behave as above.
 
 **Controls** (negative science controls computed once outside the verifier by `solution/estimate.py` switches and
 `smoother_wrap.py`, graded in the verifier image by replaying their stored outputs keyed by the SHA-256 of

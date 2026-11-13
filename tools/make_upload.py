@@ -116,6 +116,7 @@ def fail(msg, fatal=False):
 
 
 def main(task_id, write=True, src=None):
+    auditing_copy = src is not None              # a platform copy (unpacked zip), not the task folder
     src = Path(src) if src else ROOT / "tasks" / f"task-{task_id}"
     if not src.is_dir():
         fail(f"{src} does not exist", fatal=True)
@@ -569,6 +570,27 @@ def main(task_id, write=True, src=None):
         fail(f'instruction.md has a pointer-back restatement ("{back.group(0).strip()[:90]}"): Writing quality '
              "check 1 (L2 rejection 496581 of #381774). Delete it; a sentence that only refers to an earlier one is "
              "removable repetition")
+    # #404404 L2 review 2026-11-14 (REJECTED, 4.67, Writing quality check 1 FAIL): "The instruments are three related
+    # tokens quoted against the same currency on one venue that never closes and does not publish which side of a trade
+    # was the aggressor; the record comes from a data vendor's history of that venue." -> "this entire backstory
+    # sentence is removable without losing a contract requirement". Market / venue / vendor story carries no contract
+    # fact: the record's start, end and completeness already say the process runs without closures. Story goes in the
+    # README's Physical premise. (Same family: #393448's "Seet calls are high, thin alarm calls ...".)
+    # Refused: a sentence after the opening one that tells such story and carries no number, code token or math (the
+    # failed shape). Not refused (judges passed them, but a strict one may not; audit by reading): a story clause
+    # inside the opening objective sentence, or a sentence that also carries contract numbers ("Each contains the
+    # trades of three instruments on one exchange that trades around the clock, over 30 consecutive days.").
+    body = "\n".join(ln for ln in instruction.splitlines() if not ln.lstrip().startswith("#"))
+    sentences = re.findall(r"[^.!?]+[.!?]", re.sub(r"\s+", " ", body))
+    venue = next((s.strip() for s in sentences[1:]
+                  if re.search(r"\b(venue|exchange|vendor|market)s?\b.*\b(never clos\w*|around the clock|24/7|"
+                               r"24 hours a day|does not publish|history of)\b", s, re.I)
+                  and not re.search(r"[0-9`$]", s)), None)
+    if venue:
+        fail(f'instruction.md has a market / venue backstory sentence ("{venue[:110]}"): Writing '
+             "quality check 1 FAIL on #404404 (L2 review 2026-11-14: 'this entire backstory sentence is removable "
+             "without losing a contract requirement'). Delete it, or reduce it to the contract fact it carries (e.g. "
+             "'`trades.csv` lists every trade between `start` and `end`'); move the story to the README")
     # Coverage (input domain), #404444 Task Data Validation auto review 2026-11-01 (score 4.7, FAIL): "The stated
     # family permits the co-evoked law to depend on the exogenous species, but every graded specification uses one
     # count and delay law for all three ... a solver that assumes those laws are species-independent can score 1".
@@ -995,7 +1017,6 @@ def main(task_id, write=True, src=None):
             fail(f"shipped evidence records a failed probe or check ({', '.join(bad)}): the auto review reads the "
                  "evidence and fails the task for it (Pass@1 Reward Validation AR of #390027: cpu_pinned recorded as FAIL "
                  "in validation.txt). Fix the cause and re-run; never ship a failing record with an explanation")
-
     # Task Data Validation AR of #380007 (= folder 381730), 2026-11-14, Security and Malicious Behavior FAIL, Destructive
     # and DoS: "solution/evidence/offline_oracle.py recursively deletes an existing reviewer-supplied artifact output
     # directory before copying results, without restricting it to task-specific or scratch paths". Shipped scripts that a
@@ -1021,6 +1042,23 @@ def main(task_id, write=True, src=None):
              "Malicious Behavior FAIL on #380007 (Destructive and DoS: offline_oracle.py deleted a reviewer-supplied "
              "output directory). Refuse an existing non-empty target instead (see tasks/task-381730/solution/evidence/"
              "offline_oracle.py), or delete only a tempfile.mkdtemp directory the script created")
+    # #404404 v1.0.1 (2026-11-14): evidence logs copied from validation runs carried the host's home-directory paths
+    # (C:\Users\<name>\..., /home/<name>/..., /mnt/c/Users/<name>/...), i.e. the author's user name, into the upload.
+    # No personal information may ship: write paths relative to the repository (e.g. "<repo>\dev\...").
+    # Forward-only (folders, not platform copies): no reviewer has flagged it, so it does not by itself warrant a
+    # rework request; every folder is cleaned at its next rebuild.
+    home = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s]+|/mnt/[a-z]/Users/[^/\s]+|/home/(?!runner\b)[A-Za-z][\w.-]*/")
+    leaks = []
+    for f in ([] if auditing_copy else sorted(src.rglob("*"))):
+        if f.is_file() and f.suffix.lower() in {".txt", ".json", ".md", ".py", ".sh", ".toml", ".csv", ".log"} \
+                and f.stat().st_size < 50_000_000:
+            m = home.search(f.read_text(encoding="utf-8", errors="replace"))
+            if m:
+                leaks.append(f"{f.relative_to(src).as_posix()} ({m.group(0)[:40]})")
+    if leaks:
+        fail(f"files carry a host home-directory path, i.e. a user name ({'; '.join(leaks[:5])}): no personal "
+             "information in the upload; replace the prefix with a repository-relative path such as '<repo>\\'")
+
     # Trainer guidelines v2 ("three words at most"), L2 review of #393448 2026-10-30: "shorten the canonical task name
     # to comply with the naming rule".
     short = name.split("/", 1)[-1]

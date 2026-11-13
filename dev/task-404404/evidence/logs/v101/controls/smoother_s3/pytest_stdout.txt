@@ -1,0 +1,802 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 40 items
+
+tests/test_state.py .....FFFFF.FFFFF.FFFFF.FFFFF.FFFFF.FFFFF             [100%]
+
+=================================== FAILURES ===================================
+_____________________ TestHidden1.test_same_side_response ______________________
+
+self = <test_state.TestHidden1 object at 0x7b6aa95c72d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden1 object at 0x7b6aa95c72d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'same_side_response', idx = 0, tol = 0.035
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_1: same_side_response[1][2] = 0.0588, abs error 0.0588 > 0.035
+E       assert 0.058768 <= 0.035
+E        +  where 0.058768 = <built-in method max of numpy.ndarray object at 0x7b6aa6ba4f30>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6ba4f30> = array([[0.009896, 0.035621, 0.040758],\n       [0.02505 , 0.008542, 0.058768],\n       [0.036186, 0.015296, 0.018307]]).max
+
+tests/test_state.py:1192: AssertionError
+___________________ TestHidden1.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden1 object at 0x7b6aa95d4990>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden1 object at 0x7b6aa95d4990>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'opposite_side_response', idx = 1, tol = 0.025
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_1: opposite_side_response[0][0] = 0.1901, abs error 0.0901 > 0.025
+E       assert 0.09010399999999999 <= 0.025
+E        +  where 0.09010399999999999 = <built-in method max of numpy.ndarray object at 0x7b6aa6bbe310>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6bbe310> = array([[0.090104, 0.055621, 0.060758],\n       [0.05505 , 0.088542, 0.048768],\n       [0.056186, 0.055296, 0.081693]]).max
+
+tests/test_state.py:1192: AssertionError
+____________________ TestHidden1.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden1 object at 0x7b6aa95d4d90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_1: imbalance_reflexivity 0.0000, abs error 0.1904 > 0.035
+E       assert (True and 0.190423164286 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.0)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.190423164286 = abs((0.0 - 0.190423164286))
+
+tests/test_state.py:1212: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x7b6aa95d5410>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_1: endogenous_fraction[1] = 0.6204, abs error 0.1320 > 0.03
+E       assert 0.1320113454174361 <= 0.03
+E        +  where 0.1320113454174361 = <built-in method max of numpy.ndarray object at 0x7b6aa6bbe970>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6bbe970> = array([0.10269994, 0.13201135, 0.0847914 ]).max
+
+tests/test_state.py:1223: AssertionError
+___________________ TestHidden1.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden1 object at 0x7b6aa95d5a90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+        e = _contract(results, self.ds)[4]
+        truth = np.asarray(TRUTH[self.ds]["misclassified_share"])
+        err = np.abs(e - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_E, (f"{self.ds}: misclassified_fraction[{i}] = {e[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_E}")
+E       AssertionError: hidden_1: misclassified_fraction[1] = 0.0000, abs error 0.1572 > 0.035
+E       assert 0.15715813004179222 <= 0.035
+E        +  where 0.15715813004179222 = <built-in method max of numpy.ndarray object at 0x7b6aa6bbea30>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6bbea30> = array([0.15630598, 0.15715813, 0.10021828]).max
+
+tests/test_state.py:1234: AssertionError
+_____________________ TestHidden2.test_same_side_response ______________________
+
+self = <test_state.TestHidden2 object at 0x7b6aa95d6790>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden2 object at 0x7b6aa95d6790>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'same_side_response', idx = 0, tol = 0.035
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_2: same_side_response[0][2] = 0.0548, abs error 0.0548 > 0.035
+E       assert 0.054759 <= 0.035
+E        +  where 0.054759 = <built-in method max of numpy.ndarray object at 0x7b6aa6bbe430>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6bbe430> = array([[0.027461, 0.026488, 0.054759],\n       [0.026395, 0.002393, 0.023829],\n       [0.050251, 0.030831, 0.026185]]).max
+
+tests/test_state.py:1192: AssertionError
+___________________ TestHidden2.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden2 object at 0x7b6aa95d6e90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden2 object at 0x7b6aa95d6e90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'opposite_side_response', idx = 1, tol = 0.025
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_2: opposite_side_response[1][1] = 0.2124, abs error 0.1624 > 0.025
+E       assert 0.162393 <= 0.025
+E        +  where 0.162393 = <built-in method max of numpy.ndarray object at 0x7b6aa6bbf270>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6bbf270> = array([[0.152539, 0.056488, 0.034759],\n       [0.046395, 0.162393, 0.053829],\n       [0.040251, 0.050831, 0.123815]]).max
+
+tests/test_state.py:1192: AssertionError
+____________________ TestHidden2.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden2 object at 0x7b6aa95d7590>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_2: imbalance_reflexivity 0.0000, abs error 0.2831 > 0.035
+E       assert (True and 0.283124688991 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.0)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.283124688991 = abs((0.0 - 0.283124688991))
+
+tests/test_state.py:1212: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x7b6aa95d7c50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_2: endogenous_fraction[1] = 0.6567, abs error 0.1599 > 0.03
+E       assert 0.1598608897405116 <= 0.03
+E        +  where 0.1598608897405116 = <built-in method max of numpy.ndarray object at 0x7b6aa6bbf870>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6bbf870> = array([0.12250622, 0.15986089, 0.12129625]).max
+
+tests/test_state.py:1223: AssertionError
+___________________ TestHidden2.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden2 object at 0x7b6aa95dc350>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+        e = _contract(results, self.ds)[4]
+        truth = np.asarray(TRUTH[self.ds]["misclassified_share"])
+        err = np.abs(e - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_E, (f"{self.ds}: misclassified_fraction[{i}] = {e[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_E}")
+E       AssertionError: hidden_2: misclassified_fraction[2] = 0.0000, abs error 0.2161 > 0.035
+E       assert 0.21614794767704104 <= 0.035
+E        +  where 0.21614794767704104 = <built-in method max of numpy.ndarray object at 0x7b6aa6c14210>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c14210> = array([0.10210364, 0.11866285, 0.21614795]).max
+
+tests/test_state.py:1234: AssertionError
+_____________________ TestHidden3.test_same_side_response ______________________
+
+self = <test_state.TestHidden3 object at 0x7b6aa95dd110>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden3 object at 0x7b6aa95dd110>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'same_side_response', idx = 0, tol = 0.035
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_3: same_side_response[0][2] = 0.0848, abs error 0.0848 > 0.035
+E       assert 0.084793 <= 0.035
+E        +  where 0.084793 = <built-in method max of numpy.ndarray object at 0x7b6aa6c14270>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c14270> = array([[0.011155, 0.023426, 0.084793],\n       [0.036494, 0.000456, 0.080892],\n       [0.056379, 0.056719, 0.018338]]).max
+
+tests/test_state.py:1192: AssertionError
+___________________ TestHidden3.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden3 object at 0x7b6aa95dd810>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden3 object at 0x7b6aa95dd810>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'opposite_side_response', idx = 1, tol = 0.025
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_3: opposite_side_response[2][2] = 0.1583, abs error 0.1083 > 0.025
+E       assert 0.108338 <= 0.025
+E        +  where 0.108338 = <built-in method max of numpy.ndarray object at 0x7b6aa6c14a50>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c14a50> = array([[0.101155, 0.083426, 0.074793],\n       [0.086494, 0.099544, 0.070892],\n       [0.076379, 0.086719, 0.108338]]).max
+
+tests/test_state.py:1192: AssertionError
+____________________ TestHidden3.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden3 object at 0x7b6aa95ddf10>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_3: imbalance_reflexivity 0.0000, abs error 0.2275 > 0.035
+E       assert (True and 0.2275 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.0)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.2275 = abs((0.0 - 0.2275))
+
+tests/test_state.py:1212: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x7b6aa95de5d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_3: endogenous_fraction[2] = 0.7030, abs error 0.2025 > 0.03
+E       assert 0.20247083816778977 <= 0.03
+E        +  where 0.20247083816778977 = <built-in method max of numpy.ndarray object at 0x7b6aa6c150b0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c150b0> = array([0.16344293, 0.16283837, 0.20247084]).max
+
+tests/test_state.py:1223: AssertionError
+___________________ TestHidden3.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden3 object at 0x7b6aa95dec90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+        e = _contract(results, self.ds)[4]
+        truth = np.asarray(TRUTH[self.ds]["misclassified_share"])
+        err = np.abs(e - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_E, (f"{self.ds}: misclassified_fraction[{i}] = {e[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_E}")
+E       AssertionError: hidden_3: misclassified_fraction[0] = 0.0000, abs error 0.1751 > 0.035
+E       assert 0.17512998266897747 <= 0.035
+E        +  where 0.17512998266897747 = <built-in method max of numpy.ndarray object at 0x7b6aa6c153b0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c153b0> = array([0.17512998, 0.10536551, 0.13223948]).max
+
+tests/test_state.py:1234: AssertionError
+_____________________ TestHidden4.test_same_side_response ______________________
+
+self = <test_state.TestHidden4 object at 0x7b6aa95df9d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden4 object at 0x7b6aa95df9d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'same_side_response', idx = 0, tol = 0.035
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_4: same_side_response[0][0] = 0.2401, abs error 0.1001 > 0.035
+E       assert 0.10005799999999998 <= 0.035
+E        +  where 0.10005799999999998 = <built-in method max of numpy.ndarray object at 0x7b6aa6c14990>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c14990> = array([[0.100058, 0.033806, 0.021433],\n       [0.014361, 0.091157, 0.052859],\n       [0.052532, 0.018038, 0.091338]]).max
+
+tests/test_state.py:1192: AssertionError
+___________________ TestHidden4.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden4 object at 0x7b6aa95e8110>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden4 object at 0x7b6aa95e8110>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'opposite_side_response', idx = 1, tol = 0.025
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_4: opposite_side_response[2][2] = 0.2413, abs error 0.1413 > 0.025
+E       assert 0.141338 <= 0.025
+E        +  where 0.141338 = <built-in method max of numpy.ndarray object at 0x7b6aa6c15b90>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c15b90> = array([[0.130058, 0.053806, 0.051433],\n       [0.054361, 0.131157, 0.042859],\n       [0.042532, 0.048038, 0.141338]]).max
+
+tests/test_state.py:1192: AssertionError
+____________________ TestHidden4.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden4 object at 0x7b6aa95dc990>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_4: imbalance_reflexivity 0.0000, abs error 0.1214 > 0.035
+E       assert (True and 0.121432452963 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.0)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.121432452963 = abs((0.0 - 0.121432452963))
+
+tests/test_state.py:1212: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x7b6aa95defd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_4: endogenous_fraction[1] = 0.6985, abs error 0.1783 > 0.03
+E       assert 0.17831535952886657 <= 0.03
+E        +  where 0.17831535952886657 = <built-in method max of numpy.ndarray object at 0x7b6aad3dd410>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aad3dd410> = array([0.16507764, 0.17831536, 0.16342881]).max
+
+tests/test_state.py:1223: AssertionError
+___________________ TestHidden4.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden4 object at 0x7b6aa95dd290>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+        e = _contract(results, self.ds)[4]
+        truth = np.asarray(TRUTH[self.ds]["misclassified_share"])
+        err = np.abs(e - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_E, (f"{self.ds}: misclassified_fraction[{i}] = {e[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_E}")
+E       AssertionError: hidden_4: misclassified_fraction[1] = 0.0000, abs error 0.1983 > 0.035
+E       assert 0.1983008302761151 <= 0.035
+E        +  where 0.1983008302761151 = <built-in method max of numpy.ndarray object at 0x7b6aa6c160d0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c160d0> = array([0.10439847, 0.19830083, 0.14703237]).max
+
+tests/test_state.py:1234: AssertionError
+_____________________ TestHidden5.test_same_side_response ______________________
+
+self = <test_state.TestHidden5 object at 0x7b6aa95e8790>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden5 object at 0x7b6aa95e8790>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'same_side_response', idx = 0, tol = 0.035
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_5: same_side_response[0][0] = 0.1443, abs error 0.0657 > 0.035
+E       assert 0.065742 <= 0.035
+E        +  where 0.065742 = <built-in method max of numpy.ndarray object at 0x7b6aa6c15d70>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c15d70> = array([[0.065742, 0.012406, 0.049515],\n       [0.001979, 0.011595, 0.015687],\n       [0.05227 , 0.002859, 0.041016]]).max
+
+tests/test_state.py:1192: AssertionError
+___________________ TestHidden5.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden5 object at 0x7b6aa95e8b50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden5 object at 0x7b6aa95e8b50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'opposite_side_response', idx = 1, tol = 0.025
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_5: opposite_side_response[2][2] = 0.1690, abs error 0.1090 > 0.025
+E       assert 0.108984 <= 0.025
+E        +  where 0.108984 = <built-in method max of numpy.ndarray object at 0x7b6aa6c16850>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c16850> = array([[0.094258, 0.062406, 0.049515],\n       [0.058021, 0.108405, 0.055687],\n       [0.05227 , 0.072859, 0.108984]]).max
+
+tests/test_state.py:1192: AssertionError
+____________________ TestHidden5.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden5 object at 0x7b6aa95e8f50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_5: imbalance_reflexivity 0.0000, abs error 0.2943 > 0.035
+E       assert (True and 0.294328998824 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.0)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.294328998824 = abs((0.0 - 0.294328998824))
+
+tests/test_state.py:1212: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x7b6aa95e9310>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_5: endogenous_fraction[1] = 0.5962, abs error 0.0923 > 0.03
+E       assert 0.09231076419741613 <= 0.03
+E        +  where 0.09231076419741613 = <built-in method max of numpy.ndarray object at 0x7b6aa6c16f70>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c16f70> = array([0.09002856, 0.09231076, 0.09221497]).max
+
+tests/test_state.py:1223: AssertionError
+___________________ TestHidden5.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden5 object at 0x7b6aa95e97d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+        e = _contract(results, self.ds)[4]
+        truth = np.asarray(TRUTH[self.ds]["misclassified_share"])
+        err = np.abs(e - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_E, (f"{self.ds}: misclassified_fraction[{i}] = {e[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_E}")
+E       AssertionError: hidden_5: misclassified_fraction[1] = 0.0000, abs error 0.2239 > 0.035
+E       assert 0.22390556743191747 <= 0.035
+E        +  where 0.22390556743191747 = <built-in method max of numpy.ndarray object at 0x7b6aa6c16e50>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c16e50> = array([0.13793433, 0.22390557, 0.12577076]).max
+
+tests/test_state.py:1234: AssertionError
+_____________________ TestHidden6.test_same_side_response ______________________
+
+self = <test_state.TestHidden6 object at 0x7b6aa95ea550>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden6 object at 0x7b6aa95ea550>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'same_side_response', idx = 0, tol = 0.035
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_6: same_side_response[0][2] = 0.0643, abs error 0.0643 > 0.035
+E       assert 0.064333 <= 0.035
+E        +  where 0.064333 = <built-in method max of numpy.ndarray object at 0x7b6aa6c16d30>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c16d30> = array([[0.009121, 0.047239, 0.064333],\n       [0.023182, 0.020466, 0.03947 ],\n       [0.036502, 0.009909, 0.035472]]).max
+
+tests/test_state.py:1192: AssertionError
+___________________ TestHidden6.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden6 object at 0x7b6aa95eab50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden6 object at 0x7b6aa95eab50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'opposite_side_response', idx = 1, tol = 0.025
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_6: opposite_side_response[0][0] = 0.2291, abs error 0.1491 > 0.025
+E       assert 0.149121 <= 0.025
+E        +  where 0.149121 = <built-in method max of numpy.ndarray object at 0x7b6aa6c17930>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6c17930> = array([[0.149121, 0.057239, 0.054333],\n       [0.073182, 0.130466, 0.05947 ],\n       [0.066502, 0.059909, 0.125472]]).max
+
+tests/test_state.py:1192: AssertionError
+____________________ TestHidden6.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden6 object at 0x7b6aa95eb190>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_6: imbalance_reflexivity 0.0000, abs error 0.2562 > 0.035
+E       assert (True and 0.256187351039 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.0)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.256187351039 = abs((0.0 - 0.256187351039))
+
+tests/test_state.py:1212: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x7b6aa95eb790>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_6: endogenous_fraction[0] = 0.7454, abs error 0.1647 > 0.03
+E       assert 0.16473923045849326 <= 0.03
+E        +  where 0.16473923045849326 = <built-in method max of numpy.ndarray object at 0x7b6aa6bbebb0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6bbebb0> = array([0.16473923, 0.11230511, 0.0993758 ]).max
+
+tests/test_state.py:1223: AssertionError
+___________________ TestHidden6.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden6 object at 0x7b6aa95ebd90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.634409'), Decimal('0.620397'), Decimal('0.609324')], 'imbalance_refl...], [Decimal('0.052532'), Decimal('0.068038'), Decimal('0.241338')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+        e = _contract(results, self.ds)[4]
+        truth = np.asarray(TRUTH[self.ds]["misclassified_share"])
+        err = np.abs(e - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_E, (f"{self.ds}: misclassified_fraction[{i}] = {e[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_E}")
+E       AssertionError: hidden_6: misclassified_fraction[2] = 0.0000, abs error 0.1960 > 0.035
+E       assert 0.1960286517363315 <= 0.035
+E        +  where 0.1960286517363315 = <built-in method max of numpy.ndarray object at 0x7b6aa6bbe970>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7b6aa6bbe970> = array([0.12280347, 0.09789285, 0.19602865]).max
+
+tests/test_state.py:1234: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+PASSED tests/test_state.py::TestHidden1::test_output_contract
+PASSED tests/test_state.py::TestHidden2::test_output_contract
+PASSED tests/test_state.py::TestHidden3::test_output_contract
+PASSED tests/test_state.py::TestHidden4::test_output_contract
+PASSED tests/test_state.py::TestHidden5::test_output_contract
+PASSED tests/test_state.py::TestHidden6::test_output_contract
+FAILED tests/test_state.py::TestHidden1::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden1::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden1::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden1::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden2::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden2::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden2::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden3::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden3::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden3::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden4::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden4::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden4::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden5::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden5::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden5::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden6::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden6::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden6::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_misclassified_fraction - Assert...
+======================== 30 failed, 10 passed in 11.73s ========================

@@ -242,3 +242,74 @@ Dockerfiles copied verbatim from #390027, whose fresh-build check matched).
    misclassified fraction was added as a scored quantity after the thresh2 control passed the four original checks
    (section 6; the shipped data were not changed); README longer than the 40-90-line guide (premise and controls
    tables required); cpu_pinned isolation path fails on this laptop's Docker VM only.
+
+## 12. L2 review REJECTED (2026-11-14, score 4.67): Writing quality check 1; v1.0.1 rework
+
+Review (reviewer Saurabh), only failing item "instruction.md - Writing quality and form", check 1: "this entire backstory
+sentence is removable without losing a contract requirement: 'The instruments are three related tokens quoted against
+the same currency on one venue that never closes and does not publish which side of a trade was the aggressor; the
+record comes from a data vendor's history of that venue.'" The judge passed the objective-first opening and classed
+the invocation, no-network / unprivileged-user, socket, package and "Packages installed during development ..."
+sentences as grading-interface conditions, not narration (no change to them).
+Upload status: the register said NOT-UPLOADED 2026-11-11, but the reviewer quotes this version, so v1.0.0 was
+uploaded by the author; `uploads/task-404404.zip` on this laptop was still the deleted listener-pool design (built on the
+other machine). The register is corrected when the v1.0.1 zip is built.
+
+Instruction fix (drafted by Claude; disclose both edits):
+1. Paragraph 2: the flagged sentence deleted (its story is in the README's Physical premise); "It misses no trade between
+   `start` and `end`, and no trade occurs before `start`." -> "`trades.csv` lists every trade between `start` and `end`,
+   and no trade occurs before `start`." (its antecedent was the deleted sentence's "record").
+2. Paragraph 6: "The vendor inferred every `side` by comparing the trade with its latest snapshot of the instrument's
+   order book, and some labels are wrong. Snapshots of all three books are taken together at times 0, 2, 4, ...
+   seconds on the record clock, which split the record into 2-second frames." -> "Each `side` label was inferred from
+   the latest snapshot of the order book of the trade's instrument; snapshots of all three books are taken together at
+   times 0, 2, 4, ... seconds on the record clock, which split the record into 2-second frames." ("The vendor" lost its
+   antecedent; "some labels are wrong" only restated the next sentence's eps_i: the next likely check-1 flag.)
+Every other sentence re-read against "which requirement is lost if it is deleted?": none found.
+
+Rules added since v1.0.0 (CLAUDE.md: a rework is rebuilt under every current rule; `--check 404404` REFUSED 3):
+- invariant ledger: `dev/task-404404/invariant_ledger.txt` (invariant_audit.py: no SPECS parameter constant; 24
+  relations, each stated; the oracle relies on none unstated), ALL STATED.
+- exact CPU-limit enforcement: `dev/shared/cpu_watchdog_fix.py` on tests/test_state.py and isolation_check.py (new paths
+  cpu_pinned_long, cpu_thread_widen). The rest of tests/ is byte-identical to `dev/shared/verifier_template/`
+  (test.sh, Dockerfile, isolate_packages.py; test_state.py differs only in the task's contract and tolerances).
+- shipped evidence with a failing record (validation.txt: cpu_pinned FAIL): re-validated, below.
+estimate.py, data, truth, tolerances and task.toml limits unchanged; task.toml version 1.0.1.
+
+Validation infrastructure: v1.0.0 ran on the other machine (WSL, bind mounts); this laptop has native Docker Desktop
+only, so the evidence scripts are ported from #390027 v1.0.1 (docker create / cp / start, CPU sets): run_controls.py,
+offline_oracle.py, verifier_runs.py, probes.py, probe_readonly.py (names, the five output keys, the replay list and the
+error keys changed); final_validation.sh (bind mounts) removed from solution/evidence; driver
+`dev/task-404404/evidence/run_v101.sh`.
+
+Prevention: `make_upload.py` refuses a non-opening venue / exchange / vendor / market story sentence with no number,
+code token or math (it matches the rejected sentence and no current folder); CLAUDE.md (background-only rule),
+REVIEW_CHECKS A1.1, LESSONS_LEARNED. Audit of the other 28 instructions (read-only subagent): no pure-story venue
+sentence; story clauses carrying numbers (#382876, #392708, #393445, #393492, #394683, #404460) and other borderline
+sentences reported to the author, not changed (other sessions' tasks).
+
+Validation v1.0.1 (this laptop, 2026-11-14; `dev/task-404404/evidence/run_v101.sh`, logs in `evidence/logs/v101/`,
+shipped summary `solution/evidence/validation.txt`): images built from the unchanged pinned Dockerfiles; offline oracle
+exit 0, 167 s, artifact sha256 = solution/estimate.py (b1052e2b...), development outputs identical to v1.0.0; five
+verifier runs on it: reward 1 each, 40/40 (40 unique CTRF records), 314-390 s, diagnostics.json byte-identical to
+v1.0.0 (f2038c39...); alt_mmpp live reward 1 (306 s), alt_ar live reward 1 (636 s); all 39 other controls as expected,
+every failure count equal to v1.0.0; fault probes (collection error, 20-s backstop, SIGTERM, SIGKILL) reward 0;
+read-only probe PASS; regeneration byte-identical (ground_truth.json adcb0166...); exit-path isolation ALL PASS
+(cpu_pinned and cpu_pinned_long with output; cpu_widen and cpu_thread_widen stopped). Fresh build
+(`dev/task-404404/evidence/fresh_build_check.sh`, shipped `fresh_build.txt`): both images rebuilt with --no-cache
+--pull identical to the validated ones (distributions and 6789 / 7259 installed files); oracle outputs, one verifier
+run (reward 1, same diagnostics.json) and the 8 package controls reproduced. README validation paragraph and runtime
+line rewritten from these numbers (cpu_skew.sh and the cpu_pinned exception removed).
+
+Personal information: the shipped evidence of v1.0.0 (validation.txt) carried `/home/abdul/...` and
+`/mnt/c/Users/abdul/...` paths, and the first v1.0.1 logs `C:\Users\<name>\...`; replaced by `<repo>\`.
+`make_upload.py` now refuses a home-directory path in any folder file (forward-only: not applied to platform copies,
+since no reviewer flagged it). It currently blocks the next build of #382876, #390027, #392739, #392869, #393492,
+#393534, #404444, #404460 (reported to the author; other sessions' folders not changed).
+
+Zip: `python tools/make_upload.py 404404` (61 files), then `--mark-uploaded 404404 --on 2026-11-14` (register: the
+v1.0.0 platform copy itself is not available on this laptop) and `--check 404404`: OK.
+Not run (author's decision): blind / model trials. Not run (time): local Harbor runs, profile-likelihood scans.
+
+Author actions: disclose the two instruction edits above (drafted by Claude); upload uploads/task-404404.zip as the
+rework of #404404.

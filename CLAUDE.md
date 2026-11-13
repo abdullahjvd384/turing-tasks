@@ -105,6 +105,10 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   "independent of its time, its cause and ..." (#393448 AR 2026-11-11, check 6; make_upload refuses it).
 - **No background-only sentences:** a sentence that only explains a story term and carries no requirement ("Seet calls
   are high, thin alarm calls given when a raptor is spotted.") fails Writing check 1; put such context in the README.
+  Market / venue / data-source story too (#404404 L2 REJECTED 2026-11-14: "... one venue that never closes and does not
+  publish which side of a trade was the aggressor; the record comes from a data vendor's history of that venue."): keep
+  only the contract residue ("`trades.csv` lists every trade between `start` and `end`"). After deleting a story
+  sentence, check later sentences that referred to it ("The vendor ...").
 - **Joint law of every random driver:** state independence/dependence explicitly ("$ W $ is a standard Brownian motion
   independent of the state process $ S $").
 - **Identifiability:** hiding the form of an object is allowed, leaving it unrestricted is not. For every "form not

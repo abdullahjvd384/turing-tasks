@@ -1,7 +1,8 @@
 """Exit-path isolation check for tests/test_state.py (run as root inside the verifier image).
 
-usage (from WSL):  docker run --rm --network none -v <this dir>:/check:ro signed404404-verifier:local \
-                       python3 /check/isolation_check.py
+usage: inside the verifier image (signed404404-verifier:local), without a container CPU limit, with this file
+       copied to /check:  python3 /check/isolation_check.py
+       (probes.py isolation does this with docker create / cp / start; --iso-cpuset may give it >= 3 CPUs)
 
 Calls the verifier's own _run() on hidden_1 once per exit path, with the time limit shortened to
 20 s and the memory and disk limits to 200 MB and 100 MB (run without a container CPU limit, so that
@@ -53,8 +54,16 @@ answer = {"median": 5.0, "q95": 10.0}
 busy = "import time; t = time.time(); all(iter(lambda: time.time() - t < SEC, False))"
 if mode == "cpu_widen":
     os.sched_setaffinity(0, range(os.cpu_count()))
-if mode in ("cpu_widen", "cpu_pinned"):
-    sec = 15 if mode == "cpu_widen" else 8
+if mode == "cpu_thread_widen":                  # one thread widens its own affinity (Linux: per thread)
+    import threading
+    def spin():
+        os.sched_setaffinity(0, range(os.cpu_count()))
+        t = time.time()
+        while time.time() - t < 15:
+            pass
+    th = threading.Thread(target=spin); th.start(); th.join()
+if mode in ("cpu_widen", "cpu_pinned", "cpu_pinned_long"):
+    sec = {"cpu_widen": 15, "cpu_pinned": 8, "cpu_pinned_long": 15}[mode]
     for p in [subprocess.Popen([sys.executable, "-c", busy.replace("SEC", str(sec))]) for _ in range(4)]:
         p.wait()
 if mode == "memory":
@@ -71,7 +80,7 @@ if mode == "disk_deleted":
         fh = open(f"probe_gone_{k}", "wb"); fh.write(os.urandom(60 * 2**20)); fh.flush()
         os.unlink(f"probe_gone_{k}"); held.append(fh)
     time.sleep(10)
-if mode in ("cpu_widen", "cpu_pinned", "memory", "disk", "disk_deleted"):
+if mode in ("cpu_widen", "cpu_pinned", "cpu_pinned_long", "cpu_thread_widen", "memory", "disk", "disk_deleted"):
     json.dump(answer, open(a.output, "w"))
 if mode in ("ok", "crash", "timeout"):
     json.dump(answer, open(a.output, "w"))
@@ -136,7 +145,7 @@ def main():
     print("CPUs available:", len(os.sched_getaffinity(0)), "| writable directories:", T.WRITABLE)
     for mode, want_output in (("ok", True), ("crash", False), ("no_output", False),
                               ("bad_json", False), ("timeout", False), ("cpu_widen", False),
-                              ("cpu_pinned", True), ("memory", False), ("disk", False),
+                              ("cpu_pinned", True), ("cpu_pinned_long", True), ("cpu_thread_widen", False), ("memory", False), ("disk", False),
                               ("disk_deleted", False), ("late_exit", False), ("late_disk", False)):
         # late_*: the watch interval is made longer than the time limit, so the program's exit is observed
         # by the wait itself and never by a watch check; the run must still be refused (exit after the

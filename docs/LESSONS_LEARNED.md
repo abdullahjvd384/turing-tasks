@@ -792,6 +792,22 @@ response, and of every other call." Both rules are now in CLAUDE.md (instruction
 "independent(ly) of its ... cause/kind/type/class". Both sentences had passed three earlier reviews of the same
 instruction: the judges are not deterministic, so lint for the pattern instead of trusting an earlier PASS.
 
+**#404404 v1.0.0 L2 review (2026-11-14, REJECTED, score 4.67), Writing quality and form, check 1 FAIL.** "The
+instruments are three related tokens quoted against the same currency on one venue that never closes and does not
+publish which side of a trade was the aggressor; the record comes from a data vendor's history of that venue." ->
+"this entire backstory sentence is removable without losing a contract requirement". The judge passed the
+objective-first opening and classed the invocation, sandbox, socket and package sentences as grading-interface
+conditions, not narration. The sentence was kept on purpose after the physical-premise review (it explained why sides
+are inferred), but premise belongs in the README's Physical premise table; the instruction needs only its contract
+residue ("`trades.csv` lists every trade between `start` and `end`"). Deleting a story sentence can orphan a later
+reference: the next paragraph's "The vendor inferred every `side` ..." lost its antecedent and also repeated "some labels
+are wrong"; it was merged into the frame-definition sentence. `make_upload.py` now refuses a non-opening venue / exchange
+/ vendor / market story sentence with no number, code token or math. Audit of the other 28 instructions (read-only
+subagent): no other pure-story venue sentence; story clauses that still carry numbers ("Each contains the trades of three
+instruments on one exchange that trades around the clock, over 30 consecutive days." in #393492, #394683, #404460;
+"The instruments 0, 1 and 2 are `USDT`-quoted pairs of one exchange that trades around the clock." in #392708; #382876,
+#393445) are not refused but a strict judge may flag them: their owners should cut the story clause at the next rework.
+
 ## #390027 Pass@1 Reward Validation AR, 2026-11-11 (Test Accuracy FAIL 4.5): the CPU watchdog stopped a compliant program
 
 Judge: "_sandbox pins the estimator and descendants to two CPUs, yet _Limits.check rejects measured CPU time above

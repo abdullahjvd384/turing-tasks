@@ -1,0 +1,39 @@
+#404404 input-domain ledger (2026-11-14, v1.0.1 rework; the task predates the ledger rule): every relation and
+invariant tests/generate_data.py fixes for ALL datasets, where instruction.md states it (P<n> = paragraph n), and
+whether the oracle (solution/estimate.py) relies on it.
+Parameter scan: python dev/shared/invariant_audit.py tasks/task-404404 -> no SPECS parameter constant across the 9
+specifications; burst count law (poisson / geom / fixed), burst delay law (exp / unif / beta) and level form (logou /
+jump / semimarkov) vary over 3 families each. Module constants: NI = 3, RECORD_S = 2592000, DAY_S (daily period),
+DELAY_MAX = 600, FOLLOW_LO / FOLLOW_HI = 0.01 / 2, POLL_S = 2 are stated (P1, P2, P3, P4, P5, P6); WARMUP_S = 3 h is
+only the burn-in of the level path before start, so the level is stationary at start (P4 "at every time t, L_i(t) is
+log-normal with one fixed distribution"); no trade is simulated before start (P2).
+
+relation / invariant (generator)                                              | stated in instruction.md                                   | oracle relies
+R1  every trade belongs to one decision; all trades of a decision share its side | P3 "every decision either buys or sells: all of its trades have that side" | yes
+R2  follow-on trades 0.01-2 s after the primary, on the true clock; rounding   | P3 window + "up to 1 ms outside this window"               | yes (2-s window)
+R3  follow-on trades lead no trades of their own decision                       | P3 "A follow-on trade is never followed by trades of its own decision" | yes
+R4  one count law for all primary instruments, Var <= 10                        | P3 "has a single law for all primary-trade instruments, and its variance is at most 10" | yes (one p_n, free form)
+R5  given the count, instruments and delays independent; one delay law          | P3 "Conditionally on that number, ... independent: each delay follows one law on the window" | yes (one histogram h)
+R6  follow-on instrument: stay with one probability in [0.3, 0.7], same for all primaries, other two equally | P3 | no (oracle q[j][k] free)
+R7  burst laws the same for exogenous and evoked decisions, buys and sells; time- and level-independent; decisions independent | P3 "they are the same for exogenous and evoked decisions and for buys and sells, they do not change with time or with the activity levels, and decisions are executed independently of each other" | yes
+R8  exogenous primaries: Cox rate L_i(t) s_i(t); fair-coin side independent of everything | P4 | yes
+R9  s_i daily-periodic, per instrument, <= 1.8 ratio within one hour            | P4                                                          | yes (24-bin profile)
+R10 levels: exogenous, three independent copies of one process, log-normal marginal, SD <= 0.9 mean, corr >= 1 - u/1200 for u >= 30 s | P4 | yes (one level law for the three, form free)
+R11 every trade (primary or follow-on, any cause) evokes: Poisson(S[i][j]) same-side and Poisson(O[i][j]) opposite-side decisions, contributions additive | P5 "every trade, whatever its decision, can evoke decisions" + rates | yes
+R12 evoked side relative to the parent's TRUE side                               | P5 "with the parent's side" / "the opposite side" (true sides; P6 makes the recorded labels the noisy copy) | yes
+R13 one delay density per (response side, parent instrument j), not per child i | P5 "g^S_j and g^O_j"                                      | yes
+R14 delay family (1 + s/c)^-(1+gamma) on [0, 600] s, 2 <= c <= 20, 0.4 <= gamma <= 0.9 | P5                                                   | yes
+R15 S[i][i] dominates row / column i of S and O; O[i][i] dominates row / column i of O | P5                                                    | no (not imposed in the fit)
+R16 gamma of g^O_j exceeds gamma of g^S_j for every j                           | P5                                                          | no (not imposed in the fit)
+R17 cause inheritance: all trades of an evoked decision endogenous, parent = decision's parent | P5                                     | yes
+R18 frames [2k, 2k + 2) s on the record clock, common to the three instruments  | P6 "snapshots of all three books are taken together at times 0, 2, 4, ... seconds on the record clock" | yes
+R19 marginal error probability eps_i per instrument; one kappa per dataset for all instruments | P6                                       | yes
+R20 within-frame link with the previous same-instrument trade in record order (same true side: same status; opposite: never both wrong, eps/(1 - eps)) | P6 | yes
+R21 errors independent across instruments, frames and of everything else; mislabelled buy / sell equally likely | P6 "Apart from these links ..." | yes
+R22 record order: time, then instrument; non-decreasing times to 1 ms          | P2 "sorted in non-decreasing order"; P6 "in record order"   | yes (row order)
+R23 no trade before start; record complete to end; evoked / follow-on trades past end dropped | P2 "`trades.csv` lists every trade between `start` and `end`, and no trade occurs before `start`" | yes (end censoring)
+R24 eps_i in [0.10, 0.22], kappa in [0.50, 0.90] (generated)                    | P6 bounds 0.05-0.23, 0.4-0.92 (class, edge-tested, PROJECT_LOG section 8) | no (kappa grid 0-0.99, eps unrestricted)
+Free (form unstated, varied, or nonparametric in the oracle): count law (3 families; oracle p_n free), burst delay law
+(3 families; oracle histogram), level form (3 families; oracle Markov jump on a log grid), daily shape (cosine with
+per-instrument amplitude and peak; oracle 24-bin profile), stay probability (varies 0.35-0.60).
+ALL STATED

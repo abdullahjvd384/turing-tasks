@@ -1,0 +1,181 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 40 items
+
+tests/test_state.py .......F.....F..........FF.F.........F..             [100%]
+
+=================================== FAILURES ===================================
+____________________ TestHidden1.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden1 object at 0x760bfcded010>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.531995'), Decimal('0.479909'), Decimal('0.51334')], 'imbalance_refle...], [Decimal('0.019674'), Decimal('0.020721'), Decimal('0.128472')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_1: imbalance_reflexivity 0.1315, abs error 0.0590 > 0.035
+E       assert (True and 0.058955164286000006 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.131468)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.058955164286000006 = abs((0.131468 - 0.190423164286))
+
+tests/test_state.py:1212: AssertionError
+____________________ TestHidden2.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden2 object at 0x760bfcdef890>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.531995'), Decimal('0.479909'), Decimal('0.51334')], 'imbalance_refle...], [Decimal('0.019674'), Decimal('0.020721'), Decimal('0.128472')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_2: imbalance_reflexivity 0.2358, abs error 0.0473 > 0.035
+E       assert (True and 0.04728168899100002 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.235843)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.04728168899100002 = abs((0.235843 - 0.283124688991))
+
+tests/test_state.py:1212: AssertionError
+___________________ TestHidden4.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden4 object at 0x760bf97e8450>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.531995'), Decimal('0.479909'), Decimal('0.51334')], 'imbalance_refle...], [Decimal('0.019674'), Decimal('0.020721'), Decimal('0.128472')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_state.TestHidden4 object at 0x760bf97e8450>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.531995'), Decimal('0.479909'), Decimal('0.51334')], 'imbalance_refle...], [Decimal('0.019674'), Decimal('0.020721'), Decimal('0.128472')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+key = 'opposite_side_response', idx = 1, tol = 0.025
+
+    def _matrix_check(self, results, key, idx, tol):
+        """Every entry of the matrix `key` (item `idx` of _contract's result) within `tol` of the truth."""
+        M = _contract(results, self.ds)[idx]
+        truth = np.asarray(TRUTH[self.ds][key])
+        err = np.abs(M - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= tol, (f"{self.ds}: {key}[{i}][{j}] = {M[i, j]:.4f}, "
+                                  f"abs error {err.max():.4f} > {tol}")
+E       AssertionError: hidden_4: opposite_side_response[2][2] = 0.1285, abs error 0.0285 > 0.025
+E       assert 0.028471999999999997 <= 0.025
+E        +  where 0.028471999999999997 = <built-in method max of numpy.ndarray object at 0x760bf982a790>()
+E        +    where <built-in method max of numpy.ndarray object at 0x760bf982a790> = array([[0.019659, 0.012139, 0.010254],\n       [0.016324, 0.01349 , 0.000904],\n       [0.009674, 0.000721, 0.028472]]).max
+
+tests/test_state.py:1192: AssertionError
+____________________ TestHidden4.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden4 object at 0x760bfcdf7f10>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.531995'), Decimal('0.479909'), Decimal('0.51334')], 'imbalance_refle...], [Decimal('0.019674'), Decimal('0.020721'), Decimal('0.128472')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_4: imbalance_reflexivity 0.0295, abs error 0.0919 > 0.035
+E       assert (True and 0.09192745296299999 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.029505)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.09192745296299999 = abs((0.029505 - 0.121432452963))
+
+tests/test_state.py:1212: AssertionError
+___________________ TestHidden4.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden4 object at 0x760bfcdf4910>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.531995'), Decimal('0.479909'), Decimal('0.51334')], 'imbalance_refle...], [Decimal('0.019674'), Decimal('0.020721'), Decimal('0.128472')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+        e = _contract(results, self.ds)[4]
+        truth = np.asarray(TRUTH[self.ds]["misclassified_share"])
+        err = np.abs(e - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_E, (f"{self.ds}: misclassified_fraction[{i}] = {e[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_E}")
+E       AssertionError: hidden_4: misclassified_fraction[1] = 0.1613, abs error 0.0371 > 0.035
+E       assert 0.03705083027611508 <= 0.035
+E        +  where 0.03705083027611508 = <built-in method max of numpy.ndarray object at 0x760bf982abb0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x760bf982abb0> = array([0.02222447, 0.03705083, 0.02491537]).max
+
+tests/test_state.py:1234: AssertionError
+____________________ TestHidden6.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden6 object at 0x760bf97eb450>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.531995'), Decimal('0.479909'), Decimal('0.51334')], 'imbalance_refle...], [Decimal('0.019674'), Decimal('0.020721'), Decimal('0.128472')]], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+        r = _contract(results, self.ds)[2]
+        true_r = TRUTH[self.ds]["imbalance_reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_RI, (
+            f"{self.ds}: imbalance_reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_RI}")
+E       AssertionError: hidden_6: imbalance_reflexivity 0.2081, abs error 0.0481 > 0.035
+E       assert (True and 0.048093351038999976 <= 0.035)
+E        +  where True = <built-in function isfinite>(0.208094)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.048093351038999976 = abs((0.208094 - 0.256187351039))
+
+tests/test_state.py:1212: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+PASSED tests/test_state.py::TestHidden1::test_output_contract
+PASSED tests/test_state.py::TestHidden1::test_same_side_response
+PASSED tests/test_state.py::TestHidden1::test_opposite_side_response
+PASSED tests/test_state.py::TestHidden1::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden1::test_misclassified_fraction
+PASSED tests/test_state.py::TestHidden2::test_output_contract
+PASSED tests/test_state.py::TestHidden2::test_same_side_response
+PASSED tests/test_state.py::TestHidden2::test_opposite_side_response
+PASSED tests/test_state.py::TestHidden2::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden2::test_misclassified_fraction
+PASSED tests/test_state.py::TestHidden3::test_output_contract
+PASSED tests/test_state.py::TestHidden3::test_same_side_response
+PASSED tests/test_state.py::TestHidden3::test_opposite_side_response
+PASSED tests/test_state.py::TestHidden3::test_imbalance_reflexivity
+PASSED tests/test_state.py::TestHidden3::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden3::test_misclassified_fraction
+PASSED tests/test_state.py::TestHidden4::test_output_contract
+PASSED tests/test_state.py::TestHidden4::test_same_side_response
+PASSED tests/test_state.py::TestHidden4::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden5::test_output_contract
+PASSED tests/test_state.py::TestHidden5::test_same_side_response
+PASSED tests/test_state.py::TestHidden5::test_opposite_side_response
+PASSED tests/test_state.py::TestHidden5::test_imbalance_reflexivity
+PASSED tests/test_state.py::TestHidden5::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden5::test_misclassified_fraction
+PASSED tests/test_state.py::TestHidden6::test_output_contract
+PASSED tests/test_state.py::TestHidden6::test_same_side_response
+PASSED tests/test_state.py::TestHidden6::test_opposite_side_response
+PASSED tests/test_state.py::TestHidden6::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden6::test_misclassified_fraction
+FAILED tests/test_state.py::TestHidden1::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden2::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden4::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden4::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden4::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden6::test_imbalance_reflexivity - Asserti...
+======================== 6 failed, 34 passed in 11.44s =========================

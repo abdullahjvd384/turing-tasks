@@ -1,0 +1,1258 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 40 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF             [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x757957cb5510>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys same_side_response and opposite_side_response (each a
+        list of 3 lists of 3 JSON numbers), imbalance_reflexivity (one JSON number), endogenous_fraction and
+        misclassified_fraction (each a list of 3 JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        imbalance reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1184: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'misclassified_fracti...['0.103976', '0.019328', '0.002887'], ['0.021684', '0.070931', '0.007916'], ['0.000987', '0.020729', '0.086068']], ...}
+ds = 'hidden_1', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_1: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579541922f0>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden1.test_same_side_response ______________________
+
+self = <test_state.TestHidden1 object at 0x7579541c7490>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'misclassified_fracti...['0.103976', '0.019328', '0.002887'], ['0.021684', '0.070931', '0.007916'], ['0.000987', '0.020729', '0.086068']], ...}
+ds = 'hidden_1', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_1: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954192a70>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden1.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden1 object at 0x7579541d4bd0>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'misclassified_fracti...['0.103976', '0.019328', '0.002887'], ['0.021684', '0.070931', '0.007916'], ['0.000987', '0.020729', '0.086068']], ...}
+ds = 'hidden_1', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_1: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954193010>)
+
+tests/test_state.py:1066: AssertionError
+____________________ TestHidden1.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden1 object at 0x7579541d4fd0>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+>       r = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'misclassified_fracti...['0.103976', '0.019328', '0.002887'], ['0.021684', '0.070931', '0.007916'], ['0.000987', '0.020729', '0.086068']], ...}
+ds = 'hidden_1', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_1: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954193880>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x7579541d5650>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1219: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'misclassified_fracti...['0.103976', '0.019328', '0.002887'], ['0.021684', '0.070931', '0.007916'], ['0.000987', '0.020729', '0.086068']], ...}
+ds = 'hidden_1', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_1: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954193f10>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden1.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden1 object at 0x7579541d5cd0>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+>       e = _contract(results, self.ds)[4]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1230: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'misclassified_fracti...['0.103976', '0.019328', '0.002887'], ['0.021684', '0.070931', '0.007916'], ['0.000987', '0.020729', '0.086068']], ...}
+ds = 'hidden_1', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_1: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579517446d0>)
+
+tests/test_state.py:1066: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x7579541d6390>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys same_side_response and opposite_side_response (each a
+        list of 3 lists of 3 JSON numbers), imbalance_reflexivity (one JSON number), endogenous_fraction and
+        misclassified_fraction (each a list of 3 JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        imbalance reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1184: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.511172', '0.4991', '0.500588'], 'imbalance_reflexivity': '0.277954', 'misclassified_fracti...['0.068308', '0.001526', '0.014928'], ['0.010843', '0.044802', '0.004621'], ['0.007496', '0.008793', '0.074441']], ...}
+ds = 'hidden_2', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_2: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951744d60>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden2.test_same_side_response ______________________
+
+self = <test_state.TestHidden2 object at 0x7579541d6990>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.511172', '0.4991', '0.500588'], 'imbalance_reflexivity': '0.277954', 'misclassified_fracti...['0.068308', '0.001526', '0.014928'], ['0.010843', '0.044802', '0.004621'], ['0.007496', '0.008793', '0.074441']], ...}
+ds = 'hidden_2', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_2: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951745210>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden2.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden2 object at 0x7579541d7090>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.511172', '0.4991', '0.500588'], 'imbalance_reflexivity': '0.277954', 'misclassified_fracti...['0.068308', '0.001526', '0.014928'], ['0.010843', '0.044802', '0.004621'], ['0.007496', '0.008793', '0.074441']], ...}
+ds = 'hidden_2', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_2: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579517456c0>)
+
+tests/test_state.py:1066: AssertionError
+____________________ TestHidden2.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden2 object at 0x7579541d7790>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+>       r = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.511172', '0.4991', '0.500588'], 'imbalance_reflexivity': '0.277954', 'misclassified_fracti...['0.068308', '0.001526', '0.014928'], ['0.010843', '0.044802', '0.004621'], ['0.007496', '0.008793', '0.074441']], ...}
+ds = 'hidden_2', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_2: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954193e20>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x7579541d7e50>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1219: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.511172', '0.4991', '0.500588'], 'imbalance_reflexivity': '0.277954', 'misclassified_fracti...['0.068308', '0.001526', '0.014928'], ['0.010843', '0.044802', '0.004621'], ['0.007496', '0.008793', '0.074441']], ...}
+ds = 'hidden_2', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_2: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954193790>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden2.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden2 object at 0x7579541dc550>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+>       e = _contract(results, self.ds)[4]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1230: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.511172', '0.4991', '0.500588'], 'imbalance_reflexivity': '0.277954', 'misclassified_fracti...['0.068308', '0.001526', '0.014928'], ['0.010843', '0.044802', '0.004621'], ['0.007496', '0.008793', '0.074441']], ...}
+ds = 'hidden_2', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_2: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954192f20>)
+
+tests/test_state.py:1066: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x7579541dcd90>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys same_side_response and opposite_side_response (each a
+        list of 3 lists of 3 JSON numbers), imbalance_reflexivity (one JSON number), endogenous_fraction and
+        misclassified_fraction (each a list of 3 JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        imbalance reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1184: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.545906', '0.529025', '0.499077'], 'imbalance_reflexivity': '0.229778', 'misclassified_frac...[['0.079095', '0.016299', '0.009446'], ['0.016581', '0.061251', '0.012704'], ['0.003767', '0.00808', '0.065592']], ...}
+ds = 'hidden_3', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_3: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954192980>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden3.test_same_side_response ______________________
+
+self = <test_state.TestHidden3 object at 0x7579541dd390>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.545906', '0.529025', '0.499077'], 'imbalance_reflexivity': '0.229778', 'misclassified_frac...[['0.079095', '0.016299', '0.009446'], ['0.016581', '0.061251', '0.012704'], ['0.003767', '0.00808', '0.065592']], ...}
+ds = 'hidden_3', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_3: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579541924d0>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden3.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden3 object at 0x7579541dda90>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.545906', '0.529025', '0.499077'], 'imbalance_reflexivity': '0.229778', 'misclassified_frac...[['0.079095', '0.016299', '0.009446'], ['0.016581', '0.061251', '0.012704'], ['0.003767', '0.00808', '0.065592']], ...}
+ds = 'hidden_3', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_3: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951745b70>)
+
+tests/test_state.py:1066: AssertionError
+____________________ TestHidden3.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden3 object at 0x7579541de190>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+>       r = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.545906', '0.529025', '0.499077'], 'imbalance_reflexivity': '0.229778', 'misclassified_frac...[['0.079095', '0.016299', '0.009446'], ['0.016581', '0.061251', '0.012704'], ['0.003767', '0.00808', '0.065592']], ...}
+ds = 'hidden_3', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_3: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951745210>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x7579541de850>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1219: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.545906', '0.529025', '0.499077'], 'imbalance_reflexivity': '0.229778', 'misclassified_frac...[['0.079095', '0.016299', '0.009446'], ['0.016581', '0.061251', '0.012704'], ['0.003767', '0.00808', '0.065592']], ...}
+ds = 'hidden_3', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_3: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951744d60>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden3.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden3 object at 0x7579541def10>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+>       e = _contract(results, self.ds)[4]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1230: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.545906', '0.529025', '0.499077'], 'imbalance_reflexivity': '0.229778', 'misclassified_frac...[['0.079095', '0.016299', '0.009446'], ['0.016581', '0.061251', '0.012704'], ['0.003767', '0.00808', '0.065592']], ...}
+ds = 'hidden_3', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_3: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579517446d0>)
+
+tests/test_state.py:1066: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x7579541df710>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys same_side_response and opposite_side_response (each a
+        list of 3 lists of 3 JSON numbers), imbalance_reflexivity (one JSON number), endogenous_fraction and
+        misclassified_fraction (each a list of 3 JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        imbalance reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1184: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.580979', '0.512071', '0.55678'], 'imbalance_reflexivity': '0.100557', 'misclassified_fract...[['0.116556', '0.010599', '0.018283'], ['0.018886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}
+ds = 'hidden_4', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_4: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954192e30>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden4.test_same_side_response ______________________
+
+self = <test_state.TestHidden4 object at 0x7579541dfd10>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.580979', '0.512071', '0.55678'], 'imbalance_reflexivity': '0.100557', 'misclassified_fract...[['0.116556', '0.010599', '0.018283'], ['0.018886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}
+ds = 'hidden_4', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_4: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579541926b0>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden4.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden4 object at 0x7579541e8450>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.580979', '0.512071', '0.55678'], 'imbalance_reflexivity': '0.100557', 'misclassified_fract...[['0.116556', '0.010599', '0.018283'], ['0.018886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}
+ds = 'hidden_4', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_4: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579541927a0>)
+
+tests/test_state.py:1066: AssertionError
+____________________ TestHidden4.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden4 object at 0x7579541dfe90>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+>       r = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.580979', '0.512071', '0.55678'], 'imbalance_reflexivity': '0.100557', 'misclassified_fract...[['0.116556', '0.010599', '0.018283'], ['0.018886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}
+ds = 'hidden_4', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_4: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579541934c0>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x7579541dec50>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1219: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.580979', '0.512071', '0.55678'], 'imbalance_reflexivity': '0.100557', 'misclassified_fract...[['0.116556', '0.010599', '0.018283'], ['0.018886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}
+ds = 'hidden_4', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_4: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954193f10>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden4.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden4 object at 0x7579541dc910>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+>       e = _contract(results, self.ds)[4]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1230: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.580979', '0.512071', '0.55678'], 'imbalance_reflexivity': '0.100557', 'misclassified_fract...[['0.116556', '0.010599', '0.018283'], ['0.018886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}
+ds = 'hidden_4', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_4: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951745e40>)
+
+tests/test_state.py:1066: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x7579541e82d0>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys same_side_response and opposite_side_response (each a
+        list of 3 lists of 3 JSON numbers), imbalance_reflexivity (one JSON number), endogenous_fraction and
+        misclassified_fraction (each a list of 3 JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        imbalance reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1184: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.498244', '0.503641', '0.507878'], 'imbalance_reflexivity': '0.3078', 'misclassified_fracti...['0.051033', '0.018795', '0.000519'], ['0.010565', '0.034631', '0.018294'], ['0.000412', '0.023458', '0.058754']], ...}
+ds = 'hidden_5', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_5: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951744d60>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden5.test_same_side_response ______________________
+
+self = <test_state.TestHidden5 object at 0x7579541e8bd0>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.498244', '0.503641', '0.507878'], 'imbalance_reflexivity': '0.3078', 'misclassified_fracti...['0.051033', '0.018795', '0.000519'], ['0.010565', '0.034631', '0.018294'], ['0.000412', '0.023458', '0.058754']], ...}
+ds = 'hidden_5', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_5: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951745210>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden5.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden5 object at 0x7579541e8f90>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.498244', '0.503641', '0.507878'], 'imbalance_reflexivity': '0.3078', 'misclassified_fracti...['0.051033', '0.018795', '0.000519'], ['0.010565', '0.034631', '0.018294'], ['0.000412', '0.023458', '0.058754']], ...}
+ds = 'hidden_5', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_5: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951745300>)
+
+tests/test_state.py:1066: AssertionError
+____________________ TestHidden5.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden5 object at 0x7579541e9390>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+>       r = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.498244', '0.503641', '0.507878'], 'imbalance_reflexivity': '0.3078', 'misclassified_fracti...['0.051033', '0.018795', '0.000519'], ['0.010565', '0.034631', '0.018294'], ['0.000412', '0.023458', '0.058754']], ...}
+ds = 'hidden_5', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_5: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954193010>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x7579541e9750>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1219: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.498244', '0.503641', '0.507878'], 'imbalance_reflexivity': '0.3078', 'misclassified_fracti...['0.051033', '0.018795', '0.000519'], ['0.010565', '0.034631', '0.018294'], ['0.000412', '0.023458', '0.058754']], ...}
+ds = 'hidden_5', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_5: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954193a60>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden5.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden5 object at 0x7579541e9c10>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+>       e = _contract(results, self.ds)[4]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1230: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.498244', '0.503641', '0.507878'], 'imbalance_reflexivity': '0.3078', 'misclassified_fracti...['0.051033', '0.018795', '0.000519'], ['0.010565', '0.034631', '0.018294'], ['0.000412', '0.023458', '0.058754']], ...}
+ds = 'hidden_5', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_5: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579541931f0>)
+
+tests/test_state.py:1066: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x7579541ea3d0>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys same_side_response and opposite_side_response (each a
+        list of 3 lists of 3 JSON numbers), imbalance_reflexivity (one JSON number), endogenous_fraction and
+        misclassified_fraction (each a list of 3 JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        imbalance reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1184: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.585817', '0.595027', '0.620537'], 'imbalance_reflexivity': '0.261633', 'misclassified_frac...': [['0.082505', '0.008997', '0.005865'], ['0.028921', '0.067373', '0.000868'], ['0.0107', '0.02927', '0.08198']], ...}
+ds = 'hidden_6', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_6: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579541936a0>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden6.test_same_side_response ______________________
+
+self = <test_state.TestHidden6 object at 0x7579541ea9d0>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_same_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the same-side
+        response matrix is within TOL_S of the true expected number of same-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "same_side_response", 0, TOL_S)
+
+tests/test_state.py:1199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.585817', '0.595027', '0.620537'], 'imbalance_reflexivity': '0.261633', 'misclassified_frac...': [['0.082505', '0.008997', '0.005865'], ['0.028921', '0.067373', '0.000868'], ['0.0107', '0.02927', '0.08198']], ...}
+ds = 'hidden_6', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_6: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x7579541922f0>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden6.test_opposite_side_response ____________________
+
+self = <test_state.TestHidden6 object at 0x7579541eafd0>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_opposite_side_response(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the opposite-side
+        response matrix is within TOL_O of the true expected number of opposite-side decisions on instrument i
+        evoked by one trade on instrument j."""
+>       self._matrix_check(results, "opposite_side_response", 1, TOL_O)
+
+tests/test_state.py:1205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1188: in _matrix_check
+    M = _contract(results, self.ds)[idx]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.585817', '0.595027', '0.620537'], 'imbalance_reflexivity': '0.261633', 'misclassified_frac...': [['0.082505', '0.008997', '0.005865'], ['0.028921', '0.067373', '0.000868'], ['0.0107', '0.02927', '0.08198']], ...}
+ds = 'hidden_6', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_6: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951744e50>)
+
+tests/test_state.py:1066: AssertionError
+____________________ TestHidden6.test_imbalance_reflexivity ____________________
+
+self = <test_state.TestHidden6 object at 0x7579541eb610>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_imbalance_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the imbalance reflexivity is within
+        TOL_RI of the true value (the spectral radius of the decision-level imbalance next-generation matrix)."""
+>       r = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1210: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.585817', '0.595027', '0.620537'], 'imbalance_reflexivity': '0.261633', 'misclassified_frac...': [['0.082505', '0.008997', '0.005865'], ['0.028921', '0.067373', '0.000868'], ['0.0107', '0.02927', '0.08198']], ...}
+ds = 'hidden_6', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_6: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951745210>)
+
+tests/test_state.py:1066: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x7579541ebc10>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1219: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.585817', '0.595027', '0.620537'], 'imbalance_reflexivity': '0.261633', 'misclassified_frac...': [['0.082505', '0.008997', '0.005865'], ['0.028921', '0.067373', '0.000868'], ['0.0107', '0.02927', '0.08198']], ...}
+ds = 'hidden_6', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_6: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757951744d60>)
+
+tests/test_state.py:1066: AssertionError
+___________________ TestHidden6.test_misclassified_fraction ____________________
+
+self = <test_state.TestHidden6 object at 0x7579541ec250>
+results = {'hidden_1': ({'endogenous_fraction': ['0.547617', '0.48601', '0.526224'], 'imbalance_reflexivity': '0.19357', 'miscla...886', '0.093281', '0.006537'], ['0.014118', '0.01429', '0.113073']], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_misclassified_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's misclassified
+        fraction is within TOL_E of the realised share of its recorded trades whose recorded side differs from
+        the side of their decision (ground truth key misclassified_share)."""
+>       e = _contract(results, self.ds)[4]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1230: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_state.py:1096: in _contract
+    sm = _matrix(res, ds, "same_side_response")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+res = {'endogenous_fraction': ['0.585817', '0.595027', '0.620537'], 'imbalance_reflexivity': '0.261633', 'misclassified_frac...': [['0.082505', '0.008997', '0.005865'], ['0.028921', '0.067373', '0.000868'], ['0.0107', '0.02927', '0.08198']], ...}
+ds = 'hidden_6', key = 'same_side_response'
+
+    def _matrix(res, ds, key):
+        """A list of D lists of D JSON numbers (type checks only, before any conversion)."""
+        m = res[key]
+        assert isinstance(m, list) and len(m) == D and all(isinstance(r, list) and len(r) == D for r in m), \
+            f"{ds}: {key} must be a list of {D} lists of {D} numbers"
+>       assert all(_is_number(x) for r in m for x in r), f"{ds}: {key} entries must be JSON numbers"
+E       AssertionError: hidden_6: same_side_response entries must be JSON numbers
+E       assert False
+E        +  where False = all(<generator object _matrix.<locals>.<genexpr> at 0x757954192f20>)
+
+tests/test_state.py:1066: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden1::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden1::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden1::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden2::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden2::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden3::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden3::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden4::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden4::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden5::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden5::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_misclassified_fraction - Assert...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_same_side_response - AssertionE...
+FAILED tests/test_state.py::TestHidden6::test_opposite_side_response - Assert...
+FAILED tests/test_state.py::TestHidden6::test_imbalance_reflexivity - Asserti...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_misclassified_fraction - Assert...
+======================== 36 failed, 4 passed in 13.23s =========================

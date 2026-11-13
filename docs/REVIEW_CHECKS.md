@@ -137,6 +137,10 @@ Hard gate: `instruction.md` exists. The reviewer also notes the AI-detector sign
    jumps described above") is the same defect: delete it rather than rewording it. `make_upload.py` refuses
    "also ... described/mentioned above" sentences. The same judge reads the tool / invocation / sandbox sentences as
    contract (exempt) and only NOTES an opening paragraph that states the input contract instead of a backstory.
+   **#404404 REJECTED at L2 review (2026-11-14, 4.67) on this check alone** for one market-story sentence ("... one
+   venue that never closes and does not publish which side of a trade was the aggressor; the record comes from a data
+   vendor's history of that venue."): "removable without losing a contract requirement". For every sentence ask "what
+   requirement is lost if I delete it?"; story with no answer goes to the README. `make_upload.py` refuses the pattern.
    **Failed again in the auto review of 2026-10-11 (score 4.2) for two more kinds of padding:**
    - *Listing every file path.* "The files are /root/data/dataset_1/events.csv, …" (every file) after
      the directories and basenames were already given. To satisfy Check 5 (absolute paths) without
