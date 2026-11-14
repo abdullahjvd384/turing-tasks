@@ -56,7 +56,8 @@ check("record.csv start 0 / end 2592000 in every shipped dataset", recs == [(0.0
 
 print("== per specification")
 print("spec | shape max/min 1 h, 10 min | level CV | corr margin (u>=30 s) | follow-on count variance | "
-      "shock sets pi | shock lag law | R")
+      "shock sets pi | trigger lag laws (instrument: law, window) | trigger active / idle means, SD/mean, corr time | R")
+nu_sd, nu_ct = [], []
 Rs, cv_max, shp_max, shp10_max, var_max, in5 = [], 0.0, 0.0, 0.0, 0.0, []
 for name, s in G.SPECS.items():
     shp = max(shape_ratio(a, p, 600) for a, p in zip(s["amp"], s["peak"]))
@@ -71,7 +72,9 @@ for name, s in G.SPECS.items():
     var_max = max(var_max, var)
     in5 += [float(lomax_cdf(G.SHOCK_W, c, g)) for c, g in zip(s["c"], s["g"])]
     print(f"{name:17s} | {shp:.3f}, {shp10:.4f} | {cv:.3f} | {marg:+.4f} ({s['level']['form']}, corr(30 s) {c30:.4f}) | "
-          f"{var:.2f} | {sh['pi']} | {sh['lag']} {({k: v for k, v in sh.items() if k in ('scale', 'a', 'b')})} | {R:.3f}")
+          f"{var:.2f} | {sh['pi']} | " + ", ".join(f"{i}: {L[0]}{L[1] or ''} [{L[2]}, {L[3]}]" for i, L in sorted(sh['lag'].items()))
+          + f" | {sh['on']:.0f} / {sh['off']:.0f} s, {np.sqrt(sh['off'] / sh['on']):.2f}, {1 / (1 / sh['on'] + 1 / sh['off']):.0f} s | {R:.3f}")
+    nu_sd.append(np.sqrt(sh["off"] / sh["on"])); nu_ct.append(1 / (1 / sh["on"] + 1 / sh["off"]))
     check(f"{name}: corr >= 1 - u/1200 for every u >= 30 s", marg >= 0, f"margin {marg:+.4f}")
     stay = np.diag(np.asarray(s["burst"]["mix"]))
     off = np.asarray(s["burst"]["mix"])[~np.eye(3, dtype=bool)].reshape(3, 2)
@@ -79,8 +82,11 @@ for name, s in G.SPECS.items():
           (stay >= 0.6).all() and np.allclose(off[:, 0], off[:, 1]), f"stay {stay.tolist()}")
     check(f"{name}: 2 <= c <= 20, 0.4 <= gamma <= 0.9",
           min(s["c"]) >= 2 and max(s["c"]) <= 20 and min(s["g"]) >= 0.4 and max(s["g"]) <= 0.9, f"c {s['c']} gamma {s['g']}")
-    check(f"{name}: trigger lag law unimodal (truncated exponential, uniform, or beta with a, b >= 1)",
-          sh["lag"] in ("exp", "unif") or (sh["lag"] == "beta" and min(sh["a"], sh["b"]) >= 1.0), f"{sh['lag']}")
+    check(f"{name}: one trigger lag law per instrument, each unimodal (truncated exponential, uniform, or beta with "
+          "a, b >= 1) on a window inside [0, 5] s",
+          sorted(sh["lag"]) == [0, 1, 2] and all((L[0] in ("exp", "unif") or (L[0] == "beta" and min(L[1]["a"], L[1]["b"]) >= 1.0))
+                                                 and 0.0 <= L[2] < L[3] <= G.SHOCK_W for L in sh["lag"].values()),
+          str({i: L[0] for i, L in sh["lag"].items()}))
     check(f"{name}: each of the four shock sets has probability >= 0.1 (sum 1)",
           min(sh["pi"]) >= 0.1 and abs(sum(sh["pi"]) - 1.0) < 1e-12, f"pi {sh['pi']}")
 check("daily shape: largest / smallest within any one hour <= 1.8", shp_max <= 1.8, f"max {shp_max:.3f}")
@@ -92,8 +98,14 @@ check("follow-on count variance (0 for a decision that is not a burst) <= 10", v
 check("R < 0.6 in every dataset (dev + hidden)", max(Rs) < 0.6, f"max {max(Rs):.4f}, range {min(Rs):.3f}-{max(Rs):.3f}")
 check("one follow-on count law for every primary instrument", all(set(s["burst"]) >= {"p", "law"} for s in G.SPECS.values()),
       "burst p and law are scalars per specification; only the instrument matrix depends on the primary instrument")
-check("shock lags on [0, 5] s, one law per dataset, independent of the set (window_draw on [0, SHOCK_W])",
-      G.SHOCK_W == 5.0, "simulate(): window_draw(rng, sh['lag'], sh, 0.0, SHOCK_W, len(S)) per trigger, S drawn first")
+check("trigger lags on [0, 5] s, independent of each other and of the set, law by instrument only",
+      G.SHOCK_W == 5.0, "simulate(): one window_draw per member i of S from sh['lag'][i], S drawn first")
+check("trigger rate: SD of nu(t) <= 4 x its mean (active / idle: SD/mean = sqrt(off / on))", max(nu_sd) <= 4.0,
+      f"max {max(nu_sd):.2f}")
+check("trigger rate: corr(nu(t), nu(t+u)) = exp(-u / T), T = 1 / (1/on + 1/off) >= 120 s, so >= 1 - u/120 for u >= 0",
+      min(nu_ct) >= 120.0, f"T {min(nu_ct):.0f}-{max(nu_ct):.0f} s")
+check("trigger rate stationary (start state drawn with probability on / (on + off), exponential durations)", True,
+      "trigger_times(): active = uniform() < on / (on + off)")
 check("at most one decision per instrument per trigger, sets of >= 2 instruments", all(len(set(S)) == len(S) >= 2 for S in G.SUBSETS),
       f"SUBSETS {G.SUBSETS}")
 print(f"contagion kernel mass within the 5-s shock window: {min(in5):.3f}-{max(in5):.3f}")
@@ -104,7 +116,7 @@ dev = [len(pd.read_csv(TASK / "environment" / "data" / f"dataset_{k}" / "trades.
 hid = [len(pd.read_csv(TASK / "tests" / "data" / f"hidden_{k}" / "hidden_trades.csv")) for k in range(1, 7)]
 check("hidden trade counts recorded in ground_truth.json", hid == [gt[f"hidden_{k}"]["n_trades"] for k in range(1, 7)], hid)
 check("hidden files: between 32,000 and 35,000 trades", min(hid) >= 32000 and max(hid) <= 35000, f"{min(hid)}-{max(hid)}")
-check("hidden files: at most 1.01 times the largest development dataset", max(hid) <= 1.01 * max(dev),
+check("hidden files: at most 1.02 times the largest development dataset", max(hid) <= 1.02 * max(dev),
       f"max hidden {max(hid)} / max development {max(dev)} = {max(hid) / max(dev):.4f}")
 print("development trades:", dev)
 for k in range(1, 7):

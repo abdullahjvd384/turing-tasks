@@ -12,8 +12,8 @@ The task passes only if every hidden dataset passes every check.
 Tolerance rule (README.md, Verification; solution/evidence/calibration_table.txt), fixed before the results: each
 tolerance is the smallest multiple of 0.005 at least 1.25 x the worst absolute error of the correct methods over 48
 fits (the reference on the six shipped hidden files and three fresh realisations of each hidden specification, the
-two correct alternatives on the shipped files and one fresh realisation each): 1.25 x 0.0229 -> TOL_B 0.030,
-1.25 x 0.0192 -> TOL_R 0.025, 1.25 x 0.0199 -> TOL_F 0.025, 1.25 x 0.0157 -> TOL_S 0.020.
+two correct alternatives on the shipped files and one fresh realisation each): 1.25 x 0.0204 -> TOL_B 0.030,
+1.25 x 0.0183 -> TOL_R 0.025, 1.25 x 0.0165 -> TOL_F 0.025, 1.25 x 0.0128 -> TOL_S 0.020.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).

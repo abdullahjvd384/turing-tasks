@@ -3,18 +3,22 @@
 Model (the stated one; its unstated parts made flexible)
   * Roles. Every trade is the primary (first) trade of a decision or a follow-on trade of an earlier primary trade
     within 2 s. Every primary trade may lead follow-on trades; their number law p_n (n = 0..15, unrestricted), their
-    instrument matrix q[j][k] (j = instrument of the primary trade) and their delay histogram h (8 bins on (0, 2] s)
-    are free and shared by every kind of decision. Follow-on trades lead nothing.
+    delay histogram h (8 bins on (0, 2] s) and the stated instrument law (the primary trade's instrument with one
+    probability, otherwise either other instrument equally) are free and shared by every kind of decision. Follow-on
+    trades lead nothing.
   * Causes of a decision: background (exogenous; Cox process L_i(t) phi_i(hour), phi a 24-bin daily profile, L_i a
     hidden level modelled as a Markov jump process on a 41-point log grid: each 60-s step keeps the value with
     probability 1 - p or redraws it from a log-normal prior; p and the log-sd estimated), common shock (exogenous;
     a member of a shock cluster), or evoked by an earlier trade of instrument j at rate B[i][j] g_j(s), g_j the stated
     truncated power law (2 <= c_j <= 20 s, 0.4 <= gamma_j <= 0.9, support [0, 600] s).
   * Common shocks. A shock cluster is a set of >= 2 primary trades on distinct instruments within W = 5 s. Clusters
-    form a Poisson cluster process: density nu pi(S) I(C) per cluster, S its instrument set, pi a free law on the four
-    sets of >= 2 instruments, I(C) = int prod_m d(t_m - tau) d tau with the shock time tau integrated out and the lag
-    law d a histogram (10 bins on [0, W]). Only lag differences are identified, so d is a nuisance; nu, pi, d are
-    estimated.
+    form a Cox cluster process: density nu(t) pi(S) I(C) per cluster, S its instrument set, pi a free law on the four
+    sets of >= 2 instruments, I(C) = int prod_m d_{i_m}(t_m - tau) d tau with the trigger time tau integrated out and
+    one lag histogram d_i per instrument (10 bins on [0, W]; the lags are independent with instrument-specific laws).
+    Only lag differences are identified, so a common shift of the d_i is a nuisance. The trigger rate
+    nu(t) = nu0 V(t), V a Markov jump process on the 41-point grid (each 60-s step keeps the value with probability
+    1 - p_V or redraws it from a FREE law on the grid; p_V and that law estimated), sampled by forward filtering /
+    backward sampling from the cluster times (earliest member), mean of V normalised to 1; nu0, pi, d_i estimated.
   * Causes are inherited: all trades of an evoked decision are endogenous, all trades of background and shock
     decisions exogenous.
 
@@ -22,12 +26,12 @@ Fit: stochastic EM (Celeux and Diebolt 1985). Each sweep: (1) the level paths by
 sampling from the background primary trades; (2) a Gibbs pass in time order over the latent label of every trade:
 background primary, follow-on of an earlier primary within 2 s (Janossy ratio (n + 1) p_{n+1} / p_n), evoked by an
 earlier trade within 600 s, joining an existing shock cluster (weight pi(S + i) I(C + k) / (pi(S) I(C))), or forming
-a new shock pair with a background primary l of another instrument within W (weight nu pi({i, j}) I({k, l}) /
+a new shock pair with a background primary l of another instrument within W (weight nu(t_k) pi({i, j}) I({k, l}) /
 (L_j phi_j)(t_l): l leaves the background); a trade leaving a pair returns its partner to the background, so the
 move set is symmetric; (3) M-step: B by counting children (plus half a pseudo-child per entry) over the parents'
 kernel mass (exact truncated likelihood with end-of-record censoring), (c_j, gamma_j) by maximum likelihood within
-the stated ranges, p_n, q, h, the profile, the level parameters, and nu, pi, d (tau of each cluster drawn from its
-conditional). 300 sweeps, fixed seed (deterministic); estimates averaged over the second half.
+the stated ranges, p_n, the stay probability, h, the profile, the level parameters, the trigger-rate path and its
+parameters, and pi, d_i (tau of each cluster drawn from its conditional). 300 sweeps, fixed seed (deterministic); estimates averaged over the second half.
 
 Reported: response_matrix = B; reflexivity = spectral radius of B (I + C), C[k][j] = E[n] q[j][k] (the decision-level
 next-generation matrix); endogenous_fraction and shock_fraction = average probabilities that a trade belongs to an
@@ -35,7 +39,8 @@ evoked / a shock decision (Rao-Blackwellised over the label choice).
 
 Control switches (negative controls, solution/evidence/): --nonews (no common shocks: bursts and level only), --thresh X
 (no shock sampling: every greedy pair of different-instrument trades within X s is fixed as a shock pair), --nolevel
-(no activity level), --noburst (no bursts), --noinherit (follow-on trades of evoked decisions scored exogenous).
+(no activity level), --noburst (no bursts), --noinherit (follow-on trades of evoked decisions scored exogenous),
+--pooledlag (one lag law for every instrument), --constnu (constant trigger rate).
 
 usage: python3 estimate.py --data-dir DIR --output FILE.json [--diag FILE.json]
 """
@@ -67,6 +72,7 @@ EPS_T = 0.0015          # millisecond-rounding slack on the shock window (s)
 C_BOUNDS = (2.0, 20.0)
 G_BOUNDS = (0.4, 0.9)
 MAXCAND = 8192
+POOLED_LAG = False
 PSEUDO = 0.5            # pseudo-children per response entry (update_responses)
 
 
@@ -186,9 +192,60 @@ def sample_level(inst, slot, exo, prof, slot_bin, nslot, vals, prior, pj, u_jump
     return redraw, sq, nd
 
 
+@njit(cache=False)
+def sample_path(cnt, ex, vals, prior, pj, u_jump, u_pick, state, used):
+    """FFBS of one jump-process path on the value grid: counts cnt[s] in slot s, Poisson mean vals[q] * ex[s]; each
+    step keeps the value with probability 1 - pj or redraws it from prior. used[q] counts the values drawn at the
+    start and at every redraw. Returns the number of redraws."""
+    nq = vals.shape[0]; ns = cnt.shape[0]
+    lv = np.log(vals)
+    fw = np.zeros((ns, nq))
+    for s in range(ns):
+        top = -1e300
+        for q in range(nq):
+            v = cnt[s] * lv[q] - vals[q] * ex[s]
+            fw[s, q] = v
+            if v > top:
+                top = v
+        for q in range(nq):
+            fw[s, q] = np.exp(fw[s, q] - top)
+    z = 0.0
+    for q in range(nq):
+        fw[0, q] *= prior[q]; z += fw[0, q]
+    for q in range(nq):
+        fw[0, q] /= z
+    for s in range(1, ns):
+        z = 0.0
+        for q in range(nq):
+            fw[s, q] *= (1.0 - pj) * fw[s - 1, q] + pj * prior[q]; z += fw[s, q]
+        for q in range(nq):
+            fw[s, q] /= z
+    cur = nq - 1; acc = 0.0
+    for q in range(nq):
+        acc += fw[ns - 1, q]
+        if u_pick[ns - 1] <= acc:
+            cur = q; break
+    state[ns - 1] = cur
+    redraw = 0.0
+    for s in range(ns - 2, -1, -1):
+        keep = (1.0 - pj) * fw[s, cur]
+        jump = pj * prior[cur]
+        if u_jump[s] < jump / (jump + keep):
+            redraw += 1.0; used[cur] += 1.0
+            acc = 0.0; nxt = nq - 1
+            for q in range(nq):
+                acc += fw[s, q]
+                if u_pick[s] <= acc:
+                    nxt = q; break
+            cur = nxt
+        state[s] = cur
+    used[state[0]] += 1.0
+    return redraw
+
+
 # ---------------------------------------------------------------- common-shock clusters
 @njit(cache=False)
-def clus_integral(ts, m, dh, u):
+def clus_integral(ts, ti, m, dh, u):
     """int prod_{a<m} d(ts[a] - tau) d tau for the histogram lag density dh (ND bins on [0, SHOCK_W]); with u >= 0
     also a draw of tau from the normalised integrand (piecewise constant in tau)."""
     bw = SHOCK_W / ND
@@ -221,7 +278,7 @@ def clus_integral(ts, m, dh, u):
             b = int((ts[a] - mid) / bw)
             if b < 0 or b >= ND:
                 v = 0.0; break
-            v *= dh[b] / bw
+            v *= dh[ti[a], b] / bw
         seg[r] = v * ln; tot += v * ln
     if u < 0.0 or tot <= 0.0:
         return tot, 0.0
@@ -262,7 +319,7 @@ def sweep_roles(t, inst, slot, hbin, start, src, gap, vals, state, prof, B, mass
     for m in range(NCAP):
         jan[m] = (m + 1) * pn[m + 1] / max(pn[m], 1e-300)
     w = np.zeros(MAXCAND); kd = np.zeros(MAXCAND, np.int64); who = np.zeros(MAXCAND, np.int64)
-    ts = np.zeros(NI + 1)
+    ts = np.zeros(NI + 1); ti = np.zeros(NI + 1, np.int64)
     lo_w = 0; hi_w = 0
     for k in range(n):
         if fixed[k]:
@@ -322,21 +379,21 @@ def sweep_roles(t, inst, slot, hbin, start, src, gap, vals, state, prof, B, mass
                     mm = 0; mask = 0
                     for a in range(NI):
                         if cmem[c, a] >= 0:
-                            ts[mm] = t[cmem[c, a]]; mm += 1; mask |= 1 << a
-                    i0, _ = clus_integral(ts, mm, dh, -1.0)
-                    ts[mm] = t[k]
-                    i1, _ = clus_integral(ts, mm + 1, dh, -1.0)
+                            ts[mm] = t[cmem[c, a]]; ti[mm] = a; mm += 1; mask |= 1 << a
+                    i0, _ = clus_integral(ts, ti, mm, dh, -1.0)
+                    ts[mm] = t[k]; ti[mm] = i
+                    i1, _ = clus_integral(ts, ti, mm + 1, dh, -1.0)
                     if i0 <= 0.0 or i1 <= 0.0:
                         continue
                     v = pis[subset_code(mask | (1 << i))] / pis[subset_code(mask)] * i1 / i0 * pn[0]
                     w[m] = v; kd[m] = 3; who[m] = c; tot += v; shk += v; m += 1
                 elif lab[l] == 0:
-                    ts[0] = t[l]; ts[1] = t[k]
-                    i1, _ = clus_integral(ts, 2, dh, -1.0)
+                    ts[0] = t[l]; ts[1] = t[k]; ti[0] = inst[l]; ti[1] = i
+                    i1, _ = clus_integral(ts, ti, 2, dh, -1.0)
                     if i1 <= 0.0:
                         continue
                     bgl = vals[state[inst[l], slot[l]]] * prof[inst[l], hbin[l]]
-                    v = nu * pis[subset_code((1 << i) | (1 << inst[l]))] * i1 / max(bgl, 1e-300) * pn[0]
+                    v = nu[slot[k]] * pis[subset_code((1 << i) | (1 << inst[l]))] * i1 / max(bgl, 1e-300) * pn[0]
                     w[m] = v; kd[m] = 4; who[m] = l; tot += v; shk += v; m += 1
         pendo[k] = endo / tot; pshock[k] = shk / tot
         x = u[k] * tot; acc = 0.0; pick = m - 1
@@ -363,24 +420,26 @@ def sweep_roles(t, inst, slot, hbin, start, src, gap, vals, state, prof, B, mass
 @njit(cache=False)
 def shock_stats(t, cmem, dh, u):
     """Clusters per instrument set, number of clusters, lag histogram counts from conditional tau draws."""
-    sub = np.zeros(4); hist = np.zeros(ND); ncl = 0
-    ts = np.zeros(NI)
+    sub = np.zeros(4); hist = np.zeros((NI, ND)); ncl = 0
+    ts = np.zeros(NI); ti = np.zeros(NI, np.int64)
+    anchor = np.zeros(cmem.shape[0])
     bw = SHOCK_W / ND
     for c in range(cmem.shape[0]):
         mm = 0; mask = 0
         for a in range(NI):
             if cmem[c, a] >= 0:
-                ts[mm] = t[cmem[c, a]]; mm += 1; mask |= 1 << a
+                ts[mm] = t[cmem[c, a]]; ti[mm] = a; mm += 1; mask |= 1 << a
         if mm < 2:
             continue
+        anchor[ncl] = min(ts[0], ts[1]) if mm == 2 else min(ts[0], min(ts[1], ts[2]))
         ncl += 1
         sub[subset_code(mask)] += 1.0
-        _, tau = clus_integral(ts, mm, dh, u[c])
+        _, tau = clus_integral(ts, ti, mm, dh, u[c])
         for a in range(mm):
             b = int((ts[a] - tau) / bw)
             if b >= 0 and b < ND:
-                hist[b] += 1.0
-    return sub, ncl, hist
+                hist[ti[a], b] += 1.0
+    return sub, ncl, hist, anchor[:ncl]
 
 
 def thresh_pairs(t, inst, X):
@@ -424,9 +483,10 @@ def update_responses(inst, lab, par, mass):
 def update_bursts(t, inst, lab, par, nfo):
     fo = np.flatnonzero(lab == 1); lead = par[fo]
     hist = np.bincount(nfo[lab != 1], minlength=NCAP + 1)[:NCAP + 1].astype(float) + 0.5
-    qc = np.zeros((NI, NI)); np.add.at(qc, (inst[lead], inst[fo]), 1.0); qc += 0.5
+    same = float((inst[lead] == inst[fo]).sum()); stay = (same + 0.5) / (len(fo) + 1.0)
+    qq = np.full((NI, NI), (1.0 - stay) / 2.0); np.fill_diagonal(qq, stay)   # the stated follow-on instrument law
     hc = np.bincount(np.minimum(((t[fo] - t[lead]) / (WIN / NH)).astype(int), NH - 1), minlength=NH).astype(float) + 0.5
-    return hist / hist.sum(), qc / qc.sum(1, keepdims=True), hc / hc.sum()
+    return hist / hist.sum(), qq, hc / hc.sum()
 
 
 def update_profile(inst, hbin, lab, vals, state, slot_bin):
@@ -443,7 +503,7 @@ def spectral_radius(M):
 
 
 # ---------------------------------------------------------------- driver
-def fit(data_dir, sweeps=300, seed=0, level=True, news=True, bursts=True, inherit=True, thresh=0.0):
+def fit(data_dir, sweeps=300, seed=0, level=True, news=True, bursts=True, inherit=True, thresh=0.0, trigrate=True):
     rng = np.random.default_rng(seed)
     tr = pd.read_csv(os.path.join(data_dir, "trades.csv"))
     rec = pd.read_csv(os.path.join(data_dir, "record.csv"))
@@ -473,8 +533,11 @@ def fit(data_dir, sweeps=300, seed=0, level=True, news=True, bursts=True, inheri
     ncap = n // 2 + 1
     clu = np.full(n, -1, np.int64); cmem = np.full((ncap, NI), -1, np.int64)
     cfree = np.arange(ncap - 1, -1, -1).astype(np.int64); nfree = np.array([ncap], np.int64)
-    nu = 0.2 * per_inst.sum() / span / NI; pis = np.full(4, 0.25); dh = np.full(ND, 1.0 / ND)
+    nu = 0.2 * per_inst.sum() / span / NI; pis = np.full(4, 0.25); dh = np.full((NI, ND), 1.0 / ND)
     sample_news = news and thresh <= 0.0
+    vstate = np.full(nslot, NGRID // 2, np.int64)          # trigger-rate path: nu0 * vals[vstate]
+    vprior = np.exp(-0.5 * (np.log(vals) / 1.0) ** 2); vprior /= vprior.sum(); pjv = 1.0 - np.exp(-STEP_S / 600.0)
+    nut = np.full(nslot, nu)
     if thresh > 0.0:
         for (k, l) in thresh_pairs(t, inst, thresh):
             lab[k] = lab[l] = 3
@@ -490,7 +553,7 @@ def fit(data_dir, sweeps=300, seed=0, level=True, news=True, bursts=True, inheri
                                       rng.uniform(size=(NI, nslot)), rng.uniform(size=(NI, nslot)), state, level)
         kernel_mass(inst, room, cpar, gpar, mass)
         sweep_roles(t, inst, slot, hbin, start, src, gap, vals, state, prof, B, mass, cpar, gpar, pn, q, h,
-                    lab, par, nfo, rng.uniform(size=n), pendo, pshock, bursts, inherit, sample_news, nu, pis, dh,
+                    lab, par, nfo, rng.uniform(size=n), pendo, pshock, bursts, inherit, sample_news, nut, pis, dh,
                     clu, cmem, cfree, nfree, fixed)
         if level:
             lsd = float(np.sqrt(sq / nd)); pj = min(max(redraw / ((nslot - 1) * NI), 1e-6), 0.5)
@@ -500,10 +563,22 @@ def fit(data_dir, sweeps=300, seed=0, level=True, news=True, bursts=True, inheri
         B = update_responses(inst, lab, par, mass)
         pn, q, h = update_bursts(t, inst, lab, par, nfo)
         if sample_news:
-            sub, ncl, hist = shock_stats(t, cmem, dh, rng.uniform(size=ncap))
+            sub, ncl, hist, anchor = shock_stats(t, cmem, dh, rng.uniform(size=ncap))
             nu = max(ncl, 1) / span
+            if trigrate:
+                ca = np.bincount(np.clip((anchor / STEP_S).astype(np.int64), 0, nslot - 1), minlength=nslot).astype(float)
+                used = np.zeros(NGRID)
+                rd = sample_path(ca, np.full(nslot, nu * STEP_S), vals, vprior, pjv, rng.uniform(size=nslot),
+                                 rng.uniform(size=nslot), vstate, used)
+                pjv = min(max(rd / (nslot - 1), 1e-6), 0.5)
+                vprior = (used + 0.1) / (used + 0.1).sum()
+                rel = vals[vstate]; nut = nu * rel / rel.mean()
+            else:
+                nut = np.full(nslot, nu)
             pis = (sub + 0.5) / (sub + 0.5).sum()
-            dh = (hist + 0.5) / (hist + 0.5).sum()
+            if POOLED_LAG:
+                hist[:] = hist.sum(0)[None, :]
+            dh = (hist + 0.5) / (hist + 0.5).sum(1, keepdims=True)
         if sw >= keep_from:
             sums["B"] += B
             sums["C"] += float((np.arange(NCAP + 1) * pn).sum()) * q.T
@@ -545,9 +620,13 @@ def main(argv=None):
     ap.add_argument("--nolevel", action="store_true")
     ap.add_argument("--noburst", action="store_true")
     ap.add_argument("--noinherit", action="store_true")
+    ap.add_argument("--pooledlag", action="store_true")
+    ap.add_argument("--constnu", action="store_true")
     a = ap.parse_args(argv)
+    global POOLED_LAG
+    POOLED_LAG = a.pooledlag
     t0 = time.time()
-    res = fit(a.data_dir, a.sweeps, a.seed, not a.nolevel, not a.nonews, not a.noburst, not a.noinherit, a.thresh)
+    res = fit(a.data_dir, a.sweeps, a.seed, not a.nolevel, not a.nonews, not a.noburst, not a.noinherit, a.thresh, not a.constnu)
     with open(a.output, "w") as fh:
         json.dump(to_output(res), fh, indent=1)
     if a.diag:

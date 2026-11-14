@@ -248,3 +248,107 @@ Prevention (repository): template fixed (dev/shared/verifier_template/test_state
 Audit (CLAUDE.md: a flagged defect is checked in every task): `--check all` now flags 15 other task folders for the
 old watchdog (port with cpu_watchdog_fix.py) and evidence with failing records in 392870 and 404488; owned by other
 sessions, reported to the author, not changed here.
+
+## 13. pass5RewardValidation FAIL (claude-opus-5-5 [low] solved v1.0.1) and v2.0.0 hardening (2026-11-12)
+
+Platform Run #280249 (2026-11-12): pass5Eval "not every model was broken: anthropic/claude-opus-5-5 [low] reached reward
+1"; GPT-6 failed. The author shared the solving trial (artifact estimate.py, 255 lines, sha256 8d41c64c...; verifier
+diagnostics: worst check / tolerance 0.84, R on hidden_4). Its method: a stochastic EM of the fully stated v1 model
+(bursts with stay probability, latent trigger groups with the trigger time integrated out, ONE pooled lag law fitted as
+a beta on [0, 5] s, a CONSTANT trigger rate, the background level as a +-2400-s moving window of background weights,
+the stated kernel). Diagnosis (docs/HARDENING_PRINCIPLES.md 1, 2): every stated structure was implemented; its only
+guesses were the window, the beta lag law, the pooled law and the constant rate. The program is now a negative control
+(solution/evidence/prior_winner.py, verbatim).
+
+Kill-fast bench (dev/task-390027/v2/, gen_v2.py, runq.py, evalq.py; hidden_1/4/5 bases, the v1 program vs references):
+- fast levels (tau 1200, log-sd 0.77; tau 600, log-sd 0.95): v1 program 0.69-1.60, weak (background trades too sparse).
+- sequential (ordered, set-dependent) lags with gaps 1-2.2 s: v1 program 0.67-2.30; a free joint lag-difference
+  reference (ref_v3) is biased +0.015 to +0.028 on the shock share at every smoothing width (a free density over-claims
+  shocks): rejected.
+- instrument-specific independent lag laws ("lagdir", offsets 1.5-3.7 s): v1 program 1.86-2.74; the per-instrument
+  reference (ref_v2) 0.44-0.60.
+- clustered triggers (active / idle periods 600 / 1800 s): v1 program 2.01-2.44.
+- both ("combo"): v1 program 3.4-7.0; reference v5 (per-instrument lags + latent trigger-rate path) <= 0.94;
+  v5 --constnu 1.10-1.81, --pooledlag 2.0-2.9. Stronger sessions (400 / 4000 s, 240 / 3000 s): v1 program 4.2-15.0,
+  constnu 1.9-4.4, v5 <= 0.61, alternatives <= 0.75.
+- natural repair of the v1 program (natural_fix.py: per-instrument beta lag laws + a +-W moving-window trigger rate):
+  W = 300 fails 2-4x (over-claims shocks); W = 600 passes 4-min sessions, fails 7-min ones; W = 1200 the reverse.
+  Design consequence: hidden files mix short (240-250 s) and long (400-450 s) active periods so no fixed window passes.
+
+v2.0.0 changes:
+- tests/generate_data.py: trigger_times() (active / idle Cox process, exponential durations, stationary start, mean
+  rate nu unchanged); SPECS shock lag -> one (law, window) per instrument, on / off per dataset (dev 500/3500,
+  240/2800, 330/3300; hidden 240/3000, 450/4000, 250/2750, 240/3000, 400/4000, 400/3600). Seeds unchanged
+  (pre-registered). Docstring per the premise review below.
+- solution/estimate.py = reference v5: one lag histogram per instrument (clus_integral with member instruments),
+  trigger-rate path nu0 V(t) by FFBS (sample_path: keep-or-redraw jump process, FREE redraw law, from cluster times),
+  the stated follow-on instrument law (one stay probability; was a free 3 x 3 matrix), switches --pooledlag,
+  --constnu.
+- alternatives.py: per-instrument lag histograms; alt_mmpp trigger rate = free 3-state MMPP (ffbs_one); alt_ar the
+  reference's sample_path (shared, stated in the README).
+- Physical-premise review (read-only subagent, strict check 10, before the shipped files): FAIL as drafted on wording
+  only (no data change): "sequential submission" contradicted independent lags with overlapping windows -> staggered
+  per-pair schedule with independent jitter, slot independent of the set; one dominant rebalancer per dataset (so
+  idle periods have rate 0 and the per-pair order is fixed); "wakes up when the basket drifts" contradicted
+  independence from activity -> timer-driven active periods with randomised starts; Almgren and Chriss 2001 scoped to
+  slicing only; numbers corrected (active 4-8.3 min, 19-29 periods per day, 2.0-3.1 slices per period, 8-13.5x).
+  All applied (generator docstring, README premise paragraph, table, idealisations).
+- Spec validation BEFORE the shipped files (fresh realisation k = 1 of all specs): reference worst 0.53 on the six
+  hidden specs; v1 program 4.5-12.3 on all six; natfix600 / 900 / 1200 each fail 3 of 6 (1.2-2.6).
+- Shipped files then generated from the pre-registered seeds (never altered): hidden 32,216-34,277 trades,
+  development 32,523-33,882 (ratio 1.0117 -> instruction "at most 1.02 times").
+- Calibration (48 correct fits, rule unchanged): worst 0.0204 / 0.0183 / 0.0165 / 0.0128 -> TOL_B 0.030, TOL_R 0.025,
+  TOL_F 0.025, TOL_S 0.020 (unchanged); worst correct ratio 0.73. Edge probes (edge_v2.py): active periods at the
+  stated edge (135 / 2100 s) and a log-normal jump rate path with beta(40, 40) lags: reference <= 0.54.
+- Offline oracle (agent image, --network none, solve.sh): exit 0, 899 s for three development files while the host ran
+  eleven fits (artifact identical to solution/estimate.py, sha256 e8949547...).
+- Validation scripts ported to this laptop (docker create / cp / start, no bind mounts; subagent): offline_oracle.py,
+  verifier_runs.py, probes.py, run_controls.py, probe_readonly.py; final_validation.sh removed.
+- invariant ledger written (dev/task-390027/invariant_ledger.txt, ALL STATED; the task predates the rule).
+
+instruction.md changes (drafted by Claude, memory `claude-drafts-instructions`; disclose):
+1. Common-shock paragraph, sentence 2 ("Trigger times form a homogeneous Poisson process of unknown rate, independent
+   of the levels and of the background decisions.") replaced by: "Given a trigger-rate path $ \nu(t) $, trigger times
+   form a Poisson process with rate $ \nu(t) $. The path $ \nu $ is exogenous, unaffected by any trade or decision, and
+   independent of the levels and of the background decisions; its form is withheld, but the distribution of
+   $ \nu(t) $ is the same at every time $ t $, its standard deviation is at most 4 times its mean, and
+   $ \operatorname{corr}(\nu(t), \nu(t+u)) \ge 1 - u/120 $ for every $ u \ge 0 $ seconds."
+2. "..., with one unimodal law for every instrument." -> "..., and $ D_i $ follows a unimodal law that may differ
+   between instruments."
+3. "The rate, the law of the set and the law of the lags are not given" -> "The rate path, the law of the set and the
+   three lag laws are not given".
+4. "at most 1.01 times as many as the largest development dataset" -> "at most 1.02 times".
+
+Final validation v2.0.0 (2026-11-12, real images, docker create / cp / start; dev/task-390027/evidence/run_v2_docker.sh,
+run_v2_rest.sh, logs in dev/task-390027/evidence/logs/v2/; solution/evidence/validation.txt):
+- five verifier runs on the offline oracle artifact (sha256 e8949547... = solution/estimate.py): reward 1 each, 34/34,
+  sessions 356-483 s, byte-identical diagnostics.json (c5f60de0...); in-image worst errors 0.0142 / 0.0145 / 0.0103 /
+  0.0102 (ratio 0.58).
+- controls, 41/41 as expected: alt_mmpp (369 s) and alt_ar (698 s) live reward 1; claude_v100 24/34 failed, natfix600 /
+  900 / 1200 8 / 6 / 7, v1ref 24, constnu 19, pooledlag 13, nonews / thresh family / noburst / smoothers 24, nolevel 6,
+  noinherit 6; baselines, exploits, contract and package bypasses 0; isolation probes and direct_dependency 1.
+- probes: faults (collection, session bound, SIGTERM, SIGKILL) reward 0; read-only deliverable; regeneration
+  byte-identical (ground_truth.json 01331ac8...); exit-path isolation ALL PASS (cpu_pinned, cpu_pinned_long,
+  cpu_thread_widen included).
+- make_upload.py --check 390027: OK. Zip uploads/task-390027.zip built (62 files, sha256 b5af7a62...) and recorded
+  with --mark-uploaded 390027 --on 2026-11-12 (memory `author-uploads-every-zip`; no earlier platform copy was in
+  uploads/submitted/).
+Not run (author's decision): blind / model trials. Not run (time): local Harbor runs, a --no-cache --pull fresh-build
+comparison (Dockerfiles unchanged since v1.0.1), REVIEW_CHECKS item-by-item pass beyond make_upload.py.
+Open risks: the narrowest crux margins are natfix1200 (3 of 6 files fail, worst 1.97) and pooledlag (worst 1.81); an
+agent with a well-tuned adaptive rate model AND per-instrument lag laws would pass (that is the correct method).
+Not committed (the author did not ask; stage only task-390027 paths: tasks/task-390027, dev/task-390027,
+docs/task-390027).
+
+## 14. Version-control housekeeping (2026-11-14, another session, at the author's request)
+
+The v2.0.0 work of section 13 (uploaded 2026-11-12, register sha256 b5af7a62) was committed: the task folder (it still
+matches the registered zip: no ZIP STALE), this log, dev/ (cal/ now holds the v2 calibration fits and cal_v1/ the v1
+ones, byte-identical to the previously committed cal/ files; val/, evidence/ incl. logs, the v2 bench code and fit
+outputs, invariant_ledger.txt, dev_truth.json). Not committed: dev/task-390027/v2/data/ (35 MB of bench datasets, kept on
+disk and added to .gitignore; NOT byte-reproducible from the current generator: a test regeneration of h1_base,
+h4_combo3 and dev_dataset_2_k1 with gen_v2.py and the recorded seeds differed). Deleted: dev/task-390027/shipped/ (12
+byte-identical copies of tests/data hidden files). Open for the next rework (not fixed here): make_upload.py now refuses
+the folder for (1) solution/evidence/offline_oracle.py:65 / verifier_runs.py:103 shutil.rmtree of caller-supplied paths
+(Security FAIL on #380007, 2026-11-14) and (2) a host home-directory path in solution/evidence/verifier_runs.txt; the
+platform copy carries (1).

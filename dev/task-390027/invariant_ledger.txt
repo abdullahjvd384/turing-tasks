@@ -1,0 +1,48 @@
+#390027 input-domain ledger (v2.0.0, 2026-11-12): every relation and invariant tests/generate_data.py fixes for ALL
+datasets, where instruction.md states it (paragraphs P1-P11 in order of the file), and whether the oracle
+(solution/estimate.py) relies on it.
+Parameter scan: python dev/shared/invariant_audit.py tasks/task-390027 (no SPECS parameter constant across the 9
+specifications; burst count laws, burst delay laws and level forms vary over 3 families each; trigger lag laws over
+exp / unif / beta per instrument; trigger active / idle means vary 240-500 / 2750-4000 s). Module constants:
+NI = 3 and SUBSETS stated; FOLLOW_LO / FOLLOW_HI = 0.01 / 2 s, DELAY_MAX = 600 s, SHOCK_W = 5 s, RECORD_S = 2592000
+stated in words or numbers (P2, P3, P5, P6, P9); DAY_S = the daily period ("repeats itself every day", P4); WARMUP_S =
+stationary start ("log-normal with one fixed distribution" at every t, P4; "the distribution of nu(t) is the same at
+every time", P5).
+
+relation / invariant (generator)                                          | stated in instruction.md                         | oracle relies
+R1  one follow-on count law per dataset, same for all primary instruments  | P3 "has a single law for all primary-trade instruments" | yes (one p_n)
+R2  follow-on instruments iid given the count: stay with one probability   | P3 "each instrument is the primary trade's instrument with one probability, at least 0.6 and the same for every primary-trade instrument, and otherwise either of the other two instruments with equal probability" | yes (stay probability)
+    >= 0.6 (generated 0.60-0.85), else the other two equally
+R3  follow-on delays iid, one law on [0.01, 2] s, independent of instruments| P3 "each delay follows one law on the window"; "all instruments and delays ... are independent" | yes (one histogram)
+R4  burst laws the same for the three causes, not time- or level-dependent | P3 "the same for background, common-shock and evoked decisions, they do not change with time or with the activity levels" | yes
+R5  decisions executed independently                                        | P3 "decisions are executed independently of each other" | yes
+R6  follow-on trades never followed by trades of their own decision         | P3 "A follow-on trade is never followed by trades of its own decision" | yes
+R7  follow-on count variance <= 10 (generated <= 3.05)                      | P3 "its variance is at most 10"                  | yes (cap 15 follow-on trades)
+R8  background: Cox, L_i(t) s_i(t), daily shape, <= 1.8 per hour, <= 1.12   | P4                                                | yes (24-bin profile)
+    per 10 min (generated <= 1.704 / 1.0942)
+R9  level exogenous; three instruments independent copies of one process;  | P4 "exogenous, unaffected by any trade or decision; ... independent copies of one process; ... log-normal with one fixed distribution whose standard deviation is at most 0.9 times its mean; corr >= 1 - u/1200 whenever u >= 30" | yes (one level law)
+    log-normal marginal, SD <= 0.9 mean (generated <= 0.869), corr bound
+R10 trigger rate path exogenous, independent of levels and background       | P5 "exogenous, unaffected by any trade or decision, and independent of the levels and of the background decisions" | yes (separate path)
+R11 trigger rate stationary; SD <= 4 mean (generated sqrt(off/on) <= 3.54); | P5 "the distribution of nu(t) is the same at every time t, its standard deviation is at most 4 times its mean, and corr >= 1 - u/120 for every u >= 0" | yes (60-s jump-process path, free redraw law)
+    corr = exp(-u (1/on + 1/off)) >= 1 - u/221 >= 1 - u/120
+R12 triggers Poisson given the rate path (Cox)                              | P5 "Given a trigger-rate path nu(t), trigger times form a Poisson process with rate nu(t)" | yes
+R13 one decision on each instrument of a set of >= 2; each set prob >= 0.1  | P5                                                | yes (free set law pi)
+    (generated 0.10-0.55)
+R14 lags independent of each other and of the set                           | P5 "The lags D_i of one trigger are independent of each other and of the set" | yes (product of per-instrument laws)
+R15 lag law instrument-specific, unimodal (exp truncated, uniform, beta     | P5 "D_i follows a unimodal law that may differ between instruments"; "0 <= D_i <= 5" | yes (one histogram per instrument)
+    a, b >= 1, on sub-windows of [0, 5] s)
+R16 trigger decisions exogenous, may be bursts, their trades evoke          | P3 (same burst laws for common-shock decisions), P6 "every trade, whatever its decision, can evoke"; "the trades of background and common-shock decisions are exogenous" | yes
+R17 evocation additive, B[i][j] g_j, g_j by parent instrument only,          | P6                                                | yes
+    truncated power law, 600 s, 2 <= c <= 20, 0.4 <= gamma <= 0.9 (generated 2.2-16, 0.40-0.88)
+R18 B[i][i] exceeds every other entry of its row and column (margin >= 0.02)| P6 "In every dataset each B[i][i] exceeds every other entry of row i and of column i" | no
+R19 cause inheritance                                                        | P6 "All trades of an evoked decision are endogenous with the decision's parent as their parent" | yes
+R20 R < 0.6 (generated <= 0.561)                                             | P7                                                | no
+R21 complete record 0-2592000, nothing before start, ms rounding, sorted     | P2, P3 (rounding clause)                          | yes (2.0015-s / 5.0015-s windows)
+R22 trades per dataset (hidden within the stated range, <= 1.01 x the       | P9                                                | no
+    largest development dataset)
+Free (form withheld, varied across the datasets, nonparametric in the oracle): level form (jump / logou / semimarkov),
+trigger-rate path form (active / idle alternation; the oracle uses a general jump process with a free redraw law),
+lag laws per instrument (exp / unif / beta, the oracle uses 10-bin histograms), follow-on count law, follow-on delay law,
+daily shape, set law.
+
+ALL STATED

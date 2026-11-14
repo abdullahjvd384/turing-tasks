@@ -17,8 +17,8 @@ HERE = Path(__file__).resolve().parent
 TASK = HERE.parents[1]
 DEV = Path(sys.argv[1]).resolve()
 KEYS = ("response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction")
-NEGATIVE = ("nonews", "thresh", "thresh0p25", "thresh0p35", "thresh0p5", "thresh1", "thresh2", "thresh0p5nolevel", "thresh1nolevel", "nolevel", "noburst", "noinherit",
-            "smoother_s3", "smoother_s15")
+NEGATIVE = ("nonews", "thresh", "thresh1", "thresh0p5", "nolevel", "noburst", "noinherit", "pooledlag", "constnu", "v1ref",
+            "smoother_s3", "smoother_s15", "claude_v100", "natfix600", "natfix900", "natfix1200")
 
 
 def sha(p):

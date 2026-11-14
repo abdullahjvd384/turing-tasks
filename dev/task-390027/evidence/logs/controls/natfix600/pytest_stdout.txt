@@ -1,0 +1,212 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ........F....F..FF.......F..F...FF                   [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_shock_fraction ________________________
+
+self = <test_state.TestHidden1 object at 0x7948787ce290>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564146'), Decimal('0.525524'), Decimal('0.547077')], 'reflexivity': ...action': [Decimal('0.344957'), Decimal('0.374712'), Decimal('0.360692')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+        s = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["shock_fraction"])
+        err = np.abs(s - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_S, (f"{self.ds}: shock_fraction[{i}] = {s[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_S}")
+E       AssertionError: hidden_1: shock_fraction[1] = 0.2817, abs error 0.0252 > 0.02
+E       assert 0.02521070774995071 <= 0.02
+E        +  where 0.02521070774995071 = <built-in method max of numpy.ndarray object at 0x794875d823d0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x794875d823d0> = array([0.02119407, 0.02521071, 0.01708063]).max
+
+tests/test_state.py:1210: AssertionError
+_______________________ TestHidden2.test_shock_fraction ________________________
+
+self = <test_state.TestHidden2 object at 0x7948787d4250>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564146'), Decimal('0.525524'), Decimal('0.547077')], 'reflexivity': ...action': [Decimal('0.344957'), Decimal('0.374712'), Decimal('0.360692')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+        s = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["shock_fraction"])
+        err = np.abs(s - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_S, (f"{self.ds}: shock_fraction[{i}] = {s[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_S}")
+E       AssertionError: hidden_2: shock_fraction[2] = 0.2302, abs error 0.0290 > 0.02
+E       assert 0.02903784331797235 <= 0.02
+E        +  where 0.02903784331797235 = <built-in method max of numpy.ndarray object at 0x794875da65b0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x794875da65b0> = array([0.02715411, 0.02033808, 0.02903784]).max
+
+tests/test_state.py:1210: AssertionError
+_________________________ TestHidden3.test_reflexivity _________________________
+
+self = <test_state.TestHidden3 object at 0x7948787d56d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564146'), Decimal('0.525524'), Decimal('0.547077')], 'reflexivity': ...action': [Decimal('0.344957'), Decimal('0.374712'), Decimal('0.360692')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+        r = _contract(results, self.ds)[1]
+        true_r = TRUTH[self.ds]["reflexivity"]
+>       assert math.isfinite(r) and abs(r - true_r) <= TOL_R, (
+            f"{self.ds}: reflexivity {r:.4f}, abs error {abs(r - true_r):.4f} > {TOL_R}")
+E       AssertionError: hidden_3: reflexivity 0.5307, abs error 0.0254 > 0.025
+E       assert (True and 0.025377865020000057 <= 0.025)
+E        +  where True = <built-in function isfinite>(0.530711)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.025377865020000057 = abs((0.530711 - 0.50533313498))
+
+tests/test_state.py:1188: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x7948787d5dd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564146'), Decimal('0.525524'), Decimal('0.547077')], 'reflexivity': ...action': [Decimal('0.344957'), Decimal('0.374712'), Decimal('0.360692')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[2]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_3: endogenous_fraction[2] = 0.4636, abs error 0.0260 > 0.025
+E       assert 0.025990638388770193 <= 0.025
+E        +  where 0.025990638388770193 = <built-in method max of numpy.ndarray object at 0x794875da6c70>()
+E        +    where <built-in method max of numpy.ndarray object at 0x794875da6c70> = array([0.0093808 , 0.01847455, 0.02599064]).max
+
+tests/test_state.py:1199: AssertionError
+_______________________ TestHidden5.test_response_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x7948787e5510>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564146'), Decimal('0.525524'), Decimal('0.547077')], 'reflexivity': ...action': [Decimal('0.344957'), Decimal('0.374712'), Decimal('0.360692')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+        B = _contract(results, self.ds)[0]
+        truth = np.asarray(TRUTH[self.ds]["response_matrix"])
+        err = np.abs(B - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_B, (f"{self.ds}: response_matrix[{i}][{j}] = {B[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_B}")
+E       AssertionError: hidden_5: response_matrix[0][0] = 0.2706, abs error 0.0306 > 0.03
+E       assert 0.030608999999999997 <= 0.03
+E        +  where 0.030608999999999997 = <built-in method max of numpy.ndarray object at 0x794875da70f0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x794875da70f0> = array([[3.0609e-02, 1.1570e-02, 1.5880e-03],\n       [2.0078e-02, 2.0473e-02, 1.3143e-02],\n       [5.3000e-05, 3.7590e-03, 1.7678e-02]]).max
+
+tests/test_state.py:1180: AssertionError
+_______________________ TestHidden5.test_shock_fraction ________________________
+
+self = <test_state.TestHidden5 object at 0x7948787e5390>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564146'), Decimal('0.525524'), Decimal('0.547077')], 'reflexivity': ...action': [Decimal('0.344957'), Decimal('0.374712'), Decimal('0.360692')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+        s = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["shock_fraction"])
+        err = np.abs(s - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_S, (f"{self.ds}: shock_fraction[{i}] = {s[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_S}")
+E       AssertionError: hidden_5: shock_fraction[2] = 0.2185, abs error 0.0458 > 0.02
+E       assert 0.045833587926509184 <= 0.02
+E        +  where 0.045833587926509184 = <built-in method max of numpy.ndarray object at 0x794875da73f0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x794875da73f0> = array([0.02554532, 0.04388833, 0.04583359]).max
+
+tests/test_state.py:1210: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x7948787e63d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564146'), Decimal('0.525524'), Decimal('0.547077')], 'reflexivity': ...action': [Decimal('0.344957'), Decimal('0.374712'), Decimal('0.360692')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[2]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_6: endogenous_fraction[2] = 0.6007, abs error 0.0269 > 0.025
+E       assert 0.026937107008011774 <= 0.025
+E        +  where 0.026937107008011774 = <built-in method max of numpy.ndarray object at 0x794875da7570>()
+E        +    where <built-in method max of numpy.ndarray object at 0x794875da7570> = array([0.01183607, 0.01378733, 0.02693711]).max
+
+tests/test_state.py:1199: AssertionError
+_______________________ TestHidden6.test_shock_fraction ________________________
+
+self = <test_state.TestHidden6 object at 0x7948787e6790>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564146'), Decimal('0.525524'), Decimal('0.547077')], 'reflexivity': ...action': [Decimal('0.344957'), Decimal('0.374712'), Decimal('0.360692')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+        s = _contract(results, self.ds)[3]
+        truth = np.asarray(TRUTH[self.ds]["shock_fraction"])
+        err = np.abs(s - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_S, (f"{self.ds}: shock_fraction[{i}] = {s[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_S}")
+E       AssertionError: hidden_6: shock_fraction[0] = 0.2064, abs error 0.0327 > 0.02
+E       assert 0.03274833276206798 <= 0.02
+E        +  where 0.03274833276206798 = <built-in method max of numpy.ndarray object at 0x794875da7b70>()
+E        +    where <built-in method max of numpy.ndarray object at 0x794875da7b70> = array([0.03274833, 0.03214517, 0.02666378]).max
+
+tests/test_state.py:1210: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+PASSED tests/test_state.py::TestHidden1::test_output_contract
+PASSED tests/test_state.py::TestHidden1::test_response_matrix
+PASSED tests/test_state.py::TestHidden1::test_reflexivity
+PASSED tests/test_state.py::TestHidden1::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden2::test_output_contract
+PASSED tests/test_state.py::TestHidden2::test_response_matrix
+PASSED tests/test_state.py::TestHidden2::test_reflexivity
+PASSED tests/test_state.py::TestHidden2::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden3::test_output_contract
+PASSED tests/test_state.py::TestHidden3::test_response_matrix
+PASSED tests/test_state.py::TestHidden3::test_shock_fraction
+PASSED tests/test_state.py::TestHidden4::test_output_contract
+PASSED tests/test_state.py::TestHidden4::test_response_matrix
+PASSED tests/test_state.py::TestHidden4::test_reflexivity
+PASSED tests/test_state.py::TestHidden4::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden4::test_shock_fraction
+PASSED tests/test_state.py::TestHidden5::test_output_contract
+PASSED tests/test_state.py::TestHidden5::test_reflexivity
+PASSED tests/test_state.py::TestHidden5::test_endogenous_fraction
+PASSED tests/test_state.py::TestHidden6::test_output_contract
+PASSED tests/test_state.py::TestHidden6::test_response_matrix
+PASSED tests/test_state.py::TestHidden6::test_reflexivity
+FAILED tests/test_state.py::TestHidden1::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden2::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden3::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_shock_fraction - AssertionError...
+======================== 8 failed, 26 passed in 11.98s =========================

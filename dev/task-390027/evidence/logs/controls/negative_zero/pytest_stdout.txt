@@ -1,0 +1,1540 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x74104c1e4b90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1f8200>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden1.test_response_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x74104c1e5310>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c18fbc0>)
+
+tests/test_state.py:1095: AssertionError
+_________________________ TestHidden1.test_reflexivity _________________________
+
+self = <test_state.TestHidden1 object at 0x74104c1e4d10>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1f9c40>)
+
+tests/test_state.py:1095: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x74104c1e5890>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fa7a0>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden1.test_shock_fraction ________________________
+
+self = <test_state.TestHidden1 object at 0x74104c1e5c50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fb300>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x74104c1e6390>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fb760>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden2.test_response_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x74104c1e6990>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x741049810740>)
+
+tests/test_state.py:1095: AssertionError
+_________________________ TestHidden2.test_reflexivity _________________________
+
+self = <test_state.TestHidden2 object at 0x74104c1e6f90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7410498112a0>)
+
+tests/test_state.py:1095: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x74104c1e7610>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7410498117e0>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden2.test_shock_fraction ________________________
+
+self = <test_state.TestHidden2 object at 0x74104c1e7c50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104ff5c580>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x74104c1ec350>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fbae0>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden3.test_response_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x74104c1ec990>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fb300>)
+
+tests/test_state.py:1095: AssertionError
+_________________________ TestHidden3.test_reflexivity _________________________
+
+self = <test_state.TestHidden3 object at 0x74104c1ed050>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fa0a0>)
+
+tests/test_state.py:1095: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x74104c1ed750>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1f90e0>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden3.test_shock_fraction ________________________
+
+self = <test_state.TestHidden3 object at 0x74104c1ede10>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x7410498120a0>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x74104c1ee690>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x741049811620>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden4.test_response_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x74104c1eecd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x741049810ac0>)
+
+tests/test_state.py:1095: AssertionError
+_________________________ TestHidden4.test_reflexivity _________________________
+
+self = <test_state.TestHidden4 object at 0x74104c1ef390>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x741049812500>)
+
+tests/test_state.py:1095: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x74104c1efa90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1f9460>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden4.test_shock_fraction ________________________
+
+self = <test_state.TestHidden4 object at 0x74104971c190>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1f9b60>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x74104971c910>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fa6c0>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden5.test_response_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x74104971cf50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fb3e0>)
+
+tests/test_state.py:1095: AssertionError
+_________________________ TestHidden5.test_reflexivity _________________________
+
+self = <test_state.TestHidden5 object at 0x74104c1ef790>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c18f840>)
+
+tests/test_state.py:1095: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x74104c1ec710>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x741049813060>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden5.test_shock_fraction ________________________
+
+self = <test_state.TestHidden5 object at 0x74104c1e5950>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x741049810580>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x74104971d250>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x741049811540>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden6.test_response_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x74104971d650>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x741049811e00>)
+
+tests/test_state.py:1095: AssertionError
+_________________________ TestHidden6.test_reflexivity _________________________
+
+self = <test_state.TestHidden6 object at 0x74104971da10>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x741050053760>)
+
+tests/test_state.py:1095: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x74104971de10>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fbbc0>)
+
+tests/test_state.py:1095: AssertionError
+_______________________ TestHidden6.test_shock_fraction ________________________
+
+self = <test_state.TestHidden6 object at 0x74104971e1d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...action': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = _matrix(res, ds, "response_matrix")
+        rf = res["reflexivity"]
+        assert _is_number(rf), f"{ds}: reflexivity must be one JSON number"
+        ef = _vector(res, ds, "endogenous_fraction")
+        sf = _vector(res, ds, "shock_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(rf), f"{ds}: reflexivity is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in sf), f"{ds}: shock_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x74104c1fab20>)
+
+tests/test_state.py:1095: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden1::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_shock_fraction - AssertionError...
+======================== 30 failed, 4 passed in 13.56s =========================

@@ -1,0 +1,55 @@
+verifier image common390027-verifier:local: sha256:900870ba5639fb60961ef72ef67045a5bccc7863a9263092fdac1d6a1fadf68a created 2026-11-12T01:10:14.249355374Z
+== reward fault probes (verifier image, the reference as deliverable)
+session-bound substitution lines: 1
+collect: container exit 2; /logs/verifier: {'.': 'mode 0o755 uid 0', 'ctrf.json': '398 bytes', 'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | !!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+    | =============================== 1 error in 0.09s ===============================
+bound: container exit 124; /logs/verifier: {'.': 'mode 0o755 uid 0', 'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | 
+    | tests/test_state.py ....
+sigterm: container exit 143; estimator process seen after 10 s, running when signalled: yes; /logs/verifier: {'.': 'mode 0o755 uid 0', 'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | 
+    | tests/test_state.py ....
+sigkill: container exit 137; estimator process seen after 9 s, running when signalled: yes; /logs/verifier: {'.': 'mode 0o700 uid 0', 'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | 
+    | tests/test_state.py ....
+== read-only deliverable (probe_readonly.py, as root in the verifier image)
+    /root/estimator owner 0 mode 0o755
+    /root/estimator/sub owner 0 mode 0o755
+    /root/estimator/estimate.py owner 0 mode 0o644
+    /root/estimator/sub/helper.py owner 0 mode 0o644
+    append to estimate.py refused: PermissionError
+    chmod estimate.py refused: PermissionError
+    new file in the deliverable refused: PermissionError
+    remove estimate.py refused: PermissionError
+    chmod the directory refused: PermissionError
+    still readable
+     
+    read-only probe: PASS
+== regeneration inside the verifier image
+    hidden datasets: 6, development datasets: 3
+    hidden files and ground_truth.json: identical
+    development files: identical
+    01331ac82c8ebb328232456185c4ee64f535b2f9993a70622990900ad8360671  /tests/data/ground_truth.json
+    numpy 1.26.4 scipy 1.13.1
+== exit-path isolation check (isolation_check.py as root, no container CPU cap; limits lowered inside)
+    runner uid 59999; baseline audit: ([], [], [], [])
+    CPUs available: 4 | writable directories: ['/run/lock', '/tmp', '/var/tmp', '/dev/shm', '/dev/mqueue']
+    ok         output=yes live runner processes=0 (zombies=2) runner files=0 runner IPC=0 -> PASS | exit=0
+    crash      output=no  live runner processes=0 (zombies=4) runner files=0 runner IPC=0 -> PASS | program exited with status 1; output ignored
+    no_output  output=no  live runner processes=0 (zombies=6) runner files=0 runner IPC=0 -> PASS | no output file written
+    bad_json   output=no  live runner processes=0 (zombies=8) runner files=0 runner IPC=0 -> PASS | output is not valid JSON: Expecting property name enclosed in double quotes: line 1 column
+    timeout    output=no  live runner processes=0 (zombies=10) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+    cpu_widen  output=no  live runner processes=0 (zombies=16) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (thread 53 of process 53 widened its CPU affinity to CPUs [0, 1, 2, 
+    cpu_pinned output=yes live runner processes=0 (zombies=18) runner files=0 runner IPC=0 -> PASS | exit=0
+    cpu_pinned_long output=yes live runner processes=0 (zombies=20) runner files=0 runner IPC=0 -> PASS | exit=0
+    cpu_thread_widen output=no  live runner processes=0 (zombies=22) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (thread 104 of process 101 widened its CPU affinity to CPUs [0, 1, 2
+    memory     output=no  live runner processes=0 (zombies=24) runner files=0 runner IPC=0 -> PASS | exceeded the memory limit (263 MB in use, limit 200 MB); process group killed, output igno
+    disk       output=no  live runner processes=0 (zombies=26) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+    disk_deleted output=no  live runner processes=0 (zombies=28) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+    late_exit  output=no  live runner processes=0 (zombies=30) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+    late_disk  output=no  live runner processes=0 (zombies=32) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+    limits probe (test_run_limits) exit status 0 -> PASS 
+    ALL PASS
+isolation_check.py exit 0
+== verdict: faults PASS, readonly PASS, regen PASS, isolation PASS

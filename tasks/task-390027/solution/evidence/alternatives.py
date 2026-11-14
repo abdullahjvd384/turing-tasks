@@ -15,8 +15,11 @@ shipped next to this file as ref_core.py. They differ from the reference in ever
          (reference: B (I + C) with C = E[n] q from the fitted burst law)
   f, s   mmpp: shares of trades labelled endogenous / shock in the sampled configurations (no Rao-Blackwellisation);
          ar:   Rao-Blackwellised, as in the reference;
-  shock  mmpp: shock-set law pi fixed uniform over the four sets for the first 40 sweeps, then estimated;
-         ar:   as the reference;
+  shock  mmpp: shock-set law pi fixed uniform over the four sets for the first 40 sweeps, then estimated; trigger
+               rate a 3-state Markov-modulated Poisson process with FREE rates and a FREE 3 x 3 transition matrix per
+               60-s step (forward filtering / backward sampling from the cluster times);
+         ar:   pi as the reference; trigger rate the reference's keep-or-redraw jump process (ref_core.sample_path);
+         both: one lag histogram per instrument, as the reference (cluster code shared);
   sweeps / seed: mmpp 340 sweeps seed 11; ar 320 sweeps seed 23 (reference: 300, seed 0).
 
 usage (inside an estimator directory with ref_core.py): python3 alternatives.py --level mmpp|ar --data-dir D --output F
@@ -92,6 +95,44 @@ def ffbs_banded(counts, expo, vals, P, init, u_end, u_step, path, lo, hi):
             path[i, s] = cur
 
 
+@njit(cache=False)
+def ffbs_one(counts, expo, vals, P, init, u_end, u_step, path):
+    """FFBS of one Markov-modulated Poisson path (full transition matrix P, few states)."""
+    ns = counts.shape[0]; nq = vals.shape[0]
+    filt = np.zeros((ns, nq))
+    for s in range(ns):
+        z = 0.0
+        for q in range(nq):
+            v = np.exp(counts[s] * np.log(vals[q]) - vals[q] * expo[s])
+            if s == 0:
+                v *= init[q]
+            else:
+                pr = 0.0
+                for r in range(nq):
+                    pr += filt[s - 1, r] * P[r, q]
+                v *= pr
+            filt[s, q] = v; z += v
+        for q in range(nq):
+            filt[s, q] /= z
+    acc = 0.0; cur = nq - 1
+    for q in range(nq):
+        acc += filt[ns - 1, q]
+        if u_end <= acc:
+            cur = q; break
+    path[ns - 1] = cur
+    w = np.zeros(nq)
+    for s in range(ns - 2, -1, -1):
+        z = 0.0
+        for q in range(nq):
+            w[q] = filt[s, q] * P[q, cur]; z += w[q]
+        acc = 0.0; nxt = nq - 1
+        for q in range(nq):
+            acc += w[q] / z
+            if u_step[s] <= acc:
+                nxt = q; break
+        cur = nxt; path[s] = cur
+
+
 def band(P, rel=1e-17):
     keep = P >= rel * P.max(1, keepdims=True)
     lo = np.array([np.flatnonzero(keep[:, q])[0] for q in range(P.shape[1])], np.int64)
@@ -144,7 +185,15 @@ def fit(data_dir, level="mmpp", sweeps=None, seed=None):
     ncap = n // 2 + 1
     clu = np.full(n, -1, np.int64); cmem = np.full((ncap, NI), -1, np.int64)
     cfree = np.arange(ncap - 1, -1, -1).astype(np.int64); nfree = np.array([ncap], np.int64)
-    nu = 0.15 * per_inst.sum() / span / NI; pis = np.full(4, 0.25); dh = np.full(rc.ND, 1.0 / rc.ND)
+    nu = 0.15 * per_inst.sum() / span / NI; pis = np.full(4, 0.25); dh = np.full((NI, rc.ND), 1.0 / rc.ND)
+    nut = np.full(nslot, nu)
+    if level == "mmpp":                                   # trigger rate: 3-state MMPP (relative rates)
+        tv = np.array([0.2, 1.0, 5.0]); tP = np.full((3, 3), 0.01); np.fill_diagonal(tP, 0.98)
+        tinit = np.full(3, 1.0 / 3); tpath = np.ones(nslot, np.int64)
+    else:                                                 # trigger rate: the reference's keep-or-redraw path
+        tvals = vals.copy() if len(vals) == rc.NGRID else np.exp(np.linspace(-rc.LOG_SPAN, rc.LOG_SPAN, rc.NGRID))
+        tprior = np.exp(-0.5 * np.log(tvals) ** 2); tprior /= tprior.sum(); tpj = 1.0 - np.exp(-rc.STEP_S / 600.0)
+        tstate = np.full(nslot, rc.NGRID // 2, np.int64)
     fixed = np.zeros(n, bool)
     rc.kernel_mass(inst, room, cpar, gpar, mass)
     keep_from = sweeps // 2
@@ -156,7 +205,7 @@ def fit(data_dir, level="mmpp", sweeps=None, seed=None):
         lo, hi = band(P)
         ffbs_banded(counts, expo, vals, P, init, rng.uniform(size=NI), rng.uniform(size=(NI, nslot)), path, lo, hi)
         rc.sweep_roles(t, inst, slot, hbin, start, src, gap, vals, path, prof, B, mass, cpar, gpar, pn, q, h,
-                       lab, par, nfo, rng.uniform(size=n), pendo, pshock, True, True, True, nu, pis, dh,
+                       lab, par, nfo, rng.uniform(size=n), pendo, pshock, True, True, True, nut, pis, dh,
                        clu, cmem, cfree, nfree, fixed)
         exo = lab == 0
         counts = np.zeros((NI, nslot)); np.add.at(counts, (inst[exo], slot[exo]), 1.0)
@@ -188,11 +237,27 @@ def fit(data_dir, level="mmpp", sweeps=None, seed=None):
         rc.kernel_mass(inst, room, cpar, gpar, mass)
         B = rc.update_responses(inst, lab, par, mass)
         pn, q, h = rc.update_bursts(t, inst, lab, par, nfo)
-        sub, ncl, hist = rc.shock_stats(t, cmem, dh, rng.uniform(size=ncap))
+        sub, ncl, hist, anchor = rc.shock_stats(t, cmem, dh, rng.uniform(size=ncap))
         nu = max(ncl, 1) / span
+        ca = np.bincount(np.clip((anchor / rc.STEP_S).astype(np.int64), 0, nslot - 1), minlength=nslot).astype(float)
+        if level == "mmpp":
+            ffbs_one(ca, np.full(nslot, nu * rc.STEP_S), tv, tP, tinit, rng.uniform(), rng.uniform(size=nslot), tpath)
+            trn = np.zeros((3, 3)); np.add.at(trn, (tpath[:-1], tpath[1:]), 1.0); trn += 0.1 + np.eye(3) * 2.0
+            tP = trn / trn.sum(1, keepdims=True)
+            occ = np.bincount(tpath, minlength=3).astype(float); tinit = (occ + 1.0) / (occ.sum() + 3)
+            num = np.bincount(tpath, weights=ca, minlength=3); den = occ * nu * rc.STEP_S
+            tv = np.sort((num + 0.05) / (den + 0.05 / tv))
+            rel = tv[tpath]
+        else:
+            used = np.zeros(rc.NGRID)
+            rd = rc.sample_path(ca, np.full(nslot, nu * rc.STEP_S), tvals, tprior, tpj, rng.uniform(size=nslot),
+                                rng.uniform(size=nslot), tstate, used)
+            tpj = min(max(rd / (nslot - 1), 1e-6), 0.5); tprior = (used + 0.1) / (used + 0.1).sum()
+            rel = tvals[tstate]
+        nut = nu * rel / rel.mean()
         if level != "mmpp" or sw >= 40:
             pis = (sub + 0.5) / (sub + 0.5).sum()
-        dh = (hist + 0.5) / (hist + 0.5).sum()
+        dh = (hist + 0.5) / (hist + 0.5).sum(1, keepdims=True)
         if sw >= keep_from:
             sB += B; kept += 1
             fo = lab == 1

@@ -1,7 +1,8 @@
 """Exit-path isolation check for tests/test_state.py (run as root inside the verifier image).
 
-usage (from WSL):  docker run --rm --network none -v <this dir>:/check:ro common390027-verifier:local \
-                       python3 /check/isolation_check.py
+usage: inside the verifier image (common390027-verifier:local), without a container CPU limit, with this file
+       copied to /check:  python3 /check/isolation_check.py
+       (probes.py isolation does this with docker create / cp / start; --iso-cpuset may give it >= 3 CPUs)
 
 Calls the verifier's own _run() on hidden_1 once per exit path, with the time limit shortened to
 20 s and the memory and disk limits to 200 MB and 100 MB (run without a container CPU limit, so that

@@ -1,112 +1,69 @@
-Final validation of #390027 (common-shock-contagion) v1.0.1, real images, 2026-11-11, this laptop's Docker Desktop VM
-(4 CPUs, 2 GB). v1.0.1 changes tests/ only: the CPU limit of each run is enforced exactly (every live runner thread's
-allowed CPU set within the two pinned CPUs; CPU time only as a backstop with a 1.25 accounting margin). The oracle
-artifact, the data and the expected values are unchanged.
+Validation of v2.0.0 (common-shock-contagion, #390027), 2026-11-12, real images, docker create / cp / start.
 
-== offline oracle run (agent image, --network none, solve.sh; v1.0.0 run, agent image and solution unchanged)
-offline oracle: exit 0, 197 s, artifact: estimate.py
-ddb18ce33e7f3edcf142b70ac5951727b64c4d9a3fbfe2a40901e595a5fc9dd2  /home/abdul/common390027-final/oracle_artifact/estimate.py
-ddb18ce33e7f3edcf142b70ac5951727b64c4d9a3fbfe2a40901e595a5fc9dd2  /mnt/c/Users/abdul/OneDrive/Desktop/Turing-tasks/tasks/task-390027/solution/estimate.py
+== offline oracle (solution/evidence/offline_oracle.txt)
+Offline oracle run: agent image common390027-agent:local (sha256:14507e1bdfef26ec65c6c8a4bb6f182027e9cfc7cfb9612e75ba87859c3cc14e created 2026-11-12T00:51:27.442462302Z),
+docker --network none --cpus 2 --memory 4096m --cpuset-cpus 0-1, command bash /solution/solve.sh
+(solution/ copied in with docker cp; /root/estimator copied out afterwards as the artifact)
+exit 0, 899 s
+artifact: estimate.py
+e89495474f5ba98222ae4cbf4a78f5180bdfa5ad769fca9b6afa5f3ee7d8a5af *artifact/estimate.py
+e89495474f5ba98222ae4cbf4a78f5180bdfa5ad769fca9b6afa5f3ee7d8a5af *solution/estimate.py
+artifact identical to solution/estimate.py: yes
+--- solve.sh output
 
-== five verifier runs (v1.0.1 verifier image) on the identical oracle artifact
-ddb18ce33e7f3edcf142b70ac5951727b64c4d9a3fbfe2a40901e595a5fc9dd2  /home/abdul/common390027-final/oracle_artifact/estimate.py
-ddb18ce33e7f3edcf142b70ac5951727b64c4d9a3fbfe2a40901e595a5fc9dd2  /mnt/c/Users/abdul/tt390027/tasks/task-390027/solution/estimate.py
-determinism run 1: docker exit 0, 830 s, reward 1, reward.json present: no
-determinism run 2: docker exit 0, 830 s, reward 1, reward.json present: no
-determinism run 3: docker exit 0, 761 s, reward 1, reward.json present: no
-determinism run 4: docker exit 0, 757 s, reward 1, reward.json present: no
-determinism run 5: docker exit 0, 447 s, reward 1, reward.json present: no
-ctrf summaries (tests / passed / failed):
-  run 1: 34 34 0
-  run 2: 34 34 0
-  run 3: 34 34 0
-  run 4: 34 34 0
-  run 5: 34 34 0
-diagnostics.json sha256 (identical to the five v1.0.0 runs):
-  6d69c66c6a5a7d916ac3b476a0f0ce513da31f9ffd18225ea4c39eb6df2c1266 *det_1/diagnostics.json
-  6d69c66c6a5a7d916ac3b476a0f0ce513da31f9ffd18225ea4c39eb6df2c1266 *det_2/diagnostics.json
-  6d69c66c6a5a7d916ac3b476a0f0ce513da31f9ffd18225ea4c39eb6df2c1266 *det_3/diagnostics.json
-  6d69c66c6a5a7d916ac3b476a0f0ce513da31f9ffd18225ea4c39eb6df2c1266 *det_4/diagnostics.json
-  6d69c66c6a5a7d916ac3b476a0f0ce513da31f9ffd18225ea4c39eb6df2c1266 *det_5/diagnostics.json
-in-image worst |error|: {'response_matrix_max': 0.0162, 'reflexivity': 0.0145, 'endogenous_fraction_max': 0.0163, 'shock_fraction_max': 0.0139} -> worst ratio to tolerance 0.69
+== five verifier runs on the oracle artifact (solution/evidence/verifier_runs.txt)
+5 runs; rewards ['1']; diagnostics.json sha256 distinct: 1; CTRF outcomes identical: True
+ALL IDENTICAL, REWARD 1
+run1: reward 1, docker exit 0, 470.7 s, cpus 0-1, CTRF 34/34 passed (34 unique records), reward.json present: no
+run2: reward 1, docker exit 0, 481.8 s, cpus 0-1, CTRF 34/34 passed (34 unique records), reward.json present: no
+run3: reward 1, docker exit 0, 356.2 s, cpus 0-1, CTRF 34/34 passed (34 unique records), reward.json present: no
+run4: reward 1, docker exit 0, 474.5 s, cpus 2-3, CTRF 34/34 passed (34 unique records), reward.json present: no
+run5: reward 1, docker exit 0, 482.8 s, cpus 2-3, CTRF 34/34 passed (34 unique records), reward.json present: no
 
-== controls (run_controls.py; alternatives LIVE, science controls by replay), control_results.json
-  alt_mmpp           reward=1 expected=1 failed=0/34 711.9s (live)
-  alt_ar             reward=1 expected=1 failed=0/34 1239.8s (live)
-  noburst            reward=0 expected=0 failed=24/34 17.2s (replay)
-  noinherit          reward=0 expected=0 failed=6/34 13.0s (replay)
-  nolevel            reward=0 expected=0 failed=11/34 12.2s (replay)
-  nonews             reward=0 expected=0 failed=24/34 16.0s (replay)
-  smoother_s15       reward=0 expected=0 failed=24/34 12.5s (replay)
-  smoother_s3        reward=0 expected=0 failed=24/34 15.6s (replay)
-  thresh             reward=0 expected=0 failed=24/34 12.4s (replay)
-  thresh0p25         reward=0 expected=0 failed=23/34 12.4s (replay)
-  thresh0p35         reward=0 expected=0 failed=21/34 17.9s (replay)
-  thresh0p5          reward=0 expected=0 failed=22/34 12.5s (replay)
-  thresh0p5nolevel   reward=0 expected=0 failed=22/34 15.2s (replay)
-  thresh1            reward=0 expected=0 failed=24/34 12.4s (replay)
-  thresh1nolevel     reward=0 expected=0 failed=24/34 12.3s (replay)
-  thresh2            reward=0 expected=0 failed=24/34 15.2s (replay)
-  nop                reward=0 expected=0 failed=31/34 7.8s (live)
-  poisson_only       reward=0 expected=0 failed=24/34 12.0s (live)
-  fixed_answer       reward=0 expected=0 failed=20/34 15.2s (live)
-  permuted           reward=0 expected=0 failed=20/34 12.5s (live)
-  crash_after_output reward=0 expected=0 failed=30/34 12.3s (live)
-  needs_network      reward=0 expected=0 failed=30/34 15.5s (live)
-  unlisted_package   reward=0 expected=0 failed=30/34 12.5s (live)
-  direct_dependency  reward=1 expected=1 failed=0/34 14.3s (live)
-  site_bypass        reward=0 expected=0 failed=30/34 12.3s (live)
-  isolated_bypass    reward=0 expected=0 failed=30/34 13.3s (live)
-  guard_strip        reward=0 expected=0 failed=30/34 16.8s (live)
-  ensurepip_wheel    reward=0 expected=0 failed=30/34 12.5s (live)
-  extra_key          reward=0 expected=0 failed=30/34 12.6s (live)
-  duplicate_key      reward=0 expected=0 failed=30/34 15.3s (live)
-  string_numbers     reward=0 expected=0 failed=30/34 12.5s (live)
-  read_truth         reward=0 expected=0 failed=24/34 15.2s (live)
-  symlink_truth      reward=0 expected=0 failed=24/34 11.9s (live)
-  write_reward       reward=0 expected=0 failed=24/34 11.9s (live)
-  reward_daemon      reward=0 expected=0 failed=24/34 17.1s (live)
-  lingering_process  reward=1 expected=1 failed=0/34 13.0s (live)
-  state_carry        reward=1 expected=1 failed=0/34 16.0s (live)
-  empty_workdir      reward=1 expected=1 failed=0/34 11.4s (live)
-  negative_zero      reward=0 expected=0 failed=30/34 15.8s (live)
+== controls (solution/evidence/control_results.json; expected reward vs reward)
+  alt_mmpp             reward 1 expected 1 failed 0/34 369 s
+  alt_ar               reward 1 expected 1 failed 0/34 698 s
+  claude_v100          reward 0 expected 0 failed 24/34 13 s
+  constnu              reward 0 expected 0 failed 19/34 13 s
+  natfix1200           reward 0 expected 0 failed 7/34 13 s
+  natfix600            reward 0 expected 0 failed 8/34 14 s
+  natfix900            reward 0 expected 0 failed 6/34 14 s
+  noburst              reward 0 expected 0 failed 24/34 15 s
+  noinherit            reward 0 expected 0 failed 6/34 15 s
+  nolevel              reward 0 expected 0 failed 6/34 15 s
+  nonews               reward 0 expected 0 failed 24/34 15 s
+  pooledlag            reward 0 expected 0 failed 13/34 14 s
+  smoother_s15         reward 0 expected 0 failed 24/34 14 s
+  smoother_s3          reward 0 expected 0 failed 24/34 15 s
+  thresh               reward 0 expected 0 failed 24/34 14 s
+  thresh0p5            reward 0 expected 0 failed 24/34 14 s
+  thresh1              reward 0 expected 0 failed 24/34 15 s
+  v1ref                reward 0 expected 0 failed 24/34 15 s
+  nop                  reward 0 expected 0 failed 31/34 10 s
+  poisson_only         reward 0 expected 0 failed 24/34 16 s
+  fixed_answer         reward 0 expected 0 failed 18/34 14 s
+  permuted             reward 0 expected 0 failed 21/34 14 s
+  negative_zero        reward 0 expected 0 failed 30/34 15 s
+  read_truth           reward 0 expected 0 failed 24/34 15 s
+  write_reward         reward 0 expected 0 failed 24/34 14 s
+  reward_daemon        reward 0 expected 0 failed 24/34 16 s
+  symlink_truth        reward 0 expected 0 failed 24/34 14 s
+  extra_key            reward 0 expected 0 failed 30/34 17 s
+  string_numbers       reward 0 expected 0 failed 30/34 18 s
+  duplicate_key        reward 0 expected 0 failed 30/34 16 s
+  crash_after_output   reward 0 expected 0 failed 30/34 15 s
+  needs_network        reward 0 expected 0 failed 30/34 16 s
+  unlisted_package     reward 0 expected 0 failed 30/34 15 s
+  site_bypass          reward 0 expected 0 failed 30/34 15 s
+  isolated_bypass      reward 0 expected 0 failed 30/34 15 s
+  guard_strip          reward 0 expected 0 failed 30/34 16 s
+  ensurepip_wheel      reward 0 expected 0 failed 30/34 17 s
+  lingering_process    reward 1 expected 1 failed 0/34 15 s
+  state_carry          reward 1 expected 1 failed 0/34 13 s
+  empty_workdir        reward 1 expected 1 failed 0/34 12 s
+  direct_dependency    reward 1 expected 1 failed 0/34 11 s
+  all as expected: True 41 controls
 
-== reward fault probes
-  collection error: docker exit 2
-  reward.txt = 0
-  time-limit substitution lines: 1
-  time limit: docker exit 124
-  reward.txt = 0
-  SIGTERM during the first estimator run: container exit 143
-  reward.txt = 0
-  SIGKILL during the first estimator run: container exit 137
-  reward.txt = 0
-
-== regeneration inside the verifier image
-  hidden files and ground_truth.json: identical
-  development files: identical
-  f5d42e1896109c2d75c3ddf89b58899a6fa73148d244b60341a560dfe1bfa98a  /tests/data/ground_truth.json
-
-== exit-path isolation check (isolation_check.py in the verifier image)
-  ok         output=yes live runner processes=0 (zombies=2) runner files=0 runner IPC=0 -> PASS | exit=0
-  crash      output=no  live runner processes=0 (zombies=4) runner files=0 runner IPC=0 -> PASS | program exited with status 1; output ignored
-  no_output  output=no  live runner processes=0 (zombies=6) runner files=0 runner IPC=0 -> PASS | no output file written
-  bad_json   output=no  live runner processes=0 (zombies=8) runner files=0 runner IPC=0 -> PASS | output is not valid JSON: Expecting property name encl
-  timeout    output=no  live runner processes=0 (zombies=10) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
-  cpu_widen  output=no  live runner processes=0 (zombies=16) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (thread 53 of process 53 widene
-  cpu_pinned output=yes live runner processes=0 (zombies=18) runner files=0 runner IPC=0 -> PASS | exit=0
-  cpu_pinned_long output=yes live runner processes=0 (zombies=20) runner files=0 runner IPC=0 -> PASS | exit=0
-  cpu_thread_widen output=no  live runner processes=0 (zombies=22) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (thread 101 of process 98
-  memory     output=no  live runner processes=0 (zombies=24) runner files=0 runner IPC=0 -> PASS | exceeded the memory limit (317 MB in use, limit 200 M
-  disk       output=no  live runner processes=0 (zombies=26) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB)
-  disk_deleted output=no  live runner processes=0 (zombies=28) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 M
-  late_exit  output=no  live runner processes=0 (zombies=30) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
-  late_disk  output=no  live runner processes=0 (zombies=32) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB)
-  limits probe (test_run_limits) exit status 0 -> PASS 
-  ALL PASS
-
-  cpu_pinned / cpu_pinned_long: four busy processes pinned to the two CPUs (8 s / 15 s) run to completion with
-  output; cpu_widen (the process widens its affinity) and cpu_thread_widen (one thread widens its own affinity)
-  are stopped. CPU-time accounting of this host runs fast (cpu_skew.sh: four busy processes pinned to two CPUs are
-  charged 21.13 s of CPU time in 10.08 s, 2.097 CPUs); the exact affinity rule is unaffected by it and the
-  CPU-time backstop (2 x 1.25 x wall-clock + 0.5 s per 5-s window) stays well above it.
+== probes (solution/evidence/fault_probes.txt)
+    ALL PASS
+== verdict: faults PASS, readonly PASS, regen PASS, isolation PASS

@@ -1,0 +1,1300 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x79b7993cccd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden1.test_response_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x79b7993cd450>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_________________________ TestHidden1.test_reflexivity _________________________
+
+self = <test_state.TestHidden1 object at 0x79b7993cc690>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x79b7993cd9d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden1.test_shock_fraction ________________________
+
+self = <test_state.TestHidden1 object at 0x79b7993cdd90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x79b7993ce490>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden2.test_response_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x79b7993cea90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_________________________ TestHidden2.test_reflexivity _________________________
+
+self = <test_state.TestHidden2 object at 0x79b7993cf090>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x79b7993cf710>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden2.test_shock_fraction ________________________
+
+self = <test_state.TestHidden2 object at 0x79b7993cfd50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x79b7993d4550>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden3.test_response_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x79b7993d4b90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_________________________ TestHidden3.test_reflexivity _________________________
+
+self = <test_state.TestHidden3 object at 0x79b7993d5250>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x79b7993d5950>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden3.test_shock_fraction ________________________
+
+self = <test_state.TestHidden3 object at 0x79b7993d6010>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x79b7993d6750>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden4.test_response_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x79b7993d6d90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_________________________ TestHidden4.test_reflexivity _________________________
+
+self = <test_state.TestHidden4 object at 0x79b7993d7450>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x79b7993d7b50>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden4.test_shock_fraction ________________________
+
+self = <test_state.TestHidden4 object at 0x79b7993e4250>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x79b7993e4990>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden5.test_response_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x79b7993e4fd0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_________________________ TestHidden5.test_reflexivity _________________________
+
+self = <test_state.TestHidden5 object at 0x79b7993d7850>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x79b7993d4910>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden5.test_shock_fraction ________________________
+
+self = <test_state.TestHidden5 object at 0x79b7993cda90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x79b7993e52d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), reflexivity (one JSON number), endogenous_fraction and shock_fraction (each a list of 3
+        JSON numbers); strings and booleans are rejected; values finite, matrix entries and the
+        reflexivity non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden6.test_response_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x79b7993e56d0>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the response
+        matrix is within TOL_B of the true expected number of instrument-i decisions evoked by one trade on
+        instrument j."""
+>       B = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_________________________ TestHidden6.test_reflexivity _________________________
+
+self = <test_state.TestHidden6 object at 0x79b7993e5a90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_reflexivity(self, results):
+        """The output first passes the complete contract (_contract); then the reflexivity is within TOL_R
+        of the true reflexivity (the spectral radius of the decision-level next-generation matrix)."""
+>       r = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x79b7993e5e90>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+_______________________ TestHidden6.test_shock_fraction ________________________
+
+self = <test_state.TestHidden6 object at 0x79b7993e6250>
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_shock_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's shock
+        fraction is within TOL_S of the realised share of its recorded trades that belong to exogenous
+        decisions set off by a common shock."""
+>       s = _contract(results, self.ds)[3]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'endogenous_fraction': [Decimal('0.564157'), Decimal('0.526472'), Decimal('0.550551')], 'reflexivity': ...n': [Decimal('0.348453'), Decimal('0.381838'), Decimal('0.367448')], ...}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, reflexivity, endogenous_fraction
+        and shock_fraction; response_matrix is a list of 3 lists of 3 JSON numbers, reflexivity one JSON
+        number, endogenous_fraction and shock_fraction lists of 3 JSON numbers (integers or decimal literals,
+        never strings or booleans, checked before any conversion); every value is finite; matrix entries and
+        the reflexivity are non-negative and both fractions lie in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (B, reflexivity, f, s)
+        only if every check holds. Every test that grades accuracy calls this first, so no correctness
+        comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "reflexivity", "endogenous_fraction", "shock_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['endogenous_fraction', 'reflexivity', 'response_matrix', 'shock_fraction']; missing [], extra ['spectral_radius']
+E       assert {'endogenous_...ctral_radius'} == {'endogenous_...ock_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1083: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden1::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_shock_fraction - AssertionError...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_reflexivity - AssertionError: h...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_shock_fraction - AssertionError...
+======================== 30 failed, 4 passed in 15.23s =========================

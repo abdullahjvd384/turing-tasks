@@ -14,12 +14,17 @@ Generative model
         logou       exp of a stationary Ornstein-Uhlenbeck process (correlation time tau) on a 10-s grid
         semimarkov  gamma(3) regimes of mean length tau, a fresh log-normal value per regime
       The level starts three hours before the record (stationary at time 0).
-    * Common shocks (exogenous, unobserved): the triggers of cross-pair algorithms that trade several of the
-      instruments at once (basket rebalancers on randomised schedules); trigger times form a homogeneous Poisson
-      process of rate nu on [-W, end), W = 5 s, independent of everything else. Each trigger places one decision
-      on each instrument of a random set S with |S| >= 2 (law pi over {0,1}, {0,2}, {1,2}, {0,1,2}); the decision on
-      instrument i in S has its primary trade at trigger time + D_i, the D_i independent with one lag law on [0, W]
-      (exp truncated, unif or beta: polling and sequential order submission), independent of S. Shock decisions
+    * Common shocks (exogenous, unobserved): the triggers (basket slices) of one dominant cross-pair rebalancer per
+      dataset; trigger times on [-W, end), W = 5 s, form a Cox process whose rate alternates between the
+      rebalancer's ACTIVE PERIODS (timer-driven, exponential durations of mean `on`, slices at random times with rate
+      nu (on + off) / on) and IDLE periods (exponential durations of mean `off`, rate 0): mean rate nu, stationary
+      start, independent of the levels and of the background decisions. Each trigger places one decision on each
+      instrument of a random set S with |S| >= 2 (law pi over {0,1}, {0,2}, {1,2}, {0,1,2}); the decision on
+      instrument i in S has its primary trade at trigger time + D_i, the D_i independent of each other and of S,
+      D_i from an INSTRUMENT-SPECIFIC unimodal (or flat) lag law (exp truncated, unif or beta on a sub-window of
+      [0, W]): a staggered per-pair schedule, each pair's order sent in its own time slot with independent jitter
+      (polling, quote refresh, latency); the slot does not depend on which other pairs are in the slice, and the
+      windows may overlap, so the order of two pairs can reverse. Shock decisions
       are exogenous decisions like the background ones (they may be bursts and their trades evoke decisions);
       decisions of a trigger falling outside the record are not recorded.
     * Bursts. With probability p a decision (any kind) is a burst: n >= 1 follow-on trades follow its primary trade
@@ -77,53 +82,63 @@ def leg_matrix(stay):
 
 # B: responses (rows: instrument of the evoked decision, columns: instrument of the evoking trade); c, g: Lomax scale
 # (s) and tail exponent per evoking instrument; m: background decision rate (per s); amp, peak: daily shape; level:
-# form, sd (log-sd), tau (s); burst: burst law; shock: rate nu (per s), subset law pi over SUBSETS, lag law.
+# form, sd (log-sd), tau (s); burst: burst law; shock: mean trigger rate nu (per s), subset law pi over SUBSETS, lag:
+# instrument -> (law, parameters, lo, hi) on [lo, hi] s, on / off: mean session / pause durations (s).
 SPECS = {
     "dev/dataset_1": dict(seed=3901, B=[[0.260, 0.060, 0.000], [0.050, 0.220, 0.040], [0.000, 0.090, 0.240]], c=[4, 9, 6],
                           g=[.5, .7, .6], m=[0.000547, 0.000515, 0.000547], amp=[.6, .4, .7], peak=[15, 16, 14],
                           level=dict(form="jump", sd=.65, tau=1800),
                           burst=dict(p=.25, law="poisson", nu=2.0, mix=leg_matrix(.8), delay="exp", scale=.6),
-                          shock=dict(nu=0.000707, pi=[.3, .2, .2, .3], lag="exp", scale=1.2)),
+                          shock=dict(nu=0.000707, pi=[.3, .2, .2, .3],
+                                        lag={0: ("unif", {}, 0.0, 1.0), 1: ("exp", {"scale": 0.5}, 1.5, 3.0), 2: ("beta", {"a": 3.0, "b": 2.0}, 3.0, 5.0)}, on=500.0, off=3500.0)),
     "dev/dataset_2": dict(seed=3902, B=[[0.286, 0.038, 0.038], [0.029, 0.267, 0.057], [0.057, 0.029, 0.248]], c=[3, 7, 14],
                           g=[.4, .6, .8], m=[0.000666, 0.000703, 0.000666], amp=[.5, .7, .4], peak=[16, 15, 17],
                           level=dict(form="logou", sd=.6, tau=2400),
                           burst=dict(p=.20, law="geom", nmean=3.0, mix=leg_matrix(.7), delay="unif"),
-                          shock=dict(nu=0.000666, pi=[.25, .25, .25, .25], lag="unif")),
+                          shock=dict(nu=0.000666, pi=[.25, .25, .25, .25],
+                                        lag={2: ("exp", {"scale": 0.3}, 0.0, 1.2), 0: ("beta", {"a": 2.0, "b": 2.0}, 1.0, 3.0), 1: ("unif", {}, 2.5, 5.0)}, on=240.0, off=2800.0)),
     "dev/dataset_3": dict(seed=3903, B=[[0.177, 0.118, 0.000], [0.049, 0.138, 0.049], [0.099, 0.059, 0.217]], c=[5, 3.5, 11],
                           g=[.6, .45, .75], m=[0.000528, 0.000557, 0.000469], amp=[.9, .9, .7], peak=[14, 15, 16],
                           level=dict(form="semimarkov", sd=.7, tau=2000),
                           burst=dict(p=.30, law="fixed", nmax=5, mix=leg_matrix(.85), delay="beta", a=2.0, b=3.0),
-                          shock=dict(nu=0.000586, pi=[.4, .15, .15, .3], lag="beta", a=1.5, b=3.0)),
+                          shock=dict(nu=0.000586, pi=[.4, .15, .15, .3],
+                                        lag={1: ("beta", {"a": 2.0, "b": 3.0}, 0.0, 1.5), 2: ("unif", {}, 1.2, 2.6), 0: ("exp", {"scale": 0.6}, 2.6, 5.0)}, on=330.0, off=3300.0)),
     "hidden/dataset_1": dict(seed=39101, B=[[0.236, 0.049, 0.069], [0.069, 0.216, 0.000], [0.029, 0.098, 0.196]], c=[3, 6, 4],
                              g=[.5, .7, .6], m=[0.000511, 0.000511, 0.000541], amp=[.7, .5, .8], peak=[15, 14, 16],
                              level=dict(form="jump", sd=.72, tau=2700),
                              burst=dict(p=.25, law="poisson", nu=2.0, mix=leg_matrix(.75), delay="exp", scale=.5),
-                             shock=dict(nu=0.000722, pi=[.3, .2, .2, .3], lag="exp", scale=1.0)),
+                             shock=dict(nu=0.000722, pi=[.3, .2, .2, .3],
+                                        lag={0: ("unif", {}, 0.0, 1.0), 1: ("exp", {"scale": 0.5}, 1.5, 3.0), 2: ("beta", {"a": 3.0, "b": 2.0}, 3.0, 5.0)}, on=240.0, off=3000.0)),
     "hidden/dataset_2": dict(seed=39102, B=[[0.326, 0.029, 0.000], [0.029, 0.288, 0.029], [0.000, 0.029, 0.307]], c=[2.5, 5, 12],
                              g=[.42, .6, .85], m=[0.000656, 0.000721, 0.000656], amp=[.4, .6, .5], peak=[17, 16, 15],
                              level=dict(form="logou", sd=.75, tau=3000),
                              burst=dict(p=.22, law="geom", nmean=2.8, mix=leg_matrix(.8), delay="unif"),
-                             shock=dict(nu=0.000656, pi=[.25, .25, .25, .25], lag="unif")),
+                             shock=dict(nu=0.000656, pi=[.25, .25, .25, .25],
+                                        lag={2: ("exp", {"scale": 0.3}, 0.0, 1.2), 0: ("beta", {"a": 2.0, "b": 2.0}, 1.0, 3.0), 1: ("unif", {}, 2.5, 5.0)}, on=450.0, off=4000.0)),
     "hidden/dataset_3": dict(seed=39103, B=[[0.200, 0.100, 0.000], [0.120, 0.200, 0.000], [0.030, 0.030, 0.160]], c=[4, 3, 8],
                              g=[.55, .45, .7], m=[0.000552, 0.000483, 0.000759], amp=[.9, .8, .6], peak=[14, 15, 13],
                              level=dict(form="semimarkov", sd=.75, tau=1600),
                              burst=dict(p=.20, law="fixed", nmax=6, mix=leg_matrix(.6), delay="beta", a=3.0, b=2.0),
-                             shock=dict(nu=0.000897, pi=[.5, .1, .1, .3], lag="beta", a=1.2, b=2.5)),
+                             shock=dict(nu=0.000897, pi=[.5, .1, .1, .3],
+                                        lag={1: ("unif", {}, 0.0, 1.2), 2: ("beta", {"a": 2.0, "b": 2.0}, 1.2, 3.2), 0: ("exp", {"scale": 0.5}, 3.0, 5.0)}, on=250.0, off=2750.0)),
     "hidden/dataset_4": dict(seed=39104, B=[[0.140, 0.030, 0.050], [0.050, 0.140, 0.000], [0.000, 0.050, 0.160]], c=[5, 3, 7],
                              g=[.6, .5, .7], m=[0.000593, 0.000593, 0.000593], amp=[.6, .6, .6], peak=[15, 15, 15],
                              level=dict(form="jump", sd=.72, tau=1500),
                              burst=dict(p=.35, law="poisson", nu=1.5, mix=leg_matrix(.85), delay="exp", scale=.8),
-                             shock=dict(nu=0.000949, pi=[.15, .15, .15, .55], lag="exp", scale=2.0)),
+                             shock=dict(nu=0.000949, pi=[.15, .15, .15, .55],
+                                        lag={0: ("beta", {"a": 2.0, "b": 3.0}, 0.0, 1.5), 2: ("exp", {"scale": 0.4}, 1.2, 2.8), 1: ("beta", {"a": 3.0, "b": 2.0}, 2.8, 5.0)}, on=240.0, off=3000.0)),
     "hidden/dataset_5": dict(seed=39105, B=[[0.240, 0.080, 0.000], [0.080, 0.180, 0.080], [0.000, 0.120, 0.240]], c=[9, 2.5, 4],
                              g=[.8, .45, .6], m=[0.000746, 0.000671, 0.000746], amp=[.3, .7, .9], peak=[12, 18, 15],
                              level=dict(form="logou", sd=.75, tau=2400),
                              burst=dict(p=.20, law="geom", nmean=3.2, mix=leg_matrix(.6), delay="unif"),
-                             shock=dict(nu=0.000597, pi=[.2, .4, .2, .2], lag="unif")),
+                             shock=dict(nu=0.000597, pi=[.2, .4, .2, .2],
+                                        lag={2: ("unif", {}, 0.0, 1.0), 1: ("exp", {"scale": 0.6}, 1.0, 3.0), 0: ("unif", {}, 3.0, 5.0)}, on=400.0, off=4000.0)),
     "hidden/dataset_6": dict(seed=39106, B=[[0.263, 0.019, 0.000], [0.094, 0.207, 0.019], [0.047, 0.094, 0.188]], c=[2.2, 6, 16],
                              g=[.45, .65, .88], m=[0.000627, 0.000456, 0.000399], amp=[.8, .8, .8], peak=[16, 16, 16],
                              level=dict(form="semimarkov", sd=.75, tau=3600),
                              burst=dict(p=.25, law="fixed", nmax=6, mix=leg_matrix(.8), delay="exp", scale=.4),
-                             shock=dict(nu=0.000627, pi=[.35, .1, .35, .2], lag="beta", a=2.0, b=2.0)),
+                             shock=dict(nu=0.000627, pi=[.35, .1, .35, .2],
+                                        lag={1: ("exp", {"scale": 0.3}, 0.0, 1.0), 0: ("unif", {}, 1.5, 3.0), 2: ("beta", {"a": 2.0, "b": 2.0}, 3.0, 5.0)}, on=400.0, off=3600.0)),
 }
 
 
@@ -202,6 +217,25 @@ def window_draw(rng, kind, law, lo, hi, n):
     return lo + x
 
 
+def trigger_times(rng, sh):
+    """Trigger times on [-W, end): a Cox process whose rate alternates between sessions (exponential durations of mean
+    on, rate nu (on + off) / on) and pauses (exponential durations of mean off, rate 0); mean rate nu, stationary start."""
+    t0, t1 = -SHOCK_W, RECORD_S
+    on, off = sh["on"], sh["off"]
+    rate = sh["nu"] * (on + off) / on
+    active = rng.uniform() < on / (on + off)
+    t = t0
+    out = []
+    while t < t1:
+        d = rng.exponential(on if active else off)
+        if active:
+            b = min(t + d, t1)
+            out.append(rng.uniform(t, b, rng.poisson(rate * (b - t))))
+        t += d
+        active = not active
+    return np.sort(np.concatenate(out)) if out else np.zeros(0)
+
+
 def simulate(spec, rng):
     """Returns time, instrument, endo (0/1), kind (0 background, 1 shock, 2 evoked) per trade, sorted by recorded
     time, and the number of shocks with at least two recorded decisions."""
@@ -228,12 +262,13 @@ def simulate(spec, rng):
                * (1.0 + spec["amp"][i] * np.cos(2.0 * np.pi * (hour - spec["peak"][i]) / 24.0)))
         for t0 in cand[rng.uniform(0.0, 1.0, len(cand)) < lam / top]:
             execute(t0, i, 0, 0)
-    taus = np.sort(rng.uniform(-SHOCK_W, RECORD_S, rng.poisson(sh["nu"] * (RECORD_S + SHOCK_W))))
     nshock = 0
-    for tau in taus:
+    for tau in trigger_times(rng, sh):
         S = SUBSETS[rng.choice(len(SUBSETS), p=sh["pi"])]
         rec = 0
-        for i, d in zip(S, window_draw(rng, sh["lag"], sh, 0.0, SHOCK_W, len(S))):
+        for i in S:
+            kind_, law_, lo_, hi_ = sh["lag"][i]
+            d = window_draw(rng, kind_, law_, lo_, hi_, 1)[0]
             if 0.0 <= tau + d < RECORD_S:
                 execute(tau + d, i, 0, 1); rec += 1
         nshock += rec >= 2
