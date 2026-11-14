@@ -212,6 +212,12 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   story names, not just its time scale: the second #393545 FAIL was a filter with no transmission latency and no
   refractoriness ('calling it an idealisation does not make it negligible'). Before generating data, let a
   read-only subagent play the strict check-10 reviewer on the generator + premise table. REVIEW_CHECKS B1.9.
+  **Observability (#404488 AR 2026-11-14, check 10 FAIL):** when an agent of the story acts on structure the record
+  hides (which decision a trade belongs to, a cause, a role), the README must name the real channel through which
+  that agent sees it (e.g. clip size and side on the public tape) and claim no more linkage than the generator uses
+  (#404488 claimed cross-pair linkage its rule never needed). The story must match the rule word for word: no
+  "latest print" bots for a decision-aware rule. Measure the perfect-recognition idealisation by re-simulating with
+  imperfect recognition.
 - Hardening (`docs/HARDENING_PRINCIPLES.md`): traps inside a fully stated model fail; difficulty survives only when
   the agent's own checks cannot see the error; combine a long-diagnostic crux with a default-attractor crux; state the
   metric and threshold, hide only the form of the structure. Solved crux families: see memory `solved-crux-families`.

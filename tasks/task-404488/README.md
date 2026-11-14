@@ -2,7 +2,7 @@
 
 Write an estimator that recovers the trade-level branching matrix (reflexivity), the endogenous fractions and the
 abandoned-reaction shares of three instruments from 30-day trade records, in which a trade's pending reactions are
-abandoned as soon as a different trading decision trades on the same instrument (decision-level supersession), on top
+abandoned 0.05 s after a different trading decision trades on the same instrument (decision-level supersession), on top
 of unlabelled execution bursts that inherit their decision's cause and a randomly varying activity level of unstated
 form; graded on hidden datasets.
 
@@ -12,10 +12,12 @@ How much trading reacts to earlier trading (reflexivity) is read off a mutually 
 times: the spectral radius of its branching matrix and the endogenous share (Filimonov and Sornette 2012; Hardiman
 et al. 2013); execution bursts inflate it unless the latent decisions are rebuilt (Filimonov and Sornette 2015;
 #393492's crux). In a Hawkes model the reactions to all past trades ADD UP. Here reacting traders follow the latest
-decision on each instrument: a trade's pending reactions are abandoned once a different decision trades on that
-instrument (0.05 s later, when the print is visible), and the newer decision's trades carry the reactions from then
-on. Trades of one decision (a burst's legs) never cancel each other's reactions. Which trades are still "live"
-therefore depends on the unlabelled decision partition.
+parent order (decision) on each instrument. They recognise its child trades on that instrument by their common
+size and side, which the public trade feed shows and the record omits. A trade's pending reactions are abandoned
+once a different decision prints on that instrument (0.05 s later, once the print is seen), and the newer decision's
+trades carry the reactions from then on. Trades of one decision (a burst's legs) never cancel each other's reactions.
+Which trades are still "live" therefore depends on a decision partition that the reacting traders see and the
+estimator does not.
 
 1. **Decision-level supersession (new crux; two default attractors with opposite signs).** The plain Hawkes sum
    (#393492's model and every textbook) treats every trade as live for 600 s: it reads the realised reactions as the
@@ -62,32 +64,75 @@ validation on simulations of the stated class, including the discovery that marg
 probabilities are biased when most trades are legs, so the joint partition must be sampled (6 h); speed-up to the
 600-s limit (1 h).
 
-**Physical premise.** One venue that trades around the clock (a crypto-asset venue, hours in UTC); three
-thin, related instruments (one token against three quote assets). Exogenous decisions are outside orders; evoked
-decisions are reactions of bots and screen traders seconds to minutes after a print. Supersession is the stylised
-behaviour of reactions keyed to the latest print: event-driven bots recompute their signal on every new print and
-drop a pending action built on the old one, and slower bots that poll the last-price ticker only ever see the latest
-trade. Arbitrageurs key to the source pair, so only prints on the parent's own instrument cancel. A burst is one
-decision executed as several separate child orders within 2 s (an execution bot slicing a parent order into IOC /
-market children, iceberg refills, cross-pair triangular legs), not the simultaneous fills of one sweeping order, which
-share a timestamp. Idealisations, stated in the instruction: reacting traders identify the decision a trade belongs to
-(every child order of a decision, also on another pair, counts as linked); abandonment is all-or-nothing,
-0.05 s after the superseding print, whatever its size or side; a parent's first reaction on its own instrument ends
-it, so apart from reactions within 0.05 s of the first, each trade evokes at most one same-instrument reaction; one
-linear rule for every trade; independent instrument levels (token-wide news shows up as cross-pair legs and
-reactions, not in the levels); one time scale per activity level (real activity varies over many scales); a
-complete record from an empty start.
+**Physical premise.** One venue that trades around the clock (a crypto-asset venue, hours in UTC); three thin,
+related instruments (one token against three quote assets). Exogenous decisions are outside orders; evoked decisions
+are reactions of bots seconds to minutes after a print (fast event-driven bots and slower ones with minute-scale
+reaction times). A decision is a parent order. When it is a burst, an execution bot works it as separate IOC /
+market child orders within 2 s (cross-pair triangular legs included), not as the simultaneous fills of one sweeping
+order, which share a timestamp. The venue's public aggregate-trade feed reports one print per taker order and price,
+with its quantity and taker side (fills of one taker order at one price are merged, as in Binance's aggregate-trade
+stream); the record keeps only times and pairs.
+
+*Who sees the decisions.* The execution bot divides the parent evenly: every child of a decision on a pair has the
+same size (the parent's quantity on that pair over its number of children there, so no remainder child) and the same
+side. Each child is sized within the quantity at the best price, so it fills at one price and prints once with its
+full size; the generator writes exactly one trade per child. Fixed clip sizes do exist in practice (e.g. the peaks
+of iceberg orders, Frey and Sandas 2017, though those rest passively). The even split is also the optimal schedule
+of the textbook execution models (Bertsimas and Lo 1998; Almgren and Chriss 2001), but there it spreads over minutes
+to days; applying it within 2 s is this task's assumption, consistent with them but not measured. Two decisions
+showing the same clip and side on one pair is assumed rare; its effect is measured below.
+
+The reacting traders are latest-parent bots. On each pair they follow the most recent parent order: they read a
+print with its clip and side as that parent continuing, and any other print as a new parent order. They then re-key
+to the new parent and drop their pending reactions to the old one 0.05 s later, once they have seen the print. That
+large parent orders can be detected from public order flow is documented (van Kervel and Menkveld 2019; Korajczyk
+and Murphy 2019), although those studies follow parents over minutes to hours; Yang and Zhu 2020 model back-runners
+who learn from such flow and the informed traders who then hide it. Hiding pays over long executions. A burst here
+is an urgent execution finished within 2 s, before a follower could trade ahead of its remaining children, so its
+bot gains little from disguising its slicing. That it does not disguise it is this task's assumption. Recognising a
+parent print by print, by clip and side, and the re-keying rule are this task's assumptions. A reaction is itself a
+new parent order, so a parent's first reaction on its own pair makes the bots re-key to it. They are single-signal
+bots, not the several back-runners trading along one parent that those papers study.
+
+Only prints on the same pair are compared, and the generator's liveness rule (`tests/generate_data.py`, `simulate`)
+uses nothing else, so no linkage across pairs is assumed. A decision's first print on another pair starts a new
+followed parent there, and its later prints there continue it. The partition the reacting traders see is hidden from
+the estimator.
+
+*Recognition, measured.* Given single-print children of one even size, recognition fails only when two decisions
+show the same clip and side on one pair. `solution/evidence/recognition_sensitivity.txt` re-simulates the six hidden
+specifications with the generator's own simulator, changing only the matching key, three realisations each. If 5 %
+(10 %) of new decisions shared the followed parent's clip, the realised abandoned shares would fall by at most 0.016
+(0.023) and the endogenous fractions move by at most 0.014 (0.025). Both are smaller than the bounds of 0.040 and
+0.035.
+
+Without these conditions the rule does not hold. Children of varying size (randomised slicing), or children that
+fill at several prices, would be read as new parents. The same file shows that if 5 % (10 %) of children were such
+children, the abandoned shares would rise by up to 0.038 (0.071). Reading every print as new (the latest-print
+`lastprint` control) raises them by 0.23 to 0.28. Even, single-print slicing is therefore an assumption about the
+venue's participants, and these numbers are its measured size.
+
+Further idealisations, stated in the instruction:
+- Abandonment is all-or-nothing, 0.05 s after the superseding print, whatever that print's size.
+- A parent's first reaction on its own instrument ends it. Apart from reactions within 0.05 s of the first, each
+  trade therefore evokes at most one same-instrument reaction.
+- One linear rule applies to every trade.
+- The instrument levels are independent: outside flow on each pair comes largely from participants who hold or fund
+  in that pair's quote asset, and token-wide news shows up as cross-pair legs and reactions, not in the levels.
+- Each activity level has one time scale (real activity varies over many scales).
+- The record is complete and starts empty.
 
 | Quantity | Generated (hidden) | Real-world range | Source / status |
 |---|---|---|---|
 | trades per instrument per day | 490-748 (45,347-57,888 per 30-day file) | thin pairs: hundreds to a few thousand per day | assumption (venue choice), as #393492 |
 | exogenous decisions | 81-151 per instrument per day | tens to hundreds per day for thin pairs | assumption (sets the trade count) |
 | daily shape | amplitude 0.4-0.6, peak 13-17 h UTC; at most 1.216 within any hour | 24-h crypto activity cycles, peak at the European / US overlap | Eross et al. 2019 |
-| activity level | log-sd 0.72-0.74 (sd / mean 0.82-0.85), regimes / correlation time 22-35 min (1300-2100 s) | activity and volatility regimes of tens of minutes; 30-min trade counts vary by a factor 2-3 beyond the daily cycle | Bacry, Mastromatteo and Muzy 2015; Andersen and Bollerslev 1997 |
-| reaction delay | 0.05-s latency plus a power law, scale 2-20 s, tail exponent 1.40-1.90, cut 600 s later; per dataset one fast instrument (scale 2-3 s, exponent 1.80-1.90) and one slow (scale 15-20 s, exponent 1.40-1.45); median 2.5-44 s, 90th percentile 25-305 s | bots react within seconds, screen traders and pollers in tens of seconds to minutes; power-law kernels from milliseconds to minutes | Hardiman, Bercot and Bouchaud 2013 (kernel shape); Hasbrouck and Saar 2013 (low-latency reaction) |
+| activity level | log-sd 0.72-0.74 (sd / mean 0.82-0.85), regimes / correlation time 22-35 min (1300-2100 s) | activity and volatility regimes of tens of minutes; 30-min trade counts vary by a factor 2-3 beyond the daily cycle (the factor is an assumption) | Bacry, Mastromatteo and Muzy 2015; Andersen and Bollerslev 1997 |
+| reaction delay | 0.05-s latency plus a power law, scale 2-20 s, tail exponent 1.40-1.90, cut 600 s later; per dataset one fast instrument (scale 2-3 s, exponent 1.80-1.90) and one slow (scale 15-20 s, exponent 1.40-1.45); median 2.5-44 s, 90th percentile 25-305 s | fast bots react within seconds, slower bots in tens of seconds to minutes; power-law kernels from milliseconds to minutes | Hardiman, Bercot and Bouchaud 2013 (power-law kernel shape; reported exponents vary, theirs about 1.15); Hasbrouck and Saar 2013 (low-latency reaction) |
 | reflexivity | potential spectral radius 0.640-0.720; 34-36 % of the potential reactions abandoned | Hawkes branching ratios about 0.7 in order flow | Filimonov and Sornette 2012 |
-| bursts | 38-50 % of decisions; 3.4-5.5 further trades per burst (at most 12), 1.48-2.48 per decision, so 58-73 % of the trades are further trades; 0.01-2 s after the primary; own instrument w.p. 0.65-0.82 | execution algorithms split a decision into several child orders; splitting is the main source of order-flow persistence; cross-pair (triangular) legs within seconds | Lillo, Mike and Farmer 2005; Toth, Palit, Lillo and Farmer 2015; Makarov and Schoar 2020 (cross-pair); the 58-73 % share is an assumption consistent with this literature, not a measured value |
-| supersession | a pending reaction dropped 0.05 s after a different decision prints on the parent's instrument | event-driven re-evaluation on every print; most algorithmic orders are revised within seconds | Hasbrouck and Saar 2009 (fleeting orders; analogy only); model precedent: latest-event (Wold, Granger-Busca) intensities, Figueiredo et al. 2018 |
+| bursts | 38-50 % of decisions; 3.4-5.5 further trades per burst (at most 12), 1.48-2.48 per decision, so 58-73 % of the trades are further trades; 0.01-2 s after the primary; own instrument w.p. 0.65-0.82 | execution algorithms split a decision into several child orders; splitting is the main source of order-flow persistence; arbitrage links related markets; cross-pair (triangular) legs within seconds are an assumption | Lillo, Mike and Farmer 2005; Toth, Palit, Lillo and Farmer 2015; Makarov and Schoar 2020 (cross-market arbitrage); the 58-73 % share is an assumption consistent with this literature, not a measured value |
+| supersession | a pending reaction dropped 0.05 s after a print of a different decision (another clip size or side) on the parent's pair; prints on other pairs never compared | public trade feeds give quantity and taker side per print; large parent orders are detectable from public order flow (studied over minutes to hours); per-print recognition by clip and the re-keying of single-signal bots are assumptions | van Kervel and Menkveld 2019; Korajczyk and Murphy 2019; Yang and Zhu 2020 (back-running and hiding); model precedent: latest-event (Wold, Granger-Busca) intensities, Figueiredo et al. 2018 |
+| recognition of a parent's children on a pair | exact: children of one decision on a pair split evenly (one size, one side, no remainder), each sized within the best level so it prints once (aggregate-trade feed); clips distinct across decisions | fixed clip sizes exist (iceberg peaks); coinciding clips possible (round lots); randomised child sizes or multi-price fills defeat recognition (assumed absent) | Frey and Sandas 2017 (fixed clips, passive); Bertsimas and Lo 1998, Almgren and Chriss 2001 (even split, longer horizons); measured: 5 % / 10 % coinciding clips move q by at most -0.016 / -0.023, 5 % / 10 % children of another size by +0.038 / +0.071, every print read as new by +0.23 to +0.28 (`recognition_sensitivity.txt`) |
 | abandoned share of each instrument's trades | 0.271-0.436 | - | consequence of the rate and delay rows |
 
 ## Reference solution
@@ -113,7 +158,7 @@ value is represented within 7.5 %; misspecified for the log-OU and semi-Markov l
 generated cosine shapes depart from their hourly means by at most 10.1 %); their joint effect is bounded by the 60-min
 smoothed level, which has neither, landing within 0.59-0.85 of the bounds (`level_variants.txt`), and by the two
 alternatives with other level models and profiles; windows applied to millisecond-rounded times (2.4 % of the hidden
-trades have a predecessor within 1.5 ms of a window edge at 0.01, 0.05 or 2 s). Runtime: 555 to 916 s per hidden file on this laptop with 12 to 20 fits at once; 371 s for the
+trades have a predecessor within 1.5 ms of a window edge at 0.01, 0.05 or 2 s). Runtime: 555 to 916 s per hidden file on this laptop with 12 to 20 fits at once; 378 s for the
 three development files in the agent image (offline oracle). `solution/solve.sh` installs it and runs it on the
 development data.
 
@@ -242,7 +287,7 @@ the fraction estimator, the seed and the sweep count, not to the sampler.
 
 **Validation runs** (final version, `solution/evidence/final_validation.txt`). Offline oracle run: the agent image
 (`docker run --network none`, 2 CPUs, 4096 MB) runs `solution/solve.sh`, which installs `estimate.py` (sha256
-identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 396 s for the three files
+identical to `solution/estimate.py`) and runs it on the three development datasets: exit 0, 378 s for the three files
 (`offline_oracle.txt`). Five verifier runs on that identical oracle artifact: reward 1 each (34 of 34 checks),
 sessions of 509 to 722 s for six files with the probes, identical CTRF outcomes and byte-identical
 `diagnostics.json` (sha256 0f556c547647...; the reference uses a fixed seed). Its errors on the hidden files: at most
@@ -294,9 +339,11 @@ independent implementation of the sampler (open risk; `gibbs_unit_test.txt` chec
 
 Not run (author's decision): blind / model trials. Not run (time): local Harbor runs.
 
-References: Andersen, T. G. and Bollerslev, T. (1997). Intraday periodicity and volatility persistence in financial
+References: Almgren, R. and Chriss, N. (2001). Optimal execution of portfolio transactions. Journal of Risk 3(2),
+5-39. Andersen, T. G. and Bollerslev, T. (1997). Intraday periodicity and volatility persistence in financial
 markets. Journal of Empirical Finance 4, 115-158. Bacry, E., Mastromatteo, I. and Muzy, J.-F. (2015). Hawkes processes in finance. Market Microstructure
-and Liquidity 1(1), 1550005. Carter, C. K. and Kohn, R. (1994). On Gibbs sampling for state space models. Biometrika
+and Liquidity 1(1), 1550005. Bertsimas, D. and Lo, A. W. (1998). Optimal control of execution costs. Journal of
+Financial Markets 1(1), 1-50. Carter, C. K. and Kohn, R. (1994). On Gibbs sampling for state space models. Biometrika
 81(3), 541-553. Celeux, G. and Diebolt, J. (1985). The SEM algorithm: a probabilistic teacher algorithm derived from
 the EM algorithm for the mixture problem. Computational Statistics Quarterly 2, 73-82. Daley, D. J. and Vere-Jones,
 D. (2003). An Introduction to the Theory of Point Processes, Vol. I. Springer. Eross, A., McGroarty, F., Urquhart, A.
@@ -305,11 +352,15 @@ Figueiredo, F., Borges, G. R., de Melo, P. O. S. V. and Assuncao, R. (2018). Fas
 using Wold processes. Advances in Neural Information Processing Systems 31. Filimonov, V. and Sornette, D. (2012).
 Quantifying reflexivity in financial markets: toward a prediction of flash crashes. Physical Review E 85, 056108.
 Filimonov, V. and Sornette, D. (2015). Apparent criticality and calibration issues in the Hawkes self-excited point
-process model: application to high-frequency financial data. Quantitative Finance 15(8), 1293-1314. Hardiman, S. J.,
+process model: application to high-frequency financial data. Quantitative Finance 15(8), 1293-1314. Frey, S. and Sandas, P. (2017). The impact of iceberg orders in limit order books. Quarterly Journal of
+Finance 7(3), 1750007. Hardiman, S. J.,
 Bercot, N. and Bouchaud, J.-P. (2013). Critical reflexivity in financial markets: a Hawkes process analysis. European
-Physical Journal B 86, 442. Hasbrouck, J. and Saar, G. (2009). Technology and liquidity provision: the blurring of
-traditional definitions. Journal of Financial Markets 12(2), 143-172. Hasbrouck, J. and Saar, G. (2013). Low-latency
-trading. Journal of Financial Markets 16(4), 646-679. Lillo, F., Mike, S. and Farmer, J. D. (2005). Theory for long memory in supply
+Physical Journal B 86, 442. Hasbrouck, J. and Saar, G. (2013). Low-latency
+trading. Journal of Financial Markets 16(4), 646-679. Korajczyk, R. A. and Murphy, D. (2019). High-frequency market
+making to large institutional trades. Review of Financial Studies 32(3), 1034-1067. Lillo, F., Mike, S. and Farmer, J. D. (2005). Theory for long memory in supply
 and demand. Physical Review E 71, 066122. Makarov, I. and Schoar, A. (2020). Trading and arbitrage in cryptocurrency
 markets. Journal of Financial Economics 135(2), 293-319. Toth, B., Palit, I., Lillo, F. and Farmer, J. D. (2015). Why
-is equity order flow so persistent? Journal of Economic Dynamics and Control 51, 218-239.
+is equity order flow so persistent? Journal of Economic Dynamics and Control 51, 218-239. van Kervel, V. and
+Menkveld, A. J. (2019). High-frequency trading around large institutional orders. Journal of Finance 74(3),
+1091-1137. Yang, L. and Zhu, H. (2020). Back-running: seeking and hiding fundamental information in order flows.
+Review of Financial Studies 33(4), 1484-1533.

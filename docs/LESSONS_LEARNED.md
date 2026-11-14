@@ -845,3 +845,16 @@ removes an empty target only with `os.rmdir`; it never deletes. `make_upload.py`
 `solution/**/*.sh`. Audit on the day: the same pattern in 20 other task folders (offline_oracle.py `rmtree(ART)`,
 verifier_runs.py `rmtree(keep)`, final_validation.sh `rm -rf "$logs"` / `"$W/oracle_artifact"` / `"$1"`), 10 of them in
 registered platform copies. Lesson: a shipped helper is read as code a reviewer runs; it may create, never destroy.
+
+## #404488 L2 review, 2026-11-14 (score 4.67): Physical premise FAIL, unobservable decision linkage
+
+Scientific validity check 10 failed on one effect: "assumes reacting traders distinguish another trader's decision
+across its unlabelled, possibly cross-pair child trades. Latest-public-print bots cannot generally observe that
+linkage; excluding same-decision legs from cancellation therefore changes the graded liveness and abandoned share,
+not merely presentation." The README had told the reacting traders as latest-print bots and pollers (which IS the
+wrong `lastprint` rule) and then declared the decision-aware rule an idealisation, claiming cross-pair linkage the
+generator never used. The judge does not accept an idealisation of something the named agents cannot perceive;
+materiality is read from our own controls (lastprint 6x the tolerance). Fix v2.0.1 without new data: name the real
+channel (equal-size child orders, per-print quantity and taker side on the public feed, parent-order tracking by
+HFTs, cited), claim only what the generator uses (same-pair comparison), and measure the perfect-recognition
+idealisation by re-simulation (recognition_sensitivity.txt). Rule: CLAUDE.md Science design "Observability".

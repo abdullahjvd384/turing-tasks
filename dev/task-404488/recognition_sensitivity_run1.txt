@@ -1,0 +1,65 @@
+Recognition sensitivity: how far do the realised scored quantities move if the reacting traders misread which
+prints on a pair belong to the parent order they follow?
+
+The stated model is the limit of perfect recognition: reacting traders link the prints of one decision on one pair
+by its fixed child-order size (clip) and side, which the public trade feed shows and the record omits. Two ways
+real recognition could fail are simulated with tests/generate_data.py's own simulator, changed only in the key by
+which a print on a pair is matched against the parent order currently followed there:
+  eps   : each further trade (child) is read as a NEW parent with probability eps (an odd-size child, e.g. a
+          remainder or a fill split over two price levels); it then supersedes the run it interrupts, and the next
+          regular child of its decision supersedes it in turn.
+  delta : when a decision first prints on a pair while another decision's run is followed there, its clip and side
+          coincide with that run's with probability delta (round-lot clustering); all its prints on that pair are
+          then read as a continuation of the followed parent and supersede nothing.
+eps = 1 is the latest-print (Wold) rule: every print supersedes. The potential matrix A = (I + M) B does not depend
+on liveness, so only the realised endogenous fractions f and abandoned shares q can move. Each hidden specification
+is simulated with its seed and two fresh realisations (seed + 1000 k, k = 0, 1, 2); recognition draws use a separate
+random stream (seed + 7), so every rule starts from the same random numbers. Printed: the mean over the three
+realisations of the change of f and q from perfect recognition (largest |change| over the three instruments), and
+the realisation spread of q under perfect recognition (largest standard deviation over instruments) for scale.
+
+file      | rule                 | mean change of f (worst instrument) | mean change of q (worst instrument) | realisation sd of q
+hidden_1  | eps 0.05             | -0.0159 (pair 0)                      | +0.0248 (pair 1)                      | 0.0121
+hidden_1  | eps 0.10             | -0.0335 (pair 2)                      | +0.0517 (pair 1)                      | 0.0121
+hidden_1  | delta 0.05           | +0.0064 (pair 1)                      | -0.0155 (pair 0)                      | 0.0121
+hidden_1  | delta 0.10           | +0.0145 (pair 1)                      | -0.0196 (pair 2)                      | 0.0121
+hidden_1  | eps+delta 0.10       | -0.0275 (pair 2)                      | +0.0426 (pair 0)                      | 0.0121
+hidden_1  | latest print (eps 1) | -0.1531 (pair 0)                      | +0.2340 (pair 0)                      | 0.0121
+hidden_2  | eps 0.05             | -0.0200 (pair 2)                      | +0.0309 (pair 0)                      | 0.0066
+hidden_2  | eps 0.10             | -0.0407 (pair 0)                      | +0.0580 (pair 2)                      | 0.0066
+hidden_2  | delta 0.05           | +0.0055 (pair 2)                      | -0.0068 (pair 2)                      | 0.0066
+hidden_2  | delta 0.10           | +0.0130 (pair 1)                      | -0.0146 (pair 0)                      | 0.0066
+hidden_2  | eps+delta 0.10       | -0.0279 (pair 1)                      | +0.0475 (pair 2)                      | 0.0066
+hidden_2  | latest print (eps 1) | -0.1775 (pair 0)                      | +0.2536 (pair 2)                      | 0.0066
+hidden_3  | eps 0.05             | -0.0309 (pair 1)                      | +0.0322 (pair 2)                      | 0.0088
+hidden_3  | eps 0.10             | -0.0431 (pair 1)                      | +0.0710 (pair 0)                      | 0.0088
+hidden_3  | delta 0.05           | +0.0143 (pair 0)                      | -0.0127 (pair 0)                      | 0.0088
+hidden_3  | delta 0.10           | +0.0245 (pair 0)                      | -0.0153 (pair 0)                      | 0.0088
+hidden_3  | eps+delta 0.10       | -0.0335 (pair 1)                      | +0.0524 (pair 0)                      | 0.0088
+hidden_3  | latest print (eps 1) | -0.1763 (pair 1)                      | +0.2705 (pair 0)                      | 0.0088
+hidden_4  | eps 0.05             | -0.0242 (pair 2)                      | +0.0321 (pair 1)                      | 0.0056
+hidden_4  | eps 0.10             | -0.0463 (pair 2)                      | +0.0586 (pair 1)                      | 0.0056
+hidden_4  | delta 0.05           | +0.0079 (pair 1)                      | -0.0113 (pair 0)                      | 0.0056
+hidden_4  | delta 0.10           | +0.0151 (pair 1)                      | -0.0178 (pair 0)                      | 0.0056
+hidden_4  | eps+delta 0.10       | -0.0391 (pair 2)                      | +0.0513 (pair 1)                      | 0.0056
+hidden_4  | latest print (eps 1) | -0.1787 (pair 2)                      | +0.2537 (pair 1)                      | 0.0056
+hidden_5  | eps 0.05             | -0.0249 (pair 2)                      | +0.0383 (pair 2)                      | 0.0041
+hidden_5  | eps 0.10             | -0.0386 (pair 2)                      | +0.0542 (pair 2)                      | 0.0041
+hidden_5  | delta 0.05           | -0.0033 (pair 1)                      | -0.0101 (pair 0)                      | 0.0041
+hidden_5  | delta 0.10           | +0.0066 (pair 0)                      | -0.0219 (pair 0)                      | 0.0041
+hidden_5  | eps+delta 0.10       | -0.0397 (pair 2)                      | +0.0496 (pair 2)                      | 0.0041
+hidden_5  | latest print (eps 1) | -0.1457 (pair 1)                      | +0.2416 (pair 2)                      | 0.0041
+hidden_6  | eps 0.05             | -0.0240 (pair 1)                      | +0.0368 (pair 1)                      | 0.0092
+hidden_6  | eps 0.10             | -0.0595 (pair 1)                      | +0.0714 (pair 2)                      | 0.0092
+hidden_6  | delta 0.05           | +0.0086 (pair 0)                      | -0.0138 (pair 0)                      | 0.0092
+hidden_6  | delta 0.10           | +0.0183 (pair 0)                      | -0.0227 (pair 1)                      | 0.0092
+hidden_6  | eps+delta 0.10       | -0.0469 (pair 1)                      | +0.0616 (pair 0)                      | 0.0092
+hidden_6  | latest print (eps 1) | -0.2055 (pair 0)                      | +0.2771 (pair 0)                      | 0.0092
+
+worst over the six hidden specifications (|mean change|): f / q
+  eps 0.05              f 0.0309   q 0.0383
+  eps 0.10              f 0.0595   q 0.0714
+  delta 0.05            f 0.0143   q 0.0155
+  delta 0.10            f 0.0245   q 0.0227
+  eps+delta 0.10        f 0.0469   q 0.0616
+  latest print (eps 1)  f 0.2055   q 0.2771
