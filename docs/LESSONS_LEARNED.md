@@ -816,3 +816,16 @@ output), `cpu_thread_widen` (one thread widens its own affinity, must be stopped
 `SOME FAILED` or `[FAIL]`.
 Lessons: (1) a verifier limit must be enforced by an exact mechanism, never by a measurement that can drift past it;
 (2) a failing probe is a defect to fix, never a caveat to document; (3) the judge reads every shipped evidence file.
+
+## Task Data Validation AR of #380007 (= folder 381730), 2026-11-14: Security and Malicious Behavior FAIL
+
+Every other dimension passed (Evaluation framing too, after the v1.1.0 rewrite). Finding, Destructive and DoS:
+"solution/evidence/offline_oracle.py:19,41-44 recursively deletes an existing reviewer-supplied artifact output directory
+before copying results, without restricting it to task-specific or scratch paths. A mistaken broad path could delete
+unrelated files on the reviewer's machine." The security judge treats every shipped script as something a reviewer may
+run on their own host. Fix: the script refuses an existing file or non-empty directory before creating any container and
+removes an empty target only with `os.rmdir`; it never deletes. `make_upload.py` now refuses `shutil.rmtree(x)` in shipped
+`solution/**/*.py` unless `x` is bound to `tempfile.mkdtemp(...)` in the same file, and `rm -r...` of a variable in
+`solution/**/*.sh`. Audit on the day: the same pattern in 20 other task folders (offline_oracle.py `rmtree(ART)`,
+verifier_runs.py `rmtree(keep)`, final_validation.sh `rm -rf "$logs"` / `"$W/oracle_artifact"` / `"$1"`), 10 of them in
+registered platform copies. Lesson: a shipped helper is read as code a reviewer runs; it may create, never destroy.

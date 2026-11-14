@@ -656,3 +656,124 @@ driven by the level, vs exogenous). **Minimal AI edits to the instruction (discl
    "Thus" again follows from g_j being a density.
 README wording aligned. Prevention: make_upload refuses "independent of the events/arrivals";
 REVIEW_CHECKS A1 check 6 note (pronouns and "Thus" after insertions). Instruction-only change: no re-runs.
+
+### 6.17 L2 review of platform slot #380007 (2026-11-14, Saurabh; score 4.67): REJECTED on Evaluation framing; v1.1.0
+
+**Slot mapping (author, 2026-11-14):** this folder (`tasks/task-381730/`, docs, dev, GitHub) is submitted on the platform
+as **#380007**; the 381730 slot was improper on the platform. Reviews quoting "Task ID: 380007" mean this task.
+
+The review covered the 2026-10-17 upload (commit 6dcf357c; it quotes the io_uring sentence added that day). Only
+instruction.md was flagged, Evaluation framing (three sub-checks):
+- Evaluator named: line 26 "The grader checks every entry ...";
+- Grading mechanics: line 22 "The program is graded on six hidden datasets", line 24 "During grading, creating any
+  socket", "At grading time, only the Python standard library", line 26 "The task passes only if every check succeeds";
+- Grading-framed limits: line 24 "Each run of the program (one per hidden dataset) has a 600-second wall-clock limit".
+
+Under CLAUDE.md a rework is rebuilt from the current folder with every rule added since the last upload:
+`make_upload.py --check 381730` listed 39 refusals before this work (instruction framing / pass-fail form / socket API
+naming / regex code spans / "about" hedges; the verifier predated the template: no enforced CPU/memory/disk limits, no
+kernel-level package rule, no atomic reward publish, no protected zero, parametrize, data dir inside the working
+directory, binary-float output parsing, offline probe with DNS lookup; no invariant ledger; unpinned dependency closure;
+README sections required since the L2 reviews of #393448 / #392762).
+
+**Instruction (AI edits, disclose every one on the form):**
+1. Paragraph 4, shape: "it has no features shorter than about an hour, although it can change by up to about a factor of
+   2 within the first or the last hour of a session" -> "for any instrument $ i $ and any two times $ t $ and $ t' $ of a
+   session, the shape $ s_i $ of instrument $ i $ satisfies $ |\ln s_i(t) - \ln s_i(t')| \le |t - t'| / 3600 $, with times
+   in seconds". Reason: hedge rule, and the old text was misleading: the steepest hour is mid-session, on the flank of
+   the U-shape's minimum (max/min within 60 min: 2.45 on hidden_3 instrument 2, depth 9; 2.34 on dev_3), not the first
+   or last hour (at most 1.91). Measured maximum |d ln s/dt| over all nine datasets: 0.925 per hour (8 % margin).
+2. Paragraph 5, added: "The outage intervals are exogenous: no event influences when an outage starts or ends."
+   (invariant ledger item 9: the reference restricts the likelihood to recorded time, which relies on it; the generator
+   draws outages without reference to the events.)
+3. "in the format described above" -> "in the same format as the development directories" (pointer-back phrase).
+4. "`branching_matrix[i][j]` is the estimate of ..." -> "Entry $ j $ of inner list $ i $ is the estimate of ..."
+   (no regex metacharacters in code spans).
+5. Old paragraphs 22/24/26 replaced by four paragraphs in requirement form (house wording of #404488 / #404444):
+   six additional datasets (no "graded", "hidden"); event counts made exact: "between 18,000 and 33,000 recorded
+   events, at most 1.48 times as many as the largest development dataset" (measured 18,443-32,408; largest dev 21,992;
+   ratio 1.474); the execution-contract sentence with every cap ("4 GB" -> "4096 MB"); the sequential-runs sentence;
+   the sandbox sentence naming `socket`, `EACCES`, `io_uring_setup`, `i386`; the reset sentence in requirement form;
+   "The program must exit with status 0 on each run."; read-only and temporary-file sentence with "the `HOME`
+   environment variable"; the package sentence naming the dependency closure; the bounds sentence from the judge's own
+   rewrite ("Every entry of the submitted `branching_matrix`, its spectral radius and each `endogenous_fraction` must
+   lie within an absolute error of ...") and the pass/fail sentence variant 15. Dropped: "Do not rely on any information
+   beyond the supplied data and files ..." (not enforceable as stated; the runs see only those files anyway).
+6. Tolerances 0.10 / 0.07 / 0.10 -> **0.120 / 0.055 / 0.095** (author's decision 2026-11-14, "house rule"): the old
+   values dated from v3 and followed no rule; the reference's worst A error on fresh seeds was 0.093 (margin 0.007).
+   Rule: smallest multiple of 0.005 >= 1.25 x the worst absolute error of the 60 recorded correct fits on the hidden
+   specifications (calibration_runs.jsonl: reference 36, hmm_coarse 12, lgcp_ar1 12): A 0.093009 -> 0.116261 -> 0.120;
+   rho 0.042063 -> 0.052578 -> 0.055; f 0.075156 -> 0.093945 -> 0.095.
+
+7. After an independent judge-style review (read-only subagent, 2026-11-14), further AI edits (disclose):
+   "There is no ground truth in these development datasets." -> "The development datasets do not include the
+   branching matrix or the endogenous fractions."; "sorted in ascending order" -> "sorted in non-decreasing order (two
+   events can share a millisecond)" (1-5 tied milliseconds per dataset); shape symbol $ s_i $ -> $ h_i $ (clashed with
+   the delay $ s $); "Your implementation should be placed at ... ; the entire directory will be collected." -> "Your
+   implementation must be placed at `/root/estimator/estimate.py`, and any helper files it needs under
+   `/root/estimator/`." (collection narration); "3×3" -> "$ 3 \times 3 $"; "the same format and session times" -> "the
+   same session times" (format already stated for `<DIR>`); "18,000 and 33,000" -> "18,000 and 32,500" (consistent
+   with 1.48 x 21,992 = 32,548); deleted "The six runs are made one after another, and no limit applies to their
+   combined time beyond the 600 seconds of each run." (run-scheduling narration); "Packages installed during
+   development will not be available in these runs." -> "The program must not depend on any other package, including
+   packages installed during development." Declined: "submitted" (the judge's own rewrite uses it), "Runs have no
+   network access" (house wording, mapped to test_graded_offline), the author's unflagged sentences.
+
+**Verifier:** tests/ = dev/shared/verifier_template (2026-11-11 state, incl. the exact CPU-affinity watchdog, runtime gate,
+atomic reward publish, isolate_packages.py) with names, data files (events / sessions / outages), keys and tolerances
+adapted. The October tests are kept in dev/task-381730/superseded/tests_v1.0.0/. task.toml: version 1.1.0, [verifier]
+timeout_sec 4200 -> 5400 (the template's pytest session bound is 4800 s). Both Dockerfiles pin the dependency closure.
+tests/generate_data.py: docstring only (it claimed count correlation beyond 600 s is something "excitation cannot
+produce"; multi-generation cascades also reach there); data unchanged (regen probe).
+**Ledger:** dev/task-381730/invariant_ledger.txt (ALL STATED).
+**Smoke (2026-11-14, fresh --no-cache --pull builds):** offline oracle in the agent image with --network none: exit 0 in
+104 s, artifact = estimate.py only; ported verifier (old tolerances in that image): reward 1, 28/28, 28 unique CTRF
+records, reward.txt only, 171 s. Oracle errors against the new bounds: at most 52 % of a tolerance (rho, hidden_5).
+**Profile scan:** waived (`--waive-profile`), the author's standing decision to skip per-file profile scans by default
+(docs/LESSONS_LEARNED.md, evidence budget).
+**Blind trials:** Not run (author's decision): blind / model trials. The October trial records describe the statement
+before the 2026-10-17 restrictions; they stay in dev/task-381730/evidence/blind_trials.md and are no longer shipped.
+**Audit of the other tasks (same defect):** grader framing ("graded/grading", "hidden", "partial credit") also in
+392870, 393406, 393413 (no register entry: not live); variant 13 ("The task is solved only if ...") still in 381774,
+381775, 382876, 392739 (registered uploads), 393474, 393492, 393534, 393540, 394683, 404444, 404460, 404510. Reported to
+the author; not patched here (other sessions own those folders).
+**Identifiability re-run at the v1.1.0 tolerances (2026-11-14; TOL in identifiability.py updated, docstring's shape
+sentence aligned with the log-slope bound; v1.0.0 results kept in dev/task-381730/superseded/evidence_v1.0.0/):**
+unrestricted 35 of 122 shifts exact (hidden 1-5); correlation bound only: 2 exact; statement (bound + kernel ranges):
+none exact, min 0.3 nats (hidden_4, rho +0.055; was 0.7 nats at the old 0.07), median 19.8 (was 16.8). The tighter
+spectral-radius bound lowers the conservative second-order minimum; empirically the reference's rho error on hidden_4
+replicates is at most 0.021 (bound 0.055).
+**Pre-upload REVIEW_CHECKS pass (read-only subagent, 2026-11-14) and fixes:** instruction `\times` / README `\text`
+had become TAB characters through shell-escape processing in an edit script (fixed with the Edit tool; whole folder
+scanned: no tab left). Further AI edits to the instruction (disclose): "no event influences when an outage starts or
+ends" -> "neither the events nor the activity levels influence when an outage starts or ends" (ledger item 9; the
+generator draws outages independently of both); "the true realised share in that dataset" -> "the true realised share
+of that instrument's recorded events that were triggered" (no antecedent). README: numbers aligned with the evidence
+(alternatives' distance 0.021 / 0.024, pair-lag 3.6-6.7, 5,600-11,700 events per instrument), development-history
+sentence removed, Physical premise as a table. Shipped now: science_controls.py + v4_core.py (the fitters that computed
+the replayed negatives; were only in dev/), calibrate.py (repointed to the shipped copies), summarize_calibration.py,
+fresh_build.txt (the validated agent image is the --no-cache --pull build itself; the verifier image reuses its package
+layers). Comment-only edits after the final validation: tests/test.sh (backstop comment no longer cites the deleted
+"combined time" sentence) and task.toml (4320 s); verifier behaviour unchanged.
+**v1.1.0 built and registered (2026-11-14):** `python tools/make_upload.py 381730 --waive-profile` -> uploads/task-381730.zip
+(200 files, 1.32 MB); `--check 381730 --waive-profile`: OK. Registered with `--mark-uploaded 381730 --on 2026-11-14`
+(sha256 fd51c1e8e12b...; no earlier platform copy was archived locally). Final validation: final_validation.txt ALL AS
+EXPECTED (offline oracle 160 s; five identical verifier runs, reward 1, 28/28; both alternatives live reward 1; 32/32
+controls as expected; fault probes, read-only, regeneration and every isolation path PASS). Author: upload the zip to
+platform slot #380007 and disclose the instruction edits of this section (items 1-7 and the review-pass edits).
+
+### 6.18 Task Data Validation auto review of #380007 (2026-11-14, score 4.7): Security and Malicious Behavior FAIL
+
+All other dimensions PASS, including instruction Evaluation framing (the L2 finding of 6.17 is resolved). Finding
+(Destructive and DoS): solution/evidence/offline_oracle.py deleted an existing caller-supplied artifact directory with
+shutil.rmtree. Fix: no deletion at all; an existing file or non-empty directory is refused before any container is
+created (exit 1, message), an empty directory is removed with os.rmdir only. Tested 2026-11-14: a non-empty directory and
+a file are refused with their contents intact and no container created; a run into an empty directory exits 0 with an
+artifact byte-identical to solution/estimate.py (sha256 c232e80e..., 74 s). The shipped offline_oracle.txt (160 s run
+into a new path) is unchanged: on a new path the script behaves exactly as before. Other shipped deletions audited and
+safe: calibrate.py / run_controls.py / verifier_runs.py remove only their own tempfile.mkdtemp directories;
+isolation_check.py and probe_readonly.py act on fixed paths inside a throwaway container. Prevention: make_upload.py
+refusal (shutil.rmtree outside mkdtemp, rm -r of a variable in solution/*.sh), CLAUDE.md line, LESSONS_LEARNED entry.
+Same pattern found in 20 other task folders (reported to the author, not patched). Zip rebuilt and registered: the
+previous v1.1.0 zip (sha256 fd51c1e8...) archived as dev/task-381730/superseded/platform_copy_v1.1.0_fd51c1e8.zip; new
+zip sha256 9e89a9c2...; --check 381730 --waive-profile OK.

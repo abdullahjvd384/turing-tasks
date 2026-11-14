@@ -128,6 +128,9 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 - No file under `environment/` named like grader truth (target / truth / answer / expected / label / gold /
   solution / reference / ground). Hidden files are `hidden_*` (no same basename in `environment/` and `tests/`).
 - `solution/` holds only `solve.sh` and code/data files.
+- **Shipped scripts never delete a host path they did not create** (Security FAIL on #380007, 2026-11-14:
+  `offline_oracle.py` ran `shutil.rmtree` on a caller-supplied output dir): refuse an existing non-empty target;
+  `rmtree` only a `tempfile.mkdtemp` dir of the same script; no `rm -rf "$var"` in solution/*.sh. `make_upload.py` refuses it.
 - Pin base images by digest. Each Dockerfile `pip install` is its own `RUN` line of `name==x.y.z` pins.
   **Pin the whole dependency closure too** (`llvmlite`, `python-dateutil`, `six`, `pytz`, `tzdata`, `iniconfig`,
   `pluggy`, `Pygments`; `make_upload.py` PIN_REQUIRES): platform oracle check of #404444 failed 2026-11-11 because

@@ -21,7 +21,8 @@ Generative model (per dataset, D = 3 instruments, 20 consecutive trading days):
     minutes and their boundaries are not observed. The instruction states only that the level
     is random, varies within sessions and does not depend on the events; the form of the
     process (persistent regimes) has to be found in the data, e.g. from the correlation of
-    counts at lags beyond the 600-s kernel support, which excitation cannot produce.
+    counts at lags beyond the 600-s kernel support, which a level that persists for minutes
+    raises far above what the multi-generation cascades of the excitation leave there.
   * intensity is zero outside sessions: children that would fall after the close are never born
   * outages: intervals inside sessions where events still happen (and still trigger children)
     but are not recorded

@@ -25,8 +25,8 @@ For every hidden dataset and every scored quantity (each A_ij, the spectral radi
 endogenous fraction), the alternative is pushed to truth +/- tolerance (equality constraint) and
 KL is minimised over all 15 free parameters (A', c', gamma'), subject to A' >= 0, spectral radius
 < 1 and a non-negative mean background (I - A') Lambda >= 0. Conservative choices: the shape is
-ignored and only frequencies above 2 pi / 3600 s are used (the instruction states the shape has
-no features shorter than about an hour, so the low-frequency band, where the shape and slow level
+ignored and only frequencies above 2 pi / 3600 s are used (the instruction bounds the shape's
+log-slope by 1 per hour, so its variation sits in the low-frequency band, where the shape and slow level
 moves live, contributes nothing); allowing any P' >= 0 is a relaxation of "some level process";
 second-order information is only part of the information in the data. Each of these can only
 lower KL, so the reported minimum understates how well the data separate the alternatives.
@@ -51,7 +51,7 @@ spec = importlib.util.spec_from_file_location("gen", GEN)
 G = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(G)
 
-TOL = {"A": 0.10, "rho": 0.07, "f": 0.10}            # = tests/test_state.py TOL_A, TOL_RHO, TOL_F
+TOL = {"A": 0.120, "rho": 0.055, "f": 0.095}         # = tests/test_state.py TOL_A, TOL_RHO, TOL_F (v1.1.0)
 L_CUT = 600.0
 W_MIN, W_MAX, NW = 2 * np.pi / 3600.0, 30.0, 360
 W = np.geomspace(W_MIN, W_MAX, NW)

@@ -996,6 +996,31 @@ def main(task_id, write=True, src=None):
                  "evidence and fails the task for it (Pass@1 Reward Validation AR of #390027: cpu_pinned recorded as FAIL "
                  "in validation.txt). Fix the cause and re-run; never ship a failing record with an explanation")
 
+    # Task Data Validation AR of #380007 (= folder 381730), 2026-11-14, Security and Malicious Behavior FAIL, Destructive
+    # and DoS: "solution/evidence/offline_oracle.py recursively deletes an existing reviewer-supplied artifact output
+    # directory before copying results, without restricting it to task-specific or scratch paths". Shipped scripts that a
+    # reviewer may run on the host must never delete a path they did not create: shutil.rmtree only on a name bound to
+    # tempfile.mkdtemp(...) in the same file, and no `rm -rf` / `rm -r` of a variable or argument in solution/*.sh.
+    # (Fixed paths inside a container, e.g. /root/estimator in probe_readonly.py, are not host paths: os.unlink of a
+    # literal absolute path is not flagged.)
+    sol_dir = src / "solution"
+    rm_bad = []
+    for f in (sorted(sol_dir.rglob("*.py")) if sol_dir.is_dir() else []):
+        code = f.read_text(encoding="utf-8", errors="replace")
+        temps = set(re.findall(r"^\s*(\w+)\s*=\s*(?:Path\()?\s*tempfile\.mkdtemp\(", code, re.M))
+        for m in re.finditer(r"shutil\.rmtree\(\s*([^,)\s]+)", code):
+            if m.group(1) not in temps:
+                line = code.count("\n", 0, m.start()) + 1
+                rm_bad.append(f"{f.relative_to(src).as_posix()}:{line} shutil.rmtree({m.group(1)})")
+    for f in (sorted(sol_dir.rglob("*.sh")) if sol_dir.is_dir() else []):
+        for i, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if re.search(r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*\b[^#\n]*\$", line):
+                rm_bad.append(f"{f.relative_to(src).as_posix()}:{i} {line.strip()[:60]}")
+    if rm_bad:
+        fail(f"shipped scripts recursively delete a path they did not create ({'; '.join(rm_bad[:5])}): Security and "
+             "Malicious Behavior FAIL on #380007 (Destructive and DoS: offline_oracle.py deleted a reviewer-supplied "
+             "output directory). Refuse an existing non-empty target instead (see tasks/task-381730/solution/evidence/"
+             "offline_oracle.py), or delete only a tempfile.mkdtemp directory the script created")
     # Trainer guidelines v2 ("three words at most"), L2 review of #393448 2026-10-30: "shorten the canonical task name
     # to comply with the naming rule".
     short = name.split("/", 1)[-1]
