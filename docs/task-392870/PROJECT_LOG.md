@@ -263,3 +263,5 @@ bound 0.9 (section 10).
   (kappa 0.9 with every restriction at its limit) exceeds TOL_F for the reference (1.08) and alt_ar (1.15); disclosed
   in the README. (3) The alternatives share the reference's role sampler (no structurally independent latent
   representation). (4) instruction.md is Claude-written (section 11) and must be declared by the author.
+- Committed and pushed to origin/main as 4a324161 (author's request 2026-11-15): task folder, dev records (regenerable
+  trade files ignored), docs, the register line and a .gitignore block.
