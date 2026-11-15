@@ -3,7 +3,7 @@
 usage: python runfit.py METHOD DATA_DIR OUT_STEM
   writes OUT_STEM.json (answer in the output contract) and OUT_STEM.diag.json; method `ref` also writes the
   reporting variant noinherit (legs of evoked decisions scored exogenous) as OUT_STEM.noinherit.json.
-methods: ref alt_ar alt_mmpp none bursts exo nocomp nolevel v393492 smoother_s3 smoother_s15
+methods: ref alt_ar alt_mmpp none bursts exo nocomp nolevel indep common v393492 smoother_s3 smoother_s15
 """
 import json
 import os
@@ -46,7 +46,8 @@ def main(method, data, stem):
             zero_antic(out, stem + ".json")
     else:
         kw = {"ref": {}, "none": dict(mode=0), "bursts": dict(mode=2), "exo": dict(mode=3),
-              "nocomp": dict(comp=False), "nolevel": dict(level_model=ref.FlatLevel)}
+              "nocomp": dict(comp=False), "nolevel": dict(level_model=ref.FlatLevel),
+              "indep": dict(level_model=ref.IndependentLevel), "common": dict(level_model=ref.CommonLevel)}
         if method in kw:
             est, diag = ref.fit(data, **kw[method])
         else:

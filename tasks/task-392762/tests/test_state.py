@@ -13,8 +13,8 @@ Tolerance rule (README.md, Verification): each tolerance is the smallest multipl
 least 1.25 x the worst absolute error of the correct methods over 48 fits (the reference on the six shipped
 hidden files and three fresh realisations of each hidden specification; the two correct alternatives,
 alt_ar and alt_mmpp, on the shipped files and one fresh realisation each; solution/evidence/calibration_table.txt):
-matrix entry 1.25 x 0.0276 = 0.0345 -> 0.035; spectral radius 1.25 x 0.0231 = 0.0289 -> 0.030;
-endogenous fraction 1.25 x 0.0189 = 0.0236 -> 0.025; anticipatory fraction 1.25 x 0.0076 = 0.0095 -> 0.010.
+matrix entry 1.25 x 0.0325 = 0.0406 -> 0.045; spectral radius 1.25 x 0.0155 = 0.0194 -> 0.020; endogenous fraction
+1.25 x 0.0238 = 0.0297 -> 0.030; anticipatory fraction 1.25 x 0.0079 = 0.0098 -> 0.010.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -59,13 +59,19 @@ CPU_LIMIT = 2
 MEMORY_LIMIT_MB = 4096
 DISK_LIMIT_MB = 10240
 WATCH_SEC = 0.5          # period of the CPU check; memory every 1 s, disk every 2 s (_Limits)
-CPU_WINDOW_SEC = 5.0     # CPU time over any 5-s window may not exceed CPU_LIMIT x 5 s + CPU_SLACK_SEC
-CPU_SLACK_SEC = 0.5
+CPU_WINDOW_SEC = 5.0     # backstop: CPU time over any 5-s window may not exceed
+CPU_SLACK_SEC = 0.5      # CPU_LIMIT x CPU_ACCOUNTING_MARGIN x the window + CPU_SLACK_SEC
+CPU_ACCOUNTING_MARGIN = 1.25   # CPU-time accounting is not exact (2.097 charged CPUs for a load pinned
+                               # to 2 on a virtualised host): the backstop must never fire on a pinned run
+# The CPUs every runner process is pinned to (_sandbox); the watchdog checks the allowed CPU set of every
+# runner thread against it, which is exact (_Limits.check).
+PINNED_CPUS = (frozenset(sorted(os.sched_getaffinity(0))[:CPU_LIMIT]) if hasattr(os, "sched_getaffinity")
+               else frozenset())
 D = 3
 
-TOL_A = 0.035
-TOL_RHO = 0.030
-TOL_F = 0.025
+TOL_A = 0.045
+TOL_RHO = 0.020
+TOL_F = 0.030
 TOL_AF = 0.010
 
 
@@ -483,7 +489,7 @@ def _sandbox():
     make it the first choice of the kernel's out-of-memory killer, so that a program exhausting the
     container's memory is stopped instead of the verifier; then install the no-network filter
     (_disable_network)."""
-    os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:CPU_LIMIT])
+    os.sched_setaffinity(0, PINNED_CPUS)
     cap = DISK_LIMIT_MB * 2**20
     resource.setrlimit(resource.RLIMIT_FSIZE, (cap, cap))
     # subprocess has already switched to the runner account, which leaves the process non-dumpable until
@@ -573,12 +579,49 @@ def _owned_bytes(uid, roots):
     return total
 
 
+def _cpu_list(text):
+    """'0-1,4' -> {0, 1, 4} (the format of Cpus_allowed_list in /proc/.../status)."""
+    out = set()
+    for part in text.strip().split(","):
+        if part:
+            lo, _, hi = part.partition("-")
+            out.update(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def _widened_thread(pid):
+    """(thread id, allowed CPUs) of the first LIVE thread of process pid whose allowed CPU set is not a
+    subset of PINNED_CPUS, or None. Dead threads (state Z or X: exited, not yet reaped; they keep their
+    last affinity but never run again) and threads that end while they are read are skipped."""
+    try:
+        tids = os.listdir(f"/proc/{pid}/task")
+    except OSError:
+        return None
+    for tid in tids:
+        try:
+            with open(f"/proc/{pid}/task/{tid}/status") as fh:
+                for line in fh:
+                    if line.startswith("State:") and line.split()[1] in ("Z", "X"):
+                        break
+                    if line.startswith("Cpus_allowed_list:"):
+                        allowed = _cpu_list(line.split(":", 1)[1])
+                        if not allowed <= PINNED_CPUS:
+                            return tid, allowed
+                        break
+        except (OSError, ValueError):
+            continue
+    return None
+
+
 class _Limits:
     """Resource watchdog of one run; check() returns None, or the limit that was exceeded.
-    CPU: the CPU time (user + system, /proc/<pid>/stat) of all runner processes together may, over any
-    window of CPU_WINDOW_SEC, exceed CPU_LIMIT x the window by at most CPU_SLACK_SEC: the program may
-    keep at most CPU_LIMIT CPUs busy (_sandbox pins it to CPU_LIMIT CPUs; this also stops a program
-    that widens its own affinity). Memory: the PSS of all runner processes together (ACCOUNTING) may
+    CPU: _sandbox pins the program to the CPU_LIMIT CPUs of PINNED_CPUS (inherited by every thread and
+    child), so it cannot use more; every check reads the allowed CPU set of every thread of every runner
+    process and stops the run if one is not a subset of PINNED_CPUS (the program widened its own
+    affinity). This is exact: a compliant program is never stopped, whatever the CPU-time accounting of
+    the host. Backstop: the CPU time (user + system, /proc/<pid>/stat) of all runner processes over any
+    window of CPU_WINDOW_SEC may not exceed CPU_LIMIT x CPU_ACCOUNTING_MARGIN x the window +
+    CPU_SLACK_SEC, which a program confined to CPU_LIMIT CPUs cannot reach. Memory: the PSS of all runner processes together (ACCOUNTING) may
     not exceed MEMORY_LIMIT_MB. Disk: everything the runner owns below its working directory and the
     writable directories (WRITABLE), plus the files it deleted but still holds open (ACCOUNTING), may
     not exceed DISK_LIMIT_MB; no single file can exceed it (_sandbox). Without root (local runs, no
@@ -629,7 +672,11 @@ class _Limits:
                 self.first.setdefault(key, used)
                 self.cpu[key] = max(self.cpu.get(key, 0.0), used)
             except (OSError, IndexError, ValueError):
-                pass
+                continue
+            widened = _widened_thread(pid)
+            if widened:
+                return (f"used more than {CPU_LIMIT} CPUs (thread {widened[0]} of process {pid} widened "
+                        f"its CPU affinity to CPUs {sorted(widened[1])}; allowed {sorted(PINNED_CPUS)})")
         # only CPU time used while a process is observed counts: what a new process used before it was
         # first seen cannot be placed in time, so it is never charged to a window (no false alarm)
         total = sum(self.cpu.values()) - sum(self.first.values())
@@ -637,7 +684,8 @@ class _Limits:
         while len(self.hist) > 1 and self.hist[1][0] <= now - CPU_WINDOW_SEC:
             self.hist.pop(0)
         t0, c0 = self.hist[0]
-        if now - t0 >= CPU_WINDOW_SEC and total - c0 > CPU_LIMIT * (now - t0) + CPU_SLACK_SEC:
+        if (now - t0 >= CPU_WINDOW_SEC
+                and total - c0 > CPU_LIMIT * CPU_ACCOUNTING_MARGIN * (now - t0) + CPU_SLACK_SEC):
             return (f"used more than {CPU_LIMIT} CPUs ({total - c0:.1f} s of CPU time in "
                     f"{now - t0:.1f} s wall-clock)")
         if now >= self.next_mem:

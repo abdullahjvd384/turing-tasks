@@ -6,16 +6,19 @@ a continuous record of 30 days, times in seconds from 00:00 of the first day, mi
   * Decisions. Every trade belongs to one decision; a decision's first trade is its PRIMARY trade.
       - exogenous decisions of instrument i: Cox process with intensity m_i * s_i(hour) * L_i(t),
             s_i(h) = 1 + amp_i * cos(2 pi (h - peak_i) / 24)       (mean 1, the same every day),
-        L_i a hidden mean-1 log-normal ACTIVITY LEVEL, exogenous, independent between instruments, same law for the
-        three, form per dataset:
+        L_i(t) = C(t) D_i(t) a hidden mean-1 log-normal ACTIVITY LEVEL, the product of a COMMON factor C (token news
+        and venue-wide liquidity, shared by the three instruments) and an INSTRUMENT factor D_i (pair-specific
+        liquidity); the four factor paths are exogenous and mutually independent, D_0, D_1, D_2 share one law, and
+        each factor has its own form, log-sd and time scale per dataset:
           jump        a fresh log-normal value at the times of a Poisson process (mean spacing tau)
           logou       exp of a stationary Ornstein-Uhlenbeck process (correlation time tau), exact on a 10-s grid
           semimarkov  gamma(shape 3) regimes of mean tau, a fresh log-normal value per regime
-        L_i(t) is log-normal with the same law at every t and corr(L_i(t), L_i(t + u)) >= 1 - u / 1200 for u >= 30 s
-        (jump / semimarkov: corr = P(no switch in u) >= 1 - u / tau, tau >= 1500 s, for every u; logou: constant on
-        a 10-s grid, corr >= 1 - kappa (u + 10) / tau with kappa = sd^2 e^{sd^2} / (e^{sd^2} - 1), which is
-        >= 1 - u / 1200 from u = 25 s on the shipped sets; solution/evidence/facts.txt). Simulated from three hours
-        before the record, so stationary at time 0;
+        Each factor X(t) is log-normal with the same law at every t and corr(X(t), X(t + u)) >= 1 - u / 1200 for
+        u >= 30 s (jump / semimarkov: corr = P(no switch in u) >= 1 - u / tau, tau >= 1500 s, for every u; logou:
+        constant on a 10-s grid, corr >= 1 - kappa (u + 10) / tau with kappa = sd^2 e^{sd^2} / (e^{sd^2} - 1),
+        which is >= 1 - u / 1200 from u = 30 s on the shipped sets; solution/evidence/facts.txt). The correlation
+        of log L_i and log L_k (i != k) is sd_C^2 / (sd_C^2 + sd_D^2). Simulated from three hours before the
+        record, so stationary at time 0;
       - evoked decisions: every trade of instrument j (whatever its role) evokes Poisson(B[i, j]) decisions on
         instrument i, whose primary trades follow at delays from the truncated Lomax density
             g_j(s) proportional to (1 + s / c_j)^(-(1 + gamma_j)),  0 <= s <= 600 s,  2 <= c_j <= 20,
@@ -74,65 +77,74 @@ WARM = 3 * 3600.0
 # amp, peak: time-of-day shape; level: form, sd (log-sd), tau (s); burst: burst law; antic: anticipation law.
 # Mixing matrices are row-stochastic, row = instrument of the primary trade (bursts) or of the block (antic).
 SPECS = {
-    "dev/dataset_1": dict(seed=64, B=[[.20, .05, .00], [.06, .18, .04], [.00, .08, .19]], c=[4, 9, 6], g=[.5, .7, .6],
+    "dev/dataset_1": dict(seed=70, B=[[.20, .05, .00], [.06, .18, .04], [.00, .08, .19]], c=[4, 9, 6], g=[.5, .7, .6],
                           m=[.00085, .00080, .00085], amp=[.6, .4, .7], peak=[15, 16, 14],
-                          level=dict(form="jump", sd=.6, tau=1800),
+                          level=dict(common=dict(form="jump", sd=.45, tau=2400),
+                                     idio=dict(form="logou", sd=.40, tau=1900)),
                           burst=dict(p=.30, law="poisson", nu=1.8, delay="exp", scale=.6,
                                      mix=[[.80, .12, .08], [.10, .80, .10], [.06, .14, .80]]),
                           antic=dict(law="poisson", mu=1.8, lead="unif",
                                      mix=[[.65, .20, .15], [.15, .60, .25], [.20, .20, .60]])),
-    "dev/dataset_2": dict(seed=65, B=[[.26, .04, .04], [.04, .24, .06], [.06, .04, .22]], c=[3, 7, 14], g=[.4, .6, .8],
+    "dev/dataset_2": dict(seed=71, B=[[.26, .04, .04], [.04, .24, .06], [.06, .04, .22]], c=[3, 7, 14], g=[.4, .6, .8],
                           m=[.00070, .00075, .00070], amp=[.5, .7, .4], peak=[16, 15, 17],
-                          level=dict(form="logou", sd=.55, tau=2400),
+                          level=dict(common=dict(form="logou", sd=.50, tau=3000),
+                                     idio=dict(form="semimarkov", sd=.30, tau=2000)),
                           burst=dict(p=.25, law="geom", nmean=3.0, delay="unif",
                                      mix=[[.70, .15, .15], [.20, .70, .10], [.15, .15, .70]]),
                           antic=dict(law="geom", mu=2.0, lead="beta", a=2.0, b=2.0,
                                      mix=[[.55, .25, .20], [.20, .60, .20], [.15, .25, .60]])),
-    "dev/dataset_3": dict(seed=66, B=[[.14, .12, .00], [.04, .08, .04], [.09, .06, .16]], c=[5, 3.5, 11], g=[.6, .45, .75],
+    "dev/dataset_3": dict(seed=72, B=[[.14, .12, .00], [.04, .08, .04], [.09, .06, .16]], c=[5, 3.5, 11], g=[.6, .45, .75],
                           m=[.00095, .00100, .00090], amp=[.9, .8, .7], peak=[14, 15, 16],
-                          level=dict(form="semimarkov", sd=.65, tau=2000),
+                          level=dict(common=dict(form="semimarkov", sd=.40, tau=2000),
+                                     idio=dict(form="jump", sd=.50, tau=1800)),
                           burst=dict(p=.35, law="fixed", nmax=5, delay="beta", a=2.0, b=3.0,
                                      mix=[[.85, .10, .05], [.075, .85, .075], [.05, .10, .85]]),
                           antic=dict(law="zip", w=.3, mu=2.2, lead="exp", scale=15.0,
                                      mix=[[.75, .15, .10], [.10, .70, .20], [.10, .20, .70]])),
-    "hidden/dataset_1": dict(seed=6211, B=[[.22, .04, .06], [.06, .20, .00], [.04, .10, .16]], c=[3, 6, 4], g=[.5, .7, .6],
+    "hidden/dataset_1": dict(seed=6231, B=[[.22, .04, .06], [.06, .20, .00], [.04, .10, .16]], c=[3, 6, 4], g=[.5, .7, .6],
                              m=[.00085, .00085, .00090], amp=[.7, .5, .8], peak=[15, 14, 16],
-                             level=dict(form="jump", sd=.6, tau=2700),
+                             level=dict(common=dict(form="jump", sd=.50, tau=2700),
+                                        idio=dict(form="jump", sd=.35, tau=1800)),
                              burst=dict(p=.30, law="poisson", nu=1.8, delay="exp", scale=.5,
                                         mix=[[.75, .15, .10], [.12, .75, .13], [.10, .15, .75]]),
                              antic=dict(law="poisson", mu=2.0, lead="unif",
                                         mix=[[.60, .25, .15], [.20, .60, .20], [.15, .25, .60]])),
-    "hidden/dataset_2": dict(seed=6212, B=[[.32, .04, .00], [.04, .26, .04], [.00, .04, .30]], c=[2.5, 5, 12], g=[.42, .6, .85],
+    "hidden/dataset_2": dict(seed=6232, B=[[.32, .04, .00], [.04, .26, .04], [.00, .04, .30]], c=[2.5, 5, 12], g=[.42, .6, .85],
                              m=[.00060, .00065, .00060], amp=[.4, .6, .5], peak=[17, 16, 15],
-                             level=dict(form="logou", sd=.65, tau=3000),
+                             level=dict(common=dict(form="logou", sd=.55, tau=3000),
+                                        idio=dict(form="logou", sd=.35, tau=2400)),
                              burst=dict(p=.28, law="geom", nmean=2.8, delay="unif",
                                         mix=[[.80, .10, .10], [.10, .80, .10], [.12, .08, .80]]),
                              antic=dict(law="geom", mu=2.2, lead="beta", a=2.0, b=3.0,
                                         mix=[[.50, .30, .20], [.30, .50, .20], [.25, .25, .50]])),
-    "hidden/dataset_3": dict(seed=6213, B=[[.18, .10, .00], [.12, .22, .00], [.00, .00, .02]], c=[4, 3, 8], g=[.55, .45, .7],
+    "hidden/dataset_3": dict(seed=6233, B=[[.18, .10, .00], [.12, .22, .00], [.00, .00, .02]], c=[4, 3, 8], g=[.55, .45, .7],
                              m=[.00079, .00066, .00123], amp=[.9, .8, .6], peak=[14, 15, 13],
-                             level=dict(form="semimarkov", sd=.6, tau=1600),
+                             level=dict(common=dict(form="semimarkov", sd=.45, tau=1600),
+                                        idio=dict(form="logou", sd=.40, tau=2400)),
                              burst=dict(p=.35, law="fixed", nmax=6, delay="beta", a=3.0, b=2.0,
                                         mix=[[.65, .20, .15], [.15, .65, .20], [.20, .15, .65]]),
                              antic=dict(law="zip", w=.25, mu=2.2, lead="exp", scale=10.0,
                                         mix=[[.70, .20, .10], [.15, .70, .15], [.10, .20, .70]])),
-    "hidden/dataset_4": dict(seed=6214, B=[[.10, .00, .04], [.04, .10, .00], [.00, .04, .13]], c=[5, 3, 7], g=[.6, .5, .7],
+    "hidden/dataset_4": dict(seed=6234, B=[[.10, .00, .04], [.04, .10, .00], [.00, .04, .13]], c=[5, 3, 7], g=[.6, .5, .7],
                              m=[.00130, .00120, .00135], amp=[.6, .6, .6], peak=[15, 15, 15],
-                             level=dict(form="jump", sd=.55, tau=1500),
+                             level=dict(common=dict(form="jump", sd=.40, tau=1500),
+                                        idio=dict(form="semimarkov", sd=.40, tau=2000)),
                              burst=dict(p=.40, law="poisson", nu=1.4, delay="exp", scale=.8,
                                         mix=[[.85, .08, .07], [.07, .85, .08], [.08, .07, .85]]),
                              antic=dict(law="poisson", mu=1.6, lead="beta", a=4.0, b=1.5,
                                         mix=[[.55, .20, .25], [.25, .55, .20], [.20, .25, .55]])),
-    "hidden/dataset_5": dict(seed=6215, B=[[.20, .06, .00], [.06, .16, .06], [.00, .10, .20]], c=[9, 2.5, 4], g=[.8, .45, .6],
+    "hidden/dataset_5": dict(seed=6235, B=[[.20, .06, .00], [.06, .16, .06], [.00, .10, .20]], c=[9, 2.5, 4], g=[.8, .45, .6],
                              m=[.00085, .00080, .00080], amp=[.3, .7, .9], peak=[12, 18, 15],
-                             level=dict(form="logou", sd=.6, tau=2000),
+                             level=dict(common=dict(form="logou", sd=.45, tau=2000),
+                                        idio=dict(form="jump", sd=.40, tau=3000)),
                              burst=dict(p=.30, law="geom", nmean=3.2, delay="unif",
                                         mix=[[.60, .25, .15], [.20, .60, .20], [.15, .25, .60]]),
                              antic=dict(law="zip", w=.4, mu=2.5, lead="unif",
                                         mix=[[.50, .35, .15], [.25, .50, .25], [.15, .35, .50]])),
-    "hidden/dataset_6": dict(seed=6216, B=[[.04, .26, .00], [.00, .04, .26], [.26, .00, .04]], c=[2.2, 6, 16], g=[.45, .65, .88],
-                             m=[.00090, .00090, .00090], amp=[.8, .8, .8], peak=[16, 16, 16],
-                             level=dict(form="semimarkov", sd=.7, tau=3600),
+    "hidden/dataset_6": dict(seed=6236, B=[[.04, .26, .00], [.00, .04, .26], [.26, .00, .04]], c=[2.2, 6, 16], g=[.45, .65, .88],
+                             m=[.00087, .00087, .00087], amp=[.8, .8, .8], peak=[16, 16, 16],
+                             level=dict(common=dict(form="semimarkov", sd=.55, tau=3600),
+                                        idio=dict(form="logou", sd=.40, tau=2000)),
                              burst=dict(p=.33, law="fixed", nmax=5, delay="exp", scale=.4,
                                         mix=[[.80, .10, .10], [.10, .80, .10], [.10, .10, .80]]),
                              antic=dict(law="geom", mu=1.8, lead="beta", a=1.5, b=4.0,
@@ -271,12 +283,13 @@ def simulate(spec, rng):
         return n
 
     horizon = T_END + LEAD_HI
+    cts, clv = level(rng, spec["level"]["common"], horizon)      # common factor C, shared by the three
     for i in range(D):
-        ts, lv = level(rng, spec["level"], horizon)
-        top = lv.max() * spec["m"][i] * (1.0 + spec["amp"][i]) * 1.0001
+        ts, lv = level(rng, spec["level"]["idio"], horizon)        # instrument factor D_i
+        top = clv.max() * lv.max() * spec["m"][i] * (1.0 + spec["amp"][i]) * 1.0001
         x = np.sort(rng.uniform(0.0, horizon, rng.poisson(top * horizon)))
-        lam = lv[np.searchsorted(ts, x, side="right") - 1] * spec["m"][i] * day_shape((x % DAY) / 3600.0,
-                                                                                         spec["amp"][i], spec["peak"][i])
+        lam = (clv[np.searchsorted(cts, x, side="right") - 1] * lv[np.searchsorted(ts, x, side="right") - 1]
+               * spec["m"][i] * day_shape((x % DAY) / 3600.0, spec["amp"][i], spec["peak"][i]))
         for t0 in x[rng.uniform(0.0, 1.0, len(x)) < lam / top]:
             if t0 < T_END:
                 tt.append(t0); ii.append(i); rr.append(0)

@@ -6,7 +6,7 @@
   fixed_answer.json    the reference's estimate of development dataset 1
 Fit outputs: cal/out/<method>_hidden_<h>_k0.json (k0 = the shipped file, staged byte for byte as
 cal/data/hidden_<h>_k0/trades.csv; its SHA-256 is checked against tests/data/hidden_<h>/hidden_trades.csv) for
-<method> in none, bursts, nocomp, nolevel, v393492, smoother_s3, smoother_s15 and ref; noinherit is the reporting
+<method> in none, bursts, nocomp, nolevel, indep, exo, v393492, smoother_s3, smoother_s15 and ref; noinherit is the reporting
 variant of the reference fit, cal/out/ref_hidden_<h>_k0.noinherit.json; fixed_answer from cal/out/ref_dev_1.json.
 A control with a missing fit is dropped (and reported), never stored for only some files.
 usage: python collect_answers.py [dev_task_dir]   (default: dev/task-392762 of this repository)
@@ -25,7 +25,7 @@ NEGATIVE = {"none": "none_hidden_{h}_k0.json", "bursts": "bursts_hidden_{h}_k0.j
             "nocomp": "nocomp_hidden_{h}_k0.json", "nolevel": "nolevel_hidden_{h}_k0.json",
             "noinherit": "ref_hidden_{h}_k0.noinherit.json", "v393492": "v393492_hidden_{h}_k0.json",
             "smoother_s3": "smoother_s3_hidden_{h}_k0.json", "smoother_s15": "smoother_s15_hidden_{h}_k0.json",
-            "exo": "exo_hidden_{h}_k0.json"}
+            "exo": "exo_hidden_{h}_k0.json", "indep": "indep_hidden_{h}_k0.json"}
 
 
 def sha(p):

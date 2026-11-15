@@ -1,7 +1,8 @@
 """Text plots of the synthetic data and the reference's estimates against the truth (README, Generation).
 
   1. trades per 6-hour block over the 30 days (sparkline) for each development dataset: the daily cycle and the
-     hidden activity level;
+     hidden activity level; 1b. the correlation between instruments of their de-seasonalised 30-minute trade
+     counts (the common activity factor);
   2. pair-lag density of the development trades (all ordered pairs within 600 s, log bins), relative to the density
      of a homogeneous process with the same rate: the leg window (< 2 s), the anticipation window (2-60 s) and the
      reaction tail;
@@ -60,6 +61,22 @@ print("1. Trades per 6-hour block, days 1-30 (min .. max of the blocks)")
 for d, (t, _) in DATA.items():
     c = np.bincount((t // 21600).astype(int), minlength=120)[:120]
     print(f"   dataset_{d} |{spark(c)}| {c.min()}..{c.max()}")
+
+print("\n1b. The common activity factor in the data: correlation between instruments of their 30-minute trade counts,")
+print("    each divided by its own mean for that half-hour of the day (daily cycle removed); the generator's")
+print("    correlation of log L_i and log L_k for comparison (cross-excitation, cross-instrument legs and")
+print("    anticipation add to the count correlation)")
+print("    dataset    pairs (0,1)  (0,2)  (1,2)   design corr(log L_i, log L_k)")
+for d, (t, inst) in DATA.items():
+    nb = int(gen.T_END // 1800)
+    c = np.stack([np.bincount((t[inst == i] // 1800).astype(int), minlength=nb)[:nb] for i in range(3)]).astype(float)
+    slot = np.arange(nb) % 48
+    norm = np.stack([c[i] / np.maximum(np.bincount(slot, weights=c[i], minlength=48)[slot] / (nb / 48), 1e-9)
+                     for i in range(3)])
+    r = np.corrcoef(norm)
+    lv = gen.SPECS[f"dev/dataset_{d}"]["level"]
+    design = lv["common"]["sd"] ** 2 / (lv["common"]["sd"] ** 2 + lv["idio"]["sd"] ** 2)
+    print(f"    dataset_{d}         {r[0, 1]:.3f}  {r[0, 2]:.3f}  {r[1, 2]:.3f}   {design:.3f}")
 
 print("\n2. Pair-lag density of the development trades / density of a homogeneous process of the same rate")
 edges = np.array([0.0, 0.01, 0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 40.0, 60.0, 120.0, 300.0, 600.0])

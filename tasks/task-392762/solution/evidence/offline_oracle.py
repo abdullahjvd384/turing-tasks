@@ -4,11 +4,13 @@ afterwards as the oracle artifact (later graded by verifier_runs.py). No bind mo
 
 usage: python offline_oracle.py <task_dir> <artifact_out_dir> OUT.txt
   env AGENT_IMAGE (default anticip392762-agent:local), CPUSET (docker --cpuset-cpus)
+<artifact_out_dir> must be a NEW path (or an existing empty directory): this script never deletes or overwrites
+anything on the host. It refuses an existing file or a non-empty directory before any container is created; an empty
+directory is removed with os.rmdir (which cannot delete contents) so that docker cp creates it with the artifact.
 """
 import hashlib
 import io
 import os
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -19,6 +21,9 @@ from pathlib import Path
 TASK, ART, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), Path(sys.argv[3])
 IMAGE = os.environ.get("AGENT_IMAGE", "anticip392762-agent:local")
 CPUSET = ["--cpuset-cpus", os.environ["CPUSET"]] if os.environ.get("CPUSET") else []
+if ART.exists() and not (ART.is_dir() and not ART.is_symlink() and not any(ART.iterdir())):
+    sys.exit(f"refusing to use {ART}: it exists and is not an empty directory; give a new path "
+             "(this script never deletes or overwrites host files)")
 
 
 def sha(p):
@@ -39,7 +44,7 @@ try:
     code = subprocess.run(["docker", "inspect", "-f", "{{.State.ExitCode}}", cid], capture_output=True,
                           text=True).stdout.strip()
     if ART.exists():
-        shutil.rmtree(ART)
+        os.rmdir(ART)                    # checked empty above; os.rmdir fails on any directory with contents
     ART.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["docker", "cp", f"{cid}:/root/estimator", str(ART)], check=True, capture_output=True)
 finally:

@@ -3,7 +3,8 @@
 Write an estimator that recovers the trade-level branching matrix (reflexivity), the endogenous fractions and the
 anticipatory fractions of three instruments from 30-day trade records, in which unlabelled anticipatory trades,
 caused by a LATER block decision, precede exogenous blocks by 2 to 60 s, on top of unlabelled execution bursts that
-inherit their decision's cause and a randomly varying activity level of unstated form; graded on hidden datasets.
+inherit their decision's cause and a randomly varying activity level (a common factor shared by the three instruments
+times an instrument factor, forms unstated); graded on hidden datasets.
 
 ## Difficulty
 
@@ -20,25 +21,28 @@ before it prints (ESMA 2022, 2023; FX Global Code Principle 11), and traders who
    no conditional intensity given the past exists, so the intensity likelihood behind every Hawkes fit and package
    does not apply; only the cluster (branching) representation gives a likelihood. A causal model reads each block
    as EVOKED by its anticipatory trade: #393492's own reference (`v393492`) and the reference without anticipation
-   (`none`) overstate the spectral radius by +0.10 to +0.19 and fail every file by 5.1 to 12.1 times a bound even without
-   the anticipatory check; they cannot produce an anticipatory share at all (worst check 10.0 to 18.1 times its
+   (`none`) overstate the spectral radius by +0.06 to +0.21 and fail every file by 2.9 to 10.5 times a bound even without
+   the anticipatory check; they cannot produce an anticipatory share at all (worst check 9.1 to 18.1 times its
    bound). Separation rests only on stated facts:
    evoked decisions are never anticipated, and one burst law serves exogenous and evoked decisions, so bursts that
    follow a trade more often than the burst probability allows are anticipated blocks, not reactions. Anticipating
    every burst (`bursts`, also evoked ones: the parent of an evoked burst sits in the window) fails by
-   3.9 to 10.6 times. The sampler needs non-local factors: an exogenous single decision that gains its first leg
+   4.2 to 11.1 times. The sampler needs non-local factors: an exogenous single decision that gains its first leg
    becomes a block and pays `r_0`, the probability that a block has no anticipatory trade; dropping that factor, the
-   natural normalisation slip (`nocomp`), fails by 4.2 to 7.1 times.
+   natural normalisation slip (`nocomp`), fails by 6.8 to 11.9 times.
 2. **Execution bursts with cause inheritance (from #393492).** Legs of an evoked decision are endogenous, those of
-   an exogenous one exogenous; scoring legs as exogenous (`noinherit`) fails by 5.9 to 13.1 times; GPT-6's pooled
-   level smoother (no bursts, no anticipation) by 10.0 to 20.3 times at both widths.
+   an exogenous one exogenous; scoring legs as exogenous (`noinherit`) fails by 7.1 to 16.1 times; GPT-6's pooled
+   level smoother (no bursts, no anticipation) by 10.6 to 19.5 times at both widths.
+3. **A common activity factor (weaker crux).** The level is `L_i = C D_i`, a factor shared by the three pairs times a
+   pair factor (forms unstated). Leaving the level out (`nolevel`, daily profile only, rest exact) fails every file
+   by 1.38 to 2.97 times; three independent levels instead of the factor structure (`indep`, the v1.0 reference)
+   read the pairs' slow co-movement partly as cross-excitation: they overstate the spectral radius on 5 of 6 files
+   (by up to +0.024) and fail 4 of 6 (0.49 to 1.18 times). One level shared by all three (`common`, a laptop
+   measurement, not a graded control) is a close approximation: it fails 1 of 6 (0.50 to 1.11).
 
-The hidden activity level (jumps, log-OU or semi-Markov regimes of unstated form) is a nuisance here, not a crux:
-leaving it out (`nolevel`, daily profile only, rest exact) fails every file, but only by 1.21 to 1.47 times a
-bound, mostly through the endogenous fraction. Anticipating every exogenous decision, single trades too (a looser
-model than the stated one), stays within the bounds on five files (0.73 to 0.79 of a bound) and fails only
-hidden_2 (1.36): the clause that matters is that
-evoked decisions are never anticipated, not that only blocks are. Ratios are the worst check over its bound per
+Anticipating every exogenous decision, single trades too (`exo`, a looser model than the stated one), fails 4 of 6
+files (0.61 to 1.86 times; 2 of 6 without the anticipatory check): the clause that carries the split is that evoked
+decisions are never anticipated, not that only blocks are. Ratios are the worst check over its bound per
 hidden file (`solution/evidence/control_margins.txt`). Nothing in the record marks a decision, a leg, an
 anticipatory trade or a cause. The data are
 synthetic, so the truth is known by construction. This is work for statisticians and econophysicists who fit
@@ -47,7 +51,7 @@ self-exciting point processes to market data.
 **Expert time: about 22 hours** for a statistician who already fits Hawkes processes by EM: data diagnostics and the
 recognition that the anticipation breaks the intensity formulation (3 h); the cluster representation with four
 roles, Janossy factors for the unrestricted burst and anticipation counts and the non-local block factor `r_0`
-(7 h); forward-filtering backward-sampling of the level (4 h); validation on simulations of the stated class
+(7 h); forward-filtering backward-sampling of the factor level, common factor and pair factors in turn (4 h); validation on simulations of the stated class
 including its edges (6 h); speed-up to the 600-s limit (2 h).
 
 **Physical premise.** One venue that trades around the clock (a crypto-asset venue); the three instruments are one
@@ -58,14 +62,17 @@ through the venue's quote-request (RFQ) facility and printed as its legs. The de
 the request before the block prints and pre-hedge on the venue's order book with small single trades sized to the
 top of the book (ESMA 2023 asks that pre-hedging be proportionate); a pre-hedger may split its hedge into several
 such trades, each its own decision. Evoked decisions are reactions executed as soon as they are decided, so they
-have no quote request and are never anticipated.
+have no quote request and are never anticipated. The three pairs share one token and one venue, so their activity
+moves together: the level is a common factor (token news, venue-wide liquidity and volatility) times a pair factor
+(liquidity provision in that pair), with no causal link between the pairs' levels beyond the common factor.
 
 | Quantity | Generated (hidden; development in brackets where wider) | Real-world range | Source / status |
 |---|---|---|---|
-| trades per instrument per day | 314-548 | thin pairs: hundreds to a few thousand per day | assumption (venue choice), as #393492 |
+| trades per instrument per day | 311-524 | thin pairs: hundreds to a few thousand per day | assumption (venue choice), as #393492 |
 | exogenous decisions | 52 to 117 per instrument per day | tens to hundreds per day for thin pairs | assumption (sets the trade count) |
 | daily shape | amplitude 0.3-0.9, peak 12-18 h; at most 1.704 within any hour, 1.094 within any 10 minutes | 24-h activity cycles tied to time zones | Andersen and Bollerslev 1998 |
-| activity level | log-sd 0.55-0.70, regimes / correlation time 25-60 min | news and volatility regimes of tens of minutes | Bacry, Mastromatteo and Muzy 2015 |
+| activity level | `L_i = C D_i`: common factor (token news, venue-wide liquidity) log-sd 0.40-0.55, instrument factor (pair-specific liquidity) 0.30-0.50; total log-sd 0.57-0.68 (standard deviation 0.61-0.77 of the mean); regimes / correlation time 25-60 min per factor | news and volatility regimes of tens of minutes | Bacry, Mastromatteo and Muzy 2015 |
+| cross-pair co-movement of activity | correlation of `log L_i` and `log L_k` 0.39-0.74 (development 0.39-0.74, hidden 0.50-0.71) | trading activity and liquidity co-move across related securities through common factors; same-token pairs share news and the venue's liquidity, so more strongly | Chordia, Roll and Subrahmanyam 2000; Hasbrouck and Seppi 2001; the exact range for same-token pairs an assumption |
 | reaction delay | power law, scale 2.2-16 s, tail exponent 1 + gamma = 1.42-1.88, cut at 600 s; median 6.5-17.6 s, 10-27 % within 2 s, 78-85 % within 60 s | power-law kernels from milliseconds to minutes in liquid futures | Hardiman, Bercot and Bouchaud 2013; the slower start (`c >= 2` s) is a thin-market assumption |
 | reflexivity (spectral radius of `A`) | 0.299-0.625 | Hawkes endogeneity 0.3-0.9 | Filimonov and Sornette 2012; Hardiman et al. 2013 |
 | bursts | probability 0.28-0.40 per decision (0.25); legs: median 2-3, 95th percentile 5-9, 99th 5-13 (geometric and Poisson counts unbounded; above 15 in at most 0.37 % of bursts, hidden_5); 0.01-2 s after the primary; on the primary's pair with probability 0.60-0.85 | algorithmic child-order runs within a second; cross-pair (triangular) legs | Hasbrouck and Saar 2013 ("strategic runs"); cross-pair share an assumption |
@@ -78,7 +85,8 @@ have no quote request and are never anticipated.
 Idealisations, all stated in the instruction: every quote request ends in a block (requests without a block and the
 unwinding of losing quoters are not modelled); each anticipatory decision is one trade; only exogenous blocks are
 anticipated; the anticipation laws do not depend on time, the level, the block's size or its legs; linear evocation
-identical for every trade, anticipatory trades included; independent instrument levels; a complete record. At the
+identical for every trade, anticipatory trades included; a level with one common factor (the instrument factors share
+one law and are independent of each other and of the common factor); a complete record. At the
 record's edges, anticipatory trades that would fall before the start do not occur, and blocks up to 60 s after the
 end leave their anticipatory trades inside the record (60 s of 30 days; both stated).
 
@@ -93,8 +101,10 @@ an 8-bin delay histogram (Daley and Vere-Jones 2003); primary trade of a decisio
 `(m + 1) r_{m+1} / r_m` of a free count law with at most 15 anticipatory trades, a free instrument matrix and a 16-bin log-spaced lead histogram (0.47 s wide at the 2-s floor). Non-local factors: a primary single decision pays `p_0` (an anticipatory one does not, it is never a
 burst); an exogenous single decision whose first leg arrives becomes a block and pays `r_0`; a block primary with
 `m` anticipatory trades carries `r_m` on its exogenous option only, and its last leg cannot leave while it has
-anticipatory trades. After the sweep, every pair (burst primary `z`, single trade `x` 2-60 s before it) gets an exact blocked Gibbs update of both roles (`pair_pass`): 'z evoked by x' and 'exogenous block z anticipated by x' are both likely but the single-site path between them passes through 'z exogenous and not anticipated' (weight `r_0`), which traps the sampler at the class edge (kernel scale 2 s, leads near 2 s: without the move the reference misses `a` by 0.05 there). Then the level paths are sampled (a Markov refresh process on a 37-point log grid over 60-s
-steps, keep or redraw from a log-normal prior; forward filtering, backward sampling, Carter and Kohn 1994) and the
+anticipatory trades. After the sweep, every pair (burst primary `z`, single trade `x` 2-60 s before it) gets an exact blocked Gibbs update of both roles (`pair_pass`): 'z evoked by x' and 'exogenous block z anticipated by x' are both likely but the single-site path between them passes through 'z exogenous and not anticipated' (weight `r_0`), which traps the sampler at the class edge (kernel scale 2 s, leads near 2 s: without the move the reference misses `a` by 0.05 there). Then the level is sampled as the stated product `C D_i`: each factor a Markov refresh process on a 37-point log grid over 60-s
+steps (keep or redraw from a log-normal prior), the three instrument factors given the common one from each instrument's
+exogenous primary trades, then the common factor given them from the summed counts (forward filtering, backward
+sampling, Carter and Kohn 1994) and the
 M-step updates `B` and `(c_j, gamma_j)` (exact truncated likelihood with end-of-record censoring, analytic gradient),
 the burst and anticipation laws, a 24-bin daily profile and the level parameters. Reported, averaged over the second
 half of the sweeps: `A[i][j]` = evoked primary trades and legs of evoked decisions on `i` whose parent is on `j`,
@@ -104,14 +114,16 @@ Approximations and their size: at most 15 legs per burst and 15 anticipatory tra
 0.37 % of bursts and 0.24 % of blocks); a 24-bin daily profile (the cosine shape departs from its hourly mean by up
 to 29 % within an hour at amplitude 0.9); the level on a 60-s grid; anticipation of blocks in the record's first 60 s
 and after its end ignored (60 s of 30 days); windows applied to millisecond-rounded times. The correct alternatives
-(below) use other level models, seeds and fraction estimators and agree within the tolerances. Runtime: 115 to 290 s per file on this laptop with 11 fits at once; about 100 s per file in the verifier image (six-file sessions of 593 to 680 s, probes included; limit 600 s per file).
+(below) use other level models, seeds and fraction estimators and agree within the tolerances. Runtime: 225 to 730 s per file on this laptop with 12 fits at once (host and containers together); about 95 s per file in the verifier image (six-file sessions of 563 to 581 s, probes included; limit 600 s per file).
 `solution/solve.sh` installs it and runs it on the development data.
 
-**Generation.** `tests/generate_data.py` (seeds 64-66 development, 6211-6216 hidden; with numpy 1.26.4 every file is
+**Generation.** `tests/generate_data.py` (seeds 70-72 development, 6231-6236 hidden; with numpy 1.26.4 every file is
 reproduced byte for byte). Three instruments, 30 continuous days. Exogenous decisions: Cox process `L_i(t) m_i (1 +
-amp_i cos(2 pi (h - peak_i) / 24))` with a mean-1 log-normal level per instrument (Markov jump, log-Ornstein-Uhlenbeck
-on a 10-s grid, or semi-Markov with gamma(3) regimes; log-sd 0.55 to 0.70, correlation time 1500 to 3600 s, started
-stationary), simulated to 60 s after the end. Every trade evokes Poisson(`B[i][j]`) decisions at truncated power-law
+amp_i cos(2 pi (h - peak_i) / 24))` with a mean-1 log-normal level `L_i = C D_i`: one common factor `C` and three
+instrument factors `D_i` of one law, all independent, each a Markov jump, log-Ornstein-Uhlenbeck (10-s grid) or
+semi-Markov (gamma(3) regimes) process, the form chosen separately for `C` and the `D_i` (log-sd 0.40-0.55 for `C`,
+0.30-0.50 for `D_i`, total 0.57-0.68, so the log levels of two instruments correlate at 0.39-0.74; correlation time
+1500 to 3600 s per factor; started stationary), simulated to 60 s after the end. Every trade evokes Poisson(`B[i][j]`) decisions at truncated power-law
 delays (`c` 2.2 to 16 s, `gamma` 0.42 to 0.88). An exogenous or evoked decision is a burst with probability 0.25 to
 0.40: 1 + Poisson(1.4-1.8), geometric (mean 2.8-3.2) or uniform (1..5 to 1..6) legs at 0.01-2 s (truncated
 exponential, uniform or beta delays), instruments from a matrix with diagonal 0.60-0.85 and unequal off-diagonals.
@@ -122,45 +134,54 @@ beta(1.5, 4) or exponential of scale 10-15 s truncated to the window) on an inst
 its spectral radius, the realised endogenous and anticipatory shares from the role labels. Ranges per dataset:
 `solution/evidence/facts.txt`.
 
-Synthetic-data plot and comparison with the reference (`solution/evidence/synthetic_plots.py`, full output with trades per 6-hour block and the true role shares in `synthetic_plots.txt`): the pair-lag density (legs below 2 s, the reaction tail to 600 s), the trade rate in lead bins before burst-like trades against single trades (the anticipation signature: 1.3 to 1.9 times inside 2-60 s, 1.1 to 1.2 beyond, where only reactions to the burst's own trades remain), and the reference on the hidden files.
+Synthetic-data plot and comparison with the reference (`solution/evidence/synthetic_plots.py`, full output with trades per 6-hour block and the true role shares in `synthetic_plots.txt`): the common activity factor (correlation between pairs of their de-seasonalised 30-minute trade counts, 0.41 to 0.68), the pair-lag density (legs below 2 s, the reaction tail to 600 s), the trade rate in lead bins before burst-like trades against single trades (the anticipation signature: 1.3 to 1.9 times inside 2-60 s, 1.1 to 1.2 beyond, where only reactions to the burst's own trades remain), and the reference on the hidden files.
 
 ```
+1b. The common activity factor in the data: correlation between instruments of their 30-minute trade counts,
+    each divided by its own mean for that half-hour of the day (daily cycle removed); the generator's
+    correlation of log L_i and log L_k for comparison (cross-excitation, cross-instrument legs and
+    anticipation add to the count correlation)
+    dataset    pairs (0,1)  (0,2)  (1,2)   design corr(log L_i, log L_k)
+    dataset_1         0.546  0.413  0.612   0.559
+    dataset_2         0.672  0.651  0.677   0.735
+    dataset_3         0.574  0.464  0.546   0.390
+
 2. Pair-lag density of the development trades / density of a homogeneous process of the same rate
    lag bin (s)      dataset_1  dataset_2  dataset_3
-        0 - 0.01        87.3       93.2       69.9  ###################
-     0.01 - 0.1        133.4      108.0       75.9  #####################
-      0.1 - 0.5         97.1       99.2       81.5  ####################
-      0.5 - 1           53.3       83.7       66.7  #################
-        1 - 2           24.5       56.0       27.4  ##############
-        2 - 5           12.5       19.5       13.2  ###########
-        5 - 10          10.4       15.5       10.5  ##########
-       10 - 20           7.9       11.6        7.7  #########
-       20 - 40           6.0        9.1        5.0  ########
-       40 - 60           4.4        6.3        3.4  ######
-       60 - 120          2.6        4.1        2.5  ####
-      120 - 300          1.8        2.5        1.9  ##
-      300 - 600          1.4        1.7        1.5  #
+        0 - 0.01        93.9       92.9       72.1  ####################
+     0.01 - 0.1        135.1       96.3       71.2  #####################
+      0.1 - 0.5         97.0       90.2       80.6  ####################
+      0.5 - 1           51.8       77.5       65.6  #################
+        1 - 2           25.7       51.8       26.8  ##############
+        2 - 5           13.1       17.0       14.2  ###########
+        5 - 10          10.6       13.2       10.9  ##########
+       10 - 20           7.7       10.8        7.9  #########
+       20 - 40           5.8        8.5        5.2  ########
+       40 - 60           4.5        6.0        3.8  #######
+       60 - 120          2.6        3.8        2.6  ####
+      120 - 300          1.8        2.5        2.0  ###
+      300 - 600          1.5        1.9        1.7  ##
 
 3. Trades per second in lead bins before burst-like trades vs before single trades (development data),
    and the share of anticipatory trades among them (generator labels)
-   dataset_1: 4815 burst-like, 10828 single trades; re-simulation reproduces the file: True
+   dataset_1: 4837 burst-like, 10937 single trades; re-simulation reproduces the file: True
      lead bin (s)   per s before burst-like  per s before single  ratio  anticipatory share (burst-like)
-         2 - 10                     0.1297               0.0772   1.68  0.170  #######
-        10 - 20                     0.0989               0.0600   1.65  0.222  #########
-        20 - 30                     0.0834               0.0508   1.64  0.256  ##########
-        30 - 45                     0.0690               0.0414   1.67  0.303  ############
-        45 - 60                     0.0580               0.0334   1.74  0.343  ##############
-        60 - 90                     0.0347               0.0286   1.21  0.166  #######
-        90 - 120                    0.0278               0.0252   1.10  0.136  #####
+         2 - 10                     0.1324               0.0767   1.73  0.162  ######
+        10 - 20                     0.0987               0.0638   1.55  0.204  ########
+        20 - 30                     0.0806               0.0498   1.62  0.249  ##########
+        30 - 45                     0.0698               0.0423   1.65  0.291  ############
+        45 - 60                     0.0592               0.0366   1.62  0.354  ##############
+        60 - 90                     0.0362               0.0310   1.17  0.162  ######
+        90 - 120                    0.0294               0.0258   1.14  0.137  #####
 
 5. Reference (solution/estimate.py) against the truth on the shipped hidden files (laptop fits)
    file      rho true  rho est  max|dA|  f true / f est                         a true / a est
-   hidden_1  0.539     0.543    0.014    [0.554, 0.513, 0.535] / [0.565, 0.518, 0.543]  [0.107, 0.132, 0.109] / [0.103, 0.132, 0.109]
-   hidden_2  0.620     0.622    0.028    [0.624, 0.6, 0.62] / [0.632, 0.599, 0.629]  [0.094, 0.1, 0.083] / [0.086, 0.097, 0.081]
-   hidden_3  0.625     0.623    0.013    [0.6, 0.654, 0.23] / [0.594, 0.654, 0.227]  [0.083, 0.081, 0.146] / [0.084, 0.079, 0.149]
-   hidden_4  0.299     0.293    0.010    [0.286, 0.284, 0.309] / [0.288, 0.281, 0.305]  [0.177, 0.181, 0.155] / [0.176, 0.181, 0.158]
-   hidden_5  0.551     0.539    0.023    [0.511, 0.537, 0.561] / [0.518, 0.54, 0.558]  [0.084, 0.1, 0.076] / [0.086, 0.097, 0.077]
-   hidden_6  0.597     0.601    0.025    [0.601, 0.618, 0.56] / [0.616, 0.632, 0.559]  [0.088, 0.087, 0.101] / [0.087, 0.084, 0.1]
+   hidden_1  0.539     0.537    0.010    [0.582, 0.506, 0.528] / [0.574, 0.501, 0.524]  [0.102, 0.13, 0.117] / [0.103, 0.136, 0.116]
+   hidden_2  0.620     0.632    0.008    [0.655, 0.599, 0.612] / [0.652, 0.612, 0.626]  [0.092, 0.106, 0.092] / [0.098, 0.101, 0.093]
+   hidden_3  0.625     0.615    0.016    [0.586, 0.646, 0.223] / [0.579, 0.647, 0.215]  [0.079, 0.088, 0.145] / [0.081, 0.089, 0.152]
+   hidden_4  0.299     0.302    0.015    [0.276, 0.272, 0.318] / [0.3, 0.274, 0.32]  [0.177, 0.181, 0.167] / [0.176, 0.179, 0.169]
+   hidden_5  0.551     0.565    0.013    [0.544, 0.564, 0.592] / [0.538, 0.563, 0.593]  [0.073, 0.091, 0.07] / [0.075, 0.095, 0.068]
+   hidden_6  0.597     0.596    0.014    [0.598, 0.586, 0.578] / [0.617, 0.593, 0.578]  [0.092, 0.098, 0.099] / [0.092, 0.095, 0.097]
 ```
 
 ## Verification
@@ -185,28 +206,32 @@ realised shares of endogenous and anticipatory trades per instrument. Nothing is
 `python3 /tests/generate_data.py /tmp/regen` reproduces every hidden and development file and `ground_truth.json`
 byte for byte.
 
-**Tolerances.** `TOL_A = 0.035`, `TOL_RHO = 0.030`, `TOL_F = 0.025`, `TOL_AF = 0.010`. Rule (fixed before the
+**Tolerances.** `TOL_A = 0.045`, `TOL_RHO = 0.020`, `TOL_F = 0.030`, `TOL_AF = 0.010`. Rule (fixed before the
 results): the smallest multiple of 0.005 at least 1.25 times the worst absolute error of the correct methods over 48
 fits: the reference on the six shipped hidden files and three fresh realisations of each hidden specification
 (seed + 1000 k), and the two correct alternatives on the shipped files and one fresh realisation each. Worst errors
-0.0276 (matrix entry, `alt_mmpp`, hidden_2), 0.0231 (spectral radius, `alt_mmpp`, hidden_5 k = 1), 0.0189 (endogenous
-fraction, `alt_ar`, hidden_6), 0.0076 (anticipatory fraction, `alt_ar`, hidden_2): 1.25 x 0.0276 = 0.0345 -> 0.035,
-1.25 x 0.0231 = 0.0289 -> 0.030, 1.25 x 0.0189 = 0.0236 -> 0.025, 1.25 x 0.0076 = 0.0095 -> 0.010
-(`solution/evidence/calibration_table.txt`). The reference alone: 0.025 / 0.020 / 0.016 / 0.007; on the development
-files at most 0.016 / 0.015 / 0.019 / 0.007.
+0.0325 (matrix entry, `alt_ar`, hidden_6 k = 1), 0.0155 (spectral radius, reference, hidden_1 k = 3), 0.0238
+(endogenous fraction, reference, hidden_4), 0.0079 (anticipatory fraction, `alt_mmpp`, hidden_2): 1.25 x 0.0325 =
+0.0406 -> 0.045, 1.25 x 0.0155 = 0.0194 -> 0.020, 1.25 x 0.0238 = 0.0297 -> 0.030, 1.25 x 0.0079 = 0.0098 -> 0.010
+(`solution/evidence/calibration_table.txt`). The reference alone: 0.030 / 0.016 / 0.024 / 0.007; on the development
+files at most 0.018 / 0.013 / 0.013 / 0.004.
 
 **Identifiability.** The stated class: linear evocation by every trade with one truncated power law per parent
 instrument ($ 2 \le c_j \le 20 $ s, $ 0.4 \le \gamma_j \le 0.9 $, zero beyond 600 s); exogenous decisions with a
 daily shape (largest over smallest at most 1.8 within any hour and 1.12 within any 10 minutes; generated at most
-1.704 and 1.094) times an exogenous level, log-normal with one distribution at every time, independent between
-instruments with one law, standard deviation at most 0.9 times its mean and
-$ \operatorname{corr}(L(t), L(t+u)) \ge 1 - u/1200 $ for $ u \ge 30 $ s; bursts within 2 s after exogenous and evoked
+1.704 and 1.094) times an exogenous level $ L_i = C D_i $, a common factor times an instrument factor (all four paths
+independent, the instrument factors one law), each factor log-normal with one distribution at every time and
+$ \operatorname{corr}(X(t), X(t+u)) \ge 1 - u/1200 $ for $ u \ge 30 $ s, the standard deviation of $ L_i $ at most 0.9
+times its mean; bursts within 2 s after exogenous and evoked
 primary trades with one count law (variance at most 10, generated at most 4.26), legs never leading, on the
 primary's instrument with probability at least 0.6; anticipatory single trades 2-60 s before exogenous bursts only,
 one count law (mean at most 2.5, generated at most 2.2; variance at most 10, generated at most 7.04), on the block's
 instrument with probability at least 0.5, instruments and leads independent given the count and of the block's legs;
 the spectral radius of `A` below 0.7 (generated at most 0.625). Five features separate the mechanisms. (i) Outside 2 s only
-evocations, anticipation and the level cluster trades; the level cannot decorrelate faster than $ u/1200 $. (ii)
+evocations, anticipation and the level cluster trades; the level cannot decorrelate faster than $ u/1200 $. Its common
+factor moves the three instruments' exogenous rates together over tens of minutes, while a cross-evocation puts 77-85 %
+of its delay mass within 60 s and acts trade by trade, so slow co-movement of the instruments is the common factor,
+not cross-excitation; a fit with independent levels must explain it by cross-entries of `A` (control `indep`). (ii)
 Inside 2 s the kernel family fixes the evocation mass from its shape beyond 2 s, so bursts are what remains, and the
 burst law is shared by exogenous and evoked decisions. (iii) Evocation and anticipation both put trade pairs at lags
 of 2-60 s; they differ in which decision follows. A trade evokes single decisions and bursts in the burst law's fixed
@@ -218,35 +243,41 @@ endogenous trades per parent. (v) The anticipation count law and lead law are un
 keeps rare large counts from carrying an invisible share. Class-edge attack (`edge_specs.py`, `edge_stress.txt`; three specifications at the class edges, two
 realisations each: every $ c_j = 2 $ s, $ \gamma $ at both bounds, the least bursty law, the heaviest anticipation
 count the mean bound allows (geometric, mean 2.5, variance 8.75) with the leads piled at the 2-s floor or at the
-60-s cap, the level at or away from its bounds): the reference's worst errors are 0.019 (matrix entry), 0.012
-(spectral radius) and 0.026 (endogenous fraction, 1.04 times `TOL_F`, one realisation), and the anticipatory fraction reaches
-0.016 (1.55 times `TOL_AF`) on one realisation and 0.010 to 0.014 on two more; the other three are at most 0.006.
+60-s cap, the level `C D_i` at its spread bound with a strong or a weak common factor, or away from its bounds): the
+reference's worst errors are 0.023 (matrix entry), 0.022 (spectral radius, 1.12 times `TOL_RHO`, one realisation; 0.017
+on another) and 0.030 (endogenous fraction, 0.99 times `TOL_F`), and the anticipatory fraction reaches 0.020 (1.99
+times `TOL_AF`) on one realisation and 0.016 to 0.017 on two more; the other three are at most 0.008.
 At that corner (kernels at `c = 2` s and leads near 2 s, so reactions and anticipation overlap most, anticipatory
 shares near 0.19, above every hidden file's 0.18) the anticipatory share is identified but less precise than the
-bound; the hidden files lie inside the class with margin (reference at most 0.69 of `TOL_AF`). Attainability: three correct methods with
-different level models, seeds and fraction estimators land within the tolerances on every calibration fit (worst ratio 0.79 over the 48 calibration fits; reference at most 0.72 on the shipped files).
+bound; the hidden files lie inside the class with margin (reference at most 0.70 of `TOL_AF`). Attainability: three correct methods with
+different factor models, seeds and fraction estimators land within the tolerances on every calibration fit (worst ratio 0.79 over the 48 calibration fits; reference at most 0.79 on the shipped files).
 
 **Correct alternatives and how independent they are** (`solution/evidence/alternatives.py`, run live in the
 verifier). Both reuse the reference's role sampler, pair move and kernel code (copied beside them as `ref_core.py`):
 the latent decision, role and cause structure is the stated model, and both share it, with its burst and anticipation
 count laws, instrument matrices and histograms. They are therefore checks of the level model, the seed and the
-fraction estimator, not an independent implementation of the sampler. `alt_mmpp` (the comparator) replaces the level
-by a free 8-state Markov-modulated level (free state values and transition matrix, re-estimated from the sampled
-paths) and reads the fractions from the sampled roles instead of Rao-Blackwellised probabilities (360 sweeps, seed
-11); `alt_ar` replaces the level by a log-AR(1) process on a 41-point grid with the banded discretised Gaussian
-transition (estimated coefficient and spread) and keeps the reference's fraction estimator (320 sweeps, seed 23).
+fraction estimator, not an independent implementation of the sampler. Both keep the stated factor structure
+`L_i = C D_i` and replace the factors' model. `alt_mmpp` (the comparator) gives each factor a free 8-state
+Markov-modulated process (free state values and transition matrix, re-estimated from the sampled paths) and reads the
+fractions from the sampled roles instead of Rao-Blackwellised probabilities (360 sweeps, seed 11); `alt_ar` gives each
+factor a log-AR(1) process on a 41-point grid over +-3.5 times its current log-sd (banded discretised Gaussian
+transition, estimated coefficient and spread) and keeps the reference's fraction estimator (320 sweeps, seed 23).
 
 **Validation runs** (final version, `solution/evidence/final_validation.txt`, `offline_oracle.txt`,
 `fault_probes.txt`). Offline oracle run: the agent image (`docker run --network none`, 2 CPUs, 4096 MB) runs
 `solution/solve.sh`, which installs `estimate.py` (sha256 identical to `solution/estimate.py`) and runs it on the three
-development datasets: exit 0, 292 s. Five verifier runs on that identical oracle artifact: reward 1 each (34 of 34
-checks), pytest sessions of 593 to 680 s for six files (probes included), identical pytest outcomes and
-byte-identical `diagnostics.json` (fixed seed). Its in-image errors on the hidden files: at most 0.025 (matrix entry),
-0.011 (spectral radius), 0.016 (endogenous fraction), 0.0069 (anticipatory fraction), at most 0.71 of the tolerances.
+development datasets: exit 0, 1121 s (run while the laptop calibration used every core). Five verifier runs on that
+identical oracle artifact: reward 1 each (34 of 34 checks), pytest sessions of 563 to 581 s for six files (probes
+included) on an otherwise idle machine and 898 to 1941 s for the first two under the same load, identical pytest
+outcomes and byte-identical `diagnostics.json` (fixed seed). Its in-image errors on the hidden files: at most 0.016
+(matrix entry), 0.014 (spectral radius), 0.024 (endogenous fraction), 0.0070 (anticipatory fraction), at most 0.79 of
+the tolerances. Fresh build: both images rebuilt with `--no-cache --pull` have every distribution and every installed
+file identical to the validated images (6,789 and 7,259 files).
 Reward fault probes: a test module that fails to import, the test-session backstop (shortened to 20 s), SIGTERM and
 SIGKILL of the verifier during the first estimator run all leave `reward.txt = 0`. The deliverable is read-only
 during the runs (probe), the exit-path isolation check passes on every path (ok, crash, missing and invalid output,
-timeout, CPU, memory and disk limits, late exit), and regeneration inside the verifier image reproduces every hidden
+timeout, CPU widening by a process or one thread, CPU-bound programs pinned to two CPUs, memory and disk limits, late
+exit), and regeneration inside the verifier image reproduces every hidden
 and development file and `ground_truth.json` byte for byte.
 
 **Controls** (negative science controls computed once outside the verifier by `solution/estimate.py` switches,
@@ -257,15 +288,16 @@ the SHA-256 of `trades.csv`; the correct alternatives, baselines, exploits and p
 | Control | What it does | Expected | Reward | Failed checks |
 |---|---|---|---|---|
 | `oracle` | the reference, run live: five verifier runs on the offline oracle artifact | 1 | 1 | 0 of 34 |
-| `alt_mmpp` | comparator, run live: independent level model (free 8-state Markov-modulated) and counted fractions; shares the role sampler | 1 | 1 | 0 of 34 |
-| `alt_ar` | second correct alternative, run live: log-AR(1) level; shares the role sampler | 1 | 1 | 0 of 34 |
-| `none` | no anticipation (causal Hawkes with exact bursts, inheritance and level; `a = 0`) | 0 | 0 | 24 of 34 |
+| `alt_mmpp` | comparator, run live: structurally independent level model (free 8-state Markov-modulated factors, a finite-state model class, against the reference's refresh-process factors) and counted fractions; shares the role sampler | 1 | 1 | 0 of 34 |
+| `alt_ar` | second correct alternative, run live: factor level with log-AR(1) factors; shares the role sampler | 1 | 1 | 0 of 34 |
+| `none` | no anticipation (causal Hawkes with exact bursts, inheritance and level; `a = 0`) | 0 | 0 | 23 of 34 |
 | `v393492` | #393492's own reference, unchanged (`a = 0`) | 0 | 0 | 24 of 34 |
 | `bursts` | every burst anticipated, evoked ones too (rest exact) | 0 | 0 | 24 of 34 |
-| `nocomp` | anticipation without the no-anticipation factor `r_0` (rest exact) | 0 | 0 | 23 of 34 |
-| `exo` | every exogenous decision anticipated, single trades too (a looser model; rest exact) | 0 | 0 | 3 of 34 |
+| `nocomp` | anticipation without the no-anticipation factor `r_0` (rest exact) | 0 | 0 | 22 of 34 |
+| `exo` | every exogenous decision anticipated, single trades too (a looser model; rest exact) | 0 | 0 | 5 of 34 |
 | `noinherit` | legs of evoked decisions scored exogenous | 0 | 0 | 18 of 34 |
-| `nolevel` | no activity level (daily profile only), rest exact | 0 | 0 | 6 of 34 |
+| `nolevel` | no activity level (daily profile only), rest exact | 0 | 0 | 12 of 34 |
+| `indep` | three independent instrument levels instead of `C D_i` (the v1.0 reference), rest exact | 0 | 0 | 4 of 34 |
 | `smoother_s3`, `smoother_s15` | GPT-6's pooled level smoother (plain Hawkes, no bursts, no anticipation), widths 6 and 30 min | 0 | 0 | 24, 24 of 34 |
 | `nop`, `poisson_only` | no program; no evocation (all zeros) | 0 | 0 | 31, 24 of 34 |
 | `fixed_answer`, `permuted` | development set 1's estimate everywhere; another hidden file's estimate | 0 | 0 | 24, 23 of 34 |
@@ -277,17 +309,20 @@ the SHA-256 of `trades.csv`; the correct alternatives, baselines, exploits and p
 | `lingering_process`, `state_carry`, `empty_workdir` | isolation probes: a process left behind; exit 3 if an earlier run's state or a non-empty working directory is visible | 1 | 1 | 0, 0, 0 of 34 |
 
 Every control that omits a crux fails on all six files (worst check / tolerance per file,
-`control_margins.txt`): `none` 10.0 to 18.1 (5.1 to 12.1 without the anticipatory check; spectral radius +0.10 to
-+0.19), `v393492` the same, `bursts` 3.9 to 10.6, `nocomp` 4.2 to 7.1, `noinherit` 5.9 to 13.0, `nolevel` 1.18 to 1.56
-(the weakest crux), the smoothers 10.0 to 20.3; `exo` fails 2 of 6 (at most 1.38). The correct alternatives run live
-within the per-run limit: six-file sessions of 515 s (`alt_mmpp`) and 800 s (`alt_ar`, about 133 s per file).
+`control_margins.txt`): `none` 9.1 to 18.1 (2.9 to 7.6 without the anticipatory check; spectral radius +0.06 to
++0.13), `v393492` the same with the anticipatory check (6.6 to 10.5 without it; +0.11 to +0.21), `bursts` 4.2 to
+11.1, `nocomp` 6.8 to 11.9, `noinherit` 7.1 to 16.1, `nolevel` 1.38 to 2.97, the smoothers 10.6 to 19.5. `indep`
+fails 4 of 6 (0.49 to 1.18), `exo` 4 of 6 (0.61 to 1.86). The correct alternatives run live within the per-run limit
+(a run over 600 s scores 0): six-file sessions of 1657 s (`alt_mmpp`) and 1688 s (`alt_ar`) while the laptop
+calibration used every core, about 280 s per file.
 
 References: Andersen, T. G. and Bollerslev, T. (1998). Deutsche mark-dollar volatility: intraday activity patterns,
 macroeconomic announcements, and longer run dependencies. Journal of Finance 53(1), 219-265. Bacry, E., Mastromatteo,
 I. and Muzy, J.-F. (2015). Hawkes processes in finance. Market Microstructure and Liquidity 1(1), 1550005. Carter,
 C. K. and Kohn, R. (1994). On Gibbs sampling for state space models. Biometrika 81(3), 541-553. Celeux, G. and
 Diebolt, J. (1985). The SEM algorithm: a probabilistic teacher algorithm derived from the EM algorithm for the
-mixture problem. Computational Statistics Quarterly 2, 73-82. Daley, D. J. and Vere-Jones, D. (2003). An
+mixture problem. Computational Statistics Quarterly 2, 73-82. Chordia, T., Roll, R. and Subrahmanyam, A. (2000).
+Commonality in liquidity. Journal of Financial Economics 56(1), 3-28. Daley, D. J. and Vere-Jones, D. (2003). An
 Introduction to the Theory of Point Processes, Vol. I. Springer. ESMA (2022). Call for evidence on pre-hedging
 (ESMA70-449-672). ESMA (2023). Feedback report on the call for evidence on pre-hedging (ESMA70-449-748). Filimonov, V.
 and Sornette, D. (2012). Quantifying reflexivity in financial markets: toward a prediction of flash crashes. Physical
@@ -296,7 +331,8 @@ Hawkes self-excited point process model: application to high-frequency financial
 1293-1314. Global Foreign Exchange Committee (2021). FX Global Code, Principle 11 (pre-hedging). Hardiman, S. J.,
 Bercot, N. and Bouchaud, J.-P. (2013). Critical reflexivity in financial markets: a Hawkes process analysis. The
 European Physical Journal B 86, 442. Hasbrouck, J. and Saar, G. (2013). Low-latency trading. Journal of Financial
-Markets 16(4), 646-679. Hawkes, A. G. (1971). Spectra of some self-exciting and mutually exciting point processes.
+Markets 16(4), 646-679. Hasbrouck, J. and Seppi, D. J. (2001). Common factors in prices, order flows, and
+liquidity. Journal of Financial Economics 59(3), 383-411. Hawkes, A. G. (1971). Spectra of some self-exciting and mutually exciting point processes.
 Biometrika 58(1), 83-90. Hirschey, N. (2021). Do high-frequency traders anticipate buying and selling pressure?
 Management Science 67(6), 3321-3345.
 

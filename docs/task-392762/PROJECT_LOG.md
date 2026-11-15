@@ -269,3 +269,159 @@ Only instruction.md and task.toml (version 1.0.1) changed: tests/, solution/ and
 validation of sections 10 and 12 stands. Old platform copy moved to
 `dev/task-392762/superseded/platform_copy_v1.0.0_3e97c551.zip`; v1.0.1 zip built and registered (sha256
 bd152c8961fb...); `--check 392762`: OK.
+
+## 14. L2 review REJECTED (4.67): Physical premise (independent levels) + pass5 bundle mismatch (2026-11-14)
+
+Review of v1.0.1 (zip bd152c8961fb). Two findings:
+1. **Scientific validity, check 10 Physical premise FAIL**: "three pairs of the same thin token on one venue are
+   assigned mutually independent activity levels. Shared token news and venue-wide liquidity normally induce
+   positively correlated activity; the task supplies no mechanism removing that common driver. Treating it as
+   cross-excitation instead can change the graded branching matrix." Every other premise row PASS (trade / exogenous
+   rates, daily cycle, kernel and reflexivity, bursts and blocks timing ("RFQ frequency unverified"), anticipation).
+2. **Validation script, Post Evaluation pass5Eval FAIL**: harbor_trial_2 (anthropic/claude-opus-5-5): the eval output
+   records trial 7117906_28874071__task__MwiQcNp (valid, reward 0) but the bundle holds __kUJUyoG, another attempt of
+   the same evaluation graded reward 1 (re-running overwrote the bundle). Fix (platform): re-run that evaluation so
+   result and bundle come from one execution; do not edit trial_name. Not fixable in the task folder. Consequence
+   that matters: claude-opus-5-5 SOLVED v1.0.1 in at least one attempt, so a re-run can fail pass5. The author
+   should download the kUJUyoG rollout (its /root/estimator) if the platform still offers it: a model's own code is
+   the best negative control (#393448 lesson).
+
+Session-start `--check 392762`: REFUSED by two rules newer than v1.0.1 (CPU watchdog charged CPU time against
+wall-clock; `offline_oracle.py` `shutil.rmtree(ART)` of a caller path). Both ported: `cpu_watchdog_fix.py` on
+tests/test_state.py and isolation_check.py (template diff afterwards: task-specific parts only); offline_oracle.py
+replaced by #381730's refusing version (exists and non-empty -> refuse; empty -> os.rmdir). The remaining rmtree calls
+(run_controls.py, verifier_runs.py) delete only their own `tempfile.mkdtemp` directories.
+
+### Premise fix (v1.1.0): a stated common activity factor
+
+Model: `L_i(t) = C(t) D_i(t)`, a common factor `C` (token news, venue-wide liquidity) times an instrument factor
+`D_i` (pair liquidity); four mutually independent exogenous paths, the `D_i` one law; each factor log-normal and
+stationary with corr(X(t), X(t+u)) >= 1 - u/1200 from 30 s; CV of `L_i` <= 0.9. Generator: each factor its own form
+(jump / logou / semimarkov), log-sd and tau per dataset. Reference: FactorLevel (Gibbs within the sweep: FFBS of the
+three D_i given C from each instrument's exogenous counts, then of C given the D_i from the summed counts; refresh
+prior per factor). Alternatives: the same structure with log-AR(1) (ar) and free 8-state MMPP (mmpp) factors.
+Controls added: `indep` (the v1.0 reference: three independent levels) and `common` (one shared level).
+New pre-registered seeds BEFORE any fit on the new specification: development 67-69, hidden 6221-6226 (the old 64-66 /
+6211-6216 data are superseded); bench realisations at seed offset 9 (seed + 9000), never shipped, never calibration.
+
+### Bench (seed offset 9, not shipped; `dev/task-392762/bench_v2`, `bench_v2b`)
+
+Worst check / v1.0 tolerance (0.035 / 0.030 / 0.025 / 0.010) per file, 9 specifications:
+- v2 (common log-sd 0.40-0.55, instrument 0.30-0.50, cross corr of log levels 0.39-0.74): ref 0.28-0.86; indep
+  0.48-1.02 (1 of 9 over 1); common (one shared level) 0.37-0.91; nolevel 1.50-2.34 (v1.0 data: 1.2-1.6).
+- v2b (common 0.55-0.65, instrument 0.30-0.40, total 0.68-0.74 (CV <= 0.85), cross corr 0.65-0.82): ref 0.35-0.69;
+  indep 0.60-1.45 (6 of 9 over 1; hidden specs 4 of 6), biased the way the reviewer predicted (spectral radius
+  +0.007 to +0.024, endogenous fraction +0.015 to +0.036 on every file: slow co-movement read as cross-excitation);
+  nolevel 1.60-3.73 (9 of 9).
+Decision (before any fit on the shipped seeds): v2b. It is the reviewer's mechanism at a physically plausible strength
+(same-token pairs, one venue), and modelling the common factor becomes part of the level crux. A single shared level
+(`common`) stays within the bounds on v2 (the instrument factor is the smaller part): an approximation, not a
+crux-free shortcut, measured on the shipped files and reported, not shipped as a negative control.
+Shipped files generated with the pre-registered seeds 67-69 / 6221-6226 and the v2b levels: hidden 29,138-41,863
+trades (1.1175 x the largest development file, 37,462; inside the stated 29,000-44,000 and 1.15), no rescale.
+`facts.py`: ALL OK (every factor's correlation margin positive from 30 s; CV of L_i 0.767-0.851 <= 0.9).
+Old v3 calibration, dev truth and oracle artifact: `dev/task-392762/superseded/v1.0_indeplevel/`.
+Calibration v4 (`jobs_v4.txt`, 117 fits) started 2026-11-14 with the tolerance rule of section 9 unchanged.
+
+### instruction.md v1.1.0 (drafted by Claude, author's standing choice): disclose these sentences
+
+Only the level paragraph changed. Replaced (v1.0.1): "The level is random, its form is not given and may differ between
+datasets, and its path is exogenous: no trade or decision influences it. The three instruments' levels are mutually
+independent and share one law, under which $ L_i(t) $ is log-normal with the same distribution at every time $ t $, its
+standard deviation is at most 0.9 times its mean, and corr(...) >= 1 - u/1200 whenever u >= 30 seconds."
+New (Claude, v1.1.0), four sentences:
+1. "The level is random and is the product $ L_i(t) = C(t) \, D_i(t) $ of a common factor $ C $, shared by the three
+   instruments, and an instrument factor $ D_i $."
+2. "The four factor paths $ C $, $ D_0 $, $ D_1 $ and $ D_2 $ are mutually independent and exogenous: no trade or decision
+   influences them."
+3. "Their forms are not given and may differ between datasets and between $ C $ and the instrument factors, which share
+   one law. Each factor $ X $ is log-normal with the same distribution at every time $ t $ and
+   $ \operatorname{corr}(X(t), X(t+u)) \ge 1 - u/1200 $ whenever $ u \ge 30 $ seconds, and the standard deviation of
+   $ L_i(t) $ is at most 0.9 times its mean."
+Every other sentence is unchanged from v1.0.1 (disclosed in sections 6, 9, 10, 13). Tolerance numbers: see calibration v4.
+
+### alt_ar defect found in calibration v4, fixed (method defect, not tuning)
+
+On every shipped hidden file the alt_ar instrument factor collapsed (log-sd at the 0.02 floor, AR coefficient at the
+0.5 floor), so alt_ar ran as a single shared level and overstated the spectral radius on every file (+0.005 to
++0.020; worst matrix entry 0.036, endogenous fraction 0.025). Cause: the fixed 41-point grid (step 0.135 in log units)
+was coarser than the 60-s innovation of a factor of log-sd 0.35 (0.35 sqrt(1 - a^2) = 0.08 at tau 2400 s), so the
+sampled path could not move, the estimated spread shrank and the state was absorbing (v1.0 levels, log-sd 0.55-0.70
+and one factor, were not affected). Fix: the grid spans +-3.5 times the factor's current log-sd (41 points, rescaled
+every sweep; the innovation spans about 1.3 grid steps); 40-sweep check on hidden_1: instrument log-sd 0.352 (truth
+0.35). Every alt_ar fit is re-run with the fixed code; the collapsed fits are not used for any number.
+Infrastructure note (no effect on any number): calibration v4 was spread over the host and containers of the agent
+image (`dev/task-392762/docker_cal.sh`). The first container's copy-out used a POSIX path that docker read as
+C:\c\..., so its 26 finished fits were lost with the container; the script now copies to the Windows path and keeps the
+container when a copy fails. The 25 lost fits not covered by another queue were re-run (jobs_v4_lost*.txt).
+
+### Calibration v4 on the v2b data, and the re-specification (author's decision)
+
+v4 (v2b data, seeds 67-69 / 6221-6226; `superseded/v1.1_v2b/cal_v4`): correct methods worst A 0.0352 (alt_ar
+hidden_1 k0), rho 0.0297 (ref hidden_1 k2), f 0.0315 (ref hidden_5 k2), a 0.0073 -> the rule gave 0.045 / 0.040 /
+0.040 / 0.010, wider than v1.0 (0.035 / 0.030 / 0.025 / 0.010). The reference is unbiased (signed errors scatter
+around 0 over k = 0-3); the strong level (total log-sd 0.68-0.74) adds realisation noise to every method. indep was
+biased upward on every shipped file (rho +0.011 to +0.027, f +0.014 to +0.035) but inside those bounds (0.38-0.90);
+exo failed 1 of 6. So with v2b the task became EASIER than v1.0, which a Claude rollout solved once.
+Author's decision (2026-11-14, asked with the trade-off): switch to the milder v2 levels (bench v2: ref <= 0.86 of the
+v1.0 tolerances; total log-sd 0.57-0.68, inside the 0.55-0.70 range the reviewer marked PASS) with NEW pre-registered
+seeds 70-72 / 6221 -> 6231-6236, regenerate and re-calibrate. One rescale before any fit: hidden_6 base rates 0.00090 ->
+0.00087 (44,044 trades, above the stated 44,000; now 43,655). Shipped hidden 30,049-43,655 trades, 1.1374 x the largest
+development file (38,381). The common factor is the premise fix (realism), not claimed as a crux: an independent-level
+fit is biased but its margin is reported as measured. Calibration v5 = the 117 jobs of jobs_v4.txt on the new data.
+
+### Calibration v5 (final data, seeds 70-72 / 6231-6236; 117 fits, host + agent-image containers)
+
+Correct methods, 48 fits (ref k0-3, alt_ar / alt_mmpp k0-1): worst A 0.0325 (alt_ar hidden_6 k1), rho 0.0155 (ref
+hidden_1 k3), f 0.0238 (ref hidden_4 k0), a 0.0079 (alt_mmpp hidden_2 k0) -> rule (unchanged): TOL_A 0.045, TOL_RHO
+0.020, TOL_F 0.030, TOL_AF 0.010 (written by dev/task-392762/apply_tol.py into tests/test_state.py and instruction.md).
+Worst ratio over the 48 fits 0.79 (ref hidden_4 k0). Development files (ref): at most 0.018 / 0.013 / 0.013 / 0.004.
+Controls on the shipped files (worst check / tolerance, control_margins.txt): none and v393492 9.1-18.1 (2.9-10.5
+without the anticipatory check; rho +0.06 to +0.21), bursts 4.2-11.1, nocomp 6.8-11.9, noinherit 7.1-16.1, smoothers
+10.6-19.5, nolevel 1.38-2.97 (6/6), indep 0.49-1.18 (fails 4/6; rho high on 5/6, up to +0.024), exo 0.61-1.86
+(fails 4/6), common (laptop measurement, not graded) 0.50-1.11 (fails 1/6). Correct methods on the shipped files
+0.51-0.79. So with the milder level and the tighter TOL_RHO, the common factor is a weak crux after all (indep fails
+4 of 6), stated as such in the README.
+Class edges (edge_stress.txt): A <= 0.023, rho up to 0.022 (1.12 x TOL_RHO, edge_3 k0), f up to 0.030 (0.99 x TOL_F),
+a up to 0.020 (1.99 x TOL_AF, edge_3 k0) and 0.016-0.017 on two more: the known corner (kernels at 2 s, leads at the
+2-s floor, anticipatory shares near 0.19), disclosed in the README Identifiability paragraph.
+
+### Final validation v1.1.0 (real images, 2026-11-14/15; solution/evidence/final_validation.txt, fault_probes.txt)
+
+Offline oracle (agent image, --network none): exit 0, 1121 s under full calibration load, artifact sha256 = solution/
+estimate.py. Five verifier runs on that artifact: reward 1 each, 34/34, sessions 563-581 s (idle) and 898-1941 s
+(first two, loaded), byte-identical diagnostics.json (691f3bf112caf66a...); in-image worst errors 0.016 / 0.014 /
+0.024 / 0.0070 (<= 0.79 of the tolerances). Live alternatives: alt_mmpp reward 1 (1657 s), alt_ar reward 1 (1688 s),
+both under load, every run inside the 600-s gate. 34 controls, 34 as expected (replayed: none, bursts, nocomp,
+nolevel, indep, noinherit, v393492, smoothers, exo; the rest live). Stream P: fault probes reward 0 (collection error,
+backstop, SIGTERM, SIGKILL), read-only probe PASS, regeneration byte-identical, isolation ALL PASS incl.
+cpu_pinned_long / cpu_thread_widen / late_exit / late_disk. Fresh build (--no-cache --pull): agent 6789 and verifier
+7259 installed files identical to the validated images; offline oracle on the fresh agent image exit 0 with identical
+outputs; fresh verifier run reward 1 with identical diagnostics.json; package controls 8/8.
+Infrastructure note: two chained waits matched their own command lines and never fired (killed, run by hand); no effect.
+make_upload --check 392762: OK. Raw logs: dev/task-392762/evidence/shipped_raw/ (not uploaded).
+v1.1.0 zip built and registered 2026-11-15 (sha256 7eb5c49bdeb3; 59 files, 1.56 MB); old platform copy moved to
+dev/task-392762/superseded/platform_copy_v1.0.1_bd152c89.zip. Not run (author's decision): blind / model trials.
+Nothing committed (the author asks for commits).
+
+### Author actions
+
+1. Upload uploads/task-392762.zip (v1.1.0) as the rework of the rejected L2 review.
+2. Ask the platform to re-run the anthropic/claude-opus-5-5 pass5 evaluation (harbor_trial_2) so result and bundle
+   come from one execution (Validation script finding; nothing in the folder can fix it).
+3. If the platform still offers it, download the reward-1 rollout 7117906_28874071__task__kUJUyoG (its
+   /root/estimator) and give it to Claude: grade it on the v1.1.0 data as a negative control.
+4. Disclose the instruction changes (section 14: the level paragraph, four sentences; the tolerance numbers 0.045 /
+   0.020 / 0.030 / 0.010, by the calibration rule).
+5. The same independent-level wording sits in 18 other folders (make_upload now refuses it): 381730, 381774, 381775,
+   382876, 390027, 392708, 392739, 392869, 393445, 393474, 393492, 393534, 394683, 404404, 404444, 404460, 404488,
+   404499. Ten of them have platform copies; each needs its own rework session.
+
+### Commit (2026-11-15)
+
+Committed and pushed at the author's request by the #380007 session (this task's session had been idle since
+00:42): the v1.1.0 folder (identical to the registered zip 7eb5c49bdeb3, make_upload --check OK), dev/ fit outputs,
+logs and evidence, this log, and the 392762 register line. Not committed (regenerable, now in .gitignore): every
+trades.csv / record.csv / hidden_*.csv under dev/task-392762 (superseded v1.0 / v1.1 realisations, bench_v2 /
+bench_v2b data, the stage_v110 copy of the shipped files), the leftover staging directory .dstage_X6Zw, and the
+image file listings fresh_build/*_new.txt / *_old.txt of the superseded evidence.

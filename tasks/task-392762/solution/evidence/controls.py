@@ -10,7 +10,7 @@ Each control is packaged by run_controls.py as an estimator directory containing
 and graded by the real verifier image exactly like a submission.
 
 Negative science controls (graded by replay of estimates computed once outside the verifier; all must score 0):
-every method name stored in replay_answers.json (none, bursts, nocomp, nolevel, noinherit, v393492, smoother_s3,
+every method name stored in replay_answers.json (none, bursts, nocomp, nolevel, indep, noinherit, v393492, smoother_s3,
 smoother_s15; collect_answers.py). The correct alternatives are NOT here: they run live (run_controls.py: alt_ar,
 alt_mmpp, from alternatives.py).
 Baselines (must score 0): poisson_only (every matrix entry and fraction 0), fixed_answer, permuted (another hidden

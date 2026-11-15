@@ -5,11 +5,14 @@ non-local anticipation factors the stated model implies) and its kernel code, im
 solution/estimate.py shipped next to this file as ref_core.py. They differ from the reference in the level model,
 the number of sweeps, the seed and (mmpp) the fraction estimator:
 
-  level  ar:   a log-AR(1) level on a 41-point grid with the FULL discretised Gaussian transition matrix, its
-               coefficient and spread estimated from the sampled paths;
-         mmpp: an 8-state Markov-modulated level with FREE state values and a FREE 8 x 8 transition matrix
-               (updated from the sampled paths), one law for the three instruments;
-         (reference: Markov refresh process, keep-or-redraw from a log-normal prior)
+  level  the stated structure L_i(t) = C(t) D_i(t) (common factor times instrument factor, as the reference), with
+         other factor models:
+         ar:   each factor a log-AR(1) process on a 41-point grid over +-3.5 times its log-sd (rescaled every sweep)
+               with the banded discretised Gaussian transition matrix, coefficient and spread estimated from the
+               sampled paths;
+         mmpp: each factor an 8-state Markov-modulated process with FREE state values and a FREE 8 x 8 transition
+               matrix (updated from the sampled paths), one law for the three instrument factors;
+         (reference: Markov refresh factors, keep-or-redraw from a log-normal prior)
   fractions  ar: Rao-Blackwellised role probabilities, as in the reference;
              mmpp: shares of the sampled roles (no Rao-Blackwellisation);
   sweeps / seed: ar 320 sweeps seed 23; mmpp 360 sweeps seed 11 (reference: 400, seed 0).
@@ -34,17 +37,17 @@ DT = rc.DT
 
 
 @njit(cache=False)
-def ffbs_matrix(cnt, phi, sbin, vals, P, init, ua, path, lo, hi):
-    """FFBS of a finite-state level with transition matrix P (row = from) and Poisson counts with mean
-    vals[q] * phi * DT per step. Column b of P is used on rows lo[b]..hi[b] only (band(): the entries outside are
-    below 1e-17 of the column's largest, so every sum equals the full one to double precision). Fills path (D x
+def ffbs_matrix(cnt, E, vals, P, init, ua, path, lo, hi):
+    """FFBS of a finite-state factor with transition matrix P (row = from), one path per row of cnt, Poisson counts
+    with mean vals[q] * E[r, s] per step (E the exposure). Column b of P is used on rows lo[b]..hi[b] only (band(): the entries outside are
+    below 1e-17 of the column's largest, so every sum equals the full one to double precision). Fills path (rows x
     steps) with sampled state indices; returns transition counts."""
-    nst = cnt.shape[1]; Q = vals.shape[0]
+    R = cnt.shape[0]; nst = cnt.shape[1]; Q = vals.shape[0]
     lv = np.log(vals)
     F = np.empty((nst, Q)); trans = np.zeros((Q, Q))
-    for i in range(D):
+    for i in range(R):
         for s in range(nst):
-            e = phi[i, sbin[s]] * DT
+            e = E[i, s]
             top = -1e300
             for a in range(Q):
                 v = cnt[i, s] * lv[a] - vals[a] * e
@@ -97,14 +100,21 @@ def band(P, rel=1e-17):
     return lo.astype(np.int64), hi.astype(np.int64)
 
 
-class ARLevel:
-    """log L follows a stationary AR(1) per 60-s step, discretised on a 41-point grid (full transition matrix)."""
-    name = "ar"
+class ARComponent:
+    """One factor: log X follows a stationary AR(1) per 60-s step, discretised on a 41-point grid over +-3.5 times its
+    current log-sd (banded Gaussian transition), coefficient and spread estimated from the sampled paths. The grid
+    scales with the spread so the 60-s innovation (about 0.2 log-sd) always spans more than one grid step; a fixed
+    grid coarser than the innovation freezes the sampled path and collapses a small factor's spread."""
+    Q = 41
+    SPAN = 3.5
 
-    def __init__(self, nst):
-        self.x = np.linspace(-2.7, 2.7, 41); self.vals = np.exp(self.x)
-        self.a = float(np.exp(-DT / 1800.0)); self.sd = 0.5
-        self.path_idx = np.full((D, nst), 20, np.int64)
+    def __init__(self, rows, nst):
+        self.a = float(np.exp(-DT / 1800.0)); self.sd = 0.4
+        self._grid()
+        self.path_idx = np.full((rows, nst), self.Q // 2, np.int64)
+
+    def _grid(self):
+        self.x = np.linspace(-self.SPAN, self.SPAN, self.Q) * self.sd; self.vals = np.exp(self.x)
 
     def _matrix(self):
         mu = self.a * self.x[:, None]
@@ -114,44 +124,44 @@ class ARLevel:
         init = np.exp(-0.5 * (self.x / self.sd) ** 2); init /= init.sum()
         return P, init
 
-    def path(self):
+    def values(self):
         return self.vals[self.path_idx]
 
-    def update(self, cnt, phi, sbin, rng):
+    def sample(self, cnt, E, rng):
+        self._grid()                                 # grid for the current spread (the path is redrawn in full)
         P, init = self._matrix()
         lo, hi = band(P)
-        ffbs_matrix(cnt, phi, sbin, self.vals, P, init, rng.uniform(size=cnt.shape), self.path_idx, lo, hi)
+        ffbs_matrix(cnt, E, self.vals, P, init, rng.uniform(size=cnt.shape), self.path_idx, lo, hi)
+        out = self.values()
         z = self.x[self.path_idx]
         z = z - z.mean(axis=1, keepdims=True)
         num = float(np.sum(z[:, 1:] * z[:, :-1])); den = float(np.sum(z[:, :-1] ** 2))
         self.a = float(min(max(num / max(den, 1e-12), 0.5), 0.9999))
         self.sd = float(min(max(z.std(), 0.05), 1.5))
-        return self.path()
+        return out
 
     def summary(self):
-        return {"ar_coef_per_step": round(self.a, 5), "level_log_sd": round(self.sd, 3)}
+        return {"ar_coef_per_step": round(self.a, 5), "log_sd": round(self.sd, 3)}
 
 
-class MMPPLevel:
-    """8-state Markov-modulated level, free values (geometric mean fixed at 1; the daily profile carries the
-    scale) and a free transition matrix (sampled transitions + 0.5 pseudo-counts on the diagonal-heavy prior)."""
-    name = "mmpp"
+class MMPPComponent:
+    """One factor: an 8-state Markov-modulated value, free values (geometric mean fixed at 1; the daily profile
+    carries the scale) and a free transition matrix (sampled transitions + pseudo-counts on a diagonal-heavy prior)."""
     K = 8
 
-    def __init__(self, nst):
-        self.vals = np.exp(np.linspace(-1.4, 1.4, self.K))
+    def __init__(self, rows, nst):
+        self.vals = np.exp(np.linspace(-1.2, 1.2, self.K))
         stay = 1.0 - DT / 1800.0
         self.P = np.full((self.K, self.K), (1.0 - stay) / (self.K - 1)); np.fill_diagonal(self.P, stay)
         self.init = np.full(self.K, 1.0 / self.K)
-        self.path_idx = np.full((D, nst), self.K // 2, np.int64)
+        self.path_idx = np.full((rows, nst), self.K // 2, np.int64)
 
-    def path(self):
+    def values(self):
         return self.vals[self.path_idx]
 
-    def update(self, cnt, phi, sbin, rng):
+    def sample(self, cnt, E, rng):
         full = (np.zeros(self.K, np.int64), np.full(self.K, self.K - 1, np.int64))
-        trans = ffbs_matrix(cnt, phi, sbin, self.vals, self.P, self.init, rng.uniform(size=cnt.shape),
-                            self.path_idx, *full)
+        trans = ffbs_matrix(cnt, E, self.vals, self.P, self.init, rng.uniform(size=cnt.shape), self.path_idx, *full)
         prior = np.full((self.K, self.K), 0.5 / (self.K - 1)); np.fill_diagonal(prior, 20.0)
         T = trans + prior
         self.P = T / T.sum(1, keepdims=True)
@@ -159,15 +169,26 @@ class MMPPLevel:
         self.init = occ / occ.sum()
         # free values: Poisson MLE per state from counts and exposure
         expo = np.zeros(self.K); hits = np.zeros(self.K)
-        e = phi[:, sbin] * DT
-        np.add.at(expo, self.path_idx.ravel(), e.ravel())
+        np.add.at(expo, self.path_idx.ravel(), E.ravel())
         np.add.at(hits, self.path_idx.ravel(), cnt.ravel())
         v = (hits + 0.5) / (expo + 0.5)              # half a pseudo-event at value 1: no empty state collapses
         self.vals = v / np.exp(np.mean(np.log(v)))
-        return self.path()
+        return self.values()
 
     def summary(self):
         return {"mmpp_values": self.vals.round(3).tolist(), "mmpp_stay": np.diag(self.P).round(4).tolist()}
+
+
+class ARLevel(rc.FactorLevel):
+    """L_i = C D_i (the stated structure) with log-AR(1) factors."""
+    name = "ar"
+    component = ARComponent
+
+
+class MMPPLevel(rc.FactorLevel):
+    """L_i = C D_i (the stated structure) with free 8-state Markov-modulated factors."""
+    name = "mmpp"
+    component = MMPPComponent
 
 
 def fit(data_dir, level):

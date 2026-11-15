@@ -6,8 +6,9 @@ does not apply. The complete-data likelihood of the cluster representation does:
 parent it is a product of Poisson-process and finite-cluster densities. The estimator samples those roles.
 
 Latent role of every trade:
-  0  primary trade of an exogenous decision: Cox process with rate L_i(t) phi_i(hour); L_i a hidden level
-     (Markov refresh process on a log grid, 60-s steps: keep the value or redraw it from a log-normal prior),
+  0  primary trade of an exogenous decision: Cox process with rate L_i(t) phi_i(hour); L_i(t) = C(t) D_i(t) a hidden
+     level, the product of a common factor C and an instrument factor D_i (the stated structure), each a Markov
+     refresh process on a log grid, 60-s steps: keep the value or redraw it from a log-normal prior;
      phi_i a 24-bin daily profile
   1  leg: a later trade of the burst of an earlier primary trade of role 0 or 2 (0.01-2 s after it); legs never
      lead legs; a burst with n legs gains one with weight (n + 1) p_{n+1} / p_n q h (Janossy ratio; p the
@@ -26,7 +27,8 @@ primary single decision pays p_0, an anticipatory decision does not (it is never
 Fit: stochastic EM (Celeux and Diebolt 1985). Each sweep updates every role by Gibbs in time order, then every
 (block primary, parent-or-anticipatory trade) pair by a blocked Gibbs step (pair_pass: 'block evoked by x' and
 'exogenous block anticipated by x' are both likely, the single-site path between them is not), samples the
-level paths by forward filtering / backward sampling from the exogenous primary trades, then the M-step: B and
+level paths by forward filtering / backward sampling from the exogenous primary trades (the three
+instrument factors given the common one, then the common factor given the three), then the M-step: B and
 (c_j, gamma_j) by the exact truncated likelihood with end-of-record censoring, p, q, h, r, a, w, the profile and the
 level parameters. Estimates average the second half of 400 sweeps (seed 0, deterministic):
   A[i][j] = (instrument-i evoked primary trades and legs of evoked decisions whose parent is of instrument j) /
@@ -366,16 +368,17 @@ def pair_pass(t, c, step, hb, bp, bi, bl, fp, fi, fl, lev, phi, B, kc, kg, p, q,
 
 
 @njit(cache=False)
-def refresh_ffbs(cnt, phi, sbin, grid, prior, pj, ua, ub, idx):
-    """Markov-refresh level on a log grid (per step keep with probability 1 - pj, else redraw from the prior):
-    forward filter, backward sample. Returns (refreshes, sum of squared log values over draws, draws)."""
-    nst = cnt.shape[1]; Q = grid.shape[0]
+def refresh_ffbs(cnt, E, grid, prior, pj, ua, ub, idx):
+    """Markov-refresh factor on a log grid (per step keep with probability 1 - pj, else redraw from the prior), one
+    path per row of cnt: Poisson counts cnt[r, s] with mean value * E[r, s] (E the exposure of the row's step).
+    Forward filter, backward sample into idx. Returns (refreshes, sum of squared log values over draws, draws)."""
+    R = cnt.shape[0]; nst = cnt.shape[1]; Q = grid.shape[0]
     lg = np.log(grid)
     F = np.empty((nst, Q))
     nref = 0.0; ss = 0.0; nd = 0.0
-    for i in range(D):
+    for i in range(R):
         for s in range(nst):
-            e = phi[i, sbin[s]] * DT
+            e = E[i, s]
             best = -1e300
             for a in range(Q):
                 v = cnt[i, s] * lg[a] - grid[a] * e
@@ -417,27 +420,89 @@ def refresh_ffbs(cnt, phi, sbin, grid, prior, pj, ua, ub, idx):
     return nref, ss, nd
 
 
-class RefreshLevel:
-    """The reference's level model: Markov refresh on a 37-point log grid, 60-s steps."""
-    name = "refresh"
+class RefreshComponent:
+    """One factor of the level, `rows` paths with one law: Markov refresh on a 37-point log grid, 60-s steps
+    (keep the value or redraw it from a log-normal prior); log-sd and refresh rate re-estimated from the draws."""
 
-    def __init__(self, nst):
-        self.grid = np.exp(np.linspace(-LOGR, LOGR, QL)); self.sig = 0.5; self.pj = DT / 1800.0
-        self.idx = np.full((D, nst), QL // 2, np.int64)
+    def __init__(self, rows, nst):
+        self.grid = np.exp(np.linspace(-LOGR, LOGR, QL)); self.sig = 0.4; self.pj = DT / 1800.0
+        self.idx = np.full((rows, nst), QL // 2, np.int64)
 
-    def path(self):
+    def values(self):
         return self.grid[self.idx]
 
-    def update(self, cnt, phi, sbin, rng):
-        nst = cnt.shape[1]
+    def sample(self, cnt, E, rng):
+        rows, nst = cnt.shape
         prior = np.exp(-0.5 * (np.log(self.grid) / self.sig) ** 2); prior /= prior.sum()
-        nref, ss, nd = refresh_ffbs(cnt, phi, sbin, self.grid, prior, self.pj, rng.uniform(size=(D, nst)),
-                                    rng.uniform(size=(D, nst)), self.idx)
-        self.sig = float(np.sqrt(ss / nd)); self.pj = float(min(max(nref / (D * (nst - 1)), 1e-6), 0.5))
-        return self.path()
+        nref, ss, nd = refresh_ffbs(cnt, E, self.grid, prior, self.pj, rng.uniform(size=(rows, nst)),
+                                    rng.uniform(size=(rows, nst)), self.idx)
+        self.sig = float(min(max(np.sqrt(ss / nd), 0.02), 1.5))
+        self.pj = float(min(max(nref / (rows * (nst - 1)), 1e-6), 0.5))
+        return self.values()
 
     def summary(self):
-        return {"level_log_sd": round(self.sig, 3), "level_dwell_s": round(DT / self.pj, 1)}
+        return {"log_sd": round(self.sig, 3), "dwell_s": round(DT / self.pj, 1)}
+
+
+class FactorLevel:
+    """The reference's level model, the stated structure L_i(t) = C(t) D_i(t): one common factor path C and three
+    instrument factor paths D_i (one law), mutually independent. Gibbs within the sweep: the D_i given C (exposure
+    C phi_i DT, each instrument's own exogenous counts), then C given the D_i (exposure sum_i D_i phi_i DT, the
+    summed counts). The split of a constant between C and D is fixed by the two priors; only the product enters."""
+    name = "factor"
+    component = RefreshComponent
+
+    def __init__(self, nst):
+        self.common = self.component(1, nst); self.idio = self.component(D, nst)
+
+    def path(self):
+        return self.common.values() * self.idio.values()
+
+    def update(self, cnt, phi, sbin, rng):
+        base = phi[:, sbin] * DT
+        dv = self.idio.sample(cnt, base * self.common.values(), rng)
+        cv = self.common.sample(cnt.sum(0, keepdims=True), (base * dv).sum(0, keepdims=True), rng)
+        return cv * dv
+
+    def summary(self):
+        out = {f"common_{k}": v for k, v in self.common.summary().items()}
+        out.update({f"instrument_{k}": v for k, v in self.idio.summary().items()})
+        return out
+
+
+class IndependentLevel(FactorLevel):
+    """Control indep: three mutually independent instrument levels, no common factor (v1.0 reference)."""
+    name = "indep"
+
+    def __init__(self, nst):
+        self.idio = self.component(D, nst)
+
+    def path(self):
+        return self.idio.values()
+
+    def update(self, cnt, phi, sbin, rng):
+        return self.idio.sample(cnt, phi[:, sbin] * DT, rng)
+
+    def summary(self):
+        return self.idio.summary()
+
+
+class CommonLevel(FactorLevel):
+    """Control common: one level shared by the three instruments, no instrument factor."""
+    name = "common"
+
+    def __init__(self, nst):
+        self.common = self.component(1, nst)
+
+    def path(self):
+        return np.repeat(self.common.values(), D, 0)
+
+    def update(self, cnt, phi, sbin, rng):
+        cv = self.common.sample(cnt.sum(0, keepdims=True), (phi[:, sbin] * DT).sum(0, keepdims=True), rng)
+        return np.repeat(cv, D, 0)
+
+    def summary(self):
+        return self.common.summary()
 
 
 class FlatLevel:
@@ -504,7 +569,7 @@ def load(data_dir):
     return np.ascontiguousarray(t[o]), np.ascontiguousarray(c[o]), t0, t1
 
 
-def fit(data_dir, sweeps=SWEEPS, seed=0, level_model=RefreshLevel, mode=1, comp=True, count_fractions=False):
+def fit(data_dir, sweeps=SWEEPS, seed=0, level_model=FactorLevel, mode=1, comp=True, count_fractions=False):
     """Stochastic EM. mode / comp select control variants (see eligible; comp=False drops the r_0 factor);
     count_fractions=True reports the shares of the sampled roles instead of Rao-Blackwellised probabilities."""
     rng = np.random.default_rng(seed)

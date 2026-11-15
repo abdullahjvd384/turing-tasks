@@ -57,42 +57,55 @@ recs = sorted({tuple(pd.read_csv(p).iloc[0]) for p in TASK.rglob("*record.csv")}
 check("record.csv start 0 / end 2592000 in every shipped dataset", recs == [(0.0, 2592000.0)], recs)
 
 print("\n== per specification")
-print("spec | shape max/min 1 h / 10 min | level form, CV | corr margin (u>=30 s) | legs: p, E n, Var (0 if no "
-      "burst) | antic: law, E m, Var m | kernel mass <= 2 s / <= 60 s | rho(A)")
-agg = {k: [] for k in ("shp1h", "shp10", "cv", "lvar", "avar", "amean", "k2", "k60", "rho", "c", "g", "tau")}
+print("spec | shape max/min 1 h / 10 min | level: common form sd tau / instrument form sd tau, CV of L, corr(log L_i, "
+      "log L_k) | corr margins C / D (u>=30 s) | legs: p, E n, Var (0 if no burst) | antic: law, E m, Var m | "
+      "kernel mass <= 2 s / <= 60 s | rho(A)")
+agg = {k: [] for k in ("shp1h", "shp10", "cv", "xcorr", "lvar", "avar", "amean", "k2", "k60", "rho", "c", "g", "tau",
+                       "sdc", "sdd", "sdtot")}
 for name, s in G.SPECS.items():
     shp1h = max(shape_ratio(a, p, 600) for a, p in zip(s["amp"], s["peak"]))
     shp10 = max(shape_ratio(a, p, 100) for a, p in zip(s["amp"], s["peak"]))
-    sd = s["level"]["sd"]
-    cv = float(np.sqrt(np.exp(sd * sd) - 1.0))
-    marg, c30 = corr_margin(s["level"])
+    lc, ld = s["level"]["common"], s["level"]["idio"]
+    sdtot = float(np.hypot(lc["sd"], ld["sd"]))
+    cv = float(np.sqrt(np.exp(sdtot ** 2) - 1.0))                  # L = C D: log-sd adds in quadrature
+    xcorr = lc["sd"] ** 2 / sdtot ** 2                            # corr(log L_i, log L_k), i != k
+    margc, c30c = corr_margin(lc)
+    margd, c30d = corr_margin(ld)
     bl, al = s["burst"], s["antic"]
     lvar, avar, amean = G.legs_var(bl), G.antic_var(al), G.antic_mean(al)
     k2 = [kernel_cdf(2.0, c, g) for c, g in zip(s["c"], s["g"])]
     k60 = [kernel_cdf(60.0, c, g) for c, g in zip(s["c"], s["g"])]
     rho = float(np.max(np.abs(np.linalg.eigvals(G.trade_matrix(s)))))
-    for k, v in (("shp1h", shp1h), ("shp10", shp10), ("cv", cv), ("lvar", lvar), ("avar", avar), ("amean", amean),
-                 ("rho", rho), ("tau", s["level"]["tau"])):
+    for k, v in (("shp1h", shp1h), ("shp10", shp10), ("cv", cv), ("xcorr", xcorr), ("lvar", lvar), ("avar", avar),
+                 ("amean", amean), ("rho", rho), ("sdc", lc["sd"]), ("sdd", ld["sd"]), ("sdtot", sdtot)):
         agg[k].append(v)
+    agg["tau"] += [lc["tau"], ld["tau"]]
     agg["k2"] += k2; agg["k60"] += k60; agg["c"] += list(s["c"]); agg["g"] += list(s["g"])
-    print(f"{name:17s} | {shp1h:.3f} / {shp10:.4f} | {s['level']['form']:10s} {cv:.3f} | {marg:+.4f} (corr(30 s) "
-          f"{c30:.4f}) | {bl['p']:.2f}, {G.legs_mean(bl):.2f}, {lvar:.2f} | {al['law']:7s} {amean:.2f}, {avar:.2f} | "
+    print(f"{name:17s} | {shp1h:.3f} / {shp10:.4f} | {lc['form']} {lc['sd']} {lc['tau']} / {ld['form']} {ld['sd']} "
+          f"{ld['tau']}, CV {cv:.3f}, corr {xcorr:.3f} | {margc:+.4f} / {margd:+.4f} (corr(30 s) {c30c:.4f} / "
+          f"{c30d:.4f}) | {bl['p']:.2f}, {G.legs_mean(bl):.2f}, {lvar:.2f} | {al['law']:7s} {amean:.2f}, {avar:.2f} | "
           f"{min(k2):.3f}-{max(k2):.3f} / {min(k60):.3f}-{max(k60):.3f} | {rho:.3f}")
-    check(f"{name}: corr(L(t), L(t+u)) >= 1 - u/1200 for every u >= 30 s", marg >= 0, f"margin {marg:+.4f}")
+    check(f"{name}: corr(X(t), X(t+u)) >= 1 - u/1200 for every u >= 30 s, both factors", min(margc, margd) >= 0,
+          f"margins {margc:+.4f} / {margd:+.4f}")
+    check(f"{name}: standard deviation of L_i(t) at most 0.9 x its mean", cv <= 0.9, f"CV {cv:.3f}")
     check(f"{name}: 2 <= c <= 20, 0.4 <= gamma <= 0.9",
           min(s["c"]) >= 2 and max(s["c"]) <= 20 and min(s["g"]) >= 0.4 and max(s["g"]) <= 0.9,
           f"c {s['c']} gamma {s['g']}")
     for lab in ("burst", "antic"):
         mix = np.asarray(s[lab]["mix"], float)
         check(f"{name}: {lab} instrument matrix row-stochastic", np.allclose(mix.sum(1), 1.0) and (mix >= 0).all())
-    if s["level"]["form"] in ("jump", "semimarkov"):
-        check(f"{name}: level regimes tau >= 1500 s", s["level"]["tau"] >= 1500, s["level"]["tau"])
+    for fac in (lc, ld):
+        if fac["form"] in ("jump", "semimarkov"):
+            check(f"{name}: level factor regimes tau >= 1500 s", fac["tau"] >= 1500, fac["tau"])
 
 print()
 print(f"daily shape: largest / smallest within any one hour: max {max(agg['shp1h']):.3f}; within any 10 minutes: "
       f"max {max(agg['shp10']):.4f}")
-print(f"level: log-normal mean 1, CV {min(agg['cv']):.3f}-{max(agg['cv']):.3f} (standard deviation / mean); "
-      f"correlation time / mean regime {min(agg['tau'])}-{max(agg['tau'])} s")
+print(f"level L_i = C D_i: log-normal mean 1, log-sd {min(agg['sdtot']):.3f}-{max(agg['sdtot']):.3f} (common factor "
+      f"{min(agg['sdc']):.2f}-{max(agg['sdc']):.2f}, instrument factor {min(agg['sdd']):.2f}-{max(agg['sdd']):.2f}), "
+      f"CV {min(agg['cv']):.3f}-{max(agg['cv']):.3f} (standard deviation / mean); correlation of log L_i and log L_k "
+      f"(i != k) {min(agg['xcorr']):.3f}-{max(agg['xcorr']):.3f}; factor correlation time / mean regime "
+      f"{min(agg['tau'])}-{max(agg['tau'])} s")
 print(f"legs per decision: variance (0 for a decision that is not a burst) {min(agg['lvar']):.2f}-{max(agg['lvar']):.2f}")
 print(f"anticipatory trades per block: mean {min(agg['amean']):.2f}-{max(agg['amean']):.2f}, variance "
       f"{min(agg['avar']):.2f}-{max(agg['avar']):.2f}")
