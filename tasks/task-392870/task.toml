@@ -1,0 +1,46 @@
+schema_version = "1.4"
+
+# The deliverable is a program; the verifier runs it on hidden datasets.
+artifacts = ["/root/estimator"]
+
+[task]
+name = "turing/news-spike-reflexivity"
+description = "Write an estimator that recovers, from 30-day trade records of three trading pairs, the trade-level branching matrix (reflexivity) and its spectral radius, the endogenous fractions and the news-driven fractions, modelled as a Hawkes process of trading decisions with a truncated power-law delay, unlabelled execution bursts whose trades inherit the cause of their decision, a randomly varying base activity level (a common factor times a pair factor) and minutes-long bursts of exogenous decisions started by unrecorded news events (a shot-noise Cox component of unstated profile shared by the three pairs) that mimic reflexive cascades, graded on hidden datasets."
+version = "1.0.0"
+keywords = ["hawkes-process", "cox-process", "shot-noise", "endo-exo", "market-microstructure", "reflexivity", "latent-clusters", "stochastic-em"]
+
+[metadata]
+domain = "mathematical-sciences"
+category = "statistics"
+subcategory = "point processes: separating reflexive (self-exciting) trading from news-driven exogenous activity bursts with unrecorded onsets, with unlabelled execution bursts that inherit the cause of their decision and a latent common-factor activity level"
+reward_type = "binary"
+source = "Written by PhD annotators"
+public_overlap = "None"
+
+[verifier]
+# 6 hidden datasets x at most 600 s per estimator call + 720 s of probes = 4320 s; tests/test.sh bounds the
+# session at 4800 s (never binding for a program within the stated limits); this limit lies above it
+timeout_sec = 5400
+environment_mode = "separate"
+network_mode = "no-network"
+
+[verifier.environment]
+# The verifier executes agent-written code, so it has no egress. Resources are set explicitly
+# (a [verifier.environment] section does not inherit the top-level [environment] values) and
+# equal the agent's: 2 CPUs and 4096 MB, as the instruction states for each run.
+network_mode = "no-network"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[agent]
+timeout_sec = 18000
+network_mode = "public"
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240

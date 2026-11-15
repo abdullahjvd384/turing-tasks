@@ -1,0 +1,1282 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x7ac793a09510>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON numbers),
+        endogenous_fraction and news_fraction (each a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+______________________ TestHidden1.test_branching_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x7ac7909bf490>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of branching_matrix is
+        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every
+        evoked decision) whose parent is one given instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1157: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x7ac7909bfb50>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from
+        the submitted branching_matrix is within TOL_RHO of the spectral radius of A."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x7ac7909cc310>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, f, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+________________________ TestHidden1.test_news_fraction ________________________
+
+self = <test_state.TestHidden1 object at 0x7ac7909cca50>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_news_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's news fraction is
+        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions."""
+>       _, _, n = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x7ac7909cd210>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON numbers),
+        endogenous_fraction and news_fraction (each a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+______________________ TestHidden2.test_branching_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x7ac7909cd850>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of branching_matrix is
+        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every
+        evoked decision) whose parent is one given instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1157: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x7ac7909cdf10>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from
+        the submitted branching_matrix is within TOL_RHO of the spectral radius of A."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x7ac7909ce650>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, f, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+________________________ TestHidden2.test_news_fraction ________________________
+
+self = <test_state.TestHidden2 object at 0x7ac7909ced10>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_news_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's news fraction is
+        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions."""
+>       _, _, n = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x7ac7909cf490>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON numbers),
+        endogenous_fraction and news_fraction (each a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+______________________ TestHidden3.test_branching_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x7ac7909cfad0>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of branching_matrix is
+        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every
+        evoked decision) whose parent is one given instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1157: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x7ac7909d41d0>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from
+        the submitted branching_matrix is within TOL_RHO of the spectral radius of A."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x7ac7909d48d0>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, f, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+________________________ TestHidden3.test_news_fraction ________________________
+
+self = <test_state.TestHidden3 object at 0x7ac7909d4f90>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_news_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's news fraction is
+        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions."""
+>       _, _, n = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x7ac7909d5750>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON numbers),
+        endogenous_fraction and news_fraction (each a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+______________________ TestHidden4.test_branching_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x7ac7909d5d90>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of branching_matrix is
+        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every
+        evoked decision) whose parent is one given instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1157: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x7ac7909d6450>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from
+        the submitted branching_matrix is within TOL_RHO of the spectral radius of A."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x7ac7909d6b50>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, f, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+________________________ TestHidden4.test_news_fraction ________________________
+
+self = <test_state.TestHidden4 object at 0x7ac7909ce350>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_news_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's news fraction is
+        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions."""
+>       _, _, n = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x7ac7909d4050>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON numbers),
+        endogenous_fraction and news_fraction (each a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+______________________ TestHidden5.test_branching_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x7ac7909d5fd0>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of branching_matrix is
+        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every
+        evoked decision) whose parent is one given instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1157: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x7ac7909d45d0>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from
+        the submitted branching_matrix is within TOL_RHO of the spectral radius of A."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x7ac7909d71d0>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, f, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+________________________ TestHidden5.test_news_fraction ________________________
+
+self = <test_state.TestHidden5 object at 0x7ac7909d7590>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_news_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's news fraction is
+        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions."""
+>       _, _, n = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x7ac7909d7ad0>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON numbers),
+        endogenous_fraction and news_fraction (each a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+______________________ TestHidden6.test_branching_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x7ac7909d7e90>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of branching_matrix is
+        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every
+        evoked decision) whose parent is one given instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1157: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x7ac7909e0410>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed from
+        the submitted branching_matrix is within TOL_RHO of the spectral radius of A."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x7ac7909e0a50>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, f, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+________________________ TestHidden6.test_news_fraction ________________________
+
+self = <test_state.TestHidden6 object at 0x7ac7909e1050>
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+
+    def test_news_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's news fraction is
+        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions."""
+>       _, _, n = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, 'program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ... answer: the run must not count")\nRuntimeError: crash after writing a correct answer: the run must not count\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and news_fraction;
+        branching_matrix is a list of 3 lists of 3 JSON numbers and each fraction key a list of 3 JSON numbers
+        (integers or decimal literals, never strings or booleans, checked before any conversion); every value is
+        finite; matrix entries are non-negative and every fraction lies in [0, 1], all checked on the exact written
+        value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f, n) only if every check
+        holds. Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("crash_after_output")
+E           File "/root/estimator/controls.py", line 394, in main
+E             raise RuntimeError("crash after writing a correct answer: the run must not count")
+E         RuntimeError: crash after writing a correct answer: the run must not count
+E         
+E       assert None is not None
+
+tests/test_state.py:1062: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden1::test_news_fraction - AssertionError:...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_news_fraction - AssertionError:...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_news_fraction - AssertionError:...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_news_fraction - AssertionError:...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_news_fraction - AssertionError:...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_news_fraction - AssertionError:...
+======================== 30 failed, 4 passed in 14.51s =========================

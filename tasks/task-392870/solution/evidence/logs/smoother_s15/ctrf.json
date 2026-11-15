@@ -1,0 +1,398 @@
+{
+    "results": {
+        "tool": {
+            "name": "pytest",
+            "version": "8.4.1"
+        },
+        "summary": {
+            "tests": 34,
+            "passed": 10,
+            "failed": 24,
+            "skipped": 0,
+            "pending": 0,
+            "other": 0,
+            "start": 1794738053.3842328,
+            "stop": 1794738075.0140946
+        },
+        "tests": [
+            {
+                "name": "test_state.py::test_graded_offline",
+                "status": "passed",
+                "duration": 1.7918636970007356,
+                "start": 1794738053.8320065,
+                "stop": 1794738055.6246903,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::test_package_allowlist",
+                "status": "passed",
+                "duration": 3.6352559219976683,
+                "start": 1794738055.6254616,
+                "stop": 1794738059.2618628,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::test_run_limits",
+                "status": "passed",
+                "duration": 0.20138487400254235,
+                "start": 1794738059.2626069,
+                "stop": 1794738059.4645748,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::test_estimator_present",
+                "status": "passed",
+                "duration": 0.00047971099957067054,
+                "start": 1794738059.465081,
+                "stop": 1794738059.4657955,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden1::test_output_contract",
+                "status": "passed",
+                "duration": 13.784530883000116,
+                "start": 1794738059.4660544,
+                "stop": 1794738073.2617457,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden1::test_branching_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.024668878000738914,
+                "start": 1794738073.2741,
+                "stop": 1794738073.552503,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden1 object at 0x71f5f07cb990>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_branching_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of branching_matrix is\n        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every\n        evoked decision) whose parent is one given instrument-j trade.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"branching_matrix\"])\n        err = np.abs(A - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_A, (f\"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_A}\")\nE       AssertionError: hidden_1: branching_matrix[2][2] = 0.5814, abs error 0.3827 > 0.07\nE       assert 0.3826604 <= 0.07\nE        +  where 0.3826604 = <built-in method max of numpy.ndarray object at 0x71f5f078f3f0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5f078f3f0> = array([[0.33558508, 0.0464082 , 0.0394938 ],\\n       [0.0380122 , 0.2977322 , 0.0860418 ],\\n       [0.04990672, 0.0298656 , 0.3826604 ]]).max\n\ntests/test_state.py:1161: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden1::test_spectral_radius",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0024134520026564132,
+                "start": 1794738073.55339,
+                "stop": 1794738073.6075,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden1 object at 0x71f5f07d4090>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_spectral_radius(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the spectral radius recomputed from\n        the submitted branching_matrix is within TOL_RHO of the spectral radius of A.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        rho = float(np.max(np.abs(np.linalg.eigvals(A))))\n        true_rho = TRUTH[self.ds][\"spectral_radius\"]\n>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (\n            f\"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}\")\nE       AssertionError: hidden_1: spectral radius 0.8179, abs error 0.4335 > 0.095\nE       assert (True and 0.4334825176796875 <= 0.095)\nE        +  where True = <built-in function isfinite>(0.8178827493356875)\nE        +    where <built-in function isfinite> = math.isfinite\nE        +  and   0.4334825176796875 = abs((0.8178827493356875 - 0.384400231656))\n\ntests/test_state.py:1170: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden1::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.004046450998430373,
+                "start": 1794738073.6085205,
+                "stop": 1794738073.6904905,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden1 object at 0x71f5f07d4810>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that are endogenous.\"\"\"\n        _, f, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_1: endogenous_fraction[2] = 0.8154, abs error 0.3796 > 0.07\nE       assert 0.3795639841269841 <= 0.07\nE        +  where 0.3795639841269841 = <built-in method max of numpy.ndarray object at 0x71f5ed20e370>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed20e370> = array([0.32373327, 0.36900871, 0.37956398]).max\n\ntests/test_state.py:1180: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden1::test_news_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.004553404001853778,
+                "start": 1794738073.6913798,
+                "stop": 1794738073.7657204,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden1 object at 0x71f5f07d4f50>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_news_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's news fraction is\n        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions.\"\"\"\n        _, _, n = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"news_fraction\"])\n        err = np.abs(n - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_N, (f\"{self.ds}: news_fraction[{i}] = {n[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_N}\")\nE       AssertionError: hidden_1: news_fraction[2] = 0.0000, abs error 0.2269 > 0.09\nE       assert 0.22690476190476191 <= 0.09\nE        +  where 0.22690476190476191 = <built-in method max of numpy.ndarray object at 0x71f5ed20e670>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed20e670> = array([0.19070178, 0.20122118, 0.22690476]).max\n\ntests/test_state.py:1190: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden2::test_output_contract",
+                "status": "passed",
+                "duration": 0.0016690039992681704,
+                "start": 1794738073.766472,
+                "stop": 1794738073.7688007,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden2::test_branching_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.004025476000606432,
+                "start": 1794738073.7695477,
+                "stop": 1794738073.8727725,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden2 object at 0x71f5f07d5c90>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_branching_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of branching_matrix is\n        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every\n        evoked decision) whose parent is one given instrument-j trade.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"branching_matrix\"])\n        err = np.abs(A - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_A, (f\"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_A}\")\nE       AssertionError: hidden_2: branching_matrix[1][1] = 0.6140, abs error 0.3535 > 0.07\nE       assert 0.35347 <= 0.07\nE        +  where 0.35347 = <built-in method max of numpy.ndarray object at 0x71f5ed20e130>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed20e130> = array([[0.33257 , 0.037857, 0.063714],\\n       [0.039949, 0.35347 , 0.036277],\\n       [0.054074, 0.039727, 0.32897 ]]).max\n\ntests/test_state.py:1161: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden2::test_spectral_radius",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.002469670998834772,
+                "start": 1794738073.8735368,
+                "stop": 1794738073.9369397,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden2 object at 0x71f5f07d6350>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_spectral_radius(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the spectral radius recomputed from\n        the submitted branching_matrix is within TOL_RHO of the spectral radius of A.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        rho = float(np.max(np.abs(np.linalg.eigvals(A))))\n        true_rho = TRUTH[self.ds][\"spectral_radius\"]\n>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (\n            f\"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}\")\nE       AssertionError: hidden_2: spectral radius 0.7950, abs error 0.4281 > 0.095\nE       assert (True and 0.4280767255506437 <= 0.095)\nE        +  where True = <built-in function isfinite>(0.7950171563136437)\nE        +    where <built-in function isfinite> = math.isfinite\nE        +  and   0.4280767255506437 = abs((0.7950171563136437 - 0.366940430763))\n\ntests/test_state.py:1170: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden2::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.00278402199910488,
+                "start": 1794738073.9375823,
+                "stop": 1794738073.98107,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden2 object at 0x71f5f07d6a90>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that are endogenous.\"\"\"\n        _, f, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_2: endogenous_fraction[2] = 0.7838, abs error 0.3157 > 0.07\nE       assert 0.31569144244397623 <= 0.07\nE        +  where 0.31569144244397623 = <built-in method max of numpy.ndarray object at 0x71f5ed20ee50>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed20ee50> = array([0.30701629, 0.29194268, 0.31569144]).max\n\ntests/test_state.py:1180: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden2::test_news_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0027043190002586925,
+                "start": 1794738073.9819849,
+                "stop": 1794738074.029077,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden2 object at 0x71f5f07d7150>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_news_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's news fraction is\n        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions.\"\"\"\n        _, _, n = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"news_fraction\"])\n        err = np.abs(n - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_N, (f\"{self.ds}: news_fraction[{i}] = {n[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_N}\")\nE       AssertionError: hidden_2: news_fraction[2] = 0.0000, abs error 0.1753 > 0.09\nE       assert 0.17525378280022985 <= 0.09\nE        +  where 0.17525378280022985 = <built-in method max of numpy.ndarray object at 0x71f5ed20f210>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed20f210> = array([0.16844678, 0.14865858, 0.17525378]).max\n\ntests/test_state.py:1190: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden3::test_output_contract",
+                "status": "passed",
+                "duration": 0.0008773319987085415,
+                "start": 1794738074.029587,
+                "stop": 1794738074.0308146,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden3::test_branching_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.002555208999183378,
+                "start": 1794738074.031279,
+                "stop": 1794738074.267949,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden3 object at 0x71f5f07d7f50>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_branching_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of branching_matrix is\n        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every\n        evoked decision) whose parent is one given instrument-j trade.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"branching_matrix\"])\n        err = np.abs(A - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_A, (f\"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_A}\")\nE       AssertionError: hidden_3: branching_matrix[2][2] = 0.4561, abs error 0.3431 > 0.07\nE       assert 0.343146 <= 0.07\nE        +  where 0.343146 = <built-in method max of numpy.ndarray object at 0x71f5ed20f270>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed20f270> = array([[0.3065185, 0.0363055, 0.084341 ],\\n       [0.0448215, 0.3090435, 0.069616 ],\\n       [0.037318 , 0.059066 , 0.343146 ]]).max\n\ntests/test_state.py:1161: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden3::test_spectral_radius",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.001891012998385122,
+                "start": 1794738074.2686594,
+                "stop": 1794738074.299488,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden3 object at 0x71f5f07dc650>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_spectral_radius(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the spectral radius recomputed from\n        the submitted branching_matrix is within TOL_RHO of the spectral radius of A.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        rho = float(np.max(np.abs(np.linalg.eigvals(A))))\n        true_rho = TRUTH[self.ds][\"spectral_radius\"]\n>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (\n            f\"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}\")\nE       AssertionError: hidden_3: spectral radius 0.8319, abs error 0.4106 > 0.095\nE       assert (True and 0.4106355275220784 <= 0.095)\nE        +  where True = <built-in function isfinite>(0.8318641400430784)\nE        +    where <built-in function isfinite> = math.isfinite\nE        +  and   0.4106355275220784 = abs((0.8318641400430784 - 0.421228612521))\n\ntests/test_state.py:1170: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden3::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0015682830016885418,
+                "start": 1794738074.3000157,
+                "stop": 1794738074.3308485,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden3 object at 0x71f5f07dcd50>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that are endogenous.\"\"\"\n        _, f, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_3: endogenous_fraction[2] = 0.7752, abs error 0.4401 > 0.07\nE       assert 0.44005232018180057 <= 0.07\nE        +  where 0.44005232018180057 = <built-in method max of numpy.ndarray object at 0x71f5ed257e10>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed257e10> = array([0.3704687 , 0.35854972, 0.44005232]).max\n\ntests/test_state.py:1180: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden3::test_news_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.002971071000501979,
+                "start": 1794738074.3312864,
+                "stop": 1794738074.3841403,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden3 object at 0x71f5f07dd410>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_news_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's news fraction is\n        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions.\"\"\"\n        _, _, n = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"news_fraction\"])\n        err = np.abs(n - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_N, (f\"{self.ds}: news_fraction[{i}] = {n[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_N}\")\nE       AssertionError: hidden_3: news_fraction[0] = 0.0000, abs error 0.1929 > 0.09\nE       assert 0.19290588795429298 <= 0.09\nE        +  where 0.19290588795429298 = <built-in method max of numpy.ndarray object at 0x71f5ed254030>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed254030> = array([0.19290589, 0.19176238, 0.17464462]).max\n\ntests/test_state.py:1190: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden4::test_output_contract",
+                "status": "passed",
+                "duration": 0.0014036770007805899,
+                "start": 1794738074.3848956,
+                "stop": 1794738074.3870718,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden4::test_branching_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0030509920015902026,
+                "start": 1794738074.3876028,
+                "stop": 1794738074.4366376,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden4 object at 0x71f5f07de250>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_branching_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of branching_matrix is\n        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every\n        evoked decision) whose parent is one given instrument-j trade.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"branching_matrix\"])\n        err = np.abs(A - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_A, (f\"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_A}\")\nE       AssertionError: hidden_4: branching_matrix[1][1] = 0.5959, abs error 0.4429 > 0.07\nE       assert 0.44287544 <= 0.07\nE        +  where 0.44287544 = <built-in method max of numpy.ndarray object at 0x71f5ed257db0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed257db0> = array([[0.42395844, 0.04552896, 0.02771828],\\n       [0.0277906 , 0.44287544, 0.04563268],\\n       [0.05048696, 0.0283296 , 0.41125304]]).max\n\ntests/test_state.py:1161: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden4::test_spectral_radius",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.001717347999147023,
+                "start": 1794738074.4372525,
+                "stop": 1794738074.4876764,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden4 object at 0x71f5f07de910>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_spectral_radius(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the spectral radius recomputed from\n        the submitted branching_matrix is within TOL_RHO of the spectral radius of A.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        rho = float(np.max(np.abs(np.linalg.eigvals(A))))\n        true_rho = TRUTH[self.ds][\"spectral_radius\"]\n>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (\n            f\"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}\")\nE       AssertionError: hidden_4: spectral radius 0.7398, abs error 0.4998 > 0.095\nE       assert (True and 0.49980240821553734 <= 0.095)\nE        +  where True = <built-in function isfinite>(0.7398297275015373)\nE        +    where <built-in function isfinite> = math.isfinite\nE        +  and   0.49980240821553734 = abs((0.7398297275015373 - 0.240027319286))\n\ntests/test_state.py:1170: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden4::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0036547060026350664,
+                "start": 1794738074.4881954,
+                "stop": 1794738074.53755,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden4 object at 0x71f5f07df010>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that are endogenous.\"\"\"\n        _, f, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_4: endogenous_fraction[1] = 0.7465, abs error 0.4676 > 0.07\nE       assert 0.467636263091747 <= 0.07\nE        +  where 0.467636263091747 = <built-in method max of numpy.ndarray object at 0x71f5ed2549f0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed2549f0> = array([0.44699889, 0.46763626, 0.41893882]).max\n\ntests/test_state.py:1180: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden4::test_news_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0040333320011995966,
+                "start": 1794738074.5381398,
+                "stop": 1794738074.5900493,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden4 object at 0x71f5f07d6050>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_news_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's news fraction is\n        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions.\"\"\"\n        _, _, n = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"news_fraction\"])\n        err = np.abs(n - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_N, (f\"{self.ds}: news_fraction[{i}] = {n[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_N}\")\nE       AssertionError: hidden_4: news_fraction[1] = 0.0000, abs error 0.2249 > 0.09\nE       assert 0.2248847926267281 <= 0.09\nE        +  where 0.2248847926267281 = <built-in method max of numpy.ndarray object at 0x71f5ed254cf0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed254cf0> = array([0.20190833, 0.22488479, 0.18084097]).max\n\ntests/test_state.py:1190: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden5::test_output_contract",
+                "status": "passed",
+                "duration": 0.004137302999879466,
+                "start": 1794738074.5916336,
+                "stop": 1794738074.5971277,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden5::test_branching_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.003172557000652887,
+                "start": 1794738074.5981193,
+                "stop": 1794738074.659849,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden5 object at 0x71f5f07ddfd0>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_branching_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of branching_matrix is\n        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every\n        evoked decision) whose parent is one given instrument-j trade.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"branching_matrix\"])\n        err = np.abs(A - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_A, (f\"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_A}\")\nE       AssertionError: hidden_5: branching_matrix[0][0] = 0.5093, abs error 0.2486 > 0.07\nE       assert 0.24858200000000003 <= 0.07\nE        +  where 0.24858200000000003 = <built-in method max of numpy.ndarray object at 0x71f5ed254d50>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed254d50> = array([[0.248582, 0.04947 , 0.056466],\\n       [0.071147, 0.23757 , 0.080365],\\n       [0.076141, 0.036011, 0.233595]]).max\n\ntests/test_state.py:1161: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden5::test_spectral_radius",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.002722476001508767,
+                "start": 1794738074.6607525,
+                "stop": 1794738074.7263668,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden5 object at 0x71f5f07df310>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_spectral_radius(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the spectral radius recomputed from\n        the submitted branching_matrix is within TOL_RHO of the spectral radius of A.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        rho = float(np.max(np.abs(np.linalg.eigvals(A))))\n        true_rho = TRUTH[self.ds][\"spectral_radius\"]\n>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (\n            f\"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}\")\nE       AssertionError: hidden_5: spectral radius 0.8192, abs error 0.3611 > 0.095\nE       assert (True and 0.36105483032982394 <= 0.095)\nE        +  where True = <built-in function isfinite>(0.8191574895998239)\nE        +    where <built-in function isfinite> = math.isfinite\nE        +  and   0.36105483032982394 = abs((0.8191574895998239 - 0.45810265927))\n\ntests/test_state.py:1170: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden5::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.003106477997789625,
+                "start": 1794738074.727002,
+                "stop": 1794738074.7713864,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden5 object at 0x71f5f07df710>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that are endogenous.\"\"\"\n        _, f, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_5: endogenous_fraction[0] = 0.8005, abs error 0.3392 > 0.07\nE       assert 0.3392316768292683 <= 0.07\nE        +  where 0.3392316768292683 = <built-in method max of numpy.ndarray object at 0x71f5f078f3f0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5f078f3f0> = array([0.33923168, 0.33733724, 0.31261736]).max\n\ntests/test_state.py:1180: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden5::test_news_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.003337236001243582,
+                "start": 1794738074.7723343,
+                "stop": 1794738074.8103104,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden5 object at 0x71f5f07dfad0>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_news_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's news fraction is\n        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions.\"\"\"\n        _, _, n = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"news_fraction\"])\n        err = np.abs(n - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_N, (f\"{self.ds}: news_fraction[{i}] = {n[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_N}\")\nE       AssertionError: hidden_5: news_fraction[1] = 0.0000, abs error 0.2023 > 0.09\nE       assert 0.20231865389260123 <= 0.09\nE        +  where 0.20231865389260123 = <built-in method max of numpy.ndarray object at 0x71f5ed255650>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed255650> = array([0.18816692, 0.20231865, 0.18413675]).max\n\ntests/test_state.py:1190: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden6::test_output_contract",
+                "status": "passed",
+                "duration": 0.0015972759974829387,
+                "start": 1794738074.8122246,
+                "stop": 1794738074.8145044,
+                "retries": 0,
+                "file_path": "test_state.py"
+            },
+            {
+                "name": "test_state.py::TestHidden6::test_branching_matrix",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0032589820020803018,
+                "start": 1794738074.8150818,
+                "stop": 1794738074.8627942,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden6 object at 0x71f5f07e83d0>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_branching_matrix(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every entry of branching_matrix is\n        within TOL_A of A[i][j], the expected number of endogenous instrument-i trades (every trade of every\n        evoked decision) whose parent is one given instrument-j trade.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"branching_matrix\"])\n        err = np.abs(A - truth)\n        i, j = np.unravel_index(np.argmax(err), err.shape)\n>       assert err.max() <= TOL_A, (f\"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_A}\")\nE       AssertionError: hidden_6: branching_matrix[0][0] = 0.6137, abs error 0.4913 > 0.07\nE       assert 0.49129600000000007 <= 0.07\nE        +  where 0.49129600000000007 = <built-in method max of numpy.ndarray object at 0x71f5ed2555f0>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed2555f0> = array([[0.491296, 0.047645, 0.035082],\\n       [0.042418, 0.46159 , 0.056898],\\n       [0.039358, 0.053156, 0.463144]]).max\n\ntests/test_state.py:1161: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden6::test_spectral_radius",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0030006989982211962,
+                "start": 1794738074.8636446,
+                "stop": 1794738074.9087038,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden6 object at 0x71f5f07e8910>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_spectral_radius(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then the spectral radius recomputed from\n        the submitted branching_matrix is within TOL_RHO of the spectral radius of A.\"\"\"\n        A, _, _ = _contract(results, self.ds)\n        rho = float(np.max(np.abs(np.linalg.eigvals(A))))\n        true_rho = TRUTH[self.ds][\"spectral_radius\"]\n>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (\n            f\"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}\")\nE       AssertionError: hidden_6: spectral radius 0.8348, abs error 0.5463 > 0.095\nE       assert (True and 0.5462670027271794 <= 0.095)\nE        +  where True = <built-in function isfinite>(0.8347594261271793)\nE        +    where <built-in function isfinite> = math.isfinite\nE        +  and   0.5462670027271794 = abs((0.8347594261271793 - 0.2884924234))\n\ntests/test_state.py:1170: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden6::test_endogenous_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0024101070030155824,
+                "start": 1794738074.9094949,
+                "stop": 1794738074.967176,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden6 object at 0x71f5f07e8f50>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_endogenous_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's endogenous\n        fraction is within TOL_F of the realised share of its recorded trades that are endogenous.\"\"\"\n        _, f, _ = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"endogenous_fraction\"])\n        err = np.abs(f - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_F, (f\"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_F}\")\nE       AssertionError: hidden_6: endogenous_fraction[0] = 0.8069, abs error 0.4653 > 0.07\nE       assert 0.46530371177924873 <= 0.07\nE        +  where 0.46530371177924873 = <built-in method max of numpy.ndarray object at 0x71f5ed255c50>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed255c50> = array([0.46530371, 0.30849792, 0.3076657 ]).max\n\ntests/test_state.py:1180: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            },
+            {
+                "name": "test_state.py::TestHidden6::test_news_fraction",
+                "status": "failed",
+                "raw_status": "call_failed",
+                "duration": 0.0025911260017892346,
+                "start": 1794738074.9678059,
+                "stop": 1794738075.0133898,
+                "retries": 0,
+                "file_path": "test_state.py",
+                "trace": "self = <test_state.TestHidden6 object at 0x71f5f07e9550>\nresults = {'hidden_1': ({'branching_matrix': [[Decimal('0.606959'), Decimal('0.106669'), Decimal('0.119009')], [Decimal('0.13058...14')], 'news_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')]}, 'exit=0\\nstderr (last 4000 bytes):\\n'), ...}\n\n    def test_news_fraction(self, results):\n        \"\"\"The output first passes the complete contract (_contract); then every instrument's news fraction is\n        within TOL_N of the realised share of its recorded trades that belong to news-driven decisions.\"\"\"\n        _, _, n = _contract(results, self.ds)\n        truth = np.asarray(TRUTH[self.ds][\"news_fraction\"])\n        err = np.abs(n - truth)\n        i = int(np.argmax(err))\n>       assert err.max() <= TOL_N, (f\"{self.ds}: news_fraction[{i}] = {n[i]:.4f}, \"\n                                    f\"abs error {err.max():.4f} > {TOL_N}\")\nE       AssertionError: hidden_6: news_fraction[0] = 0.0000, abs error 0.2783 > 0.09\nE       assert 0.27825185421484966 <= 0.09\nE        +  where 0.27825185421484966 = <built-in method max of numpy.ndarray object at 0x71f5ed256610>()\nE        +    where <built-in method max of numpy.ndarray object at 0x71f5ed256610> = array([0.27825185, 0.17552643, 0.17653976]).max\n\ntests/test_state.py:1190: AssertionError",
+                "message": "The test failed in the call phase due to an assertion error"
+            }
+        ]
+    }
+}

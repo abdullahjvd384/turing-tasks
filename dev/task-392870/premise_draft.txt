@@ -1,0 +1,51 @@
+#392870 news-spike-reflexivity: physical premise DRAFT (for the strict check-10 review, before shipped data)
+
+Story. Three trading pairs of one mid-cap crypto token on one exchange that trades around the clock (for example
+TOKEN/USDT, TOKEN/BTC, TOKEN/ETH). The record is the public trade tape of the three pairs: one row per trade (time
+to the millisecond, pair label). The question is the classic endo-exo one (Filimonov and Sornette 2012, 2015;
+Hardiman, Bercot and Bouchaud 2013; Wheatley, Wehrli and Sornette 2019): how much trading is a reaction to earlier
+trading (reflexivity) and how much is driven by outside information. Here outside information has two channels:
+(1) a slowly varying base flow (an activity level that is a common factor of the token times a pair factor) and
+(2) NEWS: token-specific information items at unrecorded times (exchange notices, project announcements, posts by
+widely followed accounts, on-chain alerts) to which human and algorithmic traders respond over the next minutes.
+A news response is a burst of exogenous decisions on all three pairs, minutes long: on the tape it looks like a
+self-exciting cascade, which is exactly why Hawkes fits that ignore news overstate reflexivity (Rambaldi, Pennesi
+and Lillo 2015 model FX activity around macro news with a news-specific exogenous intensity and show the bias of
+ignoring it).
+
+Mechanisms and their channels of observation (who sees what):
+- News-driven traders see the news item (outside the record), not a trade: their decisions are exogenous. The
+  response profile psi (delay from the item to a news-driven decision) is non-increasing: attention is highest
+  right after publication and decays (reading and decision times of human traders, algorithmic news readers).
+  No more than a third of the response falls within 10 s (psi <= 1/30 per s): the fastest reactions to a text item
+  need parsing and a decision; this is an idealisation that excludes sub-second machine reactions to news.
+- Reacting traders see prints on the public tape (time, pair, size, side): they respond to trades; every trade
+  evokes reactions by the same linear rule whatever its cause (no trader can tell from the tape whether a print
+  was news-driven). The evocation kernel is the stated truncated power law (c 2-20 s, gamma 0.4-0.9, support
+  600 s), i.e. reactions from seconds to minutes.
+- Execution bursts: a decision executed as several child trades within 2 s (execution algorithms, multi-pair legs).
+  Legs inherit the decision's cause (definition).
+- Levels: common factor C (token attention / volatility regimes), pair factors D_i (pair-specific liquidity);
+  correlation times 1500-3600 s; positive cross-pair correlation through C (the common-driver rule).
+
+Physical premise table (generated ranges are over the nine specifications, offset-50 realisations for counts)
+
+| quantity | generated range | real-world range / justification | citation |
+|---|---|---|---|
+| trades per pair per day | ~340-470 (30.7k-41.9k trades / 30 days / 3 pairs) | thin token pairs on a mid-size venue: hundreds to thousands per day | (venue tape statistics; to be cited) |
+| base decision rate per pair | 0.00072-0.00128 /s (62-110 per day) | outside (non-news, non-reactive) flow of a thin pair | - |
+| daily shape amplitude a_i | 0.18-0.51 (peak/trough <= 3.1) | intraday U / time-zone pattern of crypto volume | Eross, McGroarty, Urquhart and Wolfe 2019 (intraday Bitcoin) |
+| common factor log-sd / corr time | 0.58-0.65 / 1500-3600 s | activity regimes of tens of minutes (volatility clustering) | Bacry et al. 2015 (non-stationary baseline) |
+| pair factor log-sd | 0.28-0.32 | pair-specific liquidity changes | - |
+| news events per day | 4-14 | token-relevant items per day (posts, notices, alerts) for a widely followed token | Shen, Urquhart and Wang 2019 (Twitter and Bitcoin trading volume) |
+| news-driven decisions per event (expected, 3 pairs) | 9-36 | minutes-long activity bursts after announcements | Rambaldi, Pennesi and Lillo 2015; Andersen, Bollerslev, Diebold and Vega 2003 |
+| news response profile: mean delay | 35-240 s; forms exp / pareto / plateau / two-exp | activity after news decays over minutes | Rambaldi et al. 2015 (excess activity minutes after macro releases); Andersen et al. 2003 |
+| news size law (mean 1) | lognormal sd 0.6-0.9, gamma shape 1.5-3, exponential; variance 0.33-1.25 | heterogeneous importance of items | - |
+| share of trades in news-driven decisions | 17-28 % | news accounts for a minority of activity | (Rambaldi et al. 2015 report a news contribution concentrated in minutes after releases) |
+| evocation kernel c / gamma | 2.2-16 s / 0.42-0.88 | power-law reaction kernels | Hardiman et al. 2013; Bacry et al. 2015 |
+| spectral radius of A | 0.28-0.49 | reflexivity estimates 0.3-0.9 in futures; lower for thin markets | Filimonov and Sornette 2012; Hardiman et al. 2013 |
+| burst probability / legs | 0.22-0.38 / 2-9 legs within 2 s | child orders of execution algorithms, multi-pair legs | Lillo, Mike and Farmer 2005; Bouchaud, Farmer and Lillo 2009 |
+
+Stated idealisations (in the instruction): homogeneous Poisson news times; one response profile for the three pairs;
+news-driven decisions not modulated by the time of day or the level; one size law; every trade evokes by the same
+linear rule; levels exogenous; complete record.

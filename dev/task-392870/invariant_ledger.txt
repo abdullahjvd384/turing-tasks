@@ -1,0 +1,63 @@
+Invariant ledger, #392870 news-spike-reflexivity (CLAUDE.md, input-domain coverage). Every relation that
+tests/generate_data.py fixes in ALL datasets, with the instruction sentence that states it (instruction.md
+paragraph number in brackets). The oracle (solution/estimate.py) uses only these relations.
+
+1. Base primaries: given the factors, a Poisson process with rate m_i (1 + a_i cos(2 pi (h - h_i) / 24)) C(t) D_i(t),
+   the same shape on every day, independent of the news events. [6] "Conditional on the activity levels, the primary
+   trades of base decisions on instrument i form a Poisson process with rate s_i(t) L_i(t), independent of the news
+   events. The daily shape is ..."
+2. C, D_0, D_1, D_2 mutually independent and exogenous; the D_i share one law; C's law may differ.
+   [6] "The paths C, D_0, D_1 and D_2 are exogenous, so no trade, decision or news event affects them, and mutually
+   independent; the three D_i have one law, which may differ from that of C"
+3. Every factor log-normal, the same distribution at every time (started stationary), sd log C >= sd log D_i,
+   corr bound for u >= 30 s, sd(L) <= 0.9 mean. [6] (each stated literally; facts.txt checks them)
+4. News times: homogeneous Poisson on [0, 30 days], none before 0; times and sizes exogenous and independent of the
+   factor paths. [7] "News events happen at unrecorded times that form a homogeneous Poisson process of unknown rate."
+   "The news times and sizes are exogenous: no trade or decision influences them, and they are independent of the four
+   factor paths." [3] "no trade or news event happens before start"
+5. Sizes: independent of each other (and, being drawn per event of a homogeneous Poisson process, of the times), one
+   law, mean 1, variance at most 3. [7] "the sizes are independent draws from one unknown law with mean 1 and variance
+   at most 3"
+6. Given the size, Poisson(E_k eta_i) news-driven decisions on each instrument, independently across instruments.
+   [7] "Given its size, event k starts a Poisson number of news-driven decisions on instrument i with mean E_k eta_i,
+   for unknown eta_i >= 0, independently across instruments."
+7. ONE response density psi for the three instruments (two draws from one law: the delays of different instruments),
+   delays independent of each other and of the event size; psi non-increasing, zero beyond 1800 s, at most 1/30 per s.
+   [7] "... after delays that are drawn independently of each other and of the size from one response density psi
+   shared by the three instruments ... non-increasing on [0, 1800] seconds, at most 1/30 per second, and zero after
+   1800 seconds."
+8. News-driven decisions are modulated neither by the time of day, nor by the level, nor by trades.
+   [7] "Conditional on the news times and sizes, the news-driven decisions depend neither on the time of day, nor on
+   the activity level, nor on any trade."
+9. One burst law (count) for every primary instrument and for base, news-driven and evoked decisions; instruments and
+   delays independent given the count; one delay law; instrument law depends only on the primary instrument and puts
+   at least 0.6 on it; legs never lead legs; count variance <= 10.
+   [5] (stated literally: "whatever the instrument of the primary trade and the kind of the decision", "may depend on
+   the primary trade's instrument and on nothing else ... at least 0.6", "one law on the window", "depend neither on
+   time, nor on the activity level, nor on the kind of the decision")
+10. Cause inheritance: base and news-driven trades exogenous, evoked trades endogenous with the decision's parent.
+   [4] "All trades of base and news-driven decisions are exogenous, and all trades of an evoked decision are
+   endogenous." and "which is the parent of every trade of that decision"
+11. One matrix B for every trade, whatever its kind and place in the decision; linear (summed) increments; g_j
+   depends only on the parent's instrument; truncated power law with the stated ranges.
+   [8] "This holds for every trade, whatever the kind of its decision and its place in the decision." "The delay
+   density g_j depends only on the instrument j of the parent ..."
+11b. After-news reactivity: every trade within (tau_k, tau_k + 600 s] of some news event evokes with (1 + kappa) B,
+   one kappa for every pair, every kind of decision and every place in a decision; 0 <= kappa <= 0.9 (0.20-0.80
+   generated, varied by dataset). [8] "The weight w is 1 + kappa if the trade lies in an after-news window, that is
+   0 < t_0 - tau_k <= 600 seconds for the time tau_k of some news event, and w = 1 otherwise. The non-negative
+   matrix B and the boost kappa are unknown and fixed within a dataset, with 0 <= kappa <= 0.9." A is defined for a
+   parent outside every window [9].
+12. Record: start 0, end 2592000 in every dataset; complete; trades after end unrecorded; millisecond rounding; equal
+   times ordered by label. [3] (stated literally)
+13. Trade counts of the additional datasets 31,606-40,095, at most 1.0897 x the largest development count.
+   [11] "between 31,000 and 41,000 trades, at most 1.09 times as many as the largest development dataset"
+
+Varied across the hidden data (not invariants): news rate (4-14 per day), loads eta_i (differ by instrument in
+hidden_1, hidden_3, hidden_5, hidden_6), size law form (lognormal, gamma, exponential), profile form (exp, pareto,
+plateau, two-exp), factor forms (jump, logou, semimarkov; C and D_i differ in eight of the nine specifications,
+both jump in hidden_1), burst count law and delay law,
+leg mixing rows, c_j and gamma_j by instrument, B (asymmetric, zeros in different places), daily amplitudes and peaks
+by instrument.
+
+ALL STATED
