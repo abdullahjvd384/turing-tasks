@@ -278,4 +278,4 @@ warnings belong to their own sessions, not touched). Built `uploads/task-380007.
 `python tools/make_upload.py 380007` (189 files, 1.78 MB, sha256 7e220a7882a6c3e2b33a697c4bb1f42daeb96eb1cd87aed835c57850d125749f);
 registered at once (memory `author-uploads-every-zip`; no earlier platform copy existed):
 `--mark-uploaded 380007 --on 2026-11-15` -> uploads/submitted/task-380007.zip, sha256 7e220a7882a6; `--check 380007`
-OK. The author declares instruction.md as Claude-written (section 9) at upload. Not committed to git yet.
+OK. The author declares instruction.md as Claude-written (section 9) at upload. Pushed to origin/main as f0125a6c (task, dev, docs, .gitignore block for regenerable trade files) and 637703e4 (the 380007 register line only).
