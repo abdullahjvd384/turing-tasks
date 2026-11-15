@@ -218,6 +218,10 @@ controls run by the real verifier, and write "Not run (author's decision): blind
   (#404488 claimed cross-pair linkage its rule never needed). The story must match the rule word for word: no
   "latest print" bots for a decision-aware rule. Measure the perfect-recognition idealisation by re-simulating with
   imperfect recognition.
+  **Common drivers (#392762 L2 2026-11-14, check 10 FAIL):** units that share a venue, token or habitat never get
+  mutually independent activity levels ("shared token news and venue-wide liquidity normally induce positively
+  correlated activity"). Use a stated common factor (`L_i = C D_i`, tasks/task-392762), generate a positive cross-unit
+  correlation, model it in the reference, grade the independent-level fit as a control. `make_upload.py` refuses it.
 - Hardening (`docs/HARDENING_PRINCIPLES.md`): traps inside a fully stated model fail; difficulty survives only when
   the agent's own checks cannot see the error; combine a long-diagnostic crux with a default-attractor crux; state the
   metric and threshold, hide only the form of the structure. Solved crux families: see memory `solved-crux-families`.

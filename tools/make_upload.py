@@ -591,6 +591,26 @@ def main(task_id, write=True, src=None):
              "quality check 1 FAIL on #404404 (L2 review 2026-11-14: 'this entire backstory sentence is removable "
              "without losing a contract requirement'). Delete it, or reduce it to the contract fact it carries (e.g. "
              "'`trades.csv` lists every trade between `start` and `end`'); move the story to the README")
+    # #392762 L2 review 2026-11-14 (REJECTED, 4.67, Scientific validity check 10 Physical premise FAIL): "three pairs of
+    # the same thin token on one venue are assigned mutually independent activity levels. Shared token news and
+    # venue-wide liquidity normally induce positively correlated activity; the task supplies no mechanism removing that
+    # common driver. Treating it as cross-excitation instead can change the graded branching matrix." Instruments of
+    # one venue (and species of one habitat, types of one plant) share drivers: news, volatility, liquidity, weather,
+    # time of day. Fix (#392762 v1.1.0): a stated common factor, L_i(t) = C(t) D_i(t) with C shared and the D_i one
+    # law, generated with a cross-instrument correlation of log levels and modelled by the reference; the old
+    # independent-level reference becomes a control. Refused: a sentence stating that the levels of the units are
+    # mutually independent while the instruction names no common factor.
+    indep_lv = next((s.strip() for s in sentences
+                     if (re.search(r"\blevels\b[^.;]*\bindependent\b", s, re.I)
+                         and re.search(r"\b(instruments?|species|types|pairs|sectors|regions|three|thirty)\b", s, re.I)
+                         or re.search(r"L_0 \$, \$ L_1 \$ and \$ L_2 \$ are mutually independent", s))), None)
+    if indep_lv and not re.search(r"\bcommon factor\b", flat, re.I):
+        fail(f'instruction.md makes the activity levels of different units mutually independent ("{indep_lv[:110]}"): '
+             "Physical premise FAIL on #392762 (L2 review 2026-11-14: 'Shared token news and venue-wide liquidity "
+             "normally induce positively correlated activity; the task supplies no mechanism removing that common "
+             "driver'). Give the levels a stated common factor (L_i = C D_i, tasks/task-392762), generate it with a "
+             "positive cross-unit correlation, model it in the reference and grade the independent-level fit as a "
+             "control; or justify independence for the story in the README Physical premise table with a citation")
     # Coverage (input domain), #404444 Task Data Validation auto review 2026-11-01 (score 4.7, FAIL): "The stated
     # family permits the co-evoked law to depend on the exogenous species, but every graded specification uses one
     # count and delay law for all three ... a solver that assumes those laws are species-independent can score 1".

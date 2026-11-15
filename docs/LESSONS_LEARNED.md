@@ -858,3 +858,19 @@ materiality is read from our own controls (lastprint 6x the tolerance). Fix v2.0
 channel (equal-size child orders, per-print quantity and taker side on the public feed, parent-order tracking by
 HFTs, cited), claim only what the generator uses (same-pair comparison), and measure the perfect-recognition
 idealisation by re-simulation (recognition_sensitivity.txt). Rule: CLAUDE.md Science design "Observability".
+
+## #392762 L2 review 2026-11-14: independent activity levels across units (Physical premise FAIL)
+
+Judge: "three pairs of the same thin token on one venue are assigned mutually independent activity levels. Shared
+token news and venue-wide liquidity normally induce positively correlated activity; the task supplies no mechanism
+removing that common driver. Treating it as cross-excitation instead can change the graded branching matrix."
+Measured on #392762 (bench, 9 specifications): with a common factor of cross-correlation 0.65-0.82 in the data, the
+v1.0 independent-level reference is biased upward (spectral radius +0.007 to +0.024, endogenous fraction +0.015 to
++0.036) and fails 6 of 9 files; the factor-model reference stays within 0.69 of the tolerances. Fix pattern: stated
+`L_i = C D_i`, alternating FFBS of the factors (tasks/task-392762/solution/estimate.py, FactorLevel). The same wording
+("levels of the three instruments / species are mutually independent", "independent copies of one process") sits in
+18 other task folders (audit 2026-11-14); `make_upload.py` now refuses it. Species of one habitat share weather,
+light and predator presence; a judge can apply the same argument.
+Same review, validation script: pass5Eval bundle mismatch (a re-run overwrote the bundle of a Claude attempt that
+scored 1 while the recorded attempt scored 0). Fix is a platform re-run; the bundle is evidence that the model can
+solve the task, so harden before the re-run.
