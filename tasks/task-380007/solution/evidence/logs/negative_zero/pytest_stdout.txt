@@ -1,0 +1,1534 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x79ffa0ff5810>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), damping (one JSON number) and endogenous_fraction (a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, damping and fractions in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1d8ac0>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden1.test_response_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x79ff9e1cc2d0>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of response_matrix is
+        within TOL_A of A_X[i][j], the expected number of endogenous instrument-i trades whose parent is one
+        given exogenous instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1154: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1d8040>)
+
+tests/test_state.py:1075: AssertionError
+___________________________ TestHidden1.test_damping ___________________________
+
+self = <test_state.TestHidden1 object at 0x79ff9e1cca10>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_damping(self, results):
+        """The output first passes the complete contract (_contract); then damping is within TOL_K of the
+        true damping factor kappa."""
+>       _, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1d9d20>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden1.test_feedback_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x79ff9e1cd190>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_feedback_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius of the feedback
+        matrix damping x response_matrix, recomputed here, is within TOL_RHO of the spectral radius of
+        kappa A_X."""
+>       A, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1172: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1da880>)
+
+tests/test_state.py:1075: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x79ff9e1ccfd0>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_1: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1db3e0>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x79ff9e1cd650>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), damping (one JSON number) and endogenous_fraction (a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, damping and fractions in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1db840>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden2.test_response_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x79ff9e1cda10>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of response_matrix is
+        within TOL_A of A_X[i][j], the expected number of endogenous instrument-i trades whose parent is one
+        given exogenous instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1154: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac14820>)
+
+tests/test_state.py:1075: AssertionError
+___________________________ TestHidden2.test_damping ___________________________
+
+self = <test_state.TestHidden2 object at 0x79ff9e1cddd0>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_damping(self, results):
+        """The output first passes the complete contract (_contract); then damping is within TOL_K of the
+        true damping factor kappa."""
+>       _, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac15380>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden2.test_feedback_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x79ff9e1ce350>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_feedback_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius of the feedback
+        matrix damping x response_matrix, recomputed here, is within TOL_RHO of the spectral radius of
+        kappa A_X."""
+>       A, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1172: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac158c0>)
+
+tests/test_state.py:1075: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x79ff9e1ce950>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_2: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1dba00>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x79ff9e1cf090>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), damping (one JSON number) and endogenous_fraction (a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, damping and fractions in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1db760>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden3.test_response_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x79ff9e1cf690>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of response_matrix is
+        within TOL_A of A_X[i][j], the expected number of endogenous instrument-i trades whose parent is one
+        given exogenous instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1154: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1db060>)
+
+tests/test_state.py:1075: AssertionError
+___________________________ TestHidden3.test_damping ___________________________
+
+self = <test_state.TestHidden3 object at 0x79ff9e1cfc90>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_damping(self, results):
+        """The output first passes the complete contract (_contract); then damping is within TOL_K of the
+        true damping factor kappa."""
+>       _, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1d9c40>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden3.test_feedback_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x79ff9e1d4310>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_feedback_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius of the feedback
+        matrix damping x response_matrix, recomputed here, is within TOL_RHO of the spectral radius of
+        kappa A_X."""
+>       A, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1172: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1d9620>)
+
+tests/test_state.py:1075: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x79ff9e1d4910>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_3: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac16260>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x79ff9e1d50d0>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), damping (one JSON number) and endogenous_fraction (a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, damping and fractions in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac15620>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden4.test_response_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x79ff9e1d56d0>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of response_matrix is
+        within TOL_A of A_X[i][j], the expected number of endogenous instrument-i trades whose parent is one
+        given exogenous instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1154: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac14ac0>)
+
+tests/test_state.py:1075: AssertionError
+___________________________ TestHidden4.test_damping ___________________________
+
+self = <test_state.TestHidden4 object at 0x79ff9e1d5d90>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_damping(self, results):
+        """The output first passes the complete contract (_contract); then damping is within TOL_K of the
+        true damping factor kappa."""
+>       _, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac165e0>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden4.test_feedback_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x79ff9e1d6490>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_feedback_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius of the feedback
+        matrix damping x response_matrix, recomputed here, is within TOL_RHO of the spectral radius of
+        kappa A_X."""
+>       A, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1172: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1d8580>)
+
+tests/test_state.py:1075: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x79ff9e1d6b50>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_4: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1d9fc0>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x79ff9e1d7310>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), damping (one JSON number) and endogenous_fraction (a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, damping and fractions in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1da180>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden5.test_response_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x79ff9e1d7950>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of response_matrix is
+        within TOL_A of A_X[i][j], the expected number of endogenous instrument-i trades whose parent is one
+        given exogenous instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1154: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1db220>)
+
+tests/test_state.py:1075: AssertionError
+___________________________ TestHidden5.test_damping ___________________________
+
+self = <test_state.TestHidden5 object at 0x79ff9e1e0050>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_damping(self, results):
+        """The output first passes the complete contract (_contract); then damping is within TOL_K of the
+        true damping factor kappa."""
+>       _, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e177840>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden5.test_feedback_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x79ff9e1e0750>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_feedback_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius of the feedback
+        matrix damping x response_matrix, recomputed here, is within TOL_RHO of the spectral radius of
+        kappa A_X."""
+>       A, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1172: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac17140>)
+
+tests/test_state.py:1075: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x79ff9e1e0e10>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_5: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac14ba0>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x79ff9e1d7490>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys response_matrix (a list of 3 lists of 3 JSON
+        numbers), damping (one JSON number) and endogenous_fraction (a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, damping and fractions in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1148: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac15540>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden6.test_response_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x79ff9e1d4490>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_response_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of response_matrix is
+        within TOL_A of A_X[i][j], the expected number of endogenous instrument-i trades whose parent is one
+        given exogenous instrument-j trade."""
+>       A, _, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1154: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9ac15ee0>)
+
+tests/test_state.py:1075: AssertionError
+___________________________ TestHidden6.test_damping ___________________________
+
+self = <test_state.TestHidden6 object at 0x79ff9e1cd8d0>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_damping(self, results):
+        """The output first passes the complete contract (_contract); then damping is within TOL_K of the
+        true damping factor kappa."""
+>       _, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1164: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1dbd80>)
+
+tests/test_state.py:1075: AssertionError
+_______________________ TestHidden6.test_feedback_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x79ff9e1e0490>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_feedback_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius of the feedback
+        matrix damping x response_matrix, recomputed here, is within TOL_RHO of the spectral radius of
+        kappa A_X."""
+>       A, k, _ = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1172: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1db840>)
+
+tests/test_state.py:1075: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x79ff9e1e1350>
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that are endogenous."""
+>       _, _, f = _contract(results, self.ds)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'damping': Decimal('0.2359'), 'endogenous_fraction': [Decimal('0.50167'), Decimal('0.432547'), Decimal(...0083')], [Decimal('-1E-324'), Decimal('0.116059'), Decimal('0.347211')]]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys response_matrix, damping and endogenous_fraction;
+        response_matrix is a list of 3 lists of 3 JSON numbers, damping one JSON number and endogenous_fraction
+        a list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative and the damping and the fractions
+        lie in [0, 1], all checked on the exact written value (so -1e-324, which a float would round to -0.0,
+        is negative). Returns (A, kappa, f) only if every check holds. Every test that grades accuracy calls
+        this first, so no correctness comparison ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"response_matrix", "damping", "endogenous_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm, kd, ef = res["response_matrix"], res["damping"], res["endogenous_fraction"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: response_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: response_matrix entries must be JSON numbers"
+        assert _is_number(kd), f"{ds}: damping must be a JSON number"
+        assert isinstance(ef, list) and len(ef) == D, f"{ds}: endogenous_fraction must be a list of {D} numbers"
+        assert all(_is_number(x) for x in ef), f"{ds}: endogenous_fraction entries must be JSON numbers"
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: response_matrix has non-finite entries"
+        assert _finite(kd), f"{ds}: damping is not finite"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: response_matrix has negative entries"
+E       AssertionError: hidden_6: response_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x79ff9e1daa40>)
+
+tests/test_state.py:1075: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_damping - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden1::test_feedback_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_damping - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden2::test_feedback_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_damping - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden3::test_feedback_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_damping - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden4::test_feedback_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_damping - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden5::test_feedback_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_response_matrix - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_damping - AssertionError: hidde...
+FAILED tests/test_state.py::TestHidden6::test_feedback_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+======================== 30 failed, 4 passed in 18.53s =========================

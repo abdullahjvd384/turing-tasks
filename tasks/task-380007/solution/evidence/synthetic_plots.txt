@@ -1,0 +1,80 @@
+1. Trades per 6-hour block, days 1-30 (min .. max of the blocks)
+   dataset_1 |-=*...-=-:=: :+==:=:-:#--:.=.=--.*@..--: +--.-=:-=+. :*-:.-.:+:-.*-..=:-::#..-:.-=+=:--+..-..-=:::+:..=::-*:::=-==--.-:-| 65..703
+   dataset_2 |.+=-::=: :+=.=%+.-=#:.%-.-+*.:=+.#@+:-*=.=:-:=*..:++:=#::-*-:+*:.:-=+++.=:+..:#+:-==-.+-:==: -%+=+-=::-- =*=-+.=:=-#:*+.| 64..572
+   dataset_3 |:+*::=%-.+*::=+:.=*-:+==-:%.:=+=::#=.===--*=:*=#:-#=:#++:-++.-+=.=%:.-%- .+=--*+.*=@.=--:+==-:+::-%-:-+-:=#= :+=--=-:+--| 87..674
+
+1b. The common activity factor in the data: correlation between instruments of their 30-minute trade counts,
+    each divided by its own mean for that half-hour of the day (daily cycle removed); the generator's
+    correlation of log L_i and log L_k for comparison (cross-excitation and cross-instrument legs add to the
+    count correlation)
+    dataset    pairs (0,1)  (0,2)  (1,2)   design corr(log L_i, log L_k)
+    dataset_1         0.550  0.499  0.578   0.800
+    dataset_2         0.542  0.436  0.436   0.831
+    dataset_3         0.574  0.463  0.549   0.767
+
+2. Pair-lag density of the development trades / density of a homogeneous process of the same rate
+   lag bin (s)      dataset_1  dataset_2  dataset_3
+        0 - 0.01        82.2       67.7      100.5  ###################
+     0.01 - 0.1         99.7       65.6      140.9  ####################
+      0.1 - 0.5         90.6       77.0       96.8  ####################
+      0.5 - 1           76.1       64.5       52.1  ###################
+        1 - 2           48.8       24.3       23.5  #################
+        2 - 5           12.1        8.1        9.5  ###########
+        5 - 10           8.3        5.4        6.7  #########
+       10 - 20           5.3        3.6        4.5  #######
+       20 - 40           3.4        2.5        3.1  #####
+       40 - 60           2.4        2.0        2.3  ####
+       60 - 120          2.0        1.8        1.9  ###
+      120 - 300          1.7        1.5        1.6  ##
+      300 - 600          1.5        1.5        1.4  ##
+
+3. The damping crux in the generator's labels: excess trades per second after exogenous / endogenous trades
+   (density after the trades minus the density after 50,000 random times; legs excluded: lags above 2 s).
+   A trade's own direct response is kappa times smaller after an endogenous trade; the ratio below also counts
+   the reactions of the rest of its cluster, so it stays near 1.
+   dataset_1: kappa 0.35; re-simulation reproduces the file: True
+     lag bin (s)   excess after exogenous  excess after endogenous  ratio
+         2 - 5                     0.15210                  0.11415   0.75  ##############################
+         5 - 10                    0.10382                  0.07230   0.70  ############################
+        10 - 20                    0.05463                  0.05101   0.93  #####################################
+        20 - 40                    0.02803                  0.03056   1.09  ############################################
+        40 - 80                    0.01459                  0.01604   1.10  ############################################
+        80 - 160                   0.01006                  0.01054   1.05  ##########################################
+       160 - 600                   0.00643                  0.00692   1.08  ###########################################
+   dataset_2: kappa 0.25; re-simulation reproduces the file: True
+     lag bin (s)   excess after exogenous  excess after endogenous  ratio
+         2 - 5                     0.09739                  0.06676   0.69  ###########################
+         5 - 10                    0.05850                  0.04517   0.77  ###############################
+        10 - 20                    0.03284                  0.02734   0.83  #################################
+        20 - 40                    0.01784                  0.01745   0.98  #######################################
+        40 - 80                    0.01227                  0.01007   0.82  #################################
+        80 - 160                   0.00757                  0.00851   1.12  #############################################
+       160 - 600                   0.00585                  0.00554   0.95  ######################################
+   dataset_3: kappa 0.45; re-simulation reproduces the file: True
+     lag bin (s)   excess after exogenous  excess after endogenous  ratio
+         2 - 5                     0.14675                  0.10773   0.73  #############################
+         5 - 10                    0.08914                  0.08182   0.92  #####################################
+        10 - 20                    0.05181                  0.05306   1.02  #########################################
+        20 - 40                    0.03219                  0.03125   0.97  #######################################
+        40 - 80                    0.01603                  0.01996   1.25  ##################################################
+        80 - 160                   0.01035                  0.01119   1.08  ###########################################
+       160 - 600                   0.00662                  0.00739   1.12  #############################################
+
+4. Truth on the hidden files: shares of each instrument's trades (endogenous / legs)
+   hidden_1  trades  32656  kappa 0.22  rho(A_X) 0.729  rho(A_N) 0.160  0.494/0.424  0.442/0.465  0.464/0.435
+   hidden_2  trades  28732  kappa 0.30  rho(A_X) 0.749  rho(A_N) 0.225  0.497/0.414  0.466/0.391  0.469/0.403
+   hidden_3  trades  40778  kappa 0.50  rho(A_X) 0.801  rho(A_N) 0.400  0.578/0.486  0.616/0.483  0.423/0.520
+   hidden_4  trades  40967  kappa 0.40  rho(A_X) 0.451  rho(A_N) 0.181  0.349/0.484  0.341/0.484  0.371/0.467
+   hidden_5  trades  31649  kappa 0.26  rho(A_X) 0.799  rho(A_N) 0.208  0.479/0.432  0.521/0.468  0.517/0.430
+   hidden_6  trades  34143  kappa 0.45  rho(A_X) 0.532  rho(A_N) 0.240  0.319/0.489  0.544/0.466  0.553/0.469
+
+5. Estimates against the truth on the shipped hidden files (laptop fits): kappa est, rho(damping x matrix) est,
+   largest matrix-entry error, largest fraction error; ref = solution/estimate.py, shared = one fertility for
+   both causes (kappa forced to 1), firstgen = only exogenous trades evoke (kappa fixed at the floor 0.01)
+   file      kappa true | ref               | shared            | firstgen          rho(A_N) true
+   hidden_1  0.22       | 0.24 0.173 0.024 0.009 | 1.00 0.435 0.225 0.038 | 0.01 0.008 0.063 0.031  0.160
+   hidden_2  0.30       | 0.31 0.227 0.057 0.010 | 1.00 0.458 0.244 0.029 | 0.01 0.008 0.114 0.034  0.225
+   hidden_3  0.50       | 0.50 0.405 0.018 0.014 | 1.00 0.542 0.165 0.032 | 0.01 0.010 0.156 0.080  0.400
+   hidden_4  0.40       | 0.45 0.207 0.017 0.015 | 1.00 0.346 0.096 0.015 | 0.01 0.005 0.056 0.019  0.181
+   hidden_5  0.26       | 0.28 0.236 0.030 0.019 | 1.00 0.479 0.187 0.034 | 0.01 0.009 0.070 0.036  0.208
+   hidden_6  0.45       | 0.48 0.241 0.045 0.018 | 1.00 0.377 0.149 0.038 | 0.01 0.006 0.119 0.048  0.240

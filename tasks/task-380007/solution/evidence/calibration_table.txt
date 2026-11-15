@@ -1,0 +1,74 @@
+Calibration table and tolerance arithmetic (informed-trade-reflexivity, #380007).
+
+Correct methods: the reference (solution/estimate.py) and the two correct alternatives (alternatives.py --level ar /
+mmpp) on the six shipped hidden files (k = 0) and on fresh realisations of every hidden specification
+(generate_data.py --only hidden/dataset_<h> --seed-offset k, seed + 1000 k), every fit of the laptop calibration
+that exists (cal/out/{ref,alt_ar,alt_mmpp}_hidden_<h>_k<k>.json against cal/data/hidden_<h>_k<k>/truth.json).
+Rule (fixed before the results): each tolerance is the smallest multiple of 0.005 that is at least 1.25 x the worst
+absolute error over all these fits, for the four checked quantities: every response-matrix entry (TOL_A), the
+damping (TOL_K), the spectral radius of damping x response matrix (TOL_RHO) and every endogenous fraction (TOL_F).
+
+method    k     file    A max    k err rhoN err    f max
+ref       0 hidden_1   0.0241  +0.0159  +0.0127   0.0093
+ref       0 hidden_2   0.0569  +0.0117  +0.0027   0.0095
+ref       0 hidden_3   0.0180  +0.0008  +0.0042   0.0138
+ref       0 hidden_4   0.0174  +0.0535  +0.0261   0.0147
+ref       0 hidden_5   0.0301  +0.0248  +0.0279   0.0188
+ref       0 hidden_6   0.0454  +0.0282  +0.0018   0.0180
+ref       1 hidden_1   0.0528  +0.0233  +0.0171   0.0171
+ref       1 hidden_2   0.0226  +0.0036  -0.0027   0.0143
+ref       1 hidden_3   0.0289  +0.0264  +0.0056   0.0155
+ref       1 hidden_4   0.0287  -0.0166  -0.0139   0.0168
+ref       1 hidden_5   0.0198  +0.0518  +0.0357   0.0135
+ref       1 hidden_6   0.0300  -0.0992  -0.0393   0.0107
+ref       2 hidden_1   0.0535  -0.0117  +0.0007   0.0177
+ref       2 hidden_2   0.0212  +0.0064  +0.0062   0.0248
+ref       2 hidden_3   0.0216  +0.0322  +0.0111   0.0076
+ref       2 hidden_4   0.0047  +0.0172  +0.0091   0.0067
+ref       2 hidden_5   0.0275  +0.0106  +0.0063   0.0060
+ref       2 hidden_6   0.0113  +0.0486  +0.0272   0.0111
+ref       3 hidden_1   0.0152  -0.0276  -0.0222   0.0205
+ref       3 hidden_2   0.0542  +0.0761  +0.0380   0.0206
+ref       3 hidden_3   0.0306  +0.0130  +0.0021   0.0078
+ref       3 hidden_4   0.0179  -0.0160  -0.0130   0.0116
+ref       3 hidden_5   0.0492  -0.0220  -0.0184   0.0058
+ref       3 hidden_6   0.0211  -0.0230  -0.0067   0.0053
+alt_ar    0 hidden_1   0.0330  +0.0058  +0.0101   0.0173
+alt_ar    0 hidden_2   0.0538  +0.0218  +0.0113   0.0134
+alt_ar    0 hidden_3   0.0371  -0.0100  +0.0153   0.0348
+alt_ar    0 hidden_4   0.0181  +0.0442  +0.0242   0.0166
+alt_ar    0 hidden_5   0.0440  +0.0258  +0.0313   0.0244
+alt_ar    0 hidden_6   0.0381  +0.0135  -0.0013   0.0184
+alt_ar    1 hidden_1   0.0435  +0.0235  +0.0219   0.0242
+alt_ar    1 hidden_2   0.0254  +0.0124  +0.0052   0.0093
+alt_ar    1 hidden_3   0.0320  +0.0152  +0.0195   0.0266
+alt_ar    1 hidden_4   0.0222  +0.0152  +0.0098   0.0080
+alt_ar    1 hidden_5   0.0270  +0.0586  +0.0374   0.0106
+alt_ar    1 hidden_6   0.0325  -0.1123  -0.0426   0.0132
+alt_mmpp  0 hidden_1   0.0285  +0.0076  +0.0094   0.0154
+alt_mmpp  0 hidden_2   0.0616  +0.0296  +0.0108   0.0079
+alt_mmpp  0 hidden_3   0.0295  +0.0261  +0.0123   0.0107
+alt_mmpp  0 hidden_4   0.0223  +0.0145  +0.0098   0.0121
+alt_mmpp  0 hidden_5   0.0291  +0.0252  +0.0257   0.0165
+alt_mmpp  0 hidden_6   0.0326  +0.0086  -0.0026   0.0164
+alt_mmpp  1 hidden_1   0.0545  +0.0348  +0.0235   0.0165
+alt_mmpp  1 hidden_2   0.0446  +0.0101  -0.0055   0.0248
+alt_mmpp  1 hidden_3   0.0260  +0.0167  +0.0039   0.0143
+alt_mmpp  1 hidden_4   0.0328  -0.0062  -0.0137   0.0204
+alt_mmpp  1 hidden_5   0.0290  +0.0565  +0.0340   0.0081
+alt_mmpp  1 hidden_6   0.0341  -0.1081  -0.0465   0.0133
+
+TOL_A: worst 0.0616 (alt_mmpp k0 hidden_2); 1.25 x 0.0616 = 0.0770 -> 0.080
+TOL_K: worst 0.1123 (alt_ar k1 hidden_6); 1.25 x 0.1123 = 0.1404 -> 0.145
+TOL_RHO: worst 0.0465 (alt_mmpp k1 hidden_6); 1.25 x 0.0465 = 0.0581 -> 0.060
+TOL_F: worst 0.0348 (alt_ar k0 hidden_3); 1.25 x 0.0348 = 0.0435 -> 0.045
+
+48 fits; per method worst (A / |kappa| / |rhoN| / f):
+  ref      0.0569 / 0.0992 / 0.0393 / 0.0248  (24 fits, k = [0, 1, 2, 3])
+  alt_ar   0.0538 / 0.1123 / 0.0426 / 0.0348  (12 fits, k = [0, 1])
+  alt_mmpp 0.0616 / 0.1081 / 0.0465 / 0.0248  (12 fits, k = [0, 1])
+
+reference on the development files (not part of the rule):
+  dataset_1: A 0.0179  kappa -0.0041  rhoN -0.0045  f 0.0090
+  dataset_2: A 0.0223  kappa +0.0111  rhoN +0.0034  f 0.0156
+  dataset_3: A 0.0302  kappa -0.0199  rhoN -0.0224  f 0.0141

@@ -1,0 +1,83 @@
+Invariant ledger of #380007 (informed-trade-reflexivity), 2026-11-14.
+Every relation tests/generate_data.py fixes for all nine specifications, with the instruction sentence that states it.
+The reference (solution/estimate.py) uses only these relations.
+
+1. Record: start 0, end 2592000 (30 days) in every dataset; all trades in [start, end) recorded; nothing before 0;
+   trades at or after end are not simulated (so nothing after end acts inside the record).
+   -> "`record.csv` ... holds `start` and `end` on the same clock, 0 and 2592000 in every dataset. Every trade between
+      `start` and `end` is in the record, no trade occurs before `start`, and trades after `end` are not recorded."
+2. Times rounded to the millisecond, sorted; labels 0, 1, 2.
+   -> file paragraph ("rounded to the millisecond, with rows in non-decreasing time order", "label 0, 1 or 2").
+3. One decision per trade, primary trade first; exogenous or evoked by one earlier trade; cause inheritance (every
+   trade of a decision has the decision's cause and the decision's parent).
+   -> decision paragraph.
+4. Legs 0.01-2 s after the primary on the true clock; legs never lead legs.
+   -> "each between 0.01 and 2 seconds after it in true time ... A further trade is never followed by further trades
+      of its own." (ms clause stated)
+5. ONE leg-count law for every primary instrument AND both causes (one law per dataset; variance <= 4.63).
+   -> "one law gives the number of further trades of a decision ..., whatever the instrument of the primary trade and
+      whether the decision is exogenous or evoked; its variance is at most 10."
+6. Given the count, leg instruments and delays mutually independent; instrument row depends on the primary instrument
+   only (not on cause, time, level); ONE delay law for all legs.
+   -> "Given that number and the instrument of the primary trade, the instruments and the delays of the further trades
+      are mutually independent: each instrument is drawn from a distribution that may depend on the primary trade's
+      instrument and on nothing else, and each delay from one law on the window." + "depend neither on time, nor on the
+      activity level, nor on whether the decision is exogenous or evoked; the further trades of different decisions are
+      drawn independently."
+7. Exogenous primaries: Cox rate m_i s_i(hour) C(t) D_i(t); daily shape the same every day, per instrument (max/min
+   over one hour <= 1.167); common factor C and three instrument factors D_i: four independent exogenous paths, the
+   D_i one law, C its own form; every factor log-normal, stationary (3-h warm-up), corr bound for u >= 30 s (slopes
+   <= 0.8 / 1200; logou on a 10-s grid satisfies it from u = 21 s); SD/mean of L <= 0.767.
+   -> level paragraph ("at most 1.25 times", "L_i(t) = C(t) D_i(t)", "four factor paths ... mutually independent and
+      exogenous", "instrument factors, which share one law", "log-normal with the same distribution at every time t",
+      corr bound "whenever u >= 30 seconds", "standard deviation of L_i(t) is at most 0.9 times its mean").
+8. Linear Hawkes for evoked decisions: Poisson offspring through summed rate increments; weight 1 for exogenous
+   trades, kappa for endogenous trades; the same kappa for every instrument pair and for every trade of a decision
+   (primary or leg); kappa 0.22-0.50.
+   -> evocation paragraph ("w = 1 if the trade is exogenous and w = kappa if it is endogenous, and the increments of
+      all trades are summed", "This holds for every trade of a decision, whatever its place in the decision", "one
+      unknown number per dataset, the same for every pair of instruments, with 0.1 <= kappa <= 0.7").
+9. Delay density per parent instrument only, the same for both causes; truncated Lomax, c 2.2-16, gamma 0.42-0.88.
+   -> "The delay density g_j depends only on the instrument j of the parent, not on its cause: ... 2 <= c_j <= 20 and
+      0.4 <= gamma_j <= 0.9."
+10. Truth definitions: A_X = (I + M) B_X counts every trade of evoked decisions per exogenous parent; an endogenous
+    parent has kappa A_X; rho(A_X) <= 0.799.
+    -> definitions paragraph ("In every dataset the spectral radius of A_X is below 0.85").
+11. Evoked decisions' own bursts follow the same law as exogenous decisions' (item 5/6).
+    -> "Any decision, exogenous or evoked, can be a burst" + item 5/6 sentences.
+12. Trade counts of the shipped files (v1.1, seeds 821-823 / 8121-8126, strengthened common factor, 2026-11-15):
+    development 31,563 / 30,944 / 39,116; hidden 32,656 / 28,732 / 40,778 / 40,967 / 31,649 / 34,143 (largest hidden /
+    largest development 1.047).
+    -> "Each additional dataset contains between 28,000 and 41,000 trades, at most 1.05 times as many as the largest
+       development dataset."
+13. Review 2026-11-15 (read-only REVIEW_CHECKS pass) found four more fixed relations, now stated:
+    a. daily shape 1 + a cos(2 pi (h - h0) / 24) in every specification (one harmonic)
+       -> "The shape is s_i(t) = m_i (1 + a_i cos(2 pi (h(t) - h_i) / 24)) ... 0 <= a_i <= 0.65" (replaces the
+          1.25-per-hour bound; generated a <= 0.51, edge sets <= 0.64)
+    b. leg-instrument matrix: the primary's instrument has probability 0.60-0.85 in every row
+       -> "... and that gives the primary trade's instrument a probability of at least 0.6"
+    c. log-sd of C >= log-sd of D_i in all nine specifications (0.40-0.55 vs 0.30-0.40)
+       -> "the standard deviation of log C(t) is at least that of log D_i(t)"
+          (edge_2 of edge_specs.py, C 0.40 / D 0.65, is OUTSIDE this stated class: to be re-specified)
+    d. rows with equal times ordered by instrument label (np.lexsort((ins, t)))
+       -> "(rows with equal times in increasing label order)"
+
+14. v1.1 weight model (author's decision 2026-11-15: misreading of the cause built into the stated model):
+    a. per-trade weight W: exogenous trade 1 w.p. 1 - e, lam otherwise; endogenous trade lam w.p. 1 - e, 1 otherwise
+       -> "The weight of an exogenous trade is 1 with probability 1 - e and lambda otherwise; the weight of an
+          endogenous trade is lambda with probability 1 - e and 1 otherwise."
+    b. one draw per trade, every trade of a decision (legs too)
+       -> "This holds for every trade of a decision, whatever its place in the decision."
+    c. given the cause, W independent of other weights, time, instrument, place in the decision, the level
+       -> "Conditional on whether a trade is exogenous, its weight is drawn independently of the weights of the
+          other trades, of its time, instrument and place in its decision, and of the activity level."
+    d. e, lam, B one per dataset; e 0.05-0.15 generated (stated 0-0.15), lam 0.11-0.41 (stated 0 <= lam < 1)
+       -> "The unknown e, lambda and the non-negative matrix B are fixed within a dataset, with 0 <= e <= 0.15 and
+          0 <= lambda < 1."
+    e. kappa = E[W | endogenous] / E[W | exogenous] generated 0.22-0.50 (stated 0.1-0.7)
+       -> "the damping kappa is the ratio of the expected weight of an endogenous trade to that of an exogenous
+          trade. In every dataset 0.1 <= kappa <= 0.7 ..."
+    f. the weight does not change the delay density -> "The delay density g_j depends only on the instrument j of
+       the parent, not on its cause" (and not on its weight: g_j appears outside W in the rate sentence)
+
+ALL STATED

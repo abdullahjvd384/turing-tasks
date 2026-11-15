@@ -1,0 +1,24 @@
+Misclassification re-simulation (Physical premise fix of 2026-11-14): the generator assumes that a reacting
+trader recognises perfectly whether a trade belongs to an exogenous (informed) decision or to an evoked one (clip
+size on the public feed). Here each trade's cause is MISPERCEIVED with probability ERR independently: the weight
+w its offspring use is then the one of the other class (kappa instead of 1, or 1 instead of kappa).
+Writes a development-style folder (trades.csv, record.csv, truth.json with the GENERATING parameters); the
+reference (solution/estimate.py, via dev/task-380007/runfit.py) is then fitted to it.
+Misperception independent of everything else gives, in mean, the stated model with
+  kappa_eff = ((1 - e) kappa + e) / ((1 - e) + e kappa)   and   A_eff = ((1 - e) + e kappa) A_X
+(an exogenous trade evokes (1 - e) + e kappa times B_X on average, an endogenous one (1 - e) kappa + e times B_X);
+--score compares the fits with both the generating and the effective values.
+
+spec / e: realised flip share | kappa: generating, effective, estimated | estimate - generating, estimate - effective | rho(A_N) error vs generating / effective | max |dA| vs generating / effective
+h1_e0    e 0.0: 0.000 | 0.22 0.220 0.199 | -0.021 -0.021 | -0.011 / -0.011 | 0.026 / 0.026
+h1_e01   e 0.1: 0.100 | 0.22 0.323 0.318 | +0.098 -0.005 | +0.056 / -0.001 | 0.032 / 0.014
+h1_e02   e 0.2: 0.201 | 0.22 0.445 0.499 | +0.279 +0.053 | +0.130 / +0.016 | 0.107 / 0.034
+h1_e03   e 0.3: 0.301 | 0.22 0.593 0.602 | +0.382 +0.009 | +0.166 / -0.005 | 0.134 / 0.022
+h3_e0    e 0.0: 0.000 | 0.50 0.500 0.472 | -0.028 -0.028 | -0.004 / -0.004 | 0.034 / 0.034
+h3_e01   e 0.1: 0.100 | 0.50 0.579 0.572 | +0.072 -0.007 | +0.032 / -0.007 | 0.037 / 0.018
+h3_e02   e 0.2: 0.203 | 0.50 0.667 0.737 | +0.237 +0.070 | +0.104 / +0.026 | 0.072 / 0.020
+h3_e03   e 0.3: 0.300 | 0.50 0.765 0.826 | +0.326 +0.062 | +0.148 / +0.030 | 0.100 / 0.033
+h6_e0    e 0.0: 0.000 | 0.45 0.450 0.432 | -0.018 -0.018 | +0.003 / +0.003 | 0.049 / 0.049
+h6_e01   e 0.1: 0.098 | 0.45 0.534 0.502 | +0.052 -0.033 | +0.037 / -0.007 | 0.015 / 0.029
+h6_e02   e 0.2: 0.198 | 0.45 0.629 0.579 | +0.129 -0.051 | +0.072 / -0.016 | 0.045 / 0.034
+h6_e03   e 0.3: 0.299 | 0.45 0.737 0.713 | +0.263 -0.023 | +0.139 / +0.007 | 0.088 / 0.031
