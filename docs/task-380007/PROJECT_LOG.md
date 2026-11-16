@@ -1,6 +1,6 @@
 # Task #380007 — informed-trade-reflexivity (PROJECT_LOG)
 
-Platform slot #380007 held the upload of the folder `tasks/task-381730/` (hawkes-branching-inference) until
+Platform slot #380007 held the upload of the folder task-381730 (hawkes-branching-inference; deleted from the repo 2026-11-16) until
 2026-11-14. The author moved that task to a new platform id (to be reserved) and gave slot #380007 to this NEW task
 (author, 2026-11-14: "This task id is for platform task id 380007 so do not worry for task 381730"). Nothing of
 381730 is reused here.

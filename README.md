@@ -7,13 +7,9 @@
 Working repository for TB-Science tasks built on the Turing eval platform (eval.turing.com,
 project "Terminal Bench Science", projectId 198).
 
-| Task | Status | Folder |
-|---|---|---|
-| #381730 — `hawkes-branching-inference` (mathematical-sciences / statistics) | completed and approved (both pass5 models failed), see [docs/task-381730/PROJECT_LOG.md](docs/task-381730/PROJECT_LOG.md) | [tasks/task-381730/](tasks/task-381730/) |
-
-Status as stated by the author on 2026-10-13. The approved upload bundles are in
-[uploads/](uploads/). Two further task slots were dropped on that date as too weak and removed
-from the repository; a new idea is being researched for them.
+Each task lives in [tasks/](tasks/) as `tasks/task-<id>/`; its status, review history and fixes are in
+`docs/task-<id>/PROJECT_LOG.md`. Upload bundles are built locally into [uploads/](uploads/) with
+`python tools/make_upload.py <id>`.
 
 ## Repository layout
 
@@ -58,26 +54,26 @@ from the repository; a new idea is being researched for them.
 ## Everyday commands (run inside Ubuntu)
 
 ```bash
-T=/mnt/c/<path-to-repo>/tasks/task-381730
+T=/mnt/c/<path-to-repo>/tasks/task-<id>
 mkdir -p ~/hawkes-runs && cd ~/hawkes-runs          # keeps Harbor's jobs/ out of the task folder
 docker info >/dev/null                              # wake Docker first (Harbor preflight has a 10 s timeout)
 
 harbor run -p "$T" -a oracle -k 5 -n 2              # must be 5/5 reward 1
 harbor run -p "$T" -a nop                           # must be reward 0
-python3 /mnt/c/<path-to-repo>/dev/task-381730/evidence/run_controls.py "$T"   # all controls through the real verifier image
+python3 /mnt/c/<path-to-repo>/dev/task-<id>/evidence/run_controls.py "$T"   # all controls through the real verifier image
 ```
 
 Regenerate data / recalibrate (Windows or WSL Python with numpy/scipy/pandas/numba):
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python dev/task-381730/provenance/generate_data.py          # deterministic, fixed seeds
-PYTHONDONTWRITEBYTECODE=1 python dev/task-381730/evidence/calibrate.py tasks/task-381730 runs.jsonl 0 30 4   # resumable
-python dev/task-381730/evidence/summarize_calibration.py runs.jsonl 0.10 0.07 0.10
+PYTHONDONTWRITEBYTECODE=1 python dev/task-<id>/provenance/generate_data.py          # deterministic, fixed seeds
+# calibration and controls: see the scripts and commands recorded in docs/task-<id>/PROJECT_LOG.md
 ```
 
 ## Uploading a task to eval.turing.com
 
 Upload the **contents** of the task folder (not the folder itself) so the task root shows exactly:
 `environment/  solution/  tests/  instruction.md  README.md  task.toml` — nothing
-else (no `.gitignore`, no `jobs/`). Then *Save progress* → *Submit & continue*. Details and every
-validator / auto-reviewer rule we hit are in [docs/task-381730/PROJECT_LOG.md](docs/task-381730/PROJECT_LOG.md).
+else (no `.gitignore`, no `jobs/`). Then *Save progress* → *Submit & continue*. Every
+validator / auto-reviewer rule we hit is in [docs/REVIEW_CHECKS.md](docs/REVIEW_CHECKS.md) and
+[docs/LESSONS_LEARNED.md](docs/LESSONS_LEARNED.md).

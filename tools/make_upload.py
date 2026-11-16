@@ -1,6 +1,6 @@
 """Build uploads/task-<id>.zip from tasks/task-<id>/ and refuse if it breaks a known rule.
 
-usage: python tools/make_upload.py <id>          e.g.  python tools/make_upload.py 381730
+usage: python tools/make_upload.py <id>          e.g.  python tools/make_upload.py 380007
        python tools/make_upload.py <id> --waive-profile   the author's explicit decision to build although the
                                                 profile-likelihood check of the hidden files fails (printed)
        python tools/make_upload.py --check all  audit every task (no zip written); run it at the
@@ -290,10 +290,10 @@ def main(task_id, write=True, src=None):
         # nothing written outside the workdir (e.g. directly under /tmp) survives into the next run
         if not re.search(r"os\.killpg\(", code):
             fail("tests/test_state.py never kills the submitted program's process group (os.killpg); "
-                 "see _stop in tasks/task-381730/tests/test_state.py")
+                 "see _stop in dev/shared/verifier_template/test_state.py")
         if not re.search(r"finally:\n(?:[ \t]+[^\n]*\n|\n)*?[ \t]+_purge_runner_state\(\)", code):
             fail("tests/test_state.py must delete every runner-owned file and IPC object in a finally "
-                 "block on every exit path (_purge_runner_state, see tasks/task-381730/tests/test_state.py)")
+                 "block on every exit path (_purge_runner_state, see dev/shared/verifier_template/test_state.py)")
         if re.search(r"nothing is kept between runs", flat, re.I) or not re.search(
                 r"/tmp`?[^.]*\b(deleted|removed)\b|\b(deleted|removed)\b[^.]*/tmp", flat):
             fail("instruction.md must state exactly what is reset between runs, as implemented: processes "
@@ -332,7 +332,7 @@ def main(task_id, write=True, src=None):
                 fail("instruction.md requires running without network, but tests/test_state.py does not "
                      "enforce it: launch every program with preexec_fn=_disable_network (seccomp filter "
                      "refusing IPv4/IPv6 sockets) and add a test_*offline* probe test "
-                     "(see tasks/task-381730/tests/test_state.py)")
+                     "(see dev/shared/verifier_template/test_state.py)")
             # every restriction the filter imposes is part of the execution contract (#381730 auto
             # review 2026-10-17, Execution contract check 4: "the runner's seccomp filter also makes
             # Linux io_uring unavailable ... not disclosed in the instruction")
@@ -353,7 +353,7 @@ def main(task_id, write=True, src=None):
             if "getaddrinfo" in code:
                 fail("tests/test_state.py's offline probe does a name lookup (getaddrinfo); its result depends on "
                      "resolver/cache state (Determinism FAIL on #392871). Test only socket creation and TCP "
-                     "connects to fixed public IPs (copy NET_PROBE from tasks/task-392871)")
+                     "connects to fixed public IPs (copy NET_PROBE from dev/shared/verifier_template/test_state.py)")
             # #393445 Task Data Validation AR (2026-10-20, Execution contract FAIL): the instruction promised
             # "an empty working directory" but _run created work/data with the inputs before launching.
             if re.search(r"empty working directory", instruction, re.I) and re.search(r"work\s*/\s*[\"']data[\"']", code):
@@ -634,7 +634,7 @@ def main(task_id, write=True, src=None):
     if unhooked or "def _no_duplicate_keys" not in code:
         fail("tests/test_state.py parses the program's output with plain json.loads, which silently accepts "
              "duplicate keys ({\"median\": 5, \"median\": 5, ...}); parse with object_pairs_hook=_no_duplicate_keys "
-             "(see tasks/task-382838/tests/test_state.py) and add a duplicate_key control (expected 0)")
+             "(see dev/shared/verifier_template/test_state.py) and add a duplicate_key control (expected 0)")
     # Coverage, #382838 Task Data Validation auto review 2026-10-19: "the program must not depend on files outside
     # /root/estimator/ and --data-dir" has no verifier path that fails a violation (reading /etc/os-release passes).
     # Do not state it; "the entire directory is collected" already says what reaches grading.
@@ -671,12 +671,12 @@ def main(task_id, write=True, src=None):
     # Requirement Coverage, #392871 post-eval auto review 2026-10-19: "use only the standard library and
     # numpy, scipy, pandas, numba" was not enforced; the verifier image also holds pytest & co, so an
     # estimator importing pytest passed. Launch every program under the allowlist guard (sitecustomize via
-    # PYTHONPATH) and probe it (see ALLOWLIST_GUARD / test_package_allowlist in tasks/task-392871).
+    # PYTHONPATH) and probe it (see ALLOWLIST_GUARD / test_package_allowlist in dev/shared/verifier_template/test_state.py).
     if re.search(r"standard library", flat, re.I) and re.search(r"\bonly\b|available packages", flat, re.I) \
             and not ("ALLOWLIST_GUARD" in code and "def test_package_allowlist" in code):
         fail("instruction.md restricts the usable packages, but tests/test_state.py does not enforce it (the "
              "verifier image also has pytest, pip, setuptools, ...): launch every program under ALLOWLIST_GUARD "
-             "and add test_package_allowlist (copy from tasks/task-392871/tests/test_state.py), plus the "
+             "and add test_package_allowlist (copy from dev/shared/verifier_template/test_state.py), plus the "
              "unlisted_package / direct_dependency controls (expected 0)")
     # Test Accuracy, #404444 Pass@1 Reward Validation AR 2026-11-10 (FAIL 4.5): "submitted code can launch python3 -S,
     # add the installed site-packages path, and import an otherwise forbidden package". An in-process guard
@@ -1060,7 +1060,7 @@ def main(task_id, write=True, src=None):
     if rm_bad:
         fail(f"shipped scripts recursively delete a path they did not create ({'; '.join(rm_bad[:5])}): Security and "
              "Malicious Behavior FAIL on #380007 (Destructive and DoS: offline_oracle.py deleted a reviewer-supplied "
-             "output directory). Refuse an existing non-empty target instead (see tasks/task-381730/solution/evidence/"
+             "output directory). Refuse an existing non-empty target instead (see tasks/task-380007/solution/evidence/"
              "offline_oracle.py), or delete only a tempfile.mkdtemp directory the script created")
     # #404404 v1.0.1 (2026-11-14): evidence logs copied from validation runs carried the host's home-directory paths
     # (C:\Users\<name>\..., /home/<name>/..., /mnt/c/Users/<name>/...), i.e. the author's user name, into the upload.

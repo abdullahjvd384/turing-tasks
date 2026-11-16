@@ -1,7 +1,7 @@
 # Platform review checks (eval.turing.com, TB-Science) — pre-upload checklist
 
 Source: the auto-review reports for #381730 (quality checks review #430182 and post-eval review
-#430645, 2026-10-08) and the human reviews (§6.9, §6.10 of `docs/task-381730/PROJECT_LOG.md`). Go through
+#430645, 2026-10-08) and the human reviews (§6.9, §6.10 of the #381730 PROJECT_LOG; task deleted from the repo 2026-11-16). Go through
 **every** item below before saying a task is ready to upload.
 
 **Step zero, every session: `python tools/make_upload.py --check all`.** A rule learned on one
@@ -433,8 +433,8 @@ two more reasons. Both are now required in every verifier that runs submitted co
   (59999). Host-mounted files appear with uid 1000 (seen in the WSL check), so a runner with uid
   1000 would make the purge delete files it did not create. Also record what the runner owns
   before any submitted code runs and never delete those paths.
-- Reference implementation: `tasks/task-381730/tests/test_state.py` (`_run`, `_stop`,
-  `_purge_runner_state`). Evidence: `dev/task-381730/evidence/isolation_check.py` calls `_run`
+- Reference implementation: `dev/shared/verifier_template/test_state.py` (`_run`, `_stop`,
+  `_purge_runner_state`). Evidence: `tasks/task-380007/solution/evidence/isolation_check.py` calls `_run`
   on every exit path (ok, crash, no output, invalid JSON, timeout) with a probe that leaves files
   in `/tmp`, `/var/tmp`, `/dev/shm`, a SysV segment, a same-group child that ignores SIGTERM and a
   detached process, and audits the container after each; and the control `state_carry` (exits 3
@@ -638,7 +638,7 @@ prohibition in the instruction. The package allowlist ("use only the standard li
 pandas, numba") failed because the verifier image also holds pytest, so an estimator importing pytest
 passed. Fix (`tools/make_upload.py` refuses without it): launch every program with `_runner_env` →
 `ALLOWLIST_GUARD` as sitecustomize, add `test_package_allowlist`, and the controls `unlisted_package` /
-`direct_dependency` (expected 0). Reference: `tasks/task-392871/tests/test_state.py`.
+`direct_dependency` (expected 0). Reference: `dev/shared/verifier_template/test_state.py`.
 **Superseded (Test Accuracy FAIL on #404444, Pass@1 Reward Validation AR 2026-11-10, score 4.5):** "submitted code
 can launch python3 -S, add the installed site-packages path, and import an otherwise forbidden package ... a
 numerically passing submission can violate an explicit dependency requirement and still receive reward 1". Any

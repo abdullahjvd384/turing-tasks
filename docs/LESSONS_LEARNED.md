@@ -7,7 +7,7 @@ Read a section here when you need the reason, the review ID or the failed wordin
 
 # CLAUDE.md — Turing TB-Science tasks
 
-Read `docs/task-381730/PROJECT_LOG.md` first (the first task; each task has its own log in `docs/task-<id>/`): it records every decision, validator message and fix so far.
+Each task has its own log in `docs/task-<id>/PROJECT_LOG.md`: read the one of the task you work on; it records every decision, validator message and fix so far.
 **Before calling any task ready to upload, go through `docs/REVIEW_CHECKS.md` item by item**: it lists
 every check the platform's auto reviewers and the human reviewers run.
 
@@ -31,7 +31,7 @@ smoother at two widths, independent comparator).** Author's decision (same day):
 
 ## Repo convention
 
-Each task lives at `tasks/task-<platform id>/` (e.g. `tasks/task-381730/`) and holds **exactly
+Each task lives at `tasks/task-<platform id>/` (e.g. `tasks/task-380007/`) and holds **exactly
 the upload contents**: `environment/ tests/ solution/ task.toml instruction.md README.md`.
 Generators, calibration, controls and other evidence live in **`dev/task-<id>/`** (provenance/,
 evidence/), which is never uploaded. The descriptive slug lives only inside `task.toml`
@@ -80,7 +80,7 @@ only runs when both models failed.
   `PYTHONDONTWRITEBYTECODE=1` and build uploads with a script that excludes caches.
 - **Reward path:** Harbor makes `/logs/verifier` world-writable and reads `reward.json` before
   `reward.txt`. Any verifier that runs submitted code must lock the directory and remove planted
-  `reward.json`/`reward.txt` before and after pytest (see `tasks/task-381730/tests/test.sh`),
+  `reward.json`/`reward.txt` before and after pytest (see `dev/shared/verifier_template/test.sh`),
   and the controls must check `reward.json` with Harbor's precedence.
 - **Reviewer-facing docs must describe the uploaded version.** Every version bump updates the
   README's Difficulty / Reference solution / Verification and re-runs the controls.
@@ -182,10 +182,10 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   `Popen(start_new_session=True)` + `os.killpg` + kill every runner process on every path; one
   outer `finally` that deletes every runner-owned file **anywhere** (not just the workdir: files
   written directly under `/tmp` must go too) and its SysV IPC objects, before and after each run.
-  Runner account: no home, fixed uid 59999. Reference: `tasks/task-381730/tests/test_state.py`.
+  Runner account: no home, fixed uid 59999. Reference: `dev/shared/verifier_template/test_state.py`.
 - **Instruction reset sentence must be literally true on every exit path** (A6.8): no vague "nothing
   is kept between runs"; state what is stopped and deleted.
-- **Prove it**: the exit-path probe (`dev/task-381730/evidence/isolation_check.py`) and a
+- **Prove it**: the exit-path probe (`tasks/task-380007/solution/evidence/isolation_check.py`) and a
   `state_carry` control (expected 1) plus `crash_after_output` (expected 0).
 - `tools/make_upload.py` enforces all of this; build every zip with it.
 - **Every grading condition in the instruction needs code in `tests/`** (auto review of #381730,
@@ -194,7 +194,7 @@ other task for the same defect immediately** (#381730 was rejected for defects a
   The reviewer reads `tests/`, not `task.toml`. Offline: **Harbor's verifier container can have
   internet despite `network_mode = "no-network"`**, so never abort on network (it zeroed the
   oracle); launch every program with `preexec_fn=_disable_network` (seccomp: IPv4/IPv6 sockets
-  refused) and check with `test_graded_offline` (reference: `tasks/task-381730/tests/test_state.py`). Before upload, map each "must / only / without /
+  refused) and check with `test_graded_offline` (reference: `dev/shared/verifier_template/test_state.py`). Before upload, map each "must / only / without /
   read-only / unprivileged / limit / reset" sentence to the enforcing line (`REVIEW_CHECKS.md` C2.3).
 - **#382876 was rejected the same day (L2 review #459298) for exactly these defects plus the
   script-validation ones**: its zip was built before the rules existed and never re-checked.
@@ -631,8 +631,8 @@ the persistence as excitation (ρ up to +0.36); free levels (`fixed_effects`) an
 out by forward–backward (HMM) inside the EM; `lgcp_ar1` (a different persistent form) passes
 too. **Never write the form of the level process into the instruction or into anything agents
 can see.** While blind trials run, remove this section from CLAUDE.md (subagents read it).
-Blind trials: `dev/task-381730/evidence/blind_trials.md` (Opus low failed 6/25, Opus careful
-passed 25/25).
+Blind trials of #381730 (task deleted from the repo 2026-11-16): Opus low failed 6/25, Opus careful
+passed 25/25.
 
 ## Physical premise (#393545 Task Data Validation AR, 2026-11-01, Scientific validity check 10 FAIL)
 

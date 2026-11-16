@@ -36,12 +36,12 @@ precise target.
 - The author's working tasks all share one template: a stated parametric mechanism for the target
   plus a nuisance process whose *form* is hidden and whose persistence or shape is misread as the
   target (activity regimes read as excitation; a smooth component read as smoothness; travel-day
-  risk read as incubation) — [#381730 README](file:///C:/Users/abdul/OneDrive/Desktop/TB-tasks/tasks/task-381730/README.md),
+  risk read as incubation) — #381730 README (task deleted from the repo 2026-11-16),
   [#381774 README](file:///C:/Users/abdul/OneDrive/Desktop/TB-tasks/tasks/task-381774/README.md),
   [#382876 README](file:///C:/Users/abdul/OneDrive/Desktop/TB-tasks/tasks/task-382876/README.md) (**verified**).
 - In #381730 a different persistent latent form (log-Gaussian AR(1)) passes as well as the reference,
   and a careful Opus run passed 25/25 while the low-effort run failed —
-  [#381730 README](file:///C:/Users/abdul/OneDrive/Desktop/TB-tasks/tasks/task-381730/README.md) (**verified**);
+  #381730 README (task deleted from the repo 2026-11-16) (**verified**);
   the brief lists the task among those that broke both models on the platform —
   [request brief](file:///C:/Users/abdul/OneDrive/Desktop/TB-tasks/research_notes/Statistics%20task%20ideas%20agents%20fail/00_request_brief.md) (**verified**).
 - Approved TB-Science tasks (cached repository snapshot in the session scratchpad, folder `raw/`):

@@ -8,4 +8,3 @@ The zips are local files only (ignored by git since 2026-10-30); rebuild one wit
 
 | Zip | Last committed | Status |
 |---|---|---|
-| `task-381730.zip` | 2026-11-14 | Platform slot **#380007**. Approved 2026-10-13, re-uploaded 2026-10-17; L2 review 2026-11-14 REJECTED it (Evaluation framing). v1.1.0 rework: rebuild with `make_upload.py 381730` (docs/task-381730/PROJECT_LOG.md 6.17). |

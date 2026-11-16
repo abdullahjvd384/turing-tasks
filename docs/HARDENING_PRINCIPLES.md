@@ -173,7 +173,7 @@ claude-opus-5-5 [low] at its first attempt. Its first plan, two steps into the t
    crosses over from the quenched to the annealed regime as the query forces move away from the recorded ones. Any
    one-substate model, even calibrated exactly on the recorded times, misses both queries by construction; the
    previous winner's method becomes a failing control. Test such a candidate at population level first (exact
-   functionals, no fitting: `dev/task-393490/v2/screen_v2.py`), then with the winner's own program on generated data.
+   functionals, no fitting), then with the winner's own program on generated data.
 5. **Prefer structures whose correct treatment needs state augmentation of the natural exact method** (here
    (substate, cell) instead of cell, plus the coupled first-passage system), not a new observation formula: the
    natural method cannot represent the data, while the augmented one stays tractable for the reference.

@@ -28,11 +28,11 @@ nuisance is correct. I expect low-effort agents to fail them and careful agents 
 ### Cited Findings
 - The working pattern in the author's accepted tasks is "category stated, form withheld, default
   self-consistent, flexible or diagnosed structure passes" (**verified**) —
-  [task-381730 README](../../tasks/task-381730/README.md),
+  #381730 README (task deleted from the repo 2026-11-16),
   [task-382876 README](../../tasks/task-382876/README.md),
   [HARDENING_PRINCIPLES](../../docs/HARDENING_PRINCIPLES.md)
 - In #381730 a careful Opus run passed 25/25 with a latent AR(1) level and only the low-effort run
-  failed (**verified**) — [task-381730 README](../../tasks/task-381730/README.md)
+  failed (**verified**) — #381730 README (task deleted from the repo 2026-11-16)
 - Abundance from unmarked counts: Barker, Schofield, Link & Sauer (2018, Biometrics 74:369–377)
   state that plausible alternative models in which N is non-identifiable give data "practically
   indistinguishable" from N-mixture data, and that absolute abundance needs auxiliary data on p
