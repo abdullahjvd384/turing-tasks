@@ -10,11 +10,12 @@ parameters. Its estimates are compared with the ground truth known by constructi
   * anticipatory fraction of every instrument: within TOL_AF (absolute)
 The task passes only if every hidden dataset passes every check.
 Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.005 that is at
-least 1.25 x the worst absolute error of the correct methods over 48 fits (the reference on the six shipped
-hidden files and three fresh realisations of each hidden specification; the two correct alternatives,
-alt_ar and alt_mmpp, on the shipped files and one fresh realisation each; solution/evidence/calibration_table.txt):
-matrix entry 1.25 x 0.0325 = 0.0406 -> 0.045; spectral radius 1.25 x 0.0155 = 0.0194 -> 0.020; endogenous fraction
-1.25 x 0.0238 = 0.0297 -> 0.030; anticipatory fraction 1.25 x 0.0079 = 0.0098 -> 0.010.
+least 1.25 x the worst absolute error of the correct methods over the whole stated class, 72 fits (the reference
+on the six shipped hidden files, three fresh realisations of each hidden specification and four realisations of
+each of the three class-edge specifications; the two correct alternatives, alt_ar and alt_mmpp, on the shipped
+files, one fresh realisation each and two realisations of each class edge; solution/evidence/calibration_table.txt):
+matrix entry 1.25 x 0.0383 = 0.0479 -> 0.050; spectral radius 1.25 x 0.0307 = 0.0384 -> 0.040; endogenous fraction
+1.25 x 0.0400 = 0.0499 -> 0.050; anticipatory fraction 1.25 x 0.0200 = 0.0250 -> 0.025.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -69,10 +70,10 @@ PINNED_CPUS = (frozenset(sorted(os.sched_getaffinity(0))[:CPU_LIMIT]) if hasattr
                else frozenset())
 D = 3
 
-TOL_A = 0.045
-TOL_RHO = 0.020
-TOL_F = 0.030
-TOL_AF = 0.010
+TOL_A = 0.050
+TOL_RHO = 0.040
+TOL_F = 0.050
+TOL_AF = 0.025
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0

@@ -1,0 +1,1540 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x72dfffee5810>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_1: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5dc3c0>)
+
+tests/test_state.py:1085: AssertionError
+______________________ TestHidden1.test_branching_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x72dffc5c8e50>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_1: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5dd620>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x72dffc5c9590>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_1: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5dde00>)
+
+tests/test_state.py:1085: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x72dffc5c8fd0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_1: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5de960>)
+
+tests/test_state.py:1085: AssertionError
+____________________ TestHidden1.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden1 object at 0x72dffc5c9a90>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_1: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5df4c0>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x72dffc5c9ed0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_2: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5df920>)
+
+tests/test_state.py:1085: AssertionError
+______________________ TestHidden2.test_branching_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x72dffc5ca390>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_2: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc0900>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x72dffc5ca990>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_2: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc1460>)
+
+tests/test_state.py:1085: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x72dffc5cb010>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_2: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc19a0>)
+
+tests/test_state.py:1085: AssertionError
+____________________ TestHidden2.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden2 object at 0x72dffc5cb610>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_2: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5dfae0>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x72dffc5cbe10>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_3: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5dfa00>)
+
+tests/test_state.py:1085: AssertionError
+______________________ TestHidden3.test_branching_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x72dffc5d4450>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_3: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5de7a0>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x72dffc5d4a50>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_3: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5de180>)
+
+tests/test_state.py:1085: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x72dffc5d5110>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_3: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5dd7e0>)
+
+tests/test_state.py:1085: AssertionError
+____________________ TestHidden3.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden3 object at 0x72dffc5d57d0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_3: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc2180>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x72dffc5d5fd0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_4: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc1700>)
+
+tests/test_state.py:1085: AssertionError
+______________________ TestHidden4.test_branching_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x72dffc5d6610>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_4: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc0ba0>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x72dffc5d6cd0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_4: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc26c0>)
+
+tests/test_state.py:1085: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x72dffc5d73d0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_4: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5dd380>)
+
+tests/test_state.py:1085: AssertionError
+____________________ TestHidden4.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden4 object at 0x72dffc5d7a90>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_4: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5dd9a0>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x72dffc5e0250>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_5: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5de260>)
+
+tests/test_state.py:1085: AssertionError
+______________________ TestHidden5.test_branching_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x72dffc5e0890>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_5: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5df300>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x72dffc5e0f50>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_5: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc573d80>)
+
+tests/test_state.py:1085: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x72dffc5e1650>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_5: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc3300>)
+
+tests/test_state.py:1085: AssertionError
+____________________ TestHidden5.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden5 object at 0x72dffc5d6390>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_5: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc0c80>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x72dffc5c9f90>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_6: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc1620>)
+
+tests/test_state.py:1085: AssertionError
+______________________ TestHidden6.test_branching_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x72dffc5e0ad0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_6: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dff9bc20a0>)
+
+tests/test_state.py:1085: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x72dffc5e1750>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_6: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5dfe60>)
+
+tests/test_state.py:1085: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x72dffc5e1b50>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_6: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5df840>)
+
+tests/test_state.py:1085: AssertionError
+____________________ TestHidden6.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden6 object at 0x72dffc5e1f10>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.103446'), Decimal('0.135968'), Decimal('0.115612')], 'branching_ma...action': [Decimal('0.299973'), Decimal('0.273836'), Decimal('0.319747')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "anticipatory_fraction"}
+        assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+        bm = res["branching_matrix"]
+        assert isinstance(bm, list) and len(bm) == D and all(isinstance(r, list) and len(r) == D for r in bm), \
+            f"{ds}: branching_matrix must be a list of {D} lists of {D} numbers"
+        assert all(_is_number(x) for r in bm for x in r), f"{ds}: branching_matrix entries must be JSON numbers"
+        ef = _vector(res, ds, "endogenous_fraction")
+        af = _vector(res, ds, "anticipatory_fraction")
+        assert all(_finite(x) for r in bm for x in r), f"{ds}: branching_matrix has non-finite entries"
+        assert all(_finite(x) for x in ef), f"{ds}: endogenous_fraction has non-finite entries"
+        assert all(_finite(x) for x in af), f"{ds}: anticipatory_fraction has non-finite entries"
+        # range checks on the exact written values (before any rounding to binary floats)
+>       assert all(x >= 0 for r in bm for x in r), f"{ds}: branching_matrix has negative entries"
+E       AssertionError: hidden_6: branching_matrix has negative entries
+E       assert False
+E        +  where False = all(<generator object _contract.<locals>.<genexpr> at 0x72dffc5de260>)
+
+tests/test_state.py:1085: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden1::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_anticipatory_fraction - Asserti...
+======================== 30 failed, 4 passed in 16.94s =========================

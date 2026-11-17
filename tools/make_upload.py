@@ -1111,6 +1111,26 @@ def main(task_id, write=True, src=None):
     if re.search(r"(?i)correct (alternatives|methods)\s+computed\s+once|(correct\s+(alternatives?|methods?)|comparator)[^.|]{0,200}graded\s+(in\s+the\s+verifier\s+image\s+)?by\s+replay", readme):
         fail("README.md says the correct alternatives were graded by replay of stored outputs: they must run LIVE in the real "
              "verifier, within the per-run limit (L2 review of #393474, 2026-11-07, Correctness 1)")
+    # L2 review of #392762 (2026-11-17, Threshold rationale FAIL; the same finding on #404499 2026-11-11): the README
+    # reported the correct reference beyond a bound on conforming class-edge data ("reaching 0.020, twice its 0.010
+    # allowance"): "the cited calibration does not establish that those bounds cover legitimate variation at these
+    # documented inputs". Every bound must cover the whole stated class: the tolerance rule takes the worst error of
+    # the correct methods over the hidden-specification fits AND the class-edge fits (tasks/task-404499 README).
+    sents = re.split(r"(?<=[.;])\s+", re.sub(r"\s+", " ", readme))
+    for k, sent in enumerate(sents):
+        if not (re.search(r"(?i)\bedge", " ".join(sents[max(0, k - 3):k + 1]))     # the edge named nearby
+                and re.search(r"(?i)\b(reference|correct (method|alternative)s?|alt_\w+|comparator)\b", sent)):
+            continue
+        over = [x for x in re.findall(r"\b(\d+\.\d+)\s*(?:times|x|of)\s*(?:its |the |every )?(?:`?TOL_\w+`?|bound|tolerance)", sent)
+                if float(x) >= 1.0]
+        if over or re.search(r"(?i)\bexceeds?\b[^.]{0,40}\b(bound|tolerance)|less precise than the bound|"
+                             r"\b(misses|missed|outside) (the|its|a|every) (bound|tolerance)", sent):
+            fail(f'README.md reports a correct method beyond a bound at the class edge ("{sent[:150]}"): '
+                 "Threshold rationale FAIL (L2 review of #392762, 2026-11-17: the bounds must cover legitimate "
+                 "variation at every input the instruction admits). Take the tolerance rule over the hidden "
+                 "calibration fits AND the class-edge fits (tasks/task-404499), or state a restriction that removes "
+                 "the corner and move the edge specifications to it; re-run the controls at the new bounds")
+            break
 
     if PROBLEMS or not write:
         return

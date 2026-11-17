@@ -874,3 +874,19 @@ light and predator presence; a judge can apply the same argument.
 Same review, validation script: pass5Eval bundle mismatch (a re-run overwrote the bundle of a Claude attempt that
 scored 1 while the recorded attempt scored 0). Fix is a platform re-run; the bundle is evidence that the model can
 solve the task, so harden before the re-run.
+
+## #392762 L2 review 2026-11-17 (score 4.67): Threshold rationale FAIL, correct reference beyond a bound at the class edge
+
+Judge: "README also reports a correct reference on conforming class-edge realisations missing the spectral-radius
+bound by reaching 0.022 and the anticipatory-share bound by reaching 0.020, twice its 0.010 allowance. The cited
+48-fit calibration does not establish that those important bounds cover legitimate variation at these documented
+inputs." #404499 got the same finding on 2026-11-11 and fixed it with a rule over hidden + edge fits, but the lesson
+never reached CLAUDE.md, so #392762 (and #392870) shipped "identified but less precise than the bound" disclosures.
+The judge reads the class edge as an input the instruction admits: a correct method failing there means the bound is
+wrong, however honestly disclosed. Diagnosis on #392762 (PROJECT_LOG section 17): the corner error was one-signed
+(spectral radius high, anticipatory share low) and came from estimating the kernel jointly with anticipation where the
+two overlap (c = 2 s, leads near the 2-s floor); the sampler was exact at the true parameters; longer chains, a
+truth start, a pooled kernel step and relaxed kernel bounds did not remove it. Cost of the fix: bounds 0.045 / 0.020 /
+0.030 / 0.010 -> 0.050 / 0.040 / 0.050 / 0.025, two weak controls became approximations. Rule: CLAUDE.md Science design
+"Bounds cover the whole stated class" (edge fits in the tolerance rule from the start; when a corner forces wide
+bounds, restrict the class BEFORE generating the shipped data); make_upload.py refuses the README pattern.

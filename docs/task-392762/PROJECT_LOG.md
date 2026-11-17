@@ -425,3 +425,107 @@ logs and evidence, this log, and the 392762 register line. Not committed (regene
 trades.csv / record.csv / hidden_*.csv under dev/task-392762 (superseded v1.0 / v1.1 realisations, bench_v2 /
 bench_v2b data, the stage_v110 copy of the shipped files), the leftover staging directory .dstage_X6Zw, and the
 image file listings fresh_build/*_new.txt / *_old.txt of the superseded evidence.
+
+## 17. L2 review 2026-11-17: REJECTED 4.67, Threshold rationale FAIL -> v1.1.1 (whole-class tolerance rule)
+
+Feedback (tests, Correctness/Coverage/Determinism): "README.md:239-253 also reports a correct reference on conforming
+class-edge realisations missing the spectral-radius bound by reaching 0.022 and the anticipatory-share bound by
+reaching 0.020, twice its 0.010 allowance. The cited 48-fit calibration does not establish that those important
+bounds cover legitimate variation at these documented inputs." The rest of the item (resource limits, probe limits,
+CPU backstop) was accepted. Same finding as #404499 (2026-11-11), whose fix never reached CLAUDE.md.
+
+Diagnosis (dev/task-392762/bias/, not uploaded). On edge_1 / edge_3 the reference's error is ONE-SIGNED: spectral
+radius high on 7 of 8 fits, anticipatory share low on 23 of 24 instrument values (all methods: 15 of 16 / 47 of 48).
+- diag_bias.py (generator re-run with parents, byte-identical to cal/data/edge_3_k0): the diagnostic copy of fit
+  reproduces the reference exactly (rho +0.0224, a -0.0199). 1200 sweeps: rho +0.021 / a -0.014; started at the
+  TRUE roles, 800 sweeps: rho +0.017 / a -0.013 (role counts leave the truth within 10 sweeps, c_0 2.24 -> 2.6-3.1).
+  Not burn-in, not mixing: a fixed point of the stochastic EM.
+- fixed_truth.py: the Gibbs kernel at ALL true parameters (exact per-trade exogenous rate), started at the true
+  roles: stationary (anticipatory 6357-6574 vs 6529 true; RB share -0.004 / -0.004 / 0.000). Conditionals correct.
+- freeze_test.py (edge_3_k0, 100 sweeps from the truth): only kernel (B, c, gamma) at the truth -> no drift
+  (-0.001 / -0.001 / +0.005); everything but the kernel at the truth -> drift (-0.005 to -0.008, c_0 -> 2.8). Rate,
+  burst and anticipation M-steps are not the cause.
+- Hypotheses tested and REJECTED: (a) SEM noise of the kernel step: kernel and B fitted on lags pooled over the last
+  20 sweeps (est_pool.py): edge_3_k0 rho +0.027 / a -0.022, no better; (b) constrained-MLE corner effect (truth at
+  c = 2 = C_LO, gamma at both bounds): kernel box relaxed to c >= 0.5, 0.1 <= gamma <= 2 (est_free.py): rho +0.015 /
+  +0.005 / +0.024 / +0.014 on the four corner fits, still one-signed.
+- Shipped version of the evidence: solution/evidence/edge_bias.py (consolidated) + edge_bias.txt (8 runs, edge_3_k0
+  and edge_1_k0). edge_1 is noisier than edge_3: at the true parameters instrument 2 already sits at -0.008 (posterior
+  spread), so the README claims only what both realisations show: at the true parameters within 0.008 of the truth;
+  re-estimating B and the kernel moves the share lower on every instrument of both; holding them at the truth does not.
+Conclusion: the joint estimation of the kernel and the anticipation is weakly identified at that corner (every
+c_j = 2 s, leads piled near the 2-s floor, the heaviest anticipation count); this is precision of the stated class,
+not a reference defect, so the bounds must cover it. No stated restriction can remove the corner with margin to the
+shipped data (hidden_3: P(lead < 5 s) 0.26 vs edge_1 0.27; hidden kernels down to c = 2.2; anticipation mean up to
+2.2 vs the stated 2.5), and regenerating the hidden data now would re-specify graded instances after estimator
+results. Fix = #404499's: the tolerance rule over the whole stated class.
+
+Rule (written into calibrate_table.py before the new fits ran): 1.25 x the worst error of the correct methods over
+the hidden calibration fits AND the class-edge fits, the reference on four realisations of each edge specification
+(k = 2, 3 new: 31,405-42,751 trades, inside the stated range) and both alternatives on two (12 new fits;
+jobs_v6_edge.txt, run_v6_edge.sh). 72 fits. Worst: A 0.0383, rho 0.0307, f 0.0400 (alt_ar edge_1), a 0.0200 (alt_ar
+edge_3) -> TOL_A 0.050, TOL_RHO 0.040, TOL_F 0.050, TOL_AF 0.025 (were 0.045 / 0.020 / 0.030 / 0.010). Worst ratio
+over the 72 fits 0.80; reference at most 0.48 on the shipped files; the reference alone at the edges 0.024 / 0.022 /
+0.030 / 0.020.
+alt_ar check (author's choice, 2026-11-17, "check alt_ar first"): alt_ar's instrument factor fits AR coefficients
+0.77-0.94 per 60-s step on 14 of 18 fits, below the stated class's minimum exp(-60/1200) = 0.951 (the reference's
+refresh dwell is also below 1200 s on 9 of 42 fits, mildly: 942-1199 s). Restricting alt_ar to a >= 0.951 did NOT
+help (edge_1_k0 rho +0.031 -> +0.027; edge_3_k0 a 0.020 -> 0.030): its instrument log-sd stays near 0.20 against
+0.41 true at the spread-bound corner. Not a fixable defect; change reverted, no alt_ar fit uses it
+(bias/out/altar_fix_*).
+Controls at the new bounds (control_margins.txt): none / v393492 3.6-7.2 (1.7-5.8 without the anticipatory
+check), bursts 2.5-5.6, nocomp 3.4-6.0, noinherit 3.6-8.1, smoothers 5.3-10.2: all 6/6. nolevel 3/6 (0.83-1.57):
+reward 0 but a thin margin; the level is now called a weak crux. exo (0.37-0.76) and indep (0.25-0.69) pass every
+file: moved out of the negative controls into approximation_answers.json, reported in control_margins.txt and the
+README as approximations (common, laptop, 0.22-0.67). The common factor stays the physical premise, not a crux.
+Difficulty is lower than v1.1.0 (TOL_RHO doubled, TOL_AF 2.5x): disclosed to the author before the change.
+
+Files changed: tests/test_state.py (TOL_* and the rule docstring; via apply_tol.py, whose regex now tolerates the
+'(hidden specifications alone ...)' suffix), instruction.md (tolerance sentence only, see below), README.md
+(Difficulty items 1-3 and the 'Not cruxes' paragraph, Tolerances, Identifiability, controls table without exo / indep,
+control summary, oracle ratio), task.toml 1.1.1, solution/evidence: calibrate_table.py (+ edges), calibration_table.txt,
+edge_stress.txt (30 fits, signed anticipatory errors), edge_bias.py / edge_bias.txt (new), collect_answers.py,
+run_controls.py, control_margins.py / .txt, approximation_answers.json (new), replay_answers.json.
+Data, solution/estimate.py, alternatives.py, generate_data.py and the invariant ledger are unchanged.
+
+### instruction.md v1.1.1: disclose this change
+Only the numbers of one sentence, written by apply_tol.py from the calibration table (rule above):
+"Absolute error must not exceed 0.050 for each entry of `branching_matrix`, 0.040 for the spectral radius, 0.050 for
+each endogenous fraction and 0.025 for each anticipatory fraction." (v1.1.0: 0.045 / 0.020 / 0.030 / 0.010.)
+
+### Repository-wide (same session)
+- CLAUDE.md Science design: new rule "Bounds cover the whole stated class". tools/make_upload.py: new refusal (a
+  README sentence near a class edge reporting a correct method at >= 1.0 of a bound, or 'exceeds' / 'less precise
+  than the bound'); tested on every task folder: flags only #392762 (old text) and #392870.
+- Audit: #392870's README reports its reference and alt_ar above TOL_F at its edge_1 (1.08 / 1.15): same defect,
+  left to that task's session. Every other task's class-edge errors are inside its bounds.
+- Pre-existing, not touched: tools/make_upload.py line ~965 has a literal backspace (0x08) where `\b` was meant in
+  the parametrize check (`pytest_generate_tests`), so that sub-pattern never matches.
+
+### Final validation of v1.1.1 (real images, 2026-11-17/18; solution/evidence/final_validation.txt)
+Docker VM raised from 6 to 10 CPUs (C:\Users\...\.wslconfig, author asked for maximum parallelism) and the validation
+run as five pinned 2-CPU lanes (dev/task-392762/evidence/run_par_v111.sh; same scripts as run_final.sh). The first
+run_final.sh attempt was stopped: its offline oracle refused the existing oracle_artifact dir (no-overwrite rule) and
+the streams ran on 6 CPUs; new artifact dir oracle_artifact_v111. Stream P of that attempt ran on the v1.1.1 tests
+and passed (fault probes reward 0, read-only probe PASS, regeneration byte-identical, isolation ALL PASS incl.
+cpu_pinned_long / cpu_thread_widen / late_exit / late_disk): fault_probes.txt kept.
+Offline oracle exit 0, 541 s, artifact sha256 = solution/estimate.py. Five verifier runs: reward 1, 34/34, sessions
+740-1000 s (five containers at once), byte-identical diagnostics.json (691f3bf112caf66a, unchanged from v1.1.0:
+same estimator, same data). alt_mmpp live reward 1 (1012 s), alt_ar live reward 1 (1528 s). 32 controls, 0 not as
+expected (exo / indep no longer controls). Oracle worst errors 0.016 / 0.014 / 0.024 / 0.0070 (<= 0.48 of the bounds).
+Fresh build (--no-cache --pull; old results in superseded/fresh_build_v110): agent 6789 / verifier 7259 files and
+every distribution identical to the validated images; offline oracle on the fresh agent image exit 0 (390 s),
+outputs identical; fresh verifier run reward 1 (725 s), diagnostics identical; package controls 8/8.
+README validation numbers and the controls-table counts written from final_validation.txt / control_results.json.
+Old platform copy moved to dev/task-392762/superseded/platform_copy_v1.1.0_7eb5c49b.zip; a first v1.1.1 zip (dc7f879ac5df,
+189 files) still held the raw run logs (solution/evidence/logs, determinism): never uploaded, kept as
+superseded/zip_v1.1.1_with_raw_logs_dc7f879a_not_for_upload.zip and its register line removed. Raw logs moved to
+dev/task-392762/evidence/shipped_raw/ (the v1.1.0 set to superseded/shipped_raw_v110/), as in v1.1.0. Final v1.1.1 zip:
+62 files (the v1.1.0 file set + approximation_answers.json, edge_bias.py, edge_bias.txt), 1.57 MB, sha256
+eb495c580eca, registered with --mark-uploaded 392762 --on 2026-11-18; --check: OK.
+Not run (author's decision): blind / model trials.
+
+### Author actions (v1.1.1)
+1. Upload uploads/task-392762.zip (v1.1.1) as the rework of the 2026-11-17 L2 review.
+2. Disclose the instruction change (tolerance numbers only; section 17).
+3. #392870 has the same defect (README: reference / alt_ar above TOL_F at its edge_1): needs its own rework session.

@@ -1,0 +1,1450 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x7be9f743d510>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+______________________ TestHidden1.test_branching_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x7be9f43cc950>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x7be9f43cd090>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x7be9f43ccd90>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+____________________ TestHidden1.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden1 object at 0x7be9f43cd590>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_1: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x7be9f43cd9d0>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+______________________ TestHidden2.test_branching_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x7be9f43cde90>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x7be9f43ce490>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x7be9f43ceb10>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+____________________ TestHidden2.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden2 object at 0x7be9f43cf110>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_2: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x7be9f43cf910>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+______________________ TestHidden3.test_branching_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x7be9f43cff10>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x7be9f43d4550>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x7be9f43d4c10>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+____________________ TestHidden3.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden3 object at 0x7be9f43d52d0>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_3: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x7be9f43d5a90>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+______________________ TestHidden4.test_branching_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x7be9f43d60d0>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x7be9f43d6790>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x7be9f43d6e90>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+____________________ TestHidden4.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden4 object at 0x7be9f43d7550>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_4: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x7be9f43d7d50>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+______________________ TestHidden5.test_branching_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x7be9f43e03d0>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x7be9f43e0a90>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x7be9f43e1190>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+____________________ TestHidden5.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden5 object at 0x7be9f43d70d0>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_5: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x7be9f43ceed0>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and anticipatory_fraction (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions in [0, 1], the two
+        fractions of an instrument summing to at most 1 (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+______________________ TestHidden6.test_branching_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x7be9f43e1010>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x7be9f43e1290>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x7be9f43e1690>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+____________________ TestHidden6.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden6 object at 0x7be9f43e1a50>
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+>       a = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': (None, "program exited with status 1; output ignored\nexit=1\nstderr (last 4000 bytes):\nTraceback (most ...ed_package\n    import pytest  # noqa: F401\n    ^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pytest'\n"), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        anticipatory_fraction; branching_matrix is a list of 3 lists of 3 JSON numbers, each fraction key a
+        list of 3 JSON numbers (integers or decimal literals, never strings or booleans, checked before any
+        conversion); every value is finite; matrix entries are non-negative, fractions lie in [0, 1] and the
+        two fractions of one instrument sum to at most 1, all checked on the exact written values (so
+        -1e-324, which a float would round to -0.0, is negative). Returns (A, f, a) only if every check holds.
+        Every test that grades accuracy calls this first, so no correctness comparison ever runs on a
+        non-conforming artifact."""
+        res, log = results[ds]
+>       assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+E       AssertionError: hidden_6: estimator produced no usable output: program exited with status 1; output ignored
+E         exit=1
+E         stderr (last 4000 bytes):
+E         Traceback (most recent call last):
+E           File "/root/estimator/estimate.py", line 2, in <module>
+E             main("unlisted_package")
+E           File "/root/estimator/controls.py", line 369, in main
+E             A, f, a = _conform(*METHODS[method](args.data_dir))
+E                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/root/estimator/controls.py", line 192, in m_unlisted_package
+E             import pytest  # noqa: F401
+E             ^^^^^^^^^^^^^
+E         ModuleNotFoundError: No module named 'pytest'
+E         
+E       assert None is not None
+
+tests/test_state.py:1070: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden1::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_anticipatory_fraction - Asserti...
+========================= 30 failed, 4 passed in 7.80s =========================

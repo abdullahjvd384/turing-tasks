@@ -194,6 +194,11 @@ controls run by the real verifier, and write "Not run (author's decision): blind
 - Ground truth independent of the oracle; tolerances from Monte Carlo calibration, never from what the oracle gets.
   One arithmetically exact rule reproduces every tolerance constant; the README states the constants the tests use
   (grep for old numbers after every recalibration).
+- **Bounds cover the whole stated class** (Threshold rationale FAIL, L2 review of #392762 2026-11-17; #404499
+  2026-11-11): the tolerance rule takes the worst error of the correct methods over the hidden calibration fits AND
+  the class-edge fits (reference >= 4 realisations per edge spec, alternatives >= 2). The README never reports a
+  correct method beyond a bound anywhere in the class ("less precise at the corner" is a FAIL). If a corner forces
+  wide bounds, state a restriction that removes it BEFORE generating the shipped data. `make_upload.py` refuses it.
 - **Crux survives baselines:** no control that omits the crux, including combinations of two mistakes whose biases
   cancel, may pass. Never ship an "informational" crux-free control that passed.
 - **Test strong generic estimators:** GPT's pooled smoother (`dev/shared/smoother_core.py`) at several

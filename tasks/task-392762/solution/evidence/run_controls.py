@@ -43,7 +43,7 @@ TASK = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).reso
 EVID = Path(__file__).resolve().parent
 IMAGE = os.environ.get("VERIFIER_IMAGE", "anticip392762-verifier:local")
 LIVE_ALTERNATIVES = {"alt_ar": "ar", "alt_mmpp": "mmpp"}
-REPLAY = ("none", "bursts", "nocomp", "nolevel", "indep", "noinherit", "v393492", "smoother_s3", "smoother_s15", "exo")
+REPLAY = ("none", "bursts", "nocomp", "nolevel", "noinherit", "v393492", "smoother_s3", "smoother_s15")
 # Correct methods, the permitted direct dependency and the isolation probes must score 1; everything else 0.
 POSITIVE = ("oracle", "alt_ar", "alt_mmpp", "lingering_process", "state_carry", "empty_workdir", "direct_dependency")
 NEGATIVE = REPLAY + ("nop", "poisson_only", "fixed_answer", "permuted", "negative_zero", "fraction_overflow",

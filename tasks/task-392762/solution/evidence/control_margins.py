@@ -28,6 +28,9 @@ order = {s: v["order"] for s, v in oracle.items()}
 sha_of = {i: s for s, i in order.items()}
 methods = {"reference": oracle}
 methods.update(json.loads((HERE / "replay_answers.json").read_text()))
+approx_file = HERE / "approximation_answers.json"           # exo, indep: approximations, not negative controls
+if approx_file.exists():
+    methods.update({f"{m} (approximation)": a for m, a in json.loads(approx_file.read_text()).items()})
 for alt in ("alt_ar", "alt_mmpp"):
     files = [DEV / "cal" / "out" / f"{alt}_hidden_{h}_k0.json" for h in range(1, 7)]
     if all(f.exists() for f in files):

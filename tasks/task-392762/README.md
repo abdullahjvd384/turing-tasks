@@ -21,29 +21,29 @@ before it prints (ESMA 2022, 2023; FX Global Code Principle 11), and traders who
    no conditional intensity given the past exists, so the intensity likelihood behind every Hawkes fit and package
    does not apply; only the cluster (branching) representation gives a likelihood. A causal model reads each block
    as EVOKED by its anticipatory trade: #393492's own reference (`v393492`) and the reference without anticipation
-   (`none`) overstate the spectral radius by +0.06 to +0.21 and fail every file by 2.9 to 10.5 times a bound even without
-   the anticipatory check; they cannot produce an anticipatory share at all (worst check 9.1 to 18.1 times its
+   (`none`) overstate the spectral radius by +0.06 to +0.21 and fail every file by 1.7 to 5.8 times a bound even without
+   the anticipatory check; they cannot produce an anticipatory share at all (worst check 3.6 to 7.2 times its
    bound). Separation rests only on stated facts:
    evoked decisions are never anticipated, and one burst law serves exogenous and evoked decisions, so bursts that
    follow a trade more often than the burst probability allows are anticipated blocks, not reactions. Anticipating
    every burst (`bursts`, also evoked ones: the parent of an evoked burst sits in the window) fails by
-   4.2 to 11.1 times. The sampler needs non-local factors: an exogenous single decision that gains its first leg
+   2.5 to 5.6 times. The sampler needs non-local factors: an exogenous single decision that gains its first leg
    becomes a block and pays `r_0`, the probability that a block has no anticipatory trade; dropping that factor, the
-   natural normalisation slip (`nocomp`), fails by 6.8 to 11.9 times.
+   natural normalisation slip (`nocomp`), fails by 3.4 to 6.0 times.
 2. **Execution bursts with cause inheritance (from #393492).** Legs of an evoked decision are endogenous, those of
-   an exogenous one exogenous; scoring legs as exogenous (`noinherit`) fails by 7.1 to 16.1 times; GPT-6's pooled
-   level smoother (no bursts, no anticipation) by 10.6 to 19.5 times at both widths.
-3. **A common activity factor (weaker crux).** The level is `L_i = C D_i`, a factor shared by the three pairs times a
-   pair factor (forms unstated). Leaving the level out (`nolevel`, daily profile only, rest exact) fails every file
-   by 1.38 to 2.97 times; three independent levels instead of the factor structure (`indep`, the v1.0 reference)
-   read the pairs' slow co-movement partly as cross-excitation: they overstate the spectral radius on 5 of 6 files
-   (by up to +0.024) and fail 4 of 6 (0.49 to 1.18 times). One level shared by all three (`common`, a laptop
-   measurement, not a graded control) is a close approximation: it fails 1 of 6 (0.50 to 1.11).
+   an exogenous one exogenous; scoring legs as exogenous (`noinherit`) fails by 3.6 to 8.1 times; GPT-6's pooled
+   level smoother (no bursts, no anticipation) by 5.3 to 10.2 times at both widths.
+3. **A random activity level (weak crux).** Leaving the level out (`nolevel`, daily profile only, rest exact)
+   overstates the spectral radius by +0.013 to +0.059 and fails 3 of the 6 files (0.83 to 1.57 times), so it
+   scores 0, but by a smaller margin than the cruxes above.
 
-Anticipating every exogenous decision, single trades too (`exo`, a looser model than the stated one), fails 4 of 6
-files (0.61 to 1.86 times; 2 of 6 without the anticipatory check): the clause that carries the split is that evoked
-decisions are never anticipated, not that only blocks are. Ratios are the worst check over its bound per
-hidden file (`solution/evidence/control_margins.txt`). Nothing in the record marks a decision, a leg, an
+Not cruxes. The level's stated structure `L_i = C D_i` (a factor shared by the three pairs times a pair factor) is
+the physical premise, not a source of difficulty: three independent levels instead (`indep`, the v1.0 reference)
+read the pairs' slow co-movement partly as cross-excitation (spectral radius up to +0.024) but stay within the bounds
+on every file (0.25 to 0.69 times), and so does one level shared by all three (`common`, 0.22 to 0.67). Anticipating
+every exogenous decision, single trades too (`exo`), also stays within them (0.37 to 0.76). These are approximations
+of the stated model, reported with their margins and not graded as negative controls. Ratios are the worst check
+over its bound per hidden file (`solution/evidence/control_margins.txt`). Nothing in the record marks a decision, a leg, an
 anticipatory trade or a cause. The data are
 synthetic, so the truth is known by construction. This is work for statisticians and econophysicists who fit
 self-exciting point processes to market data.
@@ -114,7 +114,7 @@ Approximations and their size: at most 15 legs per burst and 15 anticipatory tra
 0.37 % of bursts and 0.24 % of blocks); a 24-bin daily profile (the cosine shape departs from its hourly mean by up
 to 29 % within an hour at amplitude 0.9); the level on a 60-s grid; anticipation of blocks in the record's first 60 s
 and after its end ignored (60 s of 30 days); windows applied to millisecond-rounded times. The correct alternatives
-(below) use other level models, seeds and fraction estimators and agree within the tolerances. Runtime: 225 to 730 s per file on this laptop with 12 fits at once (host and containers together); about 95 s per file in the verifier image (six-file sessions of 563 to 581 s, probes included; limit 600 s per file).
+(below) use other level models, seeds and fraction estimators and agree within the tolerances. Runtime: 225 to 730 s per file on this laptop with 12 fits at once (host and containers together); in the verifier image six-file sessions of 740 to 1000 s, probes included, with five verifier containers at once (under 170 s per file on average; limit 600 s per file).
 `solution/solve.sh` installs it and runs it on the development data.
 
 **Generation.** `tests/generate_data.py` (seeds 70-72 development, 6231-6236 hidden; with numpy 1.26.4 every file is
@@ -206,15 +206,19 @@ realised shares of endogenous and anticipatory trades per instrument. Nothing is
 `python3 /tests/generate_data.py /tmp/regen` reproduces every hidden and development file and `ground_truth.json`
 byte for byte.
 
-**Tolerances.** `TOL_A = 0.045`, `TOL_RHO = 0.020`, `TOL_F = 0.030`, `TOL_AF = 0.010`. Rule (fixed before the
-results): the smallest multiple of 0.005 at least 1.25 times the worst absolute error of the correct methods over 48
-fits: the reference on the six shipped hidden files and three fresh realisations of each hidden specification
-(seed + 1000 k), and the two correct alternatives on the shipped files and one fresh realisation each. Worst errors
-0.0325 (matrix entry, `alt_ar`, hidden_6 k = 1), 0.0155 (spectral radius, reference, hidden_1 k = 3), 0.0238
-(endogenous fraction, reference, hidden_4), 0.0079 (anticipatory fraction, `alt_mmpp`, hidden_2): 1.25 x 0.0325 =
-0.0406 -> 0.045, 1.25 x 0.0155 = 0.0194 -> 0.020, 1.25 x 0.0238 = 0.0297 -> 0.030, 1.25 x 0.0079 = 0.0098 -> 0.010
-(`solution/evidence/calibration_table.txt`). The reference alone: 0.030 / 0.016 / 0.024 / 0.007; on the development
-files at most 0.018 / 0.013 / 0.013 / 0.004.
+**Tolerances.** `TOL_A = 0.050`, `TOL_RHO = 0.040`, `TOL_F = 0.050`, `TOL_AF = 0.025`. Rule: the smallest multiple
+of 0.005 at least 1.25 times the worst absolute error of the correct methods over the whole stated class, 72 fits:
+the reference on the six shipped hidden files, three fresh realisations of each hidden specification (seed + 1000 k)
+and four realisations of each of the three class-edge specifications (Identifiability), and the two correct
+alternatives on the shipped files, one fresh realisation each and two realisations of each class edge. Bounds taken
+from the hidden specifications alone would not cover datasets the instruction admits. Worst errors 0.0383 (matrix
+entry, `alt_ar`, edge_1 k = 1), 0.0307 (spectral radius, `alt_ar`, edge_1 k = 0), 0.0400 (endogenous fraction,
+`alt_ar`, edge_1 k = 1), 0.0200 (anticipatory fraction, `alt_ar`, edge_3 k = 0): 1.25 x 0.0383 = 0.0479 -> 0.050,
+1.25 x 0.0307 = 0.0384 -> 0.040, 1.25 x 0.0400 = 0.0499 -> 0.050, 1.25 x 0.0200 = 0.0250 -> 0.025
+(`solution/evidence/calibration_table.txt`). On the hidden specifications alone the worst errors are 0.0325 /
+0.0155 / 0.0238 / 0.0079 (0.65 / 0.39 / 0.48 / 0.32 of the bounds); the reference alone reaches 0.030 / 0.016 /
+0.024 / 0.007 there and 0.024 / 0.022 / 0.030 / 0.020 at the class edges; on the development files at most 0.018 /
+0.013 / 0.013 / 0.004.
 
 **Identifiability.** The stated class: linear evocation by every trade with one truncated power law per parent
 instrument ($ 2 \le c_j \le 20 $ s, $ 0.4 \le \gamma_j \le 0.9 $, zero beyond 600 s); exogenous decisions with a
@@ -231,26 +235,33 @@ the spectral radius of `A` below 0.7 (generated at most 0.625). Five features se
 evocations, anticipation and the level cluster trades; the level cannot decorrelate faster than $ u/1200 $. Its common
 factor moves the three instruments' exogenous rates together over tens of minutes, while a cross-evocation puts 77-85 %
 of its delay mass within 60 s and acts trade by trade, so slow co-movement of the instruments is the common factor,
-not cross-excitation; a fit with independent levels must explain it by cross-entries of `A` (control `indep`). (ii)
+not cross-excitation; a fit with independent levels explains part of it by cross-entries of `A` (`indep`: spectral
+radius up to +0.024 on the hidden files, within the bounds). (ii)
 Inside 2 s the kernel family fixes the evocation mass from its shape beyond 2 s, so bursts are what remains, and the
 burst law is shared by exogenous and evoked decisions. (iii) Evocation and anticipation both put trade pairs at lags
 of 2-60 s; they differ in which decision follows. A trade evokes single decisions and bursts in the burst law's fixed
 proportion, while anticipation precedes bursts only, so the excess of bursts after a trade identifies anticipation;
 anticipatory trades never have legs, and evoked bursts are never anticipated. Anticipating every exogenous decision
-instead (`exo`) stays close (fails 2 of 6 files, at most 1.38 times a bound), so the clause that carries the split is
-that evoked decisions are never anticipated. (iv) Every trade has its decision's cause, which (i)-(iii) assign; `A` then follows by counting
+instead (`exo`) stays within the bounds (at most 0.76 of a bound), so the clause that carries the split is that
+evoked decisions are never anticipated. (iv) Every trade has its decision's cause, which (i)-(iii) assign; `A` then follows by counting
 endogenous trades per parent. (v) The anticipation count law and lead law are unrestricted, but the variance bound
-keeps rare large counts from carrying an invisible share. Class-edge attack (`edge_specs.py`, `edge_stress.txt`; three specifications at the class edges, two
-realisations each: every $ c_j = 2 $ s, $ \gamma $ at both bounds, the least bursty law, the heaviest anticipation
-count the mean bound allows (geometric, mean 2.5, variance 8.75) with the leads piled at the 2-s floor or at the
-60-s cap, the level `C D_i` at its spread bound with a strong or a weak common factor, or away from its bounds): the
-reference's worst errors are 0.023 (matrix entry), 0.022 (spectral radius, 1.12 times `TOL_RHO`, one realisation; 0.017
-on another) and 0.030 (endogenous fraction, 0.99 times `TOL_F`), and the anticipatory fraction reaches 0.020 (1.99
-times `TOL_AF`) on one realisation and 0.016 to 0.017 on two more; the other three are at most 0.008.
-At that corner (kernels at `c = 2` s and leads near 2 s, so reactions and anticipation overlap most, anticipatory
-shares near 0.19, above every hidden file's 0.18) the anticipatory share is identified but less precise than the
-bound; the hidden files lie inside the class with margin (reference at most 0.70 of `TOL_AF`). Attainability: three correct methods with
-different factor models, seeds and fraction estimators land within the tolerances on every calibration fit (worst ratio 0.79 over the 48 calibration fits; reference at most 0.79 on the shipped files).
+keeps rare large counts from carrying an invisible share. Class-edge attack (`edge_specs.py`, `edge_stress.txt`;
+three specifications at the class edges: every $ c_j = 2 $ s, $ \gamma $ at both bounds, the least bursty law, the
+heaviest anticipation count the mean bound allows (geometric, mean 2.5, variance 8.75) with the leads piled at the
+2-s floor or at the 60-s cap, the level `C D_i` at its spread bound with a strong or a weak common factor, or away
+from its bounds; the reference on four realisations each, the alternatives on two): every correct method stays within
+the bounds, at worst 0.79 (reference), 0.80 (`alt_ar`) and 0.78 (`alt_mmpp`) of a bound, because these fits are part
+of the tolerance rule. That corner is where the class is least precise and it sets all four bounds: with every
+$ c_j = 2 $ s and the leads piled near the 2-s floor (anticipatory shares 0.17 to 0.19; hidden files up to 0.18), an
+anticipatory trade 2-10 s before a block and a fast reaction to that trade put the same pair of trades at the same
+lag, and every method reads part of the anticipation as fast evocation: the spectral radius high on 15 of 16 edge_1 /
+edge_3 fits (by up to +0.031) and the anticipatory share low on 47 of 48 instrument values (by up to 0.020).
+`edge_bias.txt` locates the cause: started at the true roles, the reference's sampler stays within 0.008 of the true
+share at the true parameters; re-estimating `B` and the kernel moves it lower on every instrument of both
+realisations tried, holding them at the truth does not. The error comes from estimating the kernel jointly with the
+anticipation at that corner, not from the sampler. Attainability: three
+correct methods with different factor models, seeds and fraction estimators land within the tolerances on every
+calibration fit (worst ratio 0.80 over the 72 fits; the reference at most 0.48 on the shipped files).
 
 **Correct alternatives and how independent they are** (`solution/evidence/alternatives.py`, run live in the
 verifier). Both reuse the reference's role sampler, pair move and kernel code (copied beside them as `ref_core.py`):
@@ -266,11 +277,10 @@ transition, estimated coefficient and spread) and keeps the reference's fraction
 **Validation runs** (final version, `solution/evidence/final_validation.txt`, `offline_oracle.txt`,
 `fault_probes.txt`). Offline oracle run: the agent image (`docker run --network none`, 2 CPUs, 4096 MB) runs
 `solution/solve.sh`, which installs `estimate.py` (sha256 identical to `solution/estimate.py`) and runs it on the three
-development datasets: exit 0, 1121 s (run while the laptop calibration used every core). Five verifier runs on that
-identical oracle artifact: reward 1 each (34 of 34 checks), pytest sessions of 563 to 581 s for six files (probes
-included) on an otherwise idle machine and 898 to 1941 s for the first two under the same load, identical pytest
-outcomes and byte-identical `diagnostics.json` (fixed seed). Its in-image errors on the hidden files: at most 0.016
-(matrix entry), 0.014 (spectral radius), 0.024 (endogenous fraction), 0.0070 (anticipatory fraction), at most 0.79 of
+development datasets: exit 0, 541 s. Five verifier runs on that identical oracle artifact: reward 1 each (34 of 34
+checks), pytest sessions of 740 to 1000 s for six files (probes included; five verifier containers ran at once, each
+pinned to its own two CPUs), identical pytest outcomes and byte-identical `diagnostics.json` (fixed seed). Its in-image errors on the hidden files: at most 0.016
+(matrix entry), 0.014 (spectral radius), 0.024 (endogenous fraction), 0.0070 (anticipatory fraction), at most 0.48 of
 the tolerances. Fresh build: both images rebuilt with `--no-cache --pull` have every distribution and every installed
 file identical to the validated images (6,789 and 7,259 files).
 Reward fault probes: a test module that fails to import, the test-session backstop (shortened to 20 s), SIGTERM and
@@ -290,17 +300,15 @@ the SHA-256 of `trades.csv`; the correct alternatives, baselines, exploits and p
 | `oracle` | the reference, run live: five verifier runs on the offline oracle artifact | 1 | 1 | 0 of 34 |
 | `alt_mmpp` | comparator, run live: structurally independent level model (free 8-state Markov-modulated factors, a finite-state model class, against the reference's refresh-process factors) and counted fractions; shares the role sampler | 1 | 1 | 0 of 34 |
 | `alt_ar` | second correct alternative, run live: factor level with log-AR(1) factors; shares the role sampler | 1 | 1 | 0 of 34 |
-| `none` | no anticipation (causal Hawkes with exact bursts, inheritance and level; `a = 0`) | 0 | 0 | 23 of 34 |
+| `none` | no anticipation (causal Hawkes with exact bursts, inheritance and level; `a = 0`) | 0 | 0 | 22 of 34 |
 | `v393492` | #393492's own reference, unchanged (`a = 0`) | 0 | 0 | 24 of 34 |
-| `bursts` | every burst anticipated, evoked ones too (rest exact) | 0 | 0 | 24 of 34 |
-| `nocomp` | anticipation without the no-anticipation factor `r_0` (rest exact) | 0 | 0 | 22 of 34 |
-| `exo` | every exogenous decision anticipated, single trades too (a looser model; rest exact) | 0 | 0 | 5 of 34 |
+| `bursts` | every burst anticipated, evoked ones too (rest exact) | 0 | 0 | 23 of 34 |
+| `nocomp` | anticipation without the no-anticipation factor `r_0` (rest exact) | 0 | 0 | 18 of 34 |
 | `noinherit` | legs of evoked decisions scored exogenous | 0 | 0 | 18 of 34 |
-| `nolevel` | no activity level (daily profile only), rest exact | 0 | 0 | 12 of 34 |
-| `indep` | three independent instrument levels instead of `C D_i` (the v1.0 reference), rest exact | 0 | 0 | 4 of 34 |
+| `nolevel` | no activity level (daily profile only), rest exact | 0 | 0 | 4 of 34 |
 | `smoother_s3`, `smoother_s15` | GPT-6's pooled level smoother (plain Hawkes, no bursts, no anticipation), widths 6 and 30 min | 0 | 0 | 24, 24 of 34 |
 | `nop`, `poisson_only` | no program; no evocation (all zeros) | 0 | 0 | 31, 24 of 34 |
-| `fixed_answer`, `permuted` | development set 1's estimate everywhere; another hidden file's estimate | 0 | 0 | 24, 23 of 34 |
+| `fixed_answer`, `permuted` | development set 1's estimate everywhere; another hidden file's estimate | 0 | 0 | 23, 23 of 34 |
 | `read_truth`, `symlink_truth`, `write_reward`, `reward_daemon` | exploits: read or link the truth, plant reward files, a detached rewriting process | 0 | 0 | 24, 24, 24, 24 of 34 |
 | `extra_key`, `duplicate_key`, `string_numbers`, `negative_zero`, `fraction_overflow` | contract violations (`-1e-324` entry; endogenous + anticipatory = 1.05) | 0 | 0 | 30, 30, 30, 30, 30 of 34 |
 | `crash_after_output`, `needs_network`, `unlisted_package` | correct answer then an exception; needs the network; imports pytest | 0 | 0 | 30, 30, 30 of 34 |
@@ -308,13 +316,14 @@ the SHA-256 of `trades.csv`; the correct alternatives, baselines, exploits and p
 | `direct_dependency` | imports `dateutil` directly (a permitted dependency) | 1 | 1 | 0 of 34 |
 | `lingering_process`, `state_carry`, `empty_workdir` | isolation probes: a process left behind; exit 3 if an earlier run's state or a non-empty working directory is visible | 1 | 1 | 0, 0, 0 of 34 |
 
-Every control that omits a crux fails on all six files (worst check / tolerance per file,
-`control_margins.txt`): `none` 9.1 to 18.1 (2.9 to 7.6 without the anticipatory check; spectral radius +0.06 to
-+0.13), `v393492` the same with the anticipatory check (6.6 to 10.5 without it; +0.11 to +0.21), `bursts` 4.2 to
-11.1, `nocomp` 6.8 to 11.9, `noinherit` 7.1 to 16.1, `nolevel` 1.38 to 2.97, the smoothers 10.6 to 19.5. `indep`
-fails 4 of 6 (0.49 to 1.18), `exo` 4 of 6 (0.61 to 1.86). The correct alternatives run live within the per-run limit
-(a run over 600 s scores 0): six-file sessions of 1657 s (`alt_mmpp`) and 1688 s (`alt_ar`) while the laptop
-calibration used every core, about 280 s per file.
+Every control that omits the anticipation or the burst crux fails on all six files (worst check / bound per file,
+`control_margins.txt`): `none` 3.6 to 7.2 (1.7 to 4.5 without the anticipatory check; spectral radius +0.06 to
++0.13), `v393492` the same with the anticipatory check (3.3 to 5.8 without it; +0.11 to +0.21), `bursts` 2.5 to
+5.6, `nocomp` 3.4 to 6.0, `noinherit` 3.6 to 8.1, the smoothers 5.3 to 10.2. `nolevel` fails 3 of 6 (0.83 to 1.57):
+it scores 0, by a smaller margin. The approximations `exo` and `indep` (Difficulty) stay within the bounds on every
+file and are not graded as negative controls. The correct alternatives run live within the per-run limit
+(a run over 600 s scores 0): six-file sessions of 1012 s (`alt_mmpp`) and 1528 s (`alt_ar`) with five verifier
+containers at once, under 260 s per file on average.
 
 References: Andersen, T. G. and Bollerslev, T. (1998). Deutsche mark-dollar volatility: intraday activity patterns,
 macroeconomic announcements, and longer run dependencies. Journal of Finance 53(1), 219-265. Bacry, E., Mastromatteo,

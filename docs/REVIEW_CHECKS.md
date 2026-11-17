@@ -540,7 +540,11 @@ failing probe (`make_upload.py` refuses both).
    - write **one exact rule** that reproduces **every** constant in `test_state.py`, with the
      numbers plugged in (e.g. "smallest value on a 0.01 grid ≥ max(1.25 × reference worst,
      positive-variant worst) = max(0.180, 0.197) → 0.20");
-   - re-check it after every recalibration.
+   - re-check it after every recalibration;
+   - the fits behind the rule cover the **whole stated class**: hidden specifications AND the class-edge
+     specifications (reference >= 4 realisations each, alternatives >= 2). No correct method may exceed a bound
+     anywhere in the class, and the README never discloses such a miss ("less precise at the corner"): the
+     judge reads it as bounds that do not cover legitimate inputs (#392762 L2 2026-11-17, #404499 2026-11-11).
 8. **Outcome-only grading** (no source inspection, no required method).
 
 ### C3. Trust boundary

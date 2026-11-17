@@ -1,13 +1,16 @@
 Calibration table and tolerance arithmetic (anticipated-block-reflexivity, #392762).
 
-Correct methods: the reference (solution/estimate.py) and the two correct alternatives (alternatives.py --level ar /
-mmpp) on the six shipped hidden files (k = 0) and on fresh realisations of every hidden specification
-(generate_data.py --only hidden/dataset_<h> --seed-offset k, seed + 1000 k), every fit of the laptop calibration
-that exists (cal/out/{ref,alt_ar,alt_mmpp}_hidden_<h>_k<k>.json against cal/data/hidden_<h>_k<k>/truth.json).
-Rule (fixed before the results): each tolerance is the smallest multiple of 0.005 that is at least 1.25 x the worst
-absolute error over all these fits, for the four checked quantities: every branching-matrix entry (TOL_A), the
-spectral radius of the submitted matrix (TOL_RHO), every endogenous fraction (TOL_F) and every anticipatory
-fraction (TOL_AF).
+Correct methods over the whole stated class: the reference (solution/estimate.py) and the two correct alternatives
+(alternatives.py --level ar / mmpp) on the six shipped hidden files (k = 0), on fresh realisations of every hidden
+specification (generate_data.py --only hidden/dataset_<h> --seed-offset k, seed + 1000 k) and on realisations of the
+three class-edge specifications of edge_specs.py (seed + 1000 k; the reference k = 0-3, the alternatives k = 0-1):
+every fit of the laptop calibration that exists (cal/out/{ref,alt_ar,alt_mmpp}_<file>_k<k>.json against
+cal/data/<file>_k<k>/truth.json).
+Rule (fixed before the class-edge fits of the alternatives and of the reference at k = 2, 3 were run): each tolerance
+is the smallest multiple of 0.005 that is at least 1.25 x the worst absolute error over all these fits, hidden
+specifications and class edges together, for the four checked quantities: every branching-matrix entry (TOL_A), the
+spectral radius of the submitted matrix (TOL_RHO), every endogenous fraction (TOL_F) and every anticipatory fraction
+(TOL_AF). Bounds taken from the hidden specifications alone would not cover datasets the instruction admits.
 
 method    k     file    A max  rho err    f max    a max
 ref       0 hidden_1   0.0102  -0.0025   0.0085   0.0061
@@ -34,6 +37,18 @@ ref       3 hidden_3   0.0129  +0.0013   0.0038   0.0027
 ref       3 hidden_4   0.0126  -0.0070   0.0182   0.0037
 ref       3 hidden_5   0.0139  -0.0062   0.0077   0.0027
 ref       3 hidden_6   0.0149  -0.0116   0.0052   0.0047
+ref       0   edge_1   0.0230  +0.0133   0.0210   0.0160
+ref       0   edge_2   0.0212  -0.0098   0.0043   0.0059
+ref       0   edge_3   0.0133  +0.0224   0.0144   0.0199
+ref       1   edge_1   0.0186  +0.0031   0.0151   0.0081
+ref       1   edge_2   0.0066  +0.0009   0.0034   0.0023
+ref       1   edge_3   0.0202  +0.0167   0.0296   0.0165
+ref       2   edge_1   0.0242  +0.0097   0.0194   0.0161
+ref       2   edge_2   0.0124  -0.0069   0.0111   0.0044
+ref       2   edge_3   0.0087  +0.0007   0.0143   0.0111
+ref       3   edge_1   0.0190  -0.0066   0.0164   0.0126
+ref       3   edge_2   0.0088  -0.0003   0.0084   0.0047
+ref       3   edge_3   0.0125  +0.0140   0.0134   0.0106
 alt_ar    0 hidden_1   0.0097  -0.0022   0.0103   0.0055
 alt_ar    0 hidden_2   0.0088  +0.0127   0.0173   0.0077
 alt_ar    0 hidden_3   0.0150  -0.0089   0.0071   0.0065
@@ -46,6 +61,12 @@ alt_ar    1 hidden_3   0.0181  +0.0139   0.0090   0.0042
 alt_ar    1 hidden_4   0.0144  -0.0116   0.0128   0.0036
 alt_ar    1 hidden_5   0.0101  -0.0109   0.0159   0.0026
 alt_ar    1 hidden_6   0.0325  +0.0066   0.0092   0.0043
+alt_ar    0   edge_1   0.0308  +0.0307   0.0350   0.0189
+alt_ar    0   edge_2   0.0210  -0.0075   0.0025   0.0051
+alt_ar    0   edge_3   0.0164  +0.0217   0.0154   0.0200
+alt_ar    1   edge_1   0.0383  +0.0240   0.0400   0.0138
+alt_ar    1   edge_2   0.0059  +0.0044   0.0060   0.0023
+alt_ar    1   edge_3   0.0190  +0.0104   0.0233   0.0163
 alt_mmpp  0 hidden_1   0.0113  -0.0052   0.0130   0.0060
 alt_mmpp  0 hidden_2   0.0113  +0.0118   0.0154   0.0079
 alt_mmpp  0 hidden_3   0.0145  -0.0099   0.0089   0.0051
@@ -58,16 +79,25 @@ alt_mmpp  1 hidden_3   0.0215  +0.0114   0.0079   0.0042
 alt_mmpp  1 hidden_4   0.0204  -0.0148   0.0184   0.0026
 alt_mmpp  1 hidden_5   0.0109  -0.0119   0.0148   0.0035
 alt_mmpp  1 hidden_6   0.0273  +0.0007   0.0081   0.0031
+alt_mmpp  0   edge_1   0.0101  +0.0077   0.0097   0.0092
+alt_mmpp  0   edge_2   0.0235  -0.0112   0.0061   0.0053
+alt_mmpp  0   edge_3   0.0177  +0.0247   0.0184   0.0195
+alt_mmpp  1   edge_1   0.0193  +0.0041   0.0164   0.0076
+alt_mmpp  1   edge_2   0.0058  -0.0000   0.0044   0.0026
+alt_mmpp  1   edge_3   0.0233  +0.0101   0.0250   0.0131
 
-TOL_A: worst 0.0325 (alt_ar k1 hidden_6); 1.25 x 0.0325 = 0.0406 -> 0.045
-TOL_RHO: worst 0.0155 (ref k3 hidden_1); 1.25 x 0.0155 = 0.0194 -> 0.020
-TOL_F: worst 0.0238 (ref k0 hidden_4); 1.25 x 0.0238 = 0.0297 -> 0.030
-TOL_AF: worst 0.0079 (alt_mmpp k0 hidden_2); 1.25 x 0.0079 = 0.0098 -> 0.010
+TOL_A: worst 0.0383 (alt_ar k1 edge_1); 1.25 x 0.0383 = 0.0479 -> 0.050   (hidden specifications alone: worst 0.0325)
+TOL_RHO: worst 0.0307 (alt_ar k0 edge_1); 1.25 x 0.0307 = 0.0384 -> 0.040   (hidden specifications alone: worst 0.0155)
+TOL_F: worst 0.0400 (alt_ar k1 edge_1); 1.25 x 0.0400 = 0.0499 -> 0.050   (hidden specifications alone: worst 0.0238)
+TOL_AF: worst 0.0200 (alt_ar k0 edge_3); 1.25 x 0.0200 = 0.0250 -> 0.025   (hidden specifications alone: worst 0.0079)
 
-48 fits; per method worst (A / |rho| / f / a):
-  ref      0.0303 / 0.0155 / 0.0238 / 0.0070  (24 fits, k = [0, 1, 2, 3])
-  alt_ar   0.0325 / 0.0142 / 0.0202 / 0.0077  (12 fits, k = [0, 1])
-  alt_mmpp 0.0273 / 0.0148 / 0.0215 / 0.0079  (12 fits, k = [0, 1])
+72 fits; per method worst (A / |rho| / f / a):
+  ref      hidden 0.0303 / 0.0155 / 0.0238 / 0.0070  (24 fits, k = [0, 1, 2, 3])
+  ref      edge   0.0242 / 0.0224 / 0.0296 / 0.0199  (12 fits, k = [0, 1, 2, 3])
+  alt_ar   hidden 0.0325 / 0.0142 / 0.0202 / 0.0077  (12 fits, k = [0, 1])
+  alt_ar   edge   0.0383 / 0.0307 / 0.0400 / 0.0200  (6 fits, k = [0, 1])
+  alt_mmpp hidden 0.0273 / 0.0148 / 0.0215 / 0.0079  (12 fits, k = [0, 1])
+  alt_mmpp edge   0.0235 / 0.0247 / 0.0250 / 0.0195  (6 fits, k = [0, 1])
 
 reference on the development files (not part of the rule):
   dataset_1: A 0.0108  rho +0.0033  f 0.0075  a 0.0031

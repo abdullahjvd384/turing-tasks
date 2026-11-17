@@ -7,7 +7,7 @@ TASK = Path(__file__).resolve().parents[2] / "tasks" / "task-392762"
 tab = (TASK / "solution" / "evidence" / "calibration_table.txt").read_text(encoding="utf-8")
 got = {}
 for name in ("TOL_A", "TOL_RHO", "TOL_F", "TOL_AF"):
-    m = re.search(rf"^{name}: worst ([0-9.]+) .*?= ([0-9.]+) -> ([0-9.]+)$", tab, re.M)
+    m = re.search(rf"^{name}: worst ([0-9.]+) .*?= ([0-9.]+) -> ([0-9.]+)(?![0-9])", tab, re.M)
     got[name] = (m.group(1), m.group(2), m.group(3))
 print(got)
 ts = TASK / "tests" / "test_state.py"

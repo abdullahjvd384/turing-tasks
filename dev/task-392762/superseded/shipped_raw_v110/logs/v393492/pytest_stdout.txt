@@ -1,0 +1,544 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py .....FFFF.FFFF.FFFF.FFFF.FFFF.FFFF                   [100%]
+
+=================================== FAILURES ===================================
+______________________ TestHidden1.test_branching_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x7dfef35cc590>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+        A = _contract(results, self.ds)[0]
+        truth = np.asarray(TRUTH[self.ds]["branching_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_1: branching_matrix[2][2] = 0.3747, abs error 0.1089 > 0.045
+E       assert 0.10885999999999996 <= 0.045
+E        +  where 0.10885999999999996 = <built-in method max of numpy.ndarray object at 0x7dfef3583810>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef3583810> = array([[0.073392, 0.06044 , 0.03026 ],\n       [0.02584 , 0.10266 , 0.04888 ],\n       [0.026068, 0.0445  , 0.10886 ]]).max
+
+tests/test_state.py:1170: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x7dfef35cccd0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+        A = _contract(results, self.ds)[0]
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_1: spectral radius 0.7099, abs error 0.1706 > 0.02
+E       assert (True and 0.17056296731439002 <= 0.02)
+E        +  where True = <built-in function isfinite>(0.70993690249039)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.17056296731439002 = abs((0.70993690249039 - 0.539373935176))
+
+tests/test_state.py:1179: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x7dfef35cce50>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[1]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_1: endogenous_fraction[1] = 0.6963, abs error 0.1904 > 0.03
+E       assert 0.1903605219804041 <= 0.03
+E        +  where 0.1903605219804041 = <built-in method max of numpy.ndarray object at 0x7dfef0005fb0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0005fb0> = array([0.14206687, 0.19036052, 0.18301821]).max
+
+tests/test_state.py:1190: AssertionError
+____________________ TestHidden1.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden1 object at 0x7dfef35cd1d0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+        a = _contract(results, self.ds)[2]
+        truth = np.asarray(TRUTH[self.ds]["anticipatory_fraction"])
+        err = np.abs(a - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_AF, (f"{self.ds}: anticipatory_fraction[{i}] = {a[i]:.4f}, "
+                                     f"abs error {err.max():.4f} > {TOL_AF}")
+E       AssertionError: hidden_1: anticipatory_fraction[1] = 0.0000, abs error 0.1299 > 0.01
+E       assert 0.1298881470562733 <= 0.01
+E        +  where 0.1298881470562733 = <built-in method max of numpy.ndarray object at 0x7dfef0006370>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0006370> = array([0.10205887, 0.12988815, 0.11686619]).max
+
+tests/test_state.py:1201: AssertionError
+______________________ TestHidden2.test_branching_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x7dfef35cdad0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+        A = _contract(results, self.ds)[0]
+        truth = np.asarray(TRUTH[self.ds]["branching_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_2: branching_matrix[2][2] = 0.5665, abs error 0.0752 > 0.045
+E       assert 0.075204 <= 0.045
+E        +  where 0.075204 = <built-in method max of numpy.ndarray object at 0x7dfef0006610>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0006610> = array([[0.05216  , 0.0582648, 0.05184  ],\n       [0.053924 , 0.0615832, 0.041496 ],\n       [0.036876 , 0.032692 , 0.075204 ]]).max
+
+tests/test_state.py:1170: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x7dfef35ce0d0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+        A = _contract(results, self.ds)[0]
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_2: spectral radius 0.7737, abs error 0.1533 > 0.02
+E       assert (True and 0.15329286666143138 <= 0.02)
+E        +  where True = <built-in function isfinite>(0.7736609101354314)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.15329286666143138 = abs((0.7736609101354314 - 0.620368043474))
+
+tests/test_state.py:1179: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x7dfef35ce750>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[1]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_2: endogenous_fraction[2] = 0.7722, abs error 0.1603 > 0.03
+E       assert 0.16034942035208244 <= 0.03
+E        +  where 0.16034942035208244 = <built-in method max of numpy.ndarray object at 0x7dfef00068b0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef00068b0> = array([0.13345766, 0.15901526, 0.16034942]).max
+
+tests/test_state.py:1190: AssertionError
+____________________ TestHidden2.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden2 object at 0x7dfef35ced50>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+        a = _contract(results, self.ds)[2]
+        truth = np.asarray(TRUTH[self.ds]["anticipatory_fraction"])
+        err = np.abs(a - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_AF, (f"{self.ds}: anticipatory_fraction[{i}] = {a[i]:.4f}, "
+                                     f"abs error {err.max():.4f} > {TOL_AF}")
+E       AssertionError: hidden_2: anticipatory_fraction[1] = 0.0000, abs error 0.1063 > 0.01
+E       assert 0.10628163143792796 <= 0.01
+E        +  where 0.10628163143792796 = <built-in method max of numpy.ndarray object at 0x7dfef0006df0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0006df0> = array([0.09168544, 0.10628163, 0.09220696]).max
+
+tests/test_state.py:1201: AssertionError
+______________________ TestHidden3.test_branching_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x7dfef35cfa50>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+        A = _contract(results, self.ds)[0]
+        truth = np.asarray(TRUTH[self.ds]["branching_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_3: branching_matrix[2][2] = 0.2618, abs error 0.2259 > 0.045
+E       assert 0.225875 <= 0.045
+E        +  where 0.225875 = <built-in method max of numpy.ndarray object at 0x7dfef0006a90>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0006a90> = array([[0.093225, 0.00285 , 0.0735  ],\n       [0.00405 , 0.079025, 0.085925],\n       [0.007725, 0.034025, 0.225875]]).max
+
+tests/test_state.py:1170: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x7dfef35d4090>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+        A = _contract(results, self.ds)[0]
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_3: spectral radius 0.7379, abs error 0.1125 > 0.02
+E       assert (True and 0.11253194789182697 <= 0.02)
+E        +  where True = <built-in function isfinite>(0.737937208189827)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.11253194789182697 = abs((0.737937208189827 - 0.625405260298))
+
+tests/test_state.py:1179: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x7dfef35d4750>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[1]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_3: endogenous_fraction[2] = 0.5124, abs error 0.2894 > 0.03
+E       assert 0.28937095435684645 <= 0.03
+E        +  where 0.28937095435684645 = <built-in method max of numpy.ndarray object at 0x7dfef009b2d0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef009b2d0> = array([0.15509587, 0.14212635, 0.28937095]).max
+
+tests/test_state.py:1190: AssertionError
+____________________ TestHidden3.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden3 object at 0x7dfef35d4e10>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+        a = _contract(results, self.ds)[2]
+        truth = np.asarray(TRUTH[self.ds]["anticipatory_fraction"])
+        err = np.abs(a - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_AF, (f"{self.ds}: anticipatory_fraction[{i}] = {a[i]:.4f}, "
+                                     f"abs error {err.max():.4f} > {TOL_AF}")
+E       AssertionError: hidden_3: anticipatory_fraction[2] = 0.0000, abs error 0.1450 > 0.01
+E       assert 0.14503960769520935 <= 0.01
+E        +  where 0.14503960769520935 = <built-in method max of numpy.ndarray object at 0x7dfef0098030>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0098030> = array([0.07866287, 0.0883363 , 0.14503961]).max
+
+tests/test_state.py:1201: AssertionError
+______________________ TestHidden4.test_branching_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x7dfef35d5c10>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+        A = _contract(results, self.ds)[0]
+        truth = np.asarray(TRUTH[self.ds]["branching_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_4: branching_matrix[0][0] = 0.2916, abs error 0.1073 > 0.045
+E       assert 0.10731200000000002 <= 0.045
+E        +  where 0.10731200000000002 = <built-in method max of numpy.ndarray object at 0x7dfef00980f0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef00980f0> = array([[0.107312, 0.059508, 0.057676],\n       [0.05968 , 0.069712, 0.052492],\n       [0.062208, 0.06468 , 0.099832]]).max
+
+tests/test_state.py:1170: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x7dfef35d62d0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+        A = _contract(results, self.ds)[0]
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_4: spectral radius 0.5088, abs error 0.2102 > 0.02
+E       assert (True and 0.21018687466784824 <= 0.02)
+E        +  where True = <built-in function isfinite>(0.5087985907698482)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.21018687466784824 = abs((0.5087985907698482 - 0.298611716102))
+
+tests/test_state.py:1179: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x7dfef35d69d0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[1]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_4: endogenous_fraction[0] = 0.5121, abs error 0.2359 > 0.03
+E       assert 0.23588307742567788 <= 0.03
+E        +  where 0.23588307742567788 = <built-in method max of numpy.ndarray object at 0x7dfef009bf90>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef009bf90> = array([0.23588308, 0.2087972 , 0.20637793]).max
+
+tests/test_state.py:1190: AssertionError
+____________________ TestHidden4.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden4 object at 0x7dfef35d7090>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+        a = _contract(results, self.ds)[2]
+        truth = np.asarray(TRUTH[self.ds]["anticipatory_fraction"])
+        err = np.abs(a - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_AF, (f"{self.ds}: anticipatory_fraction[{i}] = {a[i]:.4f}, "
+                                     f"abs error {err.max():.4f} > {TOL_AF}")
+E       AssertionError: hidden_4: anticipatory_fraction[1] = 0.0000, abs error 0.1806 > 0.01
+E       assert 0.18057623259479813 <= 0.01
+E        +  where 0.18057623259479813 = <built-in method max of numpy.ndarray object at 0x7dfef0098990>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0098990> = array([0.17673963, 0.18057623, 0.16669115]).max
+
+tests/test_state.py:1201: AssertionError
+______________________ TestHidden5.test_branching_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x7dfef35d7f10>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+        A = _contract(results, self.ds)[0]
+        truth = np.asarray(TRUTH[self.ds]["branching_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_5: branching_matrix[0][0] = 0.3815, abs error 0.0548 > 0.045
+E       assert 0.054779999999999995 <= 0.045
+E        +  where 0.054779999999999995 = <built-in method max of numpy.ndarray object at 0x7dfef0098690>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0098690> = array([[0.05478, 0.04262, 0.03178],\n       [0.05424, 0.05024, 0.04194],\n       [0.02928, 0.04554, 0.04578]]).max
+
+tests/test_state.py:1170: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x7dfef35e0610>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+        A = _contract(results, self.ds)[0]
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_5: spectral radius 0.6834, abs error 0.1322 > 0.02
+E       assert (True and 0.13224482318933284 <= 0.02)
+E        +  where True = <built-in function isfinite>(0.6834266929543329)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.13224482318933284 = abs((0.6834266929543329 - 0.551181869765))
+
+tests/test_state.py:1179: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x7dfef35e0d10>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[1]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_5: endogenous_fraction[1] = 0.6911, abs error 0.1269 > 0.03
+E       assert 0.12694088867107745 <= 0.03
+E        +  where 0.12694088867107745 = <built-in method max of numpy.ndarray object at 0x7dfef0098ff0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0098ff0> = array([0.11532721, 0.12694089, 0.10511251]).max
+
+tests/test_state.py:1190: AssertionError
+____________________ TestHidden5.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden5 object at 0x7dfef35d7490>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+        a = _contract(results, self.ds)[2]
+        truth = np.asarray(TRUTH[self.ds]["anticipatory_fraction"])
+        err = np.abs(a - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_AF, (f"{self.ds}: anticipatory_fraction[{i}] = {a[i]:.4f}, "
+                                     f"abs error {err.max():.4f} > {TOL_AF}")
+E       AssertionError: hidden_5: anticipatory_fraction[1] = 0.0000, abs error 0.0911 > 0.01
+E       assert 0.0910724495630156 <= 0.01
+E        +  where 0.0910724495630156 = <built-in method max of numpy.ndarray object at 0x7dfef0099290>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0099290> = array([0.07257698, 0.09107245, 0.07021813]).max
+
+tests/test_state.py:1201: AssertionError
+______________________ TestHidden6.test_branching_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x7dfef35e0490>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the branching
+        matrix is within TOL_A of the true expected number of endogenous instrument-i trades whose parent is
+        one given instrument-j trade (every trade of each evoked decision counted)."""
+        A = _contract(results, self.ds)[0]
+        truth = np.asarray(TRUTH[self.ds]["branching_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: branching_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_6: branching_matrix[2][2] = 0.2859, abs error 0.1885 > 0.045
+E       assert 0.18847999999999998 <= 0.045
+E        +  where 0.18847999999999998 = <built-in method max of numpy.ndarray object at 0x7dfef0099590>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0099590> = array([[0.14528, 0.03458, 0.0447 ],\n       [0.0222 , 0.16948, 0.05818],\n       [0.06978, 0.0238 , 0.18848]]).max
+
+tests/test_state.py:1170: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x7dfef35e0e10>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+        A = _contract(results, self.ds)[0]
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_6: spectral radius 0.7406, abs error 0.1436 > 0.02
+E       assert (True and 0.14361078459722176 <= 0.02)
+E        +  where True = <built-in function isfinite>(0.7406107845972217)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.14361078459722176 = abs((0.7406107845972217 - 0.597))
+
+tests/test_state.py:1179: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x7dfef35e1210>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of the realised share of its recorded trades that belong to evoked
+        decisions."""
+        f = _contract(results, self.ds)[1]
+        truth = np.asarray(TRUTH[self.ds]["endogenous_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: endogenous_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_6: endogenous_fraction[0] = 0.7536, abs error 0.1556 > 0.03
+E       assert 0.1555763665261558 <= 0.03
+E        +  where 0.1555763665261558 = <built-in method max of numpy.ndarray object at 0x7dfef0099b90>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef0099b90> = array([0.15557637, 0.1511337 , 0.15449804]).max
+
+tests/test_state.py:1190: AssertionError
+____________________ TestHidden6.test_anticipatory_fraction ____________________
+
+self = <test_state.TestHidden6 object at 0x7dfef35e15d0>
+results = {'hidden_1': ({'anticipatory_fraction': [Decimal('0.0'), Decimal('0.0'), Decimal('0.0')], 'branching_matrix': [[Decima...ous_fraction': [Decimal('0.5121'), Decimal('0.4808'), Decimal('0.5247')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_anticipatory_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's anticipatory
+        fraction is within TOL_AF of the realised share of its recorded trades that are anticipatory trades
+        (single-trade decisions caused by a later exogenous block)."""
+        a = _contract(results, self.ds)[2]
+        truth = np.asarray(TRUTH[self.ds]["anticipatory_fraction"])
+        err = np.abs(a - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_AF, (f"{self.ds}: anticipatory_fraction[{i}] = {a[i]:.4f}, "
+                                     f"abs error {err.max():.4f} > {TOL_AF}")
+E       AssertionError: hidden_6: anticipatory_fraction[2] = 0.0000, abs error 0.0987 > 0.01
+E       assert 0.09874863982589771 <= 0.01
+E        +  where 0.09874863982589771 = <built-in method max of numpy.ndarray object at 0x7dfef009a0d0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x7dfef009a0d0> = array([0.09211527, 0.09779006, 0.09874864]).max
+
+tests/test_state.py:1201: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+PASSED tests/test_state.py::TestHidden1::test_output_contract
+PASSED tests/test_state.py::TestHidden2::test_output_contract
+PASSED tests/test_state.py::TestHidden3::test_output_contract
+PASSED tests/test_state.py::TestHidden4::test_output_contract
+PASSED tests/test_state.py::TestHidden5::test_output_contract
+PASSED tests/test_state.py::TestHidden6::test_output_contract
+FAILED tests/test_state.py::TestHidden1::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden1::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden2::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden3::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden4::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden5::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_anticipatory_fraction - Asserti...
+FAILED tests/test_state.py::TestHidden6::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_anticipatory_fraction - Asserti...
+======================== 24 failed, 10 passed in 24.52s ========================
