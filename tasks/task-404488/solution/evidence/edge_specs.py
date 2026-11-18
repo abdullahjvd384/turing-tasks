@@ -1,4 +1,4 @@
-"""Class-edge attack: two specifications at the edges of the stated class, generated with tests/generate_data.py's
+"""Class-edge attack: three specifications at the edges of the stated class, generated with tests/generate_data.py's
 simulator (same model), several realisations each; the reference is fitted on them and they enter the tolerance rule.
 
   edge_1  every c_j = 2 s and gamma_j = 0.9 (the fastest, lightest-tailed delay law allowed: the most reaction mass
@@ -7,11 +7,15 @@ simulator (same model), several realisations each; the reference is fitted on th
           legs with probability 0.6 (the bound), a Markov-jump level at the spread bound (log-sd 0.77: sd / mean
           0.90) with mean spacing 1200 s (corr = exp(-u/1200) >= 1 - u/1200, the correlation bound itself).
   edge_2  every c_j = 20 s and gamma_j = 0.4 (the slowest, heaviest-tailed law: the most abandonment and the
-          longest extrapolation of the delay tail beyond the survival times), spectral radius near the stated
-          0.75 bound, bursts after half the decisions (1 + Poisson(2)), own-instrument legs 0.6, a log-OU level at
+          longest extrapolation of the delay tail beyond the survival times), spectral radius 0.719 (the stated
+          bound is 0.75), bursts after half the decisions (1 + Poisson(2)), own-instrument legs 0.6, a log-OU level at
           the spread bound with correlation time 2400 s (inside the correlation bound at that spread; facts.py).
 
-usage: python edge_specs.py OUT_DIR [--realisations K]   writes OUT_DIR/edge_e_kK/{trades.csv, record.csv, truth.json}
+  edge_3  edge_1 with exact reading (eps = delta = 0, the lower edge of the misread rates), common share 0.5 and the
+          base rates x 0.92 (set once before any fit, to stay under the stated trade-count cap).
+Every edge also sets eps and delta (edge_1: 0.5 / 0.15, both bounds; edge_2: 0.5 / 0).
+
+usage: python edge_specs.py OUT_DIR [--realisations K]   (the calibration used K = 4)   writes OUT_DIR/edge_e_kK/{trades.csv, record.csv, truth.json}
 """
 import importlib.util
 import os
@@ -30,15 +34,21 @@ def M3(*rows):
 
 
 EDGE = {
-    "edge_1": dict(seed=48871, days=30, B=[[.20, .05, .04], [.05, .18, .05], [.04, .06, .20]], c=[2, 2, 2], g=[.9, .9, .9],
-                   m=[.0015, .0014, .0016], amp=[.6, .5, .55], peak=[15, 14, 16], level=dict(form="jump", sd=.77, tau=1200),
+    "edge_1": dict(seed=48881, days=30, B=[[.20, .05, .04], [.05, .18, .05], [.04, .06, .20]], c=[2, 2, 2], g=[.9, .9, .9],
+                   m=[.0015, .0014, .0016], amp=[.6, .5, .55], peak=[15, 14, 16], level=dict(common=dict(form="jump", sd=0.667, tau=1200), idio=dict(form="jump", sd=0.385, tau=1200)),
+        recog=dict(eps=0.5, delta=0.15),
                    burst=dict(p=.5, law="geom", mean=3.0, mix=M3((.60, .25, .15), (.15, .60, .25), (.25, .15, .60)),
                               delay=R("exp", scale=.1))),
-    "edge_2": dict(seed=48872, days=30, B=[[.22, .044, .036], [.036, .19, .051], [.044, .036, .205]], c=[20, 20, 20], g=[.4, .4, .4],
-                   m=[.0015, .0016, .0015], amp=[.5, .6, .45], peak=[16, 15, 14], level=dict(form="logou", sd=.77, tau=2400),
+    "edge_2": dict(seed=48882, days=30, B=[[.22, .044, .036], [.036, .19, .051], [.044, .036, .205]], c=[20, 20, 20], g=[.4, .4, .4],
+                   m=[.0015, .0016, .0015], amp=[.5, .6, .45], peak=[16, 15, 14], level=dict(common=dict(form="logou", sd=0.456, tau=2400), idio=dict(form="logou", sd=0.62, tau=2400)),
+        recog=dict(eps=0.5, delta=0.0),
                    burst=dict(p=.5, law="poisson", nu=2.0, mix=M3((.60, .20, .20), (.20, .60, .20), (.20, .20, .60)),
                               delay=R("unif"))),
 }
+EDGE["edge_3"] = dict(EDGE["edge_1"], seed=48883, recog=dict(eps=0.0, delta=0.0),
+                      m=[round(0.92 * x, 6) for x in EDGE["edge_1"]["m"]],    # rescaled once before any fit (count cap)
+                      level=dict(common=dict(form="jump", sd=round(0.77 * 0.5 ** 0.5, 3), tau=1200),
+                                 idio=dict(form="jump", sd=round(0.77 * 0.5 ** 0.5, 3), tau=1200)))
 
 
 def main(out_dir, K):

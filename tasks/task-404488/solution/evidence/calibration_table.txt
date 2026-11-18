@@ -1,87 +1,115 @@
 Calibration table and tolerance arithmetic (superseded-reaction-reflexivity, #404488).
 
-Correct methods: the reference (solution/estimate.py) and the two correct alternatives (alternatives.py, variants a
-and b). Fits: the reference on the six shipped hidden files and on three fresh realisations of every hidden
-specification (generate_data.py --only hidden/dataset_<h> --seed-offset K, seed + 1000 K, K = 1, 2, 3); alt_a and
-alt_b on the six shipped hidden files and on the first fresh realisation (K = 1). Every fit that exists is used:
-fits/{ref,alt_a,alt_b}/hidden_<h>.json against tests/data/ground_truth.json, fits/<method>/hidden_<h>_o<K>.json
-against cal/hidden_<h>_o<K>/truth.json (dev/task-404488); and the reference on three realisations of each class-edge
-specification (edge_specs.py: fits/ref/edge_<e>_k<K>.json against edge/edge_<e>_k<K>/truth.json).
-Rule: each tolerance is the smallest multiple of 0.005 that is at least 1.25 x the worst absolute error over all
-these fits, for the four checked quantities: every branching-matrix entry (TOL_A), the spectral radius of the
+Correct methods over the whole stated class: the reference (solution/estimate.py) and the two correct alternatives
+(alternatives.py, variants a and b). Fits (dev/task-404488/v3cal): the reference on the six shipped hidden files
+(k = 0, truth tests/data/ground_truth.json), on three fresh realisations of every hidden specification
+(generate_data.py --only hidden/dataset_<h> --seed-offset K, seed + 1000 K, K = 1, 2, 3) and on four realisations of
+each of the three class-edge specifications (edge_specs.py, k = 0-3); alt_a and alt_b on the shipped files, the first
+fresh realisation (K = 1) and two realisations of each class edge (k = 0, 1); and the realisation check of the
+widest fit (hidden_4, K = 3: the reference with chain seeds 1 and 2, both alternatives; outlier_check.txt). Every fit
+that exists is used: v3cal/fits/<method>/<file>_k<K>[_seed<S>].json against v3cal/data/<file>_k<K>/truth.json.
+Rule (fixed before the v3 fits ran, PROJECT_LOG section 14): each tolerance is the smallest multiple of 0.005 that
+is at least 1.25 x the worst absolute error over all these fits, hidden specifications and class edges together, for the four checked quantities: every branching-matrix entry (TOL_A), the spectral radius of the
 submitted matrix (TOL_RHO), every endogenous fraction (TOL_F) and every abandoned share (TOL_Q). The arithmetic is
 exact (fractions): worst error w as a fraction, 5/4 w, rounded up to the 1/200 grid.
 
-k = 0: the shipped hidden file; k >= 1: fresh realisation with seed + 1000 k
-method    k     file    A max  rho err    f max    q max
-ref       0    edge_1   0.0444  -0.0429   0.0184   0.0087
-ref       0    edge_2   0.0292  -0.0165   0.0090   0.0066
-ref       0  hidden_1   0.0222  -0.0150   0.0125   0.0249
-ref       0  hidden_2   0.0153  -0.0071   0.0123   0.0195
-ref       0  hidden_3   0.0396  -0.0267   0.0189   0.0284
-ref       0  hidden_4   0.0455  -0.0104   0.0228   0.0064
-ref       0  hidden_5   0.0224  +0.0197   0.0084   0.0248
-ref       0  hidden_6   0.0312  -0.0118   0.0156   0.0260
-ref       1    edge_1   0.0219  -0.0235   0.0177   0.0033
-ref       1    edge_2   0.0387  -0.0014   0.0080   0.0147
-ref       1  hidden_1   0.0203  -0.0262   0.0108   0.0089
-ref       1  hidden_2   0.0298  -0.0139   0.0175   0.0188
-ref       1  hidden_3   0.0458  -0.0686   0.0238   0.0196
-ref       1  hidden_4   0.0216  -0.0158   0.0064   0.0043
-ref       1  hidden_5   0.0301  +0.0093   0.0182   0.0093
-ref       1  hidden_6   0.0208  +0.0094   0.0085   0.0242
-ref       2    edge_1   0.0321  -0.0268   0.0169   0.0062
-ref       2    edge_2   0.0300  -0.0126   0.0034   0.0052
-ref       2  hidden_1   0.0276  -0.0049   0.0108   0.0106
-ref       2  hidden_2   0.0442  -0.0071   0.0045   0.0190
-ref       2  hidden_3   0.0176  -0.0017   0.0022   0.0186
-ref       2  hidden_4   0.0217  -0.0040   0.0134   0.0123
-ref       2  hidden_5   0.0315  -0.0115   0.0112   0.0208
-ref       2  hidden_6   0.0481  +0.0136   0.0088   0.0191
-ref       3  hidden_1   0.0266  -0.0182   0.0162   0.0093
-ref       3  hidden_2   0.0141  +0.0101   0.0085   0.0180
-ref       3  hidden_3   0.0671  -0.0193   0.0275   0.0144
-ref       3  hidden_4   0.0362  -0.0106   0.0120   0.0204
-ref       3  hidden_5   0.0313  +0.0028   0.0033   0.0147
-ref       3  hidden_6   0.0214  -0.0063   0.0057   0.0086
-alt_a     0  hidden_1   0.0167  -0.0082   0.0093   0.0246
-alt_a     0  hidden_2   0.0144  -0.0058   0.0099   0.0161
-alt_a     0  hidden_3   0.0265  -0.0134   0.0124   0.0212
-alt_a     0  hidden_4   0.0355  -0.0074   0.0154   0.0201
-alt_a     0  hidden_5   0.0303  +0.0161   0.0097   0.0245
-alt_a     0  hidden_6   0.0243  +0.0048   0.0078   0.0292
-alt_a     1  hidden_1   0.0154  -0.0170   0.0070   0.0094
-alt_a     1  hidden_2   0.0241  -0.0047   0.0138   0.0169
-alt_a     1  hidden_3   0.0396  -0.0681   0.0227   0.0229
-alt_a     1  hidden_4   0.0333  -0.0093   0.0130   0.0102
-alt_a     1  hidden_5   0.0242  +0.0038   0.0156   0.0100
-alt_a     1  hidden_6   0.0274  +0.0181   0.0054   0.0235
-alt_b     0  hidden_1   0.0291  +0.0025   0.0056   0.0204
-alt_b     0  hidden_2   0.0137  -0.0053   0.0123   0.0168
-alt_b     0  hidden_3   0.0287  -0.0160   0.0125   0.0247
-alt_b     0  hidden_4   0.0250  -0.0057   0.0128   0.0099
-alt_b     0  hidden_5   0.0256  +0.0213   0.0097   0.0203
-alt_b     0  hidden_6   0.0212  -0.0004   0.0078   0.0266
-alt_b     1  hidden_1   0.0151  -0.0072   0.0019   0.0046
-alt_b     1  hidden_2   0.0156  -0.0116   0.0118   0.0215
-alt_b     1  hidden_3   0.0395  -0.0657   0.0220   0.0243
-alt_b     1  hidden_4   0.0312  -0.0050   0.0131   0.0064
-alt_b     1  hidden_5   0.0237  +0.0155   0.0117   0.0105
-alt_b     1  hidden_6   0.0239  +0.0137   0.0061   0.0283
+k = 0: the shipped hidden file; k >= 1: fresh realisation with seed + 1000 k; kKsS: the same file fitted with chain seed S instead of the method's fixed seed (outlier_check.txt)
+method      k     file    A max  rho err    f max    q max
+ref         0    edge_1   0.0283  -0.0018   0.0101   0.0190
+ref         0    edge_2   0.0647  -0.0350   0.0089   0.0267
+ref         0    edge_3   0.0269  -0.0063   0.0151   0.0290
+ref         0  hidden_1   0.0444  -0.0017   0.0068   0.0088
+ref         0  hidden_2   0.0577  +0.0230   0.0123   0.0141
+ref         0  hidden_3   0.0296  +0.0236   0.0112   0.0087
+ref         0  hidden_4   0.0333  +0.0276   0.0122   0.0175
+ref         0  hidden_5   0.0331  -0.0011   0.0127   0.0173
+ref         0  hidden_6   0.0345  +0.0625   0.0109   0.0437
+ref         1    edge_1   0.0260  -0.0084   0.0136   0.0095
+ref         1    edge_2   0.0619  -0.0123   0.0206   0.0131
+ref         1    edge_3   0.0154  +0.0110   0.0154   0.0268
+ref         1  hidden_1   0.0423  -0.0211   0.0262   0.0187
+ref         1  hidden_2   0.0363  +0.0467   0.0064   0.0303
+ref         1  hidden_3   0.0417  +0.0292   0.0124   0.0237
+ref         1  hidden_4   0.0218  -0.0064   0.0109   0.0218
+ref         1  hidden_5   0.0615  -0.0168   0.0089   0.0288
+ref         1  hidden_6   0.0368  +0.0388   0.0124   0.0407
+ref         2    edge_1   0.0333  -0.0245   0.0105   0.0075
+ref         2    edge_2   0.0704  -0.0292   0.0091   0.0411
+ref         2    edge_3   0.0257  -0.0011   0.0123   0.0258
+ref         2  hidden_1   0.0146  -0.0000   0.0055   0.0107
+ref         2  hidden_2   0.0137  +0.0051   0.0079   0.0123
+ref         2  hidden_3   0.0432  +0.0632   0.0132   0.0421
+ref         2  hidden_4   0.0391  +0.0180   0.0088   0.0048
+ref         2  hidden_5   0.0263  +0.0207   0.0163   0.0257
+ref         2  hidden_6   0.0421  +0.0569   0.0065   0.0547
+ref         3    edge_1   0.0311  -0.0153   0.0119   0.0187
+ref         3    edge_2   0.0612  -0.0316   0.0136   0.0145
+ref         3    edge_3   0.0263  -0.0053   0.0130   0.0152
+ref         3  hidden_1   0.0267  +0.0160   0.0163   0.0161
+ref         3  hidden_2   0.0328  +0.0034   0.0063   0.0175
+ref         3  hidden_3   0.0266  -0.0001   0.0179   0.0193
+ref         3  hidden_4   0.0801  +0.0901   0.0097   0.0457
+ref         3  hidden_5   0.0441  +0.0098   0.0172   0.0130
+ref         3  hidden_6   0.0191  +0.0098   0.0207   0.0313
+ref       3s1  hidden_4   0.0741  +0.0852   0.0076   0.0417
+ref       3s2  hidden_4   0.0918  +0.0975   0.0111   0.0497
+alt_a       0    edge_1   0.0242  +0.0074   0.0046   0.0145
+alt_a       0    edge_2   0.0657  -0.0893   0.0144   0.0461
+alt_a       0    edge_3   0.0206  -0.0044   0.0101   0.0213
+alt_a       0  hidden_1   0.0326  +0.0153   0.0113   0.0149
+alt_a       0  hidden_2   0.0402  +0.0229   0.0115   0.0227
+alt_a       0  hidden_3   0.0294  +0.0218   0.0097   0.0125
+alt_a       0  hidden_4   0.0396  +0.0172   0.0093   0.0157
+alt_a       0  hidden_5   0.0166  -0.0054   0.0147   0.0192
+alt_a       0  hidden_6   0.0387  +0.0477   0.0127   0.0424
+alt_a       1    edge_1   0.0136  -0.0024   0.0082   0.0085
+alt_a       1    edge_2   0.0594  -0.0562   0.0209   0.0299
+alt_a       1    edge_3   0.0149  +0.0180   0.0086   0.0220
+alt_a       1  hidden_1   0.0390  -0.0413   0.0268   0.0156
+alt_a       1  hidden_2   0.0159  +0.0123   0.0056   0.0116
+alt_a       1  hidden_3   0.0359  -0.0086   0.0053   0.0274
+alt_a       1  hidden_4   0.0366  -0.0251   0.0224   0.0435
+alt_a       1  hidden_5   0.0442  -0.0293   0.0151   0.0213
+alt_a       1  hidden_6   0.0357  +0.0191   0.0151   0.0271
+alt_a       3  hidden_4   0.0604  +0.0593   0.0192   0.0402
+alt_b       0    edge_1   0.0207  +0.0025   0.0092   0.0177
+alt_b       0    edge_2   0.0632  -0.0729   0.0161   0.0317
+alt_b       0    edge_3   0.0253  -0.0118   0.0148   0.0235
+alt_b       0  hidden_1   0.0447  -0.0047   0.0090   0.0092
+alt_b       0  hidden_2   0.0557  +0.0066   0.0118   0.0227
+alt_b       0  hidden_3   0.0208  +0.0218   0.0112   0.0098
+alt_b       0  hidden_4   0.0236  +0.0083   0.0095   0.0152
+alt_b       0  hidden_5   0.0252  +0.0075   0.0142   0.0232
+alt_b       0  hidden_6   0.0356  +0.0342   0.0051   0.0387
+alt_b       1    edge_1   0.0230  -0.0105   0.0144   0.0096
+alt_b       1    edge_2   0.0512  -0.0372   0.0199   0.0207
+alt_b       1    edge_3   0.0150  +0.0091   0.0136   0.0226
+alt_b       1  hidden_1   0.0580  -0.0580   0.0294   0.0321
+alt_b       1  hidden_2   0.0165  +0.0034   0.0114   0.0108
+alt_b       1  hidden_3   0.0375  +0.0232   0.0104   0.0303
+alt_b       1  hidden_4   0.0231  -0.0105   0.0117   0.0190
+alt_b       1  hidden_5   0.0446  -0.0039   0.0106   0.0309
+alt_b       1  hidden_6   0.0325  +0.0126   0.0135   0.0208
+alt_b       3  hidden_4   0.0712  +0.0821   0.0054   0.0432
 
-TOL_A: worst 0.067139 (ref k3 hidden_3); 1.25 x 0.067139 = 0.083924 -> ceil(0.083924 x 200) / 200 = 17/200 = 0.085
-    tests/test_state.py TOL_A = 0.085: equal; stated in instruction.md
-TOL_RHO: worst 0.068636 (ref k1 hidden_3); 1.25 x 0.068636 = 0.085795 -> ceil(0.085795 x 200) / 200 = 9/100 = 0.090
-    tests/test_state.py TOL_RHO = 0.090: equal; stated in instruction.md
-TOL_F: worst 0.027470 (ref k3 hidden_3); 1.25 x 0.027470 = 0.034338 -> ceil(0.034338 x 200) / 200 = 7/200 = 0.035
-    tests/test_state.py TOL_F = 0.035: equal; stated in instruction.md
-TOL_Q: worst 0.029243 (alt_a k0 hidden_6); 1.25 x 0.029243 = 0.036554 -> ceil(0.036554 x 200) / 200 = 1/25 = 0.040
-    tests/test_state.py TOL_Q = 0.040: equal; stated in instruction.md
+TOL_A: worst 0.091850 (ref k3s2 hidden_4); 1.25 x 0.091850 = 0.114812 -> ceil(0.114812 x 200) / 200 = 23/200 = 0.115   (hidden specifications alone: worst 0.091850)
+    tests/test_state.py TOL_A = 0.115: equal; stated in instruction.md
+TOL_RHO: worst 0.097478 (ref k3s2 hidden_4); 1.25 x 0.097478 = 0.121848 -> ceil(0.121848 x 200) / 200 = 1/8 = 0.125   (hidden specifications alone: worst 0.097478)
+    tests/test_state.py TOL_RHO = 0.125: equal; stated in instruction.md
+TOL_F: worst 0.029441 (alt_b k1 hidden_1); 1.25 x 0.029441 = 0.036801 -> ceil(0.036801 x 200) / 200 = 1/25 = 0.040   (hidden specifications alone: worst 0.029441)
+    tests/test_state.py TOL_F = 0.040: equal; stated in instruction.md
+TOL_Q: worst 0.054675 (ref k2 hidden_6); 1.25 x 0.054675 = 0.068344 -> ceil(0.068344 x 200) / 200 = 7/100 = 0.070   (hidden specifications alone: worst 0.054675)
+    tests/test_state.py TOL_Q = 0.070: equal; stated in instruction.md
 
-54 fits; per method worst (A / |rho| / f / q):
-  ref      0.0671 / 0.0686 / 0.0275 / 0.0284  (30 fits, k = [0, 1, 2, 3])
-  alt_a    0.0396 / 0.0681 / 0.0227 / 0.0292  (12 fits, k = [0, 1])
-  alt_b    0.0395 / 0.0657 / 0.0220 / 0.0283  (12 fits, k = [0, 1])
+76 fits; per method worst (A / |rho| / f / q):
+  ref      hidden 0.0918 / 0.0975 / 0.0262 / 0.0547  (26 fits, k = ['0', '1', '2', '3', '3s1', '3s2'])
+  ref      edge   0.0704 / 0.0350 / 0.0206 / 0.0411  (12 fits, k = ['0', '1', '2', '3'])
+  alt_a    hidden 0.0604 / 0.0593 / 0.0268 / 0.0435  (13 fits, k = ['0', '1', '3'])
+  alt_a    edge   0.0657 / 0.0893 / 0.0209 / 0.0461  (6 fits, k = ['0', '1'])
+  alt_b    hidden 0.0712 / 0.0821 / 0.0294 / 0.0432  (13 fits, k = ['0', '1', '3'])
+  alt_b    edge   0.0632 / 0.0729 / 0.0199 / 0.0317  (6 fits, k = ['0', '1'])
 
 reference on the development files (not part of the rule):
-  dataset_1: A 0.0293  rho -0.0249  f 0.0085  q 0.0079
+  dataset_1: A 0.0545  rho +0.0464  f 0.0317  q 0.0200
+  dataset_2: A 0.0320  rho +0.0294  f 0.0062  q 0.0322
+  dataset_3: A 0.0233  rho +0.0159  f 0.0102  q 0.0239

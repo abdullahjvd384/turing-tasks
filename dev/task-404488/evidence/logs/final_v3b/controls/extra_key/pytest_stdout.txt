@@ -1,0 +1,1300 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 34 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                   [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x772f3878d510>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and abandoned_share (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions and shares in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+______________________ TestHidden1.test_branching_matrix _______________________
+
+self = <test_state.TestHidden1 object at 0x772f34bc31d0>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the trade-level
+        (potential) branching matrix is within TOL_A of its true value (entry [i][j]: the expected number
+        of instrument-i trades directly evoked by one instrument-j trade)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x772f34bc3890>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden1.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden1 object at 0x772f34bcc050>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of its true value (the realised share of the instrument's recorded trades
+        that belong to evoked decisions)."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden1.test_abandoned_share _______________________
+
+self = <test_state.TestHidden1 object at 0x772f34bcc790>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_abandoned_share(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's
+        abandoned-reaction share (pending reactions abandoned because a later trade on the same instrument
+        was a cut and ended their parent's liveness) is within TOL_Q of its true value."""
+>       q = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x772f34bcce90>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and abandoned_share (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions and shares in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+______________________ TestHidden2.test_branching_matrix _______________________
+
+self = <test_state.TestHidden2 object at 0x772f34bcd4d0>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the trade-level
+        (potential) branching matrix is within TOL_A of its true value (entry [i][j]: the expected number
+        of instrument-i trades directly evoked by one instrument-j trade)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x772f34bcdb90>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden2.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden2 object at 0x772f34bce2d0>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of its true value (the realised share of the instrument's recorded trades
+        that belong to evoked decisions)."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden2.test_abandoned_share _______________________
+
+self = <test_state.TestHidden2 object at 0x772f34bce990>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_abandoned_share(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's
+        abandoned-reaction share (pending reactions abandoned because a later trade on the same instrument
+        was a cut and ended their parent's liveness) is within TOL_Q of its true value."""
+>       q = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x772f34bcf150>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and abandoned_share (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions and shares in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+______________________ TestHidden3.test_branching_matrix _______________________
+
+self = <test_state.TestHidden3 object at 0x772f34bcf790>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the trade-level
+        (potential) branching matrix is within TOL_A of its true value (entry [i][j]: the expected number
+        of instrument-i trades directly evoked by one instrument-j trade)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x772f34bcfe50>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden3.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden3 object at 0x772f34bdc590>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of its true value (the realised share of the instrument's recorded trades
+        that belong to evoked decisions)."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden3.test_abandoned_share _______________________
+
+self = <test_state.TestHidden3 object at 0x772f34bdcc50>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_abandoned_share(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's
+        abandoned-reaction share (pending reactions abandoned because a later trade on the same instrument
+        was a cut and ended their parent's liveness) is within TOL_Q of its true value."""
+>       q = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x772f34bdd490>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and abandoned_share (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions and shares in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+______________________ TestHidden4.test_branching_matrix _______________________
+
+self = <test_state.TestHidden4 object at 0x772f34bddad0>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the trade-level
+        (potential) branching matrix is within TOL_A of its true value (entry [i][j]: the expected number
+        of instrument-i trades directly evoked by one instrument-j trade)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x772f34bde190>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden4.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden4 object at 0x772f34bde890>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of its true value (the realised share of the instrument's recorded trades
+        that belong to evoked decisions)."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden4.test_abandoned_share _______________________
+
+self = <test_state.TestHidden4 object at 0x772f34bce450>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_abandoned_share(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's
+        abandoned-reaction share (pending reactions abandoned because a later trade on the same instrument
+        was a cut and ended their parent's liveness) is within TOL_Q of its true value."""
+>       q = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x772f34bde6d0>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and abandoned_share (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions and shares in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+______________________ TestHidden5.test_branching_matrix _______________________
+
+self = <test_state.TestHidden5 object at 0x772f34bdd850>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the trade-level
+        (potential) branching matrix is within TOL_A of its true value (entry [i][j]: the expected number
+        of instrument-i trades directly evoked by one instrument-j trade)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x772f34bdeb50>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden5.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden5 object at 0x772f34bdef50>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of its true value (the realised share of the instrument's recorded trades
+        that belong to evoked decisions)."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden5.test_abandoned_share _______________________
+
+self = <test_state.TestHidden5 object at 0x772f34bdf310>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_abandoned_share(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's
+        abandoned-reaction share (pending reactions abandoned because a later trade on the same instrument
+        was a cut and ended their parent's liveness) is within TOL_Q of its true value."""
+>       q = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x772f34bdf750>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys branching_matrix (a list of 3 lists of 3 JSON
+        numbers), endogenous_fraction and abandoned_share (each a list of 3 JSON numbers); strings and
+        booleans are rejected; values finite, matrix entries non-negative, fractions and shares in [0, 1]
+        (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+______________________ TestHidden6.test_branching_matrix _______________________
+
+self = <test_state.TestHidden6 object at 0x772f34bdfb10>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_branching_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the trade-level
+        (potential) branching matrix is within TOL_A of its true value (entry [i][j]: the expected number
+        of instrument-i trades directly evoked by one instrument-j trade)."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x772f34be0090>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted branching matrix is within TOL_RHO of the true spectral radius."""
+>       A = _contract(results, self.ds)[0]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1176: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_____________________ TestHidden6.test_endogenous_fraction _____________________
+
+self = <test_state.TestHidden6 object at 0x772f34be06d0>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_endogenous_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's endogenous
+        fraction is within TOL_F of its true value (the realised share of the instrument's recorded trades
+        that belong to evoked decisions)."""
+>       f = _contract(results, self.ds)[1]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+_______________________ TestHidden6.test_abandoned_share _______________________
+
+self = <test_state.TestHidden6 object at 0x772f34be0cd0>
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_abandoned_share(self, results):
+        """The output first passes the complete contract (_contract); then every instrument's
+        abandoned-reaction share (pending reactions abandoned because a later trade on the same instrument
+        was a cut and ended their parent's liveness) is within TOL_Q of its true value."""
+>       q = _contract(results, self.ds)[2]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'abandoned_share': [Decimal('0.362741'), Decimal('0.427791'), Decimal('0.480367')], 'branching_matrix':..., Decimal('0.396122')], 'spectral_radius': Decimal('0.7476731344964818')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys branching_matrix, endogenous_fraction and
+        abandoned_share; branching_matrix is a list of 3 lists of 3 JSON numbers, endogenous_fraction and
+        abandoned_share each a list of 3 JSON numbers (integers or decimal literals, never strings or
+        booleans, checked before any conversion); every value is finite; matrix entries are non-negative and
+        fractions and shares lie in [0, 1], all checked on the exact written values (so -1e-324, which a
+        float would round to -0.0, is negative). Returns (A, f, q) only if every check holds. Every test that
+        grades accuracy calls this first, so no correctness comparison ever runs on a non-conforming
+        artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"branching_matrix", "endogenous_fraction", "abandoned_share"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['abandoned_share', 'branching_matrix', 'endogenous_fraction']; missing [], extra ['spectral_radius']
+E       assert {'abandoned_s...ctral_radius'} == {'abandoned_s...ous_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1074: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden1::test_abandoned_share - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden2::test_abandoned_share - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden3::test_abandoned_share - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden4::test_abandoned_share - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden5::test_abandoned_share - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_branching_matrix - AssertionErr...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_endogenous_fraction - Assertion...
+FAILED tests/test_state.py::TestHidden6::test_abandoned_share - AssertionErro...
+======================== 30 failed, 4 passed in 21.62s =========================

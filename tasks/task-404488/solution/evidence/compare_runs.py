@@ -8,6 +8,7 @@ usage: python compare_runs.py [task_dir]
 """
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -66,7 +67,7 @@ if alt_path.exists():
     alts = json.loads(alt_path.read_text())
     ref_out = {ds: v["output"] for ds, v in diag.items()}
     for name, r in alts.items():
-        dg = json.loads((HERE / "logs" / name / "diagnostics.json").read_text())
+        dg = json.loads((Path(os.environ.get("CONTROLS_LOGS") or HERE / "logs") / name / "diagnostics.json").read_text())
         dist = [0.0, 0.0, 0.0]
         for ds, v in dg.items():
             for c, key in enumerate(OUT_KEYS):

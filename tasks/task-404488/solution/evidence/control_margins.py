@@ -1,6 +1,6 @@
 """Worst check / tolerance per shipped hidden file for every stored estimate (the reference in oracle_answers.json,
 the negative science controls in replay_answers.json and, if present, the correct alternatives' laptop fits
-dev/task-404488/fits/{alt_a,alt_b}/hidden_<h>.json), with the tolerances of tests/test_state.py. A ratio above 1
+dev/task-404488/v3cal/fits/{alt_a,alt_b}/hidden_<h>_k0.json), with the tolerances of tests/test_state.py. A ratio above 1
 fails that file. Checks: A = every branching-matrix entry, R = spectral radius of the submitted matrix,
 f = endogenous fractions, q = abandoned shares.
 usage: python control_margins.py [dev_task_dir] > control_margins.txt
@@ -29,7 +29,7 @@ sha_of = {i: s for s, i in order.items()}
 methods = {"reference": oracle}
 methods.update(json.loads((HERE / "replay_answers.json").read_text()))
 for alt in ("alt_a", "alt_b"):
-    files = [DEV / "fits" / alt / f"hidden_{h}.json" for h in range(1, 7)]
+    files = [DEV / "v3cal" / "fits" / alt / f"hidden_{h}_k0.json" for h in range(1, 7)]
     if all(f.exists() for f in files):
         methods[f"{alt} (laptop fit)"] = {sha_of[h]: json.loads(f.read_text()) for h, f in enumerate(files, 1)}
 

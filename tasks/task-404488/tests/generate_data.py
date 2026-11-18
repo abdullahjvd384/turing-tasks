@@ -5,14 +5,17 @@ continuous record of 30 days, trade times in seconds from 00:00 of the first day
 
 Generative model
   * Exogenous decisions on instrument i arise as a Cox process with intensity L_i(t) m_i s_i(t):
-    s_i(t) = 1 + amp_i cos(2 pi (hour(t) - peak_i) / 24) (the same every day), L_i a hidden activity level with
-    mean 1, exogenous, independent between instruments, one law for the three; its form differs between datasets:
+    s_i(t) = 1 + amp_i cos(2 pi (hour(t) - peak_i) / 24) (the same every day), L_i = C(t) D_i(t) a hidden activity
+    level with mean 1: a common factor C shared by the three instruments times an instrument factor D_i; C, D_0, D_1,
+    D_2 are mutually independent, exogenous (no trade influences them), D_0, D_1, D_2 have one law; the two factors'
+    form (the same for C and D_i in a dataset) differs between datasets:
       jump        a fresh log-normal value at the events of a Poisson process (mean spacing tau)
       logou       exp of a stationary Ornstein-Uhlenbeck process (correlation time tau), constant on a 10-s grid
       semimarkov  gamma(3) regimes of mean length tau, a fresh log-normal value per regime
-    Every form is log-normal with the same law at every time and satisfies corr(L(t), L(t+u)) >= 1 - u/1200 for
+    Every factor is log-normal with the same law at every time and satisfies corr(X(t), X(t+u)) >= 1 - u/1200 for
     u >= 30 s (jump / semimarkov: corr = P(no switch in u) >= 1 - u/tau with tau >= 1300 s; logou: checked in
-    solution/evidence/facts.txt). The level starts stationary (3 h burn-in); no trade or decision exists before 0.
+    solution/evidence/facts.txt). The common share sd_C^2 / (sd_C^2 + sd_D^2) of the log-variance is the correlation
+    of two instruments' log levels. The factors start stationary (3 h burn-in); no trade or decision exists before 0.
   * Bursts. Every decision (exogenous or evoked) is a burst with probability p: its primary (first) trade is
     followed by n further trades (legs), 1 <= n <= 12 (law of n: 1 + Poisson(nu), geometric with the given mean or
     uniform on 1..nmax, each truncated at 12), 0.01-2 s after the primary in true time, instruments drawn
@@ -20,12 +23,15 @@ Generative model
     lead bursts. Every trade of a decision has the decision's cause (exogenous or evoked).
   * Evocation with supersession. Every trade x of instrument j, whatever its role, has potential reactions:
     Poisson(B[i][j]) decisions on instrument i, at delays from g_j, a truncated Lomax shifted by the 0.05-s
-    reaction latency (density ~ (1 + (s - 0.05)/c_j)^-(1 + gamma_j) on [0.05, 600.05] s). x is LIVE until 0.05 s
-    after the first later trade on instrument j that belongs to a DIFFERENT decision (its supersession); trades of
-    the same decision never supersede each other. A potential reaction whose time comes when its parent is no
-    longer live is abandoned (it never happens). The process is simulated event by event in true time: every trade
-    pushes its legs and potential reactions onto a heap; a popped reaction is dropped if its parent is no longer
-    live.
+    reaction latency (density ~ (1 + (s - 0.05)/c_j)^-(1 + gamma_j) on [0.05, 600.05] s).
+  * Imperfect recognition (cuts). Every trade on instrument j after the first is a cut with probability 1 - delta
+    if its decision differs from the previous trade's on j, and with probability eps if it is the same decision; the
+    draw is made at the trade's time, independently of everything else given that comparison (recog = eps, delta of
+    the dataset, the same for the three instruments; stated eps <= 0.5, delta <= 0.15). A trade x of instrument j is
+    LIVE until 0.05 s after the first later cut on instrument j (its supersession; infinite if none). A potential
+    reaction whose time comes when its parent is no longer live is abandoned (it never happens). The process is
+    simulated event by event in true time: every trade pushes its legs and potential reactions onto a heap; a popped
+    reaction is dropped if its parent is no longer live. The record does not mark cuts.
 
 Truth (from the generating parameters and the simulated latent structure; nothing is fitted, the oracle plays no
 part):
@@ -33,7 +39,7 @@ part):
   parent trade that stays live over the whole delay support), its spectral radius; per instrument the realised
   share of endogenous trades and the realised abandoned share, the mean over the instrument's trades x of
   1 - G_j(e_x - t_x), e_x the end of x's liveness (infinite if never superseded), G_j the distribution function
-  of g_j.
+  of g_j. Also recorded (not graded): the recognition errors and the realised misread counts.
 
 Usage:
   python generate_data.py <out_dir> [--dev-truth FILE]      all development and hidden files + ground_truth.json
@@ -66,40 +72,49 @@ def M3(*rows):
 
 
 SHIP = {
-    "dev/dataset_1": dict(seed=4891, days=N_DAYS, B=[[0.2025, 0.0405, 0.0304], [0.0506, 0.1721, 0.0405], [0.0304, 0.0506, 0.1923]], c=[2.5, 9, 17], g=[0.85, 0.6, 0.43],
-        m=[0.0015, 0.0014, 0.0016], amp=[0.5, 0.4, 0.55], peak=[15, 16, 14], level=dict(form="jump", sd=0.72, tau=1500),
+    "dev/dataset_1": dict(seed=4901, days=N_DAYS, B=[[0.2025, 0.0405, 0.0304], [0.0506, 0.1721, 0.0405], [0.0304, 0.0506, 0.1923]], c=[2.5, 9, 17], g=[0.85, 0.6, 0.43],
+        m=[0.0015, 0.0014, 0.0016], amp=[0.5, 0.4, 0.55], peak=[15, 16, 14], level=dict(common=dict(form="jump", sd=0.558, tau=1500), idio=dict(form="jump", sd=0.455, tau=1500)),
+        recog=dict(eps=0.18, delta=0.05),
         burst=dict(p=0.44, law="geom", mean=3.5, mix=M3((0.76, 0.14, 0.1), (0.12, 0.74, 0.14), (0.1, 0.14, 0.76)),
                    delay=R('exp', scale=0.5))),
-    "dev/dataset_2": dict(seed=4892, days=N_DAYS, B=[[0.18, 0.03, 0.04], [0.04, 0.2, 0.03], [0.05, 0.04, 0.16]], c=[15, 2.2, 6], g=[0.45, 0.9, 0.65],
-        m=[0.00132, 0.00141, 0.00141], amp=[0.45, 0.55, 0.5], peak=[16, 15, 17], level=dict(form="logou", sd=0.7, tau=2100),
+    "dev/dataset_2": dict(seed=4902, days=N_DAYS, B=[[0.18, 0.03, 0.04], [0.04, 0.2, 0.03], [0.05, 0.04, 0.16]], c=[15, 2.2, 6], g=[0.45, 0.9, 0.65],
+        m=[0.00132, 0.00141, 0.00141], amp=[0.45, 0.55, 0.5], peak=[16, 15, 17], level=dict(common=dict(form="logou", sd=0.495, tau=2100), idio=dict(form="logou", sd=0.495, tau=2100)),
+        recog=dict(eps=0.28, delta=0.09),
         burst=dict(p=0.48, law="poisson", nu=2.6, mix=M3((0.8, 0.12, 0.08), (0.1, 0.7, 0.2), (0.15, 0.1, 0.75)),
                    delay=R('unif'))),
-    "dev/dataset_3": dict(seed=4893, days=N_DAYS, B=[[0.1388, 0.0434, 0.0173], [0.1041, 0.1214, 0.0347], [0.0867, 0.0347, 0.1301]], c=[3, 12, 19], g=[0.8, 0.5, 0.42],
-        m=[0.00143, 0.00116, 0.00125], amp=[0.55, 0.5, 0.45], peak=[14, 15, 16], level=dict(form="semimarkov", sd=0.72, tau=1600),
+    "dev/dataset_3": dict(seed=4903, days=N_DAYS, B=[[0.1388, 0.0434, 0.0173], [0.1041, 0.1214, 0.0347], [0.0867, 0.0347, 0.1301]], c=[3, 12, 19], g=[0.8, 0.5, 0.42],
+        m=[0.00143, 0.00116, 0.00125], amp=[0.55, 0.5, 0.45], peak=[14, 15, 16], level=dict(common=dict(form="semimarkov", sd=0.58, tau=1600), idio=dict(form="semimarkov", sd=0.426, tau=1600)),
+        recog=dict(eps=0.1, delta=0.11),
         burst=dict(p=0.4, law="fixed", nmax=9, mix=M3((0.7, 0.2, 0.1), (0.15, 0.65, 0.2), (0.08, 0.12, 0.8)),
                    delay=R('beta', a=2, b=3))),
-    "hidden/dataset_1": dict(seed=48911, days=N_DAYS, B=[[0.1972, 0.0394, 0.0296], [0.0493, 0.1676, 0.0394], [0.0296, 0.0493, 0.1873]], c=[2.4, 8, 18], g=[0.85, 0.6, 0.42],
-        m=[0.00138, 0.00128, 0.00138], amp=[0.5, 0.45, 0.55], peak=[15, 14, 16], level=dict(form="jump", sd=0.74, tau=1400),
+    "hidden/dataset_1": dict(seed=49011, days=N_DAYS, B=[[0.1972, 0.0394, 0.0296], [0.0493, 0.1676, 0.0394], [0.0296, 0.0493, 0.1873]], c=[2.4, 8, 18], g=[0.85, 0.6, 0.42],
+        m=[0.00138, 0.00128, 0.00138], amp=[0.5, 0.45, 0.55], peak=[15, 14, 16], level=dict(common=dict(form="jump", sd=0.573, tau=1400), idio=dict(form="jump", sd=0.468, tau=1400)),
+        recog=dict(eps=0.2, delta=0.06),
         burst=dict(p=0.45, law="geom", mean=3.6, mix=M3((0.78, 0.12, 0.1), (0.1, 0.72, 0.18), (0.12, 0.13, 0.75)),
                    delay=R('exp', scale=0.45))),
-    "hidden/dataset_2": dict(seed=48912, days=N_DAYS, B=[[0.1782, 0.0297, 0.0396], [0.0396, 0.198, 0.0297], [0.0495, 0.0396, 0.1584]], c=[16, 2.2, 6], g=[0.45, 0.9, 0.65],
-        m=[0.00135, 0.00146, 0.00146], amp=[0.45, 0.6, 0.5], peak=[16, 15, 17], level=dict(form="logou", sd=0.72, tau=2100),
+    "hidden/dataset_2": dict(seed=49012, days=N_DAYS, B=[[0.1782, 0.0297, 0.0396], [0.0396, 0.198, 0.0297], [0.0495, 0.0396, 0.1584]], c=[16, 2.2, 6], g=[0.45, 0.9, 0.65],
+        m=[0.00135, 0.00146, 0.00146], amp=[0.45, 0.6, 0.5], peak=[16, 15, 17], level=dict(common=dict(form="logou", sd=0.509, tau=2100), idio=dict(form="logou", sd=0.509, tau=2100)),
+        recog=dict(eps=0.32, delta=0.1),
         burst=dict(p=0.5, law="poisson", nu=2.5, mix=M3((0.82, 0.1, 0.08), (0.12, 0.72, 0.16), (0.1, 0.15, 0.75)),
                    delay=R('unif'))),
-    "hidden/dataset_3": dict(seed=48913, days=N_DAYS, B=[[0.1375, 0.043, 0.0172], [0.1031, 0.1203, 0.0344], [0.0859, 0.0344, 0.1289]], c=[3, 12, 20], g=[0.8, 0.5, 0.4],
-        m=[0.0013, 0.00104, 0.00113], amp=[0.5, 0.55, 0.45], peak=[14, 15, 16], level=dict(form="semimarkov", sd=0.74, tau=1700),
+    "hidden/dataset_3": dict(seed=49013, days=N_DAYS, B=[[0.1375, 0.043, 0.0172], [0.1031, 0.1203, 0.0344], [0.0859, 0.0344, 0.1289]], c=[3, 12, 20], g=[0.8, 0.5, 0.4],
+        m=[0.0013, 0.00104, 0.00113], amp=[0.5, 0.55, 0.45], peak=[14, 15, 16], level=dict(common=dict(form="semimarkov", sd=0.619, tau=1700), idio=dict(form="semimarkov", sd=0.405, tau=1700)),
+        recog=dict(eps=0.12, delta=0.04),
         burst=dict(p=0.4, law="fixed", nmax=9, mix=M3((0.7, 0.18, 0.12), (0.15, 0.68, 0.17), (0.1, 0.2, 0.7)),
                    delay=R('beta', a=2, b=3))),
-    "hidden/dataset_4": dict(seed=48914, days=N_DAYS, B=[[0.1335, 0.0267, 0.0267], [0.0356, 0.1691, 0.089], [0.0267, 0.1068, 0.1513]], c=[20, 2, 9], g=[0.4, 0.85, 0.55],
-        m=[0.00175, 0.0014, 0.00151], amp=[0.4, 0.5, 0.55], peak=[15, 16, 14], level=dict(form="jump", sd=0.72, tau=1300),
+    "hidden/dataset_4": dict(seed=49014, days=N_DAYS, B=[[0.1335, 0.0267, 0.0267], [0.0356, 0.1691, 0.089], [0.0267, 0.1068, 0.1513]], c=[20, 2, 9], g=[0.4, 0.85, 0.55],
+        m=[0.00175, 0.0014, 0.00151], amp=[0.4, 0.5, 0.55], peak=[15, 16, 14], level=dict(common=dict(form="jump", sd=0.534, tau=1300), idio=dict(form="jump", sd=0.483, tau=1300)),
+        recog=dict(eps=0.38, delta=0.03),
         burst=dict(p=0.42, law="poisson", nu=3.0, mix=M3((0.65, 0.2, 0.15), (0.1, 0.8, 0.1), (0.12, 0.18, 0.7)),
                    delay=R('exp', scale=0.3))),
-    "hidden/dataset_5": dict(seed=48915, days=N_DAYS, B=[[0.1818, 0.0574, 0.0383], [0.0478, 0.1531, 0.0574], [0.0383, 0.0574, 0.1435]], c=[18, 2.5, 5], g=[0.42, 0.8, 0.7],
-        m=[0.00122, 0.00138, 0.0013], amp=[0.55, 0.45, 0.5], peak=[13, 15, 17], level=dict(form="logou", sd=0.74, tau=2100),
+    "hidden/dataset_5": dict(seed=49015, days=N_DAYS, B=[[0.1818, 0.0574, 0.0383], [0.0478, 0.1531, 0.0574], [0.0383, 0.0574, 0.1435]], c=[18, 2.5, 5], g=[0.42, 0.8, 0.7],
+        m=[0.00122, 0.00138, 0.0013], amp=[0.55, 0.45, 0.5], peak=[13, 15, 17], level=dict(common=dict(form="logou", sd=0.597, tau=2100), idio=dict(form="logou", sd=0.438, tau=2100)),
+        recog=dict(eps=0.25, delta=0.12),
         burst=dict(p=0.38, law="geom", mean=4.5, mix=M3((0.72, 0.14, 0.14), (0.16, 0.7, 0.14), (0.1, 0.1, 0.8)),
                    delay=R('unif'))),
-    "hidden/dataset_6": dict(seed=48916, days=N_DAYS, B=[[0.1078, 0.0231, 0.0924], [0.0231, 0.1155, 0.077], [0.0154, 0.0231, 0.1463]], c=[4, 15, 2.2], g=[0.7, 0.45, 0.9],
-        m=[0.00094, 0.00103, 0.00119], amp=[0.5, 0.4, 0.6], peak=[16, 14, 15], level=dict(form="semimarkov", sd=0.74, tau=1600),
+    "hidden/dataset_6": dict(seed=49016, days=N_DAYS, B=[[0.1078, 0.0231, 0.0924], [0.0231, 0.1155, 0.077], [0.0154, 0.0231, 0.1463]], c=[4, 15, 2.2], g=[0.7, 0.45, 0.9],
+        m=[0.00094, 0.00103, 0.00119], amp=[0.5, 0.4, 0.6], peak=[16, 14, 15], level=dict(common=dict(form="semimarkov", sd=0.573, tau=1600), idio=dict(form="semimarkov", sd=0.468, tau=1600)),
+        recog=dict(eps=0.15, delta=0.08),
         burst=dict(p=0.45, law="fixed", nmax=10, mix=M3((0.75, 0.1, 0.15), (0.12, 0.74, 0.14), (0.18, 0.12, 0.7)),
                    delay=R('exp', scale=0.4))),
 }
@@ -201,19 +216,24 @@ def simulate(spec, rng):
     heap = []
     seq = 0
     ndec = 0
+    cbr, cv = level_path(rng, spec["level"]["common"], t_end)      # common factor C, shared by the three pairs
     for i in range(D):
-        br, v = level_path(rng, spec["level"], t_end)
-        lmax = v.max() * spec["m"][i] * (1 + spec["amp"][i])
+        br, v = level_path(rng, spec["level"]["idio"], t_end)      # pair factor D_i: L_i = C D_i
+        lmax = cv.max() * v.max() * spec["m"][i] * (1 + spec["amp"][i])
         x = np.sort(rng.uniform(0, t_end, rng.poisson(lmax * t_end)))
-        lam = v[np.searchsorted(br, x, side="right") - 1] * spec["m"][i] * \
-            day_shape((x % DAY) / 3600.0, spec["amp"][i], spec["peak"][i])
+        lam = (cv[np.searchsorted(cbr, x, side="right") - 1] * v[np.searchsorted(br, x, side="right") - 1]
+               * spec["m"][i] * day_shape((x % DAY) / 3600.0, spec["amp"][i], spec["peak"][i]))
         x = x[rng.uniform(size=x.size) < lam / lmax]
         for t0 in x:
             heapq.heappush(heap, (float(t0), seq, i, EXO, True, ndec, -1))
             seq += 1; ndec += 1
     times, inst, kind, isleg, dec, parent = [], [], [], [], [], []
     sup = []                       # supersession time of each trade (inf while live)
-    live = [[] for _ in range(D)]  # trades of the latest decision on each instrument
+    live = [[] for _ in range(D)]  # trades still live on each instrument (since the last print read as new)
+    lastdec = [-1] * D             # decision of the previous print on each instrument
+    eps, delta = spec["recog"]["eps"], spec["recog"]["delta"]
+    rekey = []                     # was the print read as a new parent?
+    nmis = [0, 0, 0, 0]            # same decision: prints, misread as new; other decision: prints, read as continuing
     nlost = 0
     while heap:
         t, _, i, k, primary, d, par = heapq.heappop(heap)
@@ -225,7 +245,18 @@ def simulate(spec, rng):
         x = len(times)
         times.append(t); inst.append(i); kind.append(k); isleg.append(not primary); dec.append(d); parent.append(par)
         sup.append(np.inf)
-        if live[i] and dec[live[i][0]] != d:
+        u = rng.uniform()                           # recognition draw of this print (one per print)
+        if lastdec[i] < 0:
+            new = True                              # first print on the instrument: nothing is live before it
+        elif lastdec[i] == d:
+            new = bool(u < eps)                     # a child of the previous print's parent misread as new
+            nmis[0] += 1; nmis[1] += new
+        else:
+            new = bool(u >= delta)                  # another parent misread as the previous one continuing
+            nmis[2] += 1; nmis[3] += not new
+        rekey.append(new)
+        lastdec[i] = d
+        if new:
             for y in live[i]:
                 sup[y] = t
             live[i] = [x]
@@ -242,7 +273,7 @@ def simulate(spec, rng):
     times = np.asarray(times)
     out = dict(t=times, inst=np.asarray(inst, np.int64), kind=np.asarray(kind, np.int64),
                leg=np.asarray(isleg, bool), dec=np.asarray(dec, np.int64), parent=np.asarray(parent, np.int64),
-               sup=np.asarray(sup), nlost=nlost)
+               sup=np.asarray(sup), rekey=np.asarray(rekey, bool), nmis=nmis, nlost=nlost)
     return out
 
 
@@ -268,6 +299,9 @@ def truth_record(spec, sim):
         "leg_share": [float(sim["leg"][inst == i].mean()) for i in range(D)],
         "n_trades": int(t.size), "n_by_instrument": np.bincount(inst, minlength=D).tolist(),
         "abandoned_reactions": int(sim["nlost"]),
+        "recognition": spec["recog"],
+        "misreads": {"same_decision_prints": sim["nmis"][0], "misread_as_new": sim["nmis"][1],
+                     "other_decision_prints": sim["nmis"][2], "read_as_continuing": sim["nmis"][3]},
         "decision_matrix": spec["B"], "kernel": {"c": spec["c"], "gamma": spec["g"]}, "level": spec["level"],
         "burst": spec["burst"], "base_rate": spec["m"], "amp": spec["amp"], "peak": spec["peak"],
         "days": spec["days"], "seed": spec["seed"],

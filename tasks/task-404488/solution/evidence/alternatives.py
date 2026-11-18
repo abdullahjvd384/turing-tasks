@@ -4,14 +4,20 @@ Both use the reference's exact role conditional (ref_core.py, a byte-identical c
 three roles, decision-level liveness, the survival / compensator / evoked-rate changes of a role move, the Janossy
 burst factors) and differ from it in everything else:
 
-  alt_a  level: free 8-state Markov-modulated rate (state values and an 8 x 8 transition matrix with a persistence
-         pseudo-count, from the counts of the sampled path); daily profile on 24 hourly bins; leg delays on 16 bins;
+Both keep the stated structures (level L_i = C D_i, a common factor times a pair factor; recognition flags with
+eps and delta fitted from the flag counts) and change how each piece is modelled or estimated:
+
+  alt_a  level: each factor a free 8-state Markov-modulated rate (state values and an 8 x 8 transition matrix with a
+         persistence pseudo-count, from the counts of the sampled path, the probability of leaving a state capped
+         at the stated correlation bound, 60/1200 per 60-s step; one law for the three pair factors);
+         daily profile on 24 hourly bins; leg delays on 16 bins; eps, delta as posterior means under Beta(1, 1);
          M-step for B and the kernels from ONE SAMPLED PARENT per evoked primary (not responsibilities);
          fractions COUNTED from the sampled roles; 360 sweeps, seed 11.
-  alt_b  level: a pure change-point (Markov-jump) level on a 61-point log grid, with no drift: at each 60-s step
-         the level keeps its value or, with a learned probability capped at the stated correlation bound
+  alt_b  level: each factor a pure change-point (Markov-jump) path on a 61-point log grid, with no drift: at each
+         60-s step it keeps its value or, with a learned probability capped at the stated correlation bound
          (60/1200 per step), jumps to a fresh value drawn from a learned NONPARAMETRIC law on the grid (the
-         occupancy histogram of the sampled paths, not a log-normal); daily profile on 48 half-hour bins,
+         occupancy histogram of the sampled paths, not a log-normal); eps, delta as posterior modes under
+         Beta(2, 6) / Beta(1.5, 12) priors; daily profile on 48 half-hour bins,
          circularly smoothed; burst sizes capped at the stated 12 further trades; kernel M-step restarted from a
          4 x 4 (c, gamma) grid every 40 sweeps; 420 sweeps, seed 23.
 
@@ -154,60 +160,89 @@ def fit(data_dir, which):
     mix = np.full((D, D), 1.0 / D); hb = np.full(HB, 1.0 / HB)
     phi = np.repeat((0.5 * n_i / T)[:, None], NHB, 1)
     hw = 2.0 / HB
+    Rf = np.ones(N, np.int64)
+    eps, delta = 0.15, 0.05
     if which == "a":
         S8 = 8
-        vals = np.exp(np.linspace(-1.5, 1.5, S8))
-        Kst = np.full((S8, S8), 0.02 / (S8 - 1)); np.fill_diagonal(Kst, 0.98)
-        pi0 = np.full(S8, 1.0 / S8)
-        idx = np.zeros((D, nst), np.int64)
-        level = lambda i: vals[idx[i]]
+        comp = {}
+        for key, npath in (("C", 1), ("D", D)):
+            K = np.full((S8, S8), 0.02 / (S8 - 1)); np.fill_diagonal(K, 0.98)
+            comp[key] = dict(vals=np.exp(np.linspace(-1.5, 1.5, S8) * (0.7 if key == "C" else 0.5)), K=K,
+                             pi0=np.full(S8, 1.0 / S8), idx=np.zeros((npath, nst), np.int64))
+        level = lambda i: comp["C"]["vals"][comp["C"]["idx"][0]] * comp["D"]["vals"][comp["D"]["idx"][i]]
     else:
         Lqb = np.exp(np.linspace(-3.0, 3.0, QB))
-        prib = np.exp(-0.5 * (np.log(Lqb) / 0.5) ** 2); prib /= prib.sum()
-        pjb = DT / 2400.0
-        pathb = np.full((D, nst), QB // 2, np.int64)
-        level = lambda i: Lqb[pathb[i]]
-    R.recompute_S(t, c, dec, nxt, R.MODE_FULL, S)
+        comp = {}
+        for key, npath in (("C", 1), ("D", D)):
+            pr = np.exp(-0.5 * (np.log(Lqb) / 0.5) ** 2)
+            comp[key] = dict(pri=pr / pr.sum(), pj=DT / 2400.0, path=np.full((npath, nst), QB // 2, np.int64))
+        level = lambda i: Lqb[comp["C"]["path"][0]] * Lqb[comp["D"]["path"][i]]
+    R.recompute_S(t, Rf, nxt, R.MODE_FULL, S)
     sweeps = st["sweeps"]; burn = sweeps // 2
     acc = dict(A=np.zeros((D, D)), f=np.zeros(D), q=np.zeros(D), n=0)
     maxp = ptr[-1]
     lags = np.zeros(maxp); wts = np.zeros(maxp); pjj = np.zeros(maxp, np.int64)
     for sw in range(sweeps):
         exo = role == 0
-        if which == "a":
-            trans = np.zeros((S8, S8)); num = np.zeros(S8); den = np.zeros(S8)
-            for i in range(D):
-                cnt = np.bincount(step[exo & (c == i)], minlength=nst).astype(float)
-                expo = phi[i, shour] * slen
-                ffbs_states(cnt, expo, vals, Kst, pi0, rng.uniform(size=nst), idx[i], trans)
-                np.add.at(num, idx[i], cnt); np.add.at(den, idx[i], expo)
-            vals = (num + 0.5) / (den + 0.5)
-            occ = np.bincount(idx.ravel(), minlength=S8).astype(float)
-            vals = vals / max(np.sum(vals * occ) / occ.sum(), 1e-12)
-            Kst = trans + np.diag(np.full(S8, 20.0)) + 0.05
-            Kst = Kst / Kst.sum(1, keepdims=True)
-            o_ = np.argsort(vals); vals = vals[o_]; Kst = Kst[np.ix_(o_, o_)]
-            remap = np.empty(S8, np.int64); remap[o_] = np.arange(S8); idx = remap[idx]
-            pi0 = np.maximum(occ[o_], 0.5); pi0 = pi0 / pi0.sum()
-        else:
-            jumps = 0.0
-            for i in range(D):
-                cnt = np.bincount(step[exo & (c == i)], minlength=nst).astype(float)
-                expo = phi[i, shour] * slen
-                jumps += R.ffbs_level(cnt, expo, Lqb, prib, pjb, 0.0, rng.uniform(size=(nst, 2)), pathb[i])[0]
-            pjb = float(np.clip(jumps / (D * (nst - 1)), 1e-6, DT / 1200.0))
-            occ = np.bincount(pathb.ravel(), minlength=QB).astype(float) + 0.5
-            occ = 0.25 * np.r_[occ[0], occ[:-1]] + 0.5 * occ + 0.25 * np.r_[occ[1:], occ[-1]]
-            prib = occ / occ.sum()
+        cnt = np.vstack([np.bincount(step[exo & (c == i)], minlength=nst).astype(float) for i in range(D)])
+        base = np.vstack([phi[i, shour] * slen for i in range(D)])
+        for key in ("D", "C"):                        # pair factors given the common one, then the common factor
+            cm = comp[key]
+            if which == "a":
+                other = (comp["C"]["vals"][comp["C"]["idx"][0]][None, :] if key == "D"
+                         else comp["D"]["vals"][comp["D"]["idx"]])
+            else:
+                other = Lqb[comp["C"]["path"][0]][None, :] if key == "D" else Lqb[comp["D"]["path"]]
+            if key == "D":
+                cs, es = cnt, base * other
+            else:
+                cs, es = cnt.sum(0, keepdims=True), (base * other).sum(0, keepdims=True)
+            if which == "a":
+                trans = np.zeros((S8, S8)); num = np.zeros(S8); den = np.zeros(S8)
+                for r in range(cs.shape[0]):
+                    ffbs_states(cs[r], es[r], cm["vals"], cm["K"], cm["pi0"], rng.uniform(size=nst), cm["idx"][r],
+                                trans)
+                    np.add.at(num, cm["idx"][r], cs[r]); np.add.at(den, cm["idx"][r], es[r])
+                vals = (num + 0.5) / (den + 0.5)
+                occ = np.bincount(cm["idx"].ravel(), minlength=S8).astype(float)
+                vals = vals / max(np.sum(vals * occ) / occ.sum(), 1e-12)
+                K = trans + np.diag(np.full(S8, 20.0)) + 0.05
+                K = K / K.sum(1, keepdims=True)
+                off = 1.0 - np.diag(K)                # stated correlation bound: leave a state w.p. <= 60/1200 per step
+                sc = np.where(off > DT / 1200.0, (DT / 1200.0) / np.maximum(off, 1e-12), 1.0)
+                K = K * sc[:, None]
+                np.fill_diagonal(K, 0.0); K[np.diag_indices(S8)] = 1.0 - K.sum(1)
+                o_ = np.argsort(vals)
+                remap = np.empty(S8, np.int64); remap[o_] = np.arange(S8)
+                cm["vals"] = vals[o_]; cm["K"] = K[np.ix_(o_, o_)]; cm["idx"] = remap[cm["idx"]]
+                pi0 = np.maximum(occ[o_], 0.5); cm["pi0"] = pi0 / pi0.sum()
+            else:
+                jumps = 0.0
+                for r in range(cs.shape[0]):
+                    jumps += R.ffbs_level(cs[r], es[r], Lqb, cm["pri"], cm["pj"], 0.0, rng.uniform(size=(nst, 2)),
+                                          cm["path"][r])[0]
+                cm["pj"] = float(np.clip(jumps / (cs.shape[0] * (nst - 1)), 1e-6, DT / 1200.0))
+                occ = np.bincount(cm["path"].ravel(), minlength=QB).astype(float) + 0.5
+                occ = 0.25 * np.r_[occ[0], occ[:-1]] + 0.5 * occ + 0.25 * np.r_[occ[1:], occ[-1]]
+                cm["pri"] = occ / occ.sum()
         mu = np.empty(N)
         for i in range(D):
             sel = c == i
             mu[sel] = level(i)[step[sel]] * phi[i, hour[sel]]
         R.recompute_lam(t, c, ptr, src, S, B, cpar, gpar, lam)
-        R.gibbs_sweep(t, c, T, ptr, src, prv, nxt, R.MODE_FULL, role, lead, nleg, dec, S, lam,
-                      mu, B, cpar, gpar, pn, mix, hb, rng.uniform(size=N), pendo, -1, np.zeros((64, 3)))
-        R.recompute_S(t, c, dec, nxt, R.MODE_FULL, S)
+        le = np.array([np.log(eps), np.log1p(-eps), np.log1p(-delta), np.log(delta)])
+        R.gibbs_sweep(t, c, T, ptr, src, prv, nxt, R.MODE_FULL, role, lead, nleg, dec, Rf, S, lam,
+                      mu, B, cpar, gpar, pn, mix, hb, le, rng.uniform(size=N), pendo, -1, np.zeros((256, 5)))
+        R.recompute_S(t, Rf, nxt, R.MODE_FULL, S)
         R.recompute_lam(t, c, ptr, src, S, B, cpar, gpar, lam)
+        hasp = prv >= 0
+        same = hasp & (dec == dec[np.maximum(prv, 0)]); diff = hasp & ~same
+        ns1, nd0 = Rf[same].sum(), (1 - Rf[diff]).sum()
+        if which == "a":
+            eps = (ns1 + 1.0) / (same.sum() + 2.0); delta = (nd0 + 1.0) / (diff.sum() + 2.0)
+        else:
+            eps = (ns1 + 1.0) / (same.sum() + 6.0); delta = (nd0 + 0.5) / (diff.sum() + 11.5)
+        eps = float(np.clip(eps, 1e-4, R.EPS_MAX)); delta = float(np.clip(delta, 1e-4, R.DELTA_MAX))
         exo = role == 0
         num = np.zeros((D, NHB)); np.add.at(num, (c[exo], hour[exo]), 1.0)
         den = np.zeros((D, NHB))

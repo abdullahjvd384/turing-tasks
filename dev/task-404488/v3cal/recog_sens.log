@@ -1,0 +1,51 @@
+hidden/dataset_1 done
+hidden/dataset_2 done
+hidden/dataset_3 done
+hidden/dataset_4 done
+hidden/dataset_5 done
+hidden/dataset_6 done
+Recognition sensitivity: how far do the realised scored quantities move under departures from the stated
+recognition rule that a real venue could show?
+
+Stated rule (tests/generate_data.py): every print on a pair after the first is a cut (read as a new parent order)
+with probability 1 - delta if its decision differs from the previous print's on that pair and with probability eps
+if it is the same, drawn independently per print given that comparison; a cut ends, 0.05 s later, the liveness of
+every earlier trade on the pair that is still live. Departures, each simulated with the generator's own simulator
+and the same random numbers (events on one stream, recognition draws on a second stream, seed + 7), changed only in
+the recognition step:
+  clustered jitter     misreads of a decision's own prints cluster by decision: half of the decisions (drawn once
+                       per decision) misread at rate 2 eps, the other half never, so the mean rate is eps as stated;
+  persistent clip      a coinciding clip belongs to a PAIR of decisions: whether a print of decision d that follows a
+                       print of decision d' is read as continuing is drawn once per ordered pair (d', d) and reused;
+  latency 0.02-0.2 s   the delay between a cut and the end of the liveness it causes is drawn uniformly on 0.02-0.2 s
+                       per cut instead of the stated 0.05 s (reactions keep their 0.05-s latency).
+The potential matrix A = (I + M) B does not depend on liveness, so only the realised endogenous fractions f and
+abandoned shares q can move. Each hidden specification is simulated with its seed and two fresh realisations
+(seed + 1000 k, k = 0, 1, 2). Printed: the mean over the three realisations of the change of f and q from the stated
+rule (largest |change| over the three instruments) and the realisation spread of q under the stated rule.
+Pre-registered ship rule (PROJECT_LOG section 14): every |mean change of q| at most 0.5 x TOL_Q.
+
+file      | rule                 | mean change of f (worst instrument) | mean change of q (worst instrument) | realisation sd of q
+hidden_1  | clustered jitter     | +0.0066 (pair 2)                      | -0.0179 (pair 1)                      | 0.0052
+hidden_1  | persistent clip      | -0.0118 (pair 0)                      | -0.0080 (pair 1)                      | 0.0052
+hidden_1  | latency 0.02-0.2 s   | -0.0079 (pair 0)                      | -0.0088 (pair 0)                      | 0.0052
+hidden_2  | clustered jitter     | +0.0154 (pair 0)                      | -0.0272 (pair 2)                      | 0.0049
+hidden_2  | persistent clip      | -0.0109 (pair 2)                      | -0.0028 (pair 2)                      | 0.0049
+hidden_2  | latency 0.02-0.2 s   | -0.0106 (pair 2)                      | -0.0068 (pair 1)                      | 0.0049
+hidden_3  | clustered jitter     | +0.0055 (pair 2)                      | -0.0112 (pair 2)                      | 0.0058
+hidden_3  | persistent clip      | -0.0027 (pair 2)                      | +0.0064 (pair 0)                      | 0.0058
+hidden_3  | latency 0.02-0.2 s   | -0.0062 (pair 2)                      | +0.0031 (pair 0)                      | 0.0058
+hidden_4  | clustered jitter     | +0.0208 (pair 1)                      | -0.0311 (pair 2)                      | 0.0054
+hidden_4  | persistent clip      | +0.0052 (pair 1)                      | -0.0060 (pair 0)                      | 0.0054
+hidden_4  | latency 0.02-0.2 s   | -0.0088 (pair 2)                      | -0.0055 (pair 2)                      | 0.0054
+hidden_5  | clustered jitter     | +0.0213 (pair 1)                      | -0.0259 (pair 2)                      | 0.0075
+hidden_5  | persistent clip      | +0.0048 (pair 2)                      | +0.0059 (pair 1)                      | 0.0075
+hidden_5  | latency 0.02-0.2 s   | +0.0069 (pair 2)                      | -0.0046 (pair 2)                      | 0.0075
+hidden_6  | clustered jitter     | +0.0088 (pair 1)                      | -0.0216 (pair 0)                      | 0.0080
+hidden_6  | persistent clip      | +0.0043 (pair 0)                      | -0.0064 (pair 2)                      | 0.0080
+hidden_6  | latency 0.02-0.2 s   | -0.0022 (pair 0)                      | -0.0105 (pair 2)                      | 0.0080
+
+worst over the six hidden specifications (|mean change|): f / q
+  clustered jitter      f 0.0213   q 0.0311
+  persistent clip       f 0.0118   q 0.0080
+  latency 0.02-0.2 s    f 0.0106   q 0.0105

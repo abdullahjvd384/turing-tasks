@@ -3,31 +3,38 @@
 Model (the stated one, with the unstated parts made flexible):
   * decisions: a decision is exogenous or evoked; its primary (first) trade may be followed by legs (later trades of
     the same decision) 0.01-2 s after it; legs never lead bursts; every trade of a decision has its cause;
-  * evocation with decision-level supersession: a trade y of instrument j is LIVE until 0.05 s after the first later
-    trade on instrument j that belongs to a different decision (inf if none); the rate of evoked primary trades on
-    instrument i is lam_i(t) = sum over live trades y of B[i, c_y] g_{c_y}(t - t_y), g the stated truncated power law
-    shifted by the 0.05-s latency (c in [2, 20] s, gamma in [0.4, 0.9]);
-  * exogenous primaries: Cox process L_i(t) phi_i(hour), phi a 24-bin daily profile, L_i a hidden level on a
-    41-point log grid with a jump-or-drift Markov transition per 60-s step (stay / move one grid point with
-    probability a each way, or with probability p a fresh draw from a log-normal prior); p, a, the prior sd are fitted;
+  * evocation with supersession by cuts: every trade on instrument j after the first is a cut with probability
+    1 - delta if its decision differs from the previous trade's on j and eps if it is the same (eps <= 0.5,
+    delta <= 0.15, one pair per dataset, fitted); a trade y of instrument j is LIVE until 0.05 s after the first
+    later cut on j (inf if none); the rate of evoked primary trades on instrument i is
+    lam_i(t) = sum over live trades y of B[i, c_y] g_{c_y}(t - t_y), g the stated truncated power law shifted by the
+    0.05-s latency (c in [2, 20] s, gamma in [0.4, 0.9]);
+  * exogenous primaries: Cox process L_i(t) phi_i(hour), phi a 24-bin daily profile, L_i = C D_i a common factor
+    times an instrument factor, each on a 41-point log grid with a jump-or-drift Markov transition per 60-s step
+    (stay / move one grid point with probability a each way, or with probability p a fresh draw from a log-normal
+    prior); p, a, the prior sd are fitted per factor kind, with the stated correlation bound (one minus the 60-s
+    correlation at most 60/1200) imposed on (p, a);
   * bursts: count law p_n (n = 0..15), leg-instrument matrix and an 8-bin delay histogram, unrestricted, shared by
     every decision.
 
-Fit: stochastic EM (Celeux and Diebolt 1985). Each sweep: forward filtering / backward sampling of the level paths
-from the exogenous primaries (Carter and Kohn 1994); a Gibbs sweep over the trades in time order, each trade's role
-(exogenous primary, evoked primary, or leg of an earlier primary within 2 s) drawn from its exact full conditional.
-Because a role change can change the trade's decision, the conditional includes the change of the survival of the
-live run of the trade's instrument just before it and of the trade itself: the compensator change and the change of
-the evoked rate at every later evoked primary trade in the affected window (the conditional is checked against
-brute-force complete-data likelihoods in solution/evidence/gibbs_unit_test.txt). M-step: B and (c_j, gamma_j) by the
-exact likelihood with the parents integrated out (responsibilities) and each parent's exposure G_j(e_y - t_y) up to
-the end of its liveness (or of the record); the burst law, the profile and the level parameters by counts.
+Fit: stochastic EM (Celeux and Diebolt 1985). Each sweep: forward filtering / backward sampling of the factor
+paths from the exogenous primaries (Carter and Kohn 1994), D_i given C, then C given D; a Gibbs sweep over the
+trades in time order, drawing jointly each trade's role (exogenous primary, evoked primary, or leg of an earlier
+primary within 2 s), its cut flag and the cut flag of the next trade on its instrument from their exact full
+conditional. Given the flags, liveness does not depend on the roles; the partition enters through the flag prior
+(eps, delta), and a flag change changes the liveness of the run it ends or extends: the compensator change and the
+change of the evoked rate at every later evoked primary trade in the affected window (checked against brute-force
+complete-data likelihoods in solution/evidence/gibbs_unit_test.txt). M-step: B and (c_j, gamma_j) by the exact
+likelihood with the parents integrated out (responsibilities) and each parent's exposure G_j(e_y - t_y) up to the
+end of its liveness (or of the record); eps and delta, the burst law, the profile and the level parameters by
+counts.
 Reported (averages over the second half of 400 sweeps, fixed seed):
   A = (I + M) B with M[i][k] = E[n] mix[k][i]; the endogenous fraction as the Rao-Blackwellised probability that a
   trade's decision is evoked; the abandoned share of instrument j as the mean over its trades of 1 - G_j(e_y - t_y).
-The liveness rule has two alternatives used only by the negative controls (mode "lastprint": every later trade on
-the instrument supersedes; "linear": nothing is superseded; "merge2": trades within 2 s of a run's first trade on an
-instrument count as one decision) and two level options (nolevel, a Gaussian smoother of width W seconds).
+Alternatives used only by the negative controls: mode "perfect" (exact reading, eps = delta = 0), "lastprint"
+(every trade is a cut), "linear" (nothing is superseded), "merge2" (trades within 2 s of a run's first trade on an
+instrument count as one decision, no reading errors); level options "indep" (three independent levels, no common
+factor), "none" (level fixed at 1) and "smooth:W" (a Gaussian smoother of width W seconds).
 
 usage: python3 estimate.py --data-dir DIR --output FILE.json
 """
@@ -61,6 +68,9 @@ C_LO, C_HI, G_LO, G_HI = 2.0, 20.0, 0.4, 0.9
 INF = 1e30
 MODE_FULL, MODE_LAST, MODE_LIN = 0, 1, 2
 SWEEPS = 400
+EPS_MAX, DELTA_MAX = 0.5, 0.15        # stated bounds of the recognition errors
+CORR_RATE = DT / 1200.0             # stated: a level factor loses at most u/1200 of its correlation in u seconds
+GSTEP = 2 * LOGSPAN / (Q - 1)        # log-level grid step
 
 
 @njit(cache=False)
@@ -127,16 +137,25 @@ def same_inst_links(c):
 
 
 @njit(cache=False)
-def recompute_S(t, c, dec, nxt, mode, S):
+def recompute_S(t, R, nxt, mode, S):
+    """End of liveness of every trade: 0.05 s after the first later print on its instrument read as a new parent
+    (R = 1); inf if none. MODE_LAST: every print is read as new; MODE_LIN: nothing ends liveness."""
     N = t.shape[0]
     for k in range(N - 1, -1, -1):
         z = nxt[k]
         if mode == MODE_LIN or z >= N:
             S[k] = INF
-        elif mode == MODE_LAST or dec[z] != dec[k]:
+        elif mode == MODE_LAST or R[z] == 1:
             S[k] = t[z] + LAT
         else:
             S[k] = S[z]
+
+
+@njit(cache=False)
+def flags_from(dec, prv, R):
+    """Re-key flags of exact recognition: a print is read as new iff its decision differs from the previous print's."""
+    for k in range(dec.shape[0]):
+        R[k] = 1 if prv[k] < 0 or dec[prv[k]] != dec[k] else 0
 
 
 @njit(cache=False)
@@ -153,23 +172,39 @@ def recompute_lam(t, c, ptr, src, S, B, cpar, gpar, lam):
 
 
 @njit(cache=False)
-def scan_S(t, dec, nxt, start, d, N, tcap):
-    """End of liveness (0.05 s after the first trade at or after `start` on the chain whose decision differs from d)."""
+def scan_R(t, R, nxt, start, N, tcap):
+    """0.05 s after the first print at or after `start` on the chain that is read as new (inf beyond tcap / none)."""
     z = start
     while z < N:
         if t[z] > tcap:
             return INF
-        if dec[z] != d:
+        if R[z] == 1:
             return t[z] + LAT
         z = nxt[z]
     return INF
 
 
 @njit(cache=False)
-def gibbs_sweep(t, c, T, ptr, src, prv, nxt, mode, role, lead, nleg, dec, S, lam,
-                mu, B, cpar, gpar, pn, mix, hb, u, pendo, probe, pout):
+def log_flag(same, f, le1, le0, ld1, ld0):
+    """log P(flag f | the print's decision equals (same) or differs from the previous print's)."""
+    if same:
+        return le1 if f == 1 else le0
+    return ld1 if f == 1 else ld0
+
+
+@njit(cache=False)
+def gibbs_sweep(t, c, T, ptr, src, prv, nxt, mode, role, lead, nleg, dec, R, S, lam,
+                mu, B, cpar, gpar, pn, mix, hb, leps, u, pendo, probe, pout):
+    """One Gibbs sweep in time order. Each trade k gets a JOINT draw of its role (exogenous primary, evoked primary,
+    or leg of an earlier primary within 2 s) and, in MODE_FULL, of the re-key flags of k and of the next print on its
+    instrument, from their exact full conditional. Given the flags, liveness does not depend on the roles: the flags
+    of k and of the next print fix the liveness of the run of trades still live before k and of k itself (the
+    non-local part: compensator and evoked-rate changes, at most four flag scenarios), and the roles enter through
+    the flag prior (a print of the previous print's decision is read as new w.p. eps, a print of another decision is
+    read as continuing w.p. delta). leps = (log eps, log(1 - eps), log(1 - delta), log delta)."""
     N = t.shape[0]
     hw = 2.0 / HB
+    le1, le0, ld1, ld0 = leps[0], leps[1], leps[2], leps[3]
     ratio = np.zeros(NMAX + 1)
     for n in range(NMAX):
         ratio[n] = (n + 1) * pn[n + 1] / max(pn[n], 1e-300)
@@ -181,26 +216,31 @@ def gibbs_sweep(t, c, T, ptr, src, prv, nxt, mode, role, lead, nleg, dec, S, lam
     cand_role = np.zeros(MAXC, np.int64)
     cand_lead = np.zeros(MAXC, np.int64)
     cand_dec = np.zeros(MAXC, np.int64)
-    logw = np.zeros(MAXC)
+    loc = np.zeros(MAXC)
     MAXY = 64
     Y = np.zeros(MAXY, np.int64)
     Scur = np.zeros(MAXY)
-    Snew = np.zeros((MAXC, MAXY))
+    NS = 4
+    sfk = np.zeros(NS, np.int64)
+    sfn = np.zeros(NS, np.int64)
+    Snew = np.zeros((NS, MAXY))
+    nonloc = np.zeros(NS)
     MAXE = 512
     evs = np.zeros(MAXE, np.int64)
     contrib = np.zeros((MAXE, MAXY))
-    newlam = np.zeros((MAXC, MAXE))
+    newlam = np.zeros((NS, MAXE))
+    W = np.zeros((MAXC, NS))
     for k in range(N):
         if probe >= 0 and k != probe:
             continue
         j = c[k]
         if role[k] == 2:
             nleg[lead[k]] -= 1
-        # ---- candidates
+        # ---- role candidates and their local weights
         nc = 0
         own0 = pn[0] if nleg[k] == 0 else 1.0
         cand_role[nc] = 0; cand_lead[nc] = -1; cand_dec[nc] = k
-        logw[nc] = np.log(max(mu[k] * own0, 1e-300)); nc += 1
+        loc[nc] = np.log(max(mu[k] * own0, 1e-300)); nc += 1
         lamk = 0.0
         for m in range(ptr[k], ptr[k + 1]):
             y = src[m]
@@ -208,7 +248,7 @@ def gibbs_sweep(t, c, T, ptr, src, prv, nxt, mode, role, lead, nleg, dec, S, lam
                 lamk += B[j, c[y]] * kdens(t[k] - t[y], cpar[c[y]], gpar[c[y]])
         if lamk > 0.0:
             cand_role[nc] = 1; cand_lead[nc] = -1; cand_dec[nc] = k
-            logw[nc] = np.log(lamk * own0); nc += 1
+            loc[nc] = np.log(lamk * own0); nc += 1
         if nleg[k] == 0:
             y = k - 1
             while y >= 0 and t[k] - t[y] <= LEG_HI and nc < MAXC:
@@ -217,49 +257,60 @@ def gibbs_sweep(t, c, T, ptr, src, prv, nxt, mode, role, lead, nleg, dec, S, lam
                     v = ratio[nleg[y]] * mix[c[y], j] * hb[b] / hw
                     if v > 0.0:
                         cand_role[nc] = 2; cand_lead[nc] = y; cand_dec[nc] = y
-                        logw[nc] = np.log(v); nc += 1
+                        loc[nc] = np.log(v); nc += 1
                 y -= 1
-        # ---- affected trades: the live run before k on its instrument, and k itself
+        # ---- flag scenarios and their non-local log-likelihood
+        ns = 1
+        sfk[0] = R[k]; sfn[0] = 0
+        nonloc[0] = 0.0
+        nz = nxt[k]
         ny = 0
+        ne = 0
         if mode == MODE_FULL:
             y = prv[k]
-            if y >= 0:
-                E = dec[y]
-                while y >= 0 and dec[y] == E and ny < MAXY - 1:
-                    if t[k] - t[y] <= SUP_HI:
-                        Y[ny] = y; Scur[ny] = S[y]; ny += 1
-                    y = prv[y]
-                for r in range(nc):
-                    d = cand_dec[r]
-                    if d != E:
-                        sp = t[k] + LAT
-                    else:
-                        sp = scan_S(t, dec, nxt, nxt[k], E, N, t[k] + SUP_HI)
-                    for a in range(ny):
-                        Snew[r, a] = sp
+            while y >= 0 and ny < MAXY - 1:
+                if t[k] - t[y] > SUP_HI:
+                    break
+                Y[ny] = y; Scur[ny] = S[y]; ny += 1
+                if R[y] == 1:
+                    break
+                y = prv[y]
             Y[ny] = k; Scur[ny] = S[k]
-            for r in range(nc):
-                Snew[r, ny] = scan_S(t, dec, nxt, nxt[k], cand_dec[r], N, t[k] + SUP_HI)
+            ns = 0
+            for fk in range(2):
+                if prv[k] < 0 and fk == 0:
+                    continue                          # first print on the instrument: flag fixed at 1
+                for fn in range(2):
+                    if nz >= N and fn == 1:
+                        continue                      # no next print: its flag does not exist
+                    sfk[ns] = fk; sfn[ns] = fn
+                    if nz >= N:
+                        sa = INF
+                    elif fn == 1:
+                        sa = t[nz] + LAT
+                    else:
+                        sa = scan_R(t, R, nxt, nxt[nz], N, t[k] + SUP_HI)
+                    for a in range(ny):
+                        Snew[ns, a] = t[k] + LAT if fk == 1 else sa
+                    Snew[ns, ny] = sa
+                    ns += 1
             ny += 1
-            # ---- compensator change
-            for r in range(nc):
+            for f in range(ns):
                 dc = 0.0
                 for a in range(ny):
                     yy = Y[a]
-                    dc += colB[j] * (kcdf(min(Snew[r, a], T) - t[yy], cpar[j], gpar[j])
+                    dc += colB[j] * (kcdf(min(Snew[f, a], T) - t[yy], cpar[j], gpar[j])
                                      - kcdf(min(Scur[a], T) - t[yy], cpar[j], gpar[j]))
-                logw[r] -= dc
-            # ---- evoked primaries after k whose intensity changes
+                nonloc[f] = -dc
             tmax = 0.0
             for a in range(ny):
                 v = min(Scur[a], t[Y[a]] + SUP_HI)
                 if v > tmax:
                     tmax = v
-                for r in range(nc):
-                    v = min(Snew[r, a], t[Y[a]] + SUP_HI)
+                for f in range(ns):
+                    v = min(Snew[f, a], t[Y[a]] + SUP_HI)
                     if v > tmax:
                         tmax = v
-            ne = 0
             e = k + 1
             while e < N and t[e] <= tmax and ne < MAXE:
                 if role[e] == 1:
@@ -278,54 +329,79 @@ def gibbs_sweep(t, c, T, ptr, src, prv, nxt, mode, role, lead, nleg, dec, S, lam
                         base -= contrib[q, a]
                 if base < 1e-12 * lam[e]:
                     base = 0.0
-                for r in range(nc):
+                for f in range(ns):
                     v = base
                     for a in range(ny):
-                        if Snew[r, a] >= t[e]:
+                        if Snew[f, a] >= t[e]:
                             v += contrib[q, a]
-                    newlam[r, q] = v
+                    newlam[f, q] = v
                     if v <= 0.0:
-                        logw[r] = -INF
-                    else:
-                        logw[r] += np.log(v / lam[e])
+                        nonloc[f] = -INF
+                    elif nonloc[f] > -1e29:
+                        nonloc[f] += np.log(v / lam[e])
+        # ---- joint weights: local x flag prior x non-local
+        for r in range(nc):
+            for f in range(ns):
+                w = loc[r] + nonloc[f]
+                if mode == MODE_FULL:
+                    if prv[k] >= 0:
+                        w += log_flag(cand_dec[r] == dec[prv[k]], sfk[f], le1, le0, ld1, ld0)
+                    if nz < N:
+                        w += log_flag(dec[nz] == cand_dec[r], sfn[f], le1, le0, ld1, ld0)
+                if nonloc[f] < -1e29 or w < -1e29:
+                    w = -INF
+                W[r, f] = w
         if probe >= 0:
+            m = 0
             for r in range(nc):
-                pout[r, 0] = cand_role[r]; pout[r, 1] = cand_lead[r]; pout[r, 2] = logw[r]
+                for f in range(ns):
+                    pout[m, 0] = cand_role[r]; pout[m, 1] = cand_lead[r]; pout[m, 2] = sfk[f]
+                    pout[m, 3] = sfn[f]; pout[m, 4] = W[r, f]; m += 1
             if role[k] == 2:
                 nleg[lead[k]] += 1
-            return nc
-        # ---- sample
+            return m
+        # ---- sample (role, flags)
         mx = -INF
         for r in range(nc):
-            if logw[r] > mx:
-                mx = logw[r]
+            for f in range(ns):
+                if W[r, f] > mx:
+                    mx = W[r, f]
         tot = 0.0
         pe = 0.0
         for r in range(nc):
-            w = np.exp(logw[r] - mx) if logw[r] > -1e29 else 0.0
-            logw[r] = w
-            tot += w
-            if cand_role[r] == 1 or (cand_role[r] == 2 and role[cand_lead[r]] == 1):
-                pe += w
+            for f in range(ns):
+                w = np.exp(W[r, f] - mx) if W[r, f] > -1e29 else 0.0
+                W[r, f] = w
+                tot += w
+                if cand_role[r] == 1 or (cand_role[r] == 2 and role[cand_lead[r]] == 1):
+                    pe += w
         pendo[k] = pe / tot
         x = u[k] * tot
         acc = 0.0
-        s = nc - 1
+        sr = nc - 1
+        sf = ns - 1
+        done = False
         for r in range(nc):
-            acc += logw[r]
-            if x <= acc and logw[r] > 0.0:
-                s = r
+            for f in range(ns):
+                acc += W[r, f]
+                if x <= acc and W[r, f] > 0.0:
+                    sr = r; sf = f; done = True
+                    break
+            if done:
                 break
-        role[k] = cand_role[s]; lead[k] = cand_lead[s]; dec[k] = cand_dec[s]
+        role[k] = cand_role[sr]; lead[k] = cand_lead[sr]; dec[k] = cand_dec[sr]
         if role[k] == 2:
             nleg[lead[k]] += 1
         if role[k] == 1:
             lam[k] = lamk
         if mode == MODE_FULL:
+            R[k] = sfk[sf]
+            if nz < N:
+                R[nz] = sfn[sf]
             for a in range(ny):
-                S[Y[a]] = Snew[s, a]
+                S[Y[a]] = Snew[sf, a]
             for q in range(ne):
-                lam[evs[q]] = newlam[s, q]
+                lam[evs[q]] = newlam[sf, q]
     return 0
 
 
@@ -442,7 +518,16 @@ def ffbs_level(cnt, expo, Lq, pri, p, a, uu, path):
     return nj, nm, nd, ss, nf
 
 
-def fit(data_dir, mode="full", sweeps=SWEEPS, seed=0, level="markov", verbose=False):
+def _level_stats(r):
+    return np.array([r[0], r[1], r[2], r[3], r[4]])
+
+
+def fit(data_dir, mode="full", sweeps=SWEEPS, seed=0, level="factor", verbose=False, recog_fixed=None,
+        init=None, mu_true=None):
+    """mode: full (the stated model: recognition flags with eps, delta fitted), perfect (eps = delta = 0: a print is
+    read as new iff its decision differs from the previous print's), lastprint, linear, merge2 (controls).
+    level: factor (C(t) D_i(t), the stated structure), indep (three independent levels, no common factor), none,
+    smooth:W (a Gaussian smoother of width W seconds of the exogenous counts)."""
     rng = np.random.default_rng(seed)
     tr = pd.read_csv(f"{data_dir}/trades.csv")
     rec = pd.read_csv(f"{data_dir}/record.csv")
@@ -451,7 +536,9 @@ def fit(data_dir, mode="full", sweeps=SWEEPS, seed=0, level="markov", verbose=Fa
     c = tr["instrument"].to_numpy(np.int64)
     o = np.lexsort((c, t)); t, c = t[o], c[o]
     N = t.size; T = t1 - t0
-    md = {"full": MODE_FULL, "lastprint": MODE_LAST, "linear": MODE_LIN, "merge2": MODE_LAST}[mode]
+    md = {"full": MODE_FULL, "perfect": MODE_FULL, "lastprint": MODE_LAST, "linear": MODE_LIN,
+          "merge2": MODE_LAST}[mode]
+    recog = mode == "full"
     ptr, src = build_pairs(t)
     prv, nxt = same_inst_links(c)
     nst = int(np.ceil(T / DT))
@@ -462,14 +549,20 @@ def fit(data_dir, mode="full", sweeps=SWEEPS, seed=0, level="markov", verbose=Fa
     n_i = np.bincount(c, minlength=D).astype(float)
     role = np.zeros(N, np.int64); lead = np.full(N, -1, np.int64); nleg = np.zeros(N, np.int64)
     dec = np.arange(N, dtype=np.int64)
+    R = np.ones(N, np.int64)                     # every trade its own decision: every print read as new
     S = np.zeros(N); lam = np.zeros(N); pendo = np.zeros(N)
     B = np.full((D, D), 0.08); cpar = np.full(D, 6.0); gpar = np.full(D, 0.6)
     pn = np.r_[0.7, np.full(NMAX, 0.3 / NMAX)]
     mix = np.full((D, D), 1.0 / D); hb = np.full(HB, 1.0 / HB)
     phi = np.repeat((0.5 * n_i / T)[:, None], NH, 1)
     logL = np.linspace(-LOGSPAN, LOGSPAN, Q); Lq = np.exp(logL)
-    sig = 0.5; pj = 1.0 - np.exp(-DT / 2400.0); amove = 0.1
-    path = np.full((D, nst), Q // 2, np.int64)
+    # level components: common factor C (one path) and pair factors D_i (one law); (sd, jump prob, move prob)
+    par_lv = {"C": [0.4, 1.0 - np.exp(-DT / 2400.0), 0.1], "D": [0.4, 1.0 - np.exp(-DT / 2400.0), 0.1]}
+    pathC = np.full(nst, Q // 2, np.int64)
+    pathD = np.full((D, nst), Q // 2, np.int64)
+    eps, delta = (0.15, 0.05) if recog else (0.0, 0.0)
+    if recog_fixed is not None:                  # diagnostics only: recognition errors held at given values
+        eps, delta = recog_fixed
     grp = None
     if mode == "merge2":                         # heuristic decisions: runs of an instrument's trades within 2 s
         grp = np.zeros(N, np.int64)
@@ -479,47 +572,93 @@ def fit(data_dir, mode="full", sweeps=SWEEPS, seed=0, level="markov", verbose=Fa
             if t[k] - start_t[j] > 2.0:
                 start_t[j] = t[k]; gid[j] = k
             grp[k] = gid[j]
-    _liveness(t, c, dec, nxt, md, S, grp)
+        flags_from(grp, prv, R)
+        recompute_S(t, R, nxt, MODE_FULL, S)
+    elif mode == "lastprint":
+        recompute_S(t, R, nxt, MODE_LAST, S)
+    else:
+        recompute_S(t, R, nxt, md, S)
+    if init is not None:                         # diagnostics only: start from a given state (roles, flags, B, kernel)
+        role[:], lead[:], dec[:], R[:] = init["role"], init["lead"], init["dec"], init["R"]
+        nleg[:] = np.bincount(lead[role == 2], minlength=N)
+        B = np.asarray(init["B"], float).copy(); cpar = np.asarray(init["c"], float).copy()
+        gpar = np.asarray(init["g"], float).copy()
+        recompute_S(t, R, nxt, md, S)
     burn = sweeps // 2
-    acc = dict(A=np.zeros((D, D)), f=np.zeros(D), q=np.zeros(D), B=np.zeros((D, D)), n=0)
+    acc = dict(A=np.zeros((D, D)), f=np.zeros(D), q=np.zeros(D), B=np.zeros((D, D)), eps=0.0, delta=0.0, n=0)
     maxp = ptr[-1]
     lags = np.zeros(maxp); wts = np.zeros(maxp); pjj = np.zeros(maxp, np.int64)
     hw = 2.0 / HB
     tstart = _time.time()
     for sw in range(sweeps):
-        # ---- level paths (Cox likelihood of the exogenous primaries)
-        pri = np.exp(-0.5 * (logL / sig) ** 2); pri /= pri.sum()
+        # ---- level paths (Cox likelihood of the exogenous primaries): D_i given C, then C given the D_i
         exo = role == 0
-        jumps = moves = drift = ss = nf = 0.0
+        cnt = np.zeros((D, nst))
         for i in range(D):
-            cnt = np.bincount(step[exo & (c == i)], minlength=nst).astype(float)
-            expo = phi[i, shour] * slen
-            if level == "none":
-                path[i] = Q // 2
-            elif level.startswith("smooth:"):
-                w = float(level.split(":")[1]) / DT
-                lv = gaussian_filter1d(cnt, w, mode="nearest") / np.maximum(gaussian_filter1d(expo, w, mode="nearest"), 1e-12)
+            cnt[i] = np.bincount(step[exo & (c == i)], minlength=nst)
+        base = np.vstack([phi[i, shour] * slen for i in range(D)])
+        stD = np.zeros(5); stC = np.zeros(5)
+        if level == "none":
+            pathC[:] = Q // 2; pathD[:] = Q // 2
+        elif level.startswith("smooth:"):
+            pathC[:] = Q // 2
+            w = float(level.split(":")[1]) / DT
+            for i in range(D):
+                lv = gaussian_filter1d(cnt[i], w, mode="nearest") / np.maximum(
+                    gaussian_filter1d(base[i], w, mode="nearest"), 1e-12)
                 lv = lv / max(np.mean(lv), 1e-12)
-                path[i] = np.clip(np.round((np.log(np.maximum(lv, 1e-6)) + LOGSPAN) / (2 * LOGSPAN) * (Q - 1)), 0, Q - 1)
+                pathD[i] = np.clip(np.round((np.log(np.maximum(lv, 1e-6)) + LOGSPAN) / (2 * LOGSPAN) * (Q - 1)),
+                                   0, Q - 1)
+        else:
+            sd, pj, am = par_lv["D"]
+            pri = np.exp(-0.5 * (logL / sd) ** 2); pri /= pri.sum()
+            cl = Lq[pathC]
+            for i in range(D):
+                stD += _level_stats(ffbs_level(cnt[i], base[i] * cl, Lq, pri, pj, am,
+                                               rng.uniform(size=(nst, 2)), pathD[i]))
+            if level == "factor":
+                sd, pj, am = par_lv["C"]
+                pri = np.exp(-0.5 * (logL / sd) ** 2); pri /= pri.sum()
+                stC = _level_stats(ffbs_level(cnt.sum(0), (base * Lq[pathD]).sum(0), Lq, pri, pj, am,
+                                              rng.uniform(size=(nst, 2)), pathC))
             else:
-                r = ffbs_level(cnt, expo, Lq, pri, pj, amove, rng.uniform(size=(nst, 2)), path[i])
-                jumps += r[0]; moves += r[1]; drift += r[2]; ss += r[3]; nf += r[4]
-        mu = Lq[path[c, step]] * phi[c, hour]
-        # ---- roles
+                pathC[:] = Q // 2
+        lev = Lq[pathC][None, :] * Lq[pathD]
+        mu = lev[c, step] * phi[c, hour]
+        if mu_true is not None:                  # diagnostics only: the exact exogenous rate of every trade
+            mu = np.asarray(mu_true, float)
+        # ---- roles (and, in the stated model, recognition flags)
+        le = np.array([np.log(eps) if eps > 0 else -INF, np.log1p(-eps),
+                       np.log1p(-delta), np.log(delta) if delta > 0 else -INF])
         recompute_lam(t, c, ptr, src, S, B, cpar, gpar, lam)
-        gibbs_sweep(t, c, T, ptr, src, prv, nxt, md, role, lead, nleg, dec, S, lam,
-                    mu, B, cpar, gpar, pn, mix, hb, rng.uniform(size=N), pendo, -1, np.zeros((64, 3)))
-        _liveness(t, c, dec, nxt, md, S, grp)
+        gibbs_sweep(t, c, T, ptr, src, prv, nxt, md, role, lead, nleg, dec, R, S, lam,
+                    mu, B, cpar, gpar, pn, mix, hb, le, rng.uniform(size=N), pendo, -1, np.zeros((256, 5)))
+        if md == MODE_FULL and mode != "merge2":
+            recompute_S(t, R, nxt, MODE_FULL, S)
         recompute_lam(t, c, ptr, src, S, B, cpar, gpar, lam)
         # ---- M-step
-        if level == "markov":
-            sig = float(np.sqrt(ss / nf)); pj = float(np.clip(jumps / (D * (nst - 1)), 1e-6, 0.5))
-            amove = float(np.clip(moves / max(2.0 * drift, 1.0), 1e-4, 0.45))
+        for key, st, npath in (("D", stD, D), ("C", stC, 1)):
+            if st[4] > 0:
+                sd = float(np.sqrt(st[3] / st[4]))
+                pj = float(np.clip(st[0] / (npath * (nst - 1)), 1e-6, 0.5))
+                am = float(np.clip(st[1] / max(2.0 * st[2], 1.0), 1e-4, 0.45))
+                # the stated class: corr(X(t), X(t + u)) >= 1 - u/1200, i.e. one minus the 60-s correlation
+                # (about pj + am * grid step^2 / sd^2 for this jump-or-drift chain) at most 60/1200
+                rate = pj + am * GSTEP ** 2 / max(sd * sd, 1e-6)
+                if rate > CORR_RATE:
+                    pj *= CORR_RATE / rate; am *= CORR_RATE / rate
+                par_lv[key] = [sd, pj, am]
+        if recog and recog_fixed is None:
+            hasp = prv >= 0
+            same = hasp & (dec == dec[np.maximum(prv, 0)])
+            diff = hasp & ~same
+            eps = float(np.clip((R[same].sum() + 0.5) / (same.sum() + 1.0), 1e-4, EPS_MAX))
+            delta = float(np.clip(((1 - R[diff]).sum() + 0.5) / (diff.sum() + 1.0), 1e-4, DELTA_MAX))
         exo = role == 0
         num = np.zeros((D, NH)); np.add.at(num, (c[exo], hour[exo]), 1.0)
         den = np.zeros((D, NH))
         for i in range(D):
-            np.add.at(den[i], shour, Lq[path[i]] * slen)
+            np.add.at(den[i], shour, lev[i] * slen)
         phi = np.maximum(num / np.maximum(den, 1e-12), 1e-12)
         Ncnt = np.zeros((D, D))
         m2 = responsibilities(t, c, ptr, src, S, role, lam, B, cpar, gpar, Ncnt, lags, wts, pjj)
@@ -555,15 +694,18 @@ def fit(data_dir, mode="full", sweeps=SWEEPS, seed=0, level="markov", verbose=Fa
                 sj = c == j
                 qv[j] = 1.0 - sum_cdf(t[sj], S[sj], cpar[j], gpar[j]) / sj.sum()
             acc["q"] += qv
+            acc["eps"] += eps; acc["delta"] += delta
             acc["n"] += 1
         if verbose and (sw % 25 == 0 or sw == sweeps - 1):
             print(f"sw {sw} {(_time.time() - tstart):.0f}s B={np.round(B, 3).tolist()} c={np.round(cpar, 2)} "
                   f"g={np.round(gpar, 2)} legs={np.mean(role == 2):.3f} evo={np.mean(role == 1):.3f} "
-                  f"sig={sig:.2f} pj={pj:.4f} a={amove:.3f}", flush=True)
+                  f"eps={eps:.3f} delta={delta:.3f} C={np.round(par_lv['C'], 3)} D={np.round(par_lv['D'], 3)}",
+                  flush=True)
     n = acc["n"]
     A = acc["A"] / n
     return dict(A=A.tolist(), rho=float(max(abs(np.linalg.eigvals(A)))), f=(acc["f"] / n).tolist(),
                 q=(acc["q"] / n).tolist(), B=(acc["B"] / n).tolist(), c=cpar.tolist(), g=gpar.tolist(),
+                eps=acc["eps"] / n, delta=acc["delta"] / n, level_C=par_lv["C"], level_D=par_lv["D"],
                 secs=_time.time() - tstart)
 
 
@@ -573,13 +715,6 @@ def sum_cdf(ty, sy, cc, gg):
     for m in range(ty.shape[0]):
         v += kcdf(sy[m] - ty[m], cc, gg)
     return v
-
-
-def _liveness(t, c, dec, nxt, md, S, grp):
-    if grp is None:
-        recompute_S(t, c, dec, nxt, md, S)
-    else:
-        recompute_S(t, c, grp, nxt, MODE_FULL, S)
 
 
 def answer(est):

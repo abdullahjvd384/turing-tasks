@@ -1,0 +1,68 @@
+#404488 v3.0.0 design (after the L1 review of 2026-11-18, Scientific validity check 10 FAIL on recognition)
+
+Review finding: "the claimed crypto venue relies on reliably identifying a continuing parent from identical clip size
+and side while omitting both from the estimator's feed. Fixed clips are possible, but the cited execution literature
+does not establish near-unique per-decision clips or uniform one-price fills for this class; ordinary repeated sizes
+and varying fills would change which reactions survive, hence the graded abandoned share. The README itself reports
+a +0.071 share change when 10% of children differ, versus a 0.040 tolerance." Every other generator effect was
+judged plausible (throughput, daily / activity variation, reactions, bursts).
+Also required by the repository since 2026-11-14 (#392762 L2, Physical premise FAIL): the three pairs of one token
+on one venue must not have mutually independent activity levels.
+
+CHANGE 1: imperfect recognition is part of the stated model (no longer an idealisation)
+  Reacting bots on each pair compare every print with the PREVIOUS print on that pair (clip size and taker side,
+  matched within a tolerance). A print is read as the previous print's parent continuing, or as a new parent:
+    - a print of the SAME decision as the previous print is misread as a new parent with probability eps
+      (the algorithm jitters child sizes around its base clip and the jitter leaves the bots' tolerance; a child that
+      fills at two prices prints a remainder of another size);
+    - a print of a DIFFERENT decision is misread as the previous parent continuing with probability delta
+      (a coinciding clip and side: trade sizes cluster on round numbers, Alexander and Peterson 2007);
+    - otherwise read correctly. Draws independent across prints given the decision partition.
+  A print read as a new parent ends, 0.05 s later, the liveness of every earlier trade on the pair that is still
+  live; a print read as continuing ends nothing. A trade is live from its own time until 0.05 s after the first
+  later print on its pair read as new. Everything else (B, kernels, abandoned share definition) unchanged.
+  The perfect rule of v2 is eps = delta = 0. eps and delta are one pair of values per dataset (same bots on the
+  venue), not given; stated restriction: eps <= 0.4, delta <= 0.15. Generated: eps 0.10-0.30, delta 0.03-0.10.
+  Graded abandoned share: realised (with the realised misreads), as before.
+  Measured idealisation (to be re-simulated, as recognition_sensitivity.txt now): per-print independence versus
+  misreads clustered by decision (a fraction of decisions with jittered sizes) at the same overall rate.
+
+CHANGE 2: common activity factor
+  L_i(t) = C(t) D_i(t): a common factor C (token news, venue-wide liquidity) times a pair factor D_i, the four paths
+  mutually independent and exogenous, each log-normal with one law at every time and corr(X(t), X(t+u)) >= 1 - u/1200
+  for u >= 30 s, the D_i one law; sd of L_i at most 0.9 of its mean. Generated: total log-sd 0.70-0.74 (as v2),
+  common share of the log-variance 0.35-0.6, cross-pair correlation of log levels 0.35-0.6 (as #392762 v1.1.0).
+
+Unchanged: venue (crypto, one token against three quote assets, around the clock), 30-day records, 39-60k trades,
+reactions 0.05-600.05 s (power law, c 2-20 s, gamma 0.4-0.9), heavy bursts (38-50 % of decisions, 3.4-5.5 legs),
+daily shape, A = (I + M) B, spectral radius < 0.75.
+
+Physical premise table rows that change (draft):
+| recognition of a parent's children on a pair | each print compared with the previous print on its pair; a child misread as a new parent w.p. eps 0.10-0.30 (jittered sizes, two-price fills), another parent misread as continuing w.p. delta 0.03-0.10 (coinciding round clips) | trade sizes cluster on round numbers (Alexander and Peterson 2007); execution algorithms randomise child sizes and timing to reduce detection (practitioner literature, e.g. Johnson 2010); public feeds show size and side per print; how often bots misread is not measured: the class covers good to poor recognition | Alexander and Peterson 2007; Johnson 2010; van Kervel and Menkveld 2019 (parents detectable from public flow) |
+| activity level | L_i = C D_i, common share of log-variance 0.35-0.6, cross-pair correlation 0.35-0.6, total log-sd 0.70-0.74 | shared token news and venue-wide liquidity induce positively correlated activity across pairs of one token | Bacry, Mastromatteo and Muzy 2015; Andersen and Bollerslev 1997 |
+
+Estimator consequence (reference): per-print re-key flags as latent variables; joint Gibbs move over a trade's role
+and the flags of the trade and of the next print on its pair (liveness depends only on the flags, the decision
+partition enters through the flag prior); eps, delta by counts in the M-step. Controls: the v2.0.1 reference
+(perfect recognition, eps = delta = 0), lastprint (eps = 1, delta = 0), linear, merge2, nolevel, indep levels, the
+smoothers, v393492.
+
+Premise review (read-only subagent, strict check 10, 2026-11-18): BORDERLINE. Decisions taken:
+1. Bounds stated as a premise about this venue's participants, not "good to poor recognition": every execution
+   algorithm jitters child sizes by a few percent around its clip; bots match size and side within a tolerance; a
+   child whose jitter leaves the tolerance is misread (independently per child: eps). delta = P(same side) x
+   P(size within tolerance | same side) <= 0.5 x 0.3. Heavier disguise (fully randomised slicing, eps near 1, the
+   latest-print limit) is outside the class and said so. Bounds widened: eps <= 0.5, delta <= 0.15; one edge spec at
+   both bounds. Johnson 2010 cited for jitter / randomisation of slices by schedule-based algorithms only.
+2. Per-print independence vs decision-clustered jitter: measured (heterogeneous jitter across decisions at the same
+   mean rate) with a PRE-REGISTERED rule: ship only if every |change of q| <= 0.5 x TOL_Q on the hidden specs;
+   otherwise the per-decision structure goes into the model.
+3. Two-price fills dropped as an eps mechanism (they would put two same-time rows in the record).
+4. Re-key latency = the reaction kernel's 0.05-s feed-plus-reaction latency (same bots, same feed); idealisation.
+5. One (eps, delta) per dataset: one population of algorithms and bots trades the three pairs (stated).
+6. Citations: Alexander and Peterson 2007 "in equity markets", existence of coinciding sizes only; van Kervel and
+   Menkveld 2019 "HFTs come to trade along with long institutional executions, consistent with learning from order
+   flow over hours"; commonality: Hasbrouck and Seppi 2001, Chordia, Roll and Subrahmanyam 2000.
+7. Cross-pair correlation of log levels raised to about 0.5-0.75.
+8. README: no "perfect rule of v2" wording; control described as eps = delta = 0; recognition sensitivity section
+   replaced; complete_information re-run with true flags.

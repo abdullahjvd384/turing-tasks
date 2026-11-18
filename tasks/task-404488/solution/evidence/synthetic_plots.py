@@ -13,7 +13,7 @@
   5. reference estimates against the truth on the six hidden files (stored laptop fits).
 
 usage: python synthetic_plots.py [task_dir] [fits_dir] > synthetic_plots.txt
-       (fits_dir holds hidden_<h>.json of the reference; default dev/task-404488/fits/ref)
+       (fits_dir holds hidden_<h>_k0.json of the reference; default dev/task-404488/v3cal/fits/ref)
 """
 import importlib.util
 import json
@@ -24,7 +24,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 task = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parents[1]
-fits = Path(sys.argv[2]) if len(sys.argv) > 2 else task.parents[1] / "dev" / "task-404488" / "fits" / "ref"
+fits = Path(sys.argv[2]) if len(sys.argv) > 2 else task.parents[1] / "dev" / "task-404488" / "v3cal" / "fits" / "ref"
 spec_ = importlib.util.spec_from_file_location("gen", task / "tests" / "generate_data.py")
 gen = importlib.util.module_from_spec(spec_); spec_.loader.exec_module(gen)
 T_END = gen.N_DAYS * gen.DAY
@@ -105,7 +105,7 @@ for k in range(1, 7):
 print("\n5. Reference (solution/estimate.py) against the truth on the shipped hidden files (laptop fits)")
 print("   file      rho true  rho est  max|dA|  f true / f est                         q true / q est")
 for k in range(1, 7):
-    tr = gt[f"hidden_{k}"]; p = fits / f"hidden_{k}.json"
+    tr = gt[f"hidden_{k}"]; p = fits / f"hidden_{k}_k0.json"
     if not p.exists():
         print(f"   hidden_{k}  (no fit {p.name})")
         continue

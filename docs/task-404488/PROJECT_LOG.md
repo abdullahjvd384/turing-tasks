@@ -432,3 +432,188 @@ Not run (author's decision): blind / model trials.
 Zip v2.0.1 built 2026-11-14 (199 files, 2.38 MB, sha256 bcf04bd9c9bc); v2.0.0 platform copy moved to
 dev/task-404488/superseded/platform_copy_v2.0.0_7a1a5323.zip; registered with --mark-uploaded 404488 --on 2026-11-14
 (the author uploads it as the rework); --check OK, no PLATFORM COPY AT RISK.
+
+## 14. v3.0.0 after the L1 review of 2026-11-18 (Scientific validity check 10: recognition) — model change
+
+Review (L1, score 4.67): "the claimed crypto venue relies on reliably identifying a continuing parent from identical
+clip size and side while omitting both from the estimator's feed ... ordinary repeated sizes and varying fills would
+change which reactions survive, hence the graded abandoned share. The README itself reports a +0.071 share change
+when 10% of children differ, versus a 0.040 tolerance ... no established class range for reliable print-by-print
+parent recognition". Throughput, daily / activity variation, reactions and bursts were judged plausible.
+The folder was also refused by make_upload (independent pair levels, #392762 L2 rule of 2026-11-14).
+Author's choice (2026-11-18, asked with the options): model imperfect recognition (not the latest-print rule, not a
+story-only edit). Design: dev/task-404488/v3_design.txt; strict check-10 premise review (read-only subagent) of the
+design BEFORE any shipped data: borderline, decisions recorded in v3_design.txt (eps <= 0.5, delta <= 0.15 as a stated
+premise with the jitter/tolerance mechanism; per-print independence measured with a pre-registered ship rule; no
+two-price fills; common factor with cross-pair correlation 0.5-0.75; citations re-worded).
+
+Model v3: per-print recognition flags (a print of the previous print's decision misread as new w.p. eps; another
+decision's print misread as continuing w.p. delta; a print read as new ends, 0.05 s later, every earlier live trade on
+its instrument); level L_i = C D_i. Reference: joint Gibbs move over a trade's role and the flags of the trade and of
+the next print (liveness depends only on the flags; the partition enters through the flag prior); eps, delta from flag
+counts (clipped to the stated bounds); factor level by alternating FFBS; the level's decorrelation capped at the
+stated bound (60/1200 per 60-s step). gibbs_unit_test (brute force, eps = 0.2 / delta = 0.07 and eps = delta = 0):
+worst |difference| 2.2e-12, 0 feasibility mismatches, PASS.
+
+Kill-fast bench (dev/task-404488/v3, hidden specs converted, common share 0.6):
+- perfect recognition (eps = delta = 0 fixed: the crux-free control) fails every file: q off by 0.05-0.29, rho by
+  0.09-0.29.
+- first reference: matrix up to 0.096, rho -0.08, f -0.034, delta always low. Diagnosis: the chain at the TRUE
+  parameters from the TRUE roles and flags is stationary and reproduces the generator's realised q exactly
+  (stationarity.py: the model matches the generator); EM started at the truth drifts to the same biased point
+  (em_truth.py); with the exact exogenous rate the bias vanishes (em_mutrue.py: rho -0.036 / -0.005). Cause: the level
+  model ignored the stated correlation bound (pair-factor jump probability 0.086-0.14 per 60-s step against the
+  stated <= 0.05) and absorbed reaction clustering as activity. Fix (uses a stated fact): one minus the 60-s
+  correlation (jump probability + move probability x grid step^2 / sd^2) capped at 60/1200. After the fix (5 specs):
+  matrix <= 0.075, rho <= 0.046, f <= 0.016, q <= 0.035; eps 0.17 / 0.37 / 0.14 / 0.38 for 0.2 / 0.3 / 0.1 / 0.4;
+  delta weakly identified (its effect on q is second order). alt_a: state-leaving probability capped at the same bound.
+
+### Pre-registration (2026-11-18, before any v3 shipped data is generated)
+Seeds: dev 4901-4903, hidden 49011-49016, edges 48881-48883. All other parameters of the v2 specifications kept
+(B, kernels, base rates, daily shapes, burst laws, level forms and correlation times, total level log-sd); the total
+log-sd split into a common factor C and pair factors D_i with common share s of the log-variance (cross-pair
+correlation of log levels = s), and recognition (eps, delta):
+  dev_1 s 0.60 (0.18, 0.05)   dev_2 s 0.50 (0.28, 0.09)   dev_3 s 0.65 (0.10, 0.11)
+  hidden_1 s 0.60 (0.20, 0.06)   hidden_2 s 0.50 (0.32, 0.10)   hidden_3 s 0.70 (0.12, 0.04)
+  hidden_4 s 0.55 (0.38, 0.03)   hidden_5 s 0.65 (0.25, 0.12)   hidden_6 s 0.60 (0.15, 0.08)
+  edge_1 (v2 edge_1, fastest kernels) s 0.75, eps 0.50, delta 0.15 (both stated bounds)
+  edge_2 (v2 edge_2, slowest kernels, rho near 0.75) s 0.35, eps 0.50, delta 0.00
+  edge_3 = edge_1 with s 0.50 and exact recognition (eps = delta = 0, the lower corner)
+If a file falls outside 39,000-60,000 trades or the 1.08 x largest-dev bound, the base rates m of that specification
+are rescaled once, before any fit, and the rescale is recorded here.
+Tolerance rule (whole stated class, CLAUDE.md "Bounds cover the whole stated class"): smallest multiple of 0.005 at
+least 1.25 x the worst error of the correct methods over the reference on the 6 hidden files + 3 fresh realisations of
+each hidden specification + 4 realisations of each edge specification, and alt_a / alt_b on the hidden files, one fresh
+realisation each and 2 realisations of each edge specification.
+
+### Generation and staging (2026-11-18)
+Shipped files generated from the pre-registered seeds: hidden 39,616-50,169 trades (1.08 x largest dev 52,071 =
+56,237), development 45,079-52,071; no rescale of any shipped specification. Realised misread rates on the hidden
+files 0.119-0.380 (eps), 0.030-0.119 (delta). Staging (dev/task-404488/v3cal/stage.py): hidden k0 = shipped files,
+k1-k3 fresh realisations, edges k0-k3, dev files. Two corrections BEFORE any fit of the affected files:
+- edge_3 (exact recognition: fewer abandoned reactions) gave 55,899-57,789 trades, above the 56,237 cap: base rates
+  x 0.92 (edge_specs.py), regenerated: 51,223-53,717.
+- facts.py: edge_2's level spread 0.9002 x its mean (the factor split rounded up: 0.456 / 0.621): pair-factor log-sd
+  0.620 (CV 0.8996), regenerated. facts.txt (all specifications incl. edges): ALL OK.
+Noted, kept: the fresh realisation hidden_5 k1 has 37,798 trades (below the stated 39,000 floor; the specification's
+shipped file has 39,616); it only enters the calibration, which it makes more conservative.
+Calibration and controls: jobs_v3.txt (141 fits: reference hidden k0-3, edges k0-3, dev; alt_a / alt_b hidden k0-1,
+edges k0-1; perfect, lastprint, linear, merge2, nolevel, merge2_nolevel, indep, v393492, smoother_s3 / s15, approx_em
+on the shipped hidden files). The laptop was switched off after 7 fits (all complete, kept); queue resumed
+(runq.py skips finished outputs). recognition_sensitivity.py restarted from scratch.
+Recognition sensitivity (pre-registered ship rule: every |mean change of q| <= 0.5 x TOL_Q; measured BEFORE the
+v3 tolerances were known; solution/evidence/recognition_sensitivity.txt): clustered jitter (half of the decisions at
+2 eps, the rest never) q up to 0.0311 (hidden_4, eps 0.38), f 0.0213; persistent clip per pair of decisions q 0.0080;
+re-key latency 0.02-0.2 s q 0.0105. Clustered jitter passes the rule only if TOL_Q >= 0.065; otherwise the
+per-decision structure goes into the model (decided when the calibration is complete).
+complete_information.txt: true partition + true cuts: A 0.018, |rho| 0.009, q 0.005; the true partition read exactly
+(eps = delta = 0) on the same trades: A 0.047-0.128, rho -0.080 to -0.201, q 0.093-0.222 (the cuts are a crux even with
+the decisions known). gibbs_unit_test on the v3 development data: worst 2.4e-12, PASS.
+
+### Calibration result and tolerances (2026-11-18)
+Queue complete (141 fits, every rc = 0). calibrate_table.py (whole-class rule, pre-registered; 72 fits: reference hidden
+k0-3 and edges k0-3, alt_a / alt_b hidden k0-1 and edges k0-1): worst 0.080090 (A, ref hidden_4 k3), 0.090069 (rho,
+ref hidden_4 k3), 0.029441 (f, alt_b hidden_1 k1), 0.054675 (q, ref hidden_6 k2) -> TOL_A 0.105, TOL_RHO 0.115,
+TOL_F 0.040, TOL_Q 0.070 (v2: 0.085 / 0.090 / 0.035 / 0.040). The hidden specifications alone give the same worst
+values; class edges worst over all correct methods 0.070 / 0.089 / 0.021 / 0.046 (inside every bound).
+Clustered-jitter ship rule: 0.0311 <= 0.5 x 0.070 = 0.035: PASSES; the per-decision structure is NOT added to the
+model. Persistent clip 0.0080 and latency 0.0105 pass as well.
+Outlier check of hidden_4 k3 (solution/evidence/outlier_check.txt, dev/task-404488/v3cal/diag): reference seeds 1, 2
+give rho +0.085 / +0.098 (A 0.074 / 0.092), alt_a +0.059, alt_b +0.082: the realisation, not the chain or one method;
+all inside the bounds. Not a calibration fit (the rule names its fits); reported in the README.
+Reference bias, reported in the README: rho on average +0.021 over the 24 hidden-specification fits (alternatives
++0.004 / +0.003), -0.013 on the edges.
+Control margins at the new tolerances (control_margins.txt): reference <= 0.62 of any bound, alt_a 0.61, alt_b 0.55;
+every negative control fails: perfect 6/6 (1.39-3.26), indep 3/6 (1.07-1.38; kept as a control: the common factor),
+v393492 / linear 6/6, lastprint 6/6, merge2 6/6, nolevel 6/6, merge2_nolevel 6/6, smoothers 6/6, approx_em 5/6.
+v2-only evidence moved to dev/task-404488/superseded/v2_evidence/ (approx_em_fits, level_variants, the v2 validation
+outputs); the README no longer cites them (the 60-min smoother claim is dropped: not re-measured on v3).
+ref_core.py re-synced (byte copy of estimate.py; the alternatives use none of the fit() lines that differed, so their
+calibration fits stand). Docstrings of estimate.py and generate_data.py rewritten for v3 (no code change; data
+reproduction re-checked in the verifier image by the regen probe). run_controls.py REPLAY gains perfect and indep.
+
+### Invariant audit finding (2026-11-18), fixed in the instruction
+invariant_audit.py section 2: the common factor and the instrument factors have the same form (and the ledger noted
+the same time-scale parameter) in every dataset, edges included, while the v3 draft said their forms "may differ
+between ... C and the instrument factors": a relation fixed by the generator and contradicted by the text. Not used by
+the reference (C and D parameters fitted separately). Fixed by stating it exactly (true for all three forms: one form,
+one tau, the same 10-s grid and burn-in per dataset); facts.py checks it on every file; ledger item 5 updated.
+
+### instruction.md v3 sentences (drafted by Claude, author's standing choice; disclosed here)
+Changed or new against v2.0.1:
+1. Paragraph 1: "... cancelled because a later trade on the same instrument ended their liveness first." (was "a
+   different decision traded on the same instrument first").
+2. Level paragraph: "The level is random and is the product $ L_i(t) = C(t) \, D_i(t) $ of a common factor $ C $,
+   shared by the three instruments, and an instrument factor $ D_i $. The four factor paths $ C $, $ D_0 $, $ D_1 $ and
+   $ D_2 $ are mutually independent and exogenous: no trade or decision influences them. Their forms are not given and
+   may differ between datasets. Within a dataset, the instrument factors share one law, and for the four factors $ X $
+   the standardised log factors $ (\log X(t) - m_X) / s_X $, where $ m_X $ and $ s_X $ are the mean and standard
+   deviation of $ \log X(t) $, have the same law as processes; $ s_C $ may differ from the common $ s_D $ of the
+   instrument factors. Each factor $ X $ is log-normal with the same distribution at every time $ t $ and
+   $ \operatorname{corr}(X(t), X(t+u)) \ge 1 - u/1200 $ whenever $ u \ge 30 $ seconds, and the standard deviation of
+   $ L_i(t) $ is at most 0.9 times its mean." (structure as #392762's level paragraph).
+3. Reactions paragraph, new: "Every trade on instrument $ j $ except the first one is a cut or not: it is a cut with
+   probability $ 1 - \delta $ if it belongs to a different decision from the previous trade on instrument $ j $, and
+   with probability $ \varepsilon $ if it belongs to the same decision. Conditional on whether a trade and the previous
+   trade on its instrument belong to the same decision, whether it is a cut is drawn independently of the other
+   trades' cuts, of the times of the trades up to and including it, and of the activity levels; the record does not
+   mark cuts. The values $ \varepsilon $ and $ \delta $ are not given, are the same for the three instruments of a
+   dataset, may differ between datasets, and satisfy $ 0 \le \varepsilon \le 0.5 $ and $ 0 \le \delta \le 0.15 $."
+4. Liveness: "... until 0.05 seconds, in true time, after the first later cut on instrument $ j $; if no cut comes
+   before `end`, it stays live." (was "first later trade on instrument $ j $ that belongs to a different decision");
+   the sentence "Trades of one decision never end each other's liveness." is deleted (no longer true).
+5. Tolerance sentence: 0.105 / 0.115 / 0.040 / 0.070.
+Every other sentence unchanged from v2.0.1 (section 13).
+Audit of the other tasks with a common-factor level (CLAUDE.md: audit every task for a defect found in one):
+#392762, #380007 and #392870 draw C and the instrument factors with different forms and time scales in their
+datasets (generate_data.py SPECS), so their sentence "may differ between C and the instrument factors" is true there;
+no defect, nothing to port.
+
+### Pre-upload REVIEW_CHECKS walk (read-only subagent, 2026-11-18) and fixes
+The Docker validation was started with TOL 0.105 / 0.115 and STOPPED when the review came in (its partial outputs are
+in dev/task-404488/superseded/v3_stopped_run/; the offline oracle artifact oracle_artifact_v3, 540 s, does not depend
+on tests/ and is reused). Findings and actions:
+1. No structurally independent correct method (alternatives share ref_core's joint conditional). NOT fixed: open
+   risk carried since v1 and disclosed in the README; gibbs_unit_test.txt checks the conditional against brute force.
+   Reported to the author as the main remaining gap.
+2. calibration_table.txt said "DIFFERS": regenerated (all four "equal; stated in instruction.md").
+3. The rule says "every fit that exists" but outlier_check.txt shipped four more correct fits (reference seed 2: A
+   0.0918, rho 0.0975). Fixed by folding them into the rule (calibrate_table.py globs every fit file, 76 fits):
+   TOL_A 0.105 -> 0.115, TOL_RHO 0.115 -> 0.125 (TOL_F, TOL_Q unchanged). Tests, instruction, README updated; every
+   negative control still fails (control_margins.txt: perfect 6/6 1.39-3.26, indep 3/6 1.07-1.27, lastprint 6/6
+   1.97-4.16, nolevel 6/6 2.80-3.51, approx_em 5/6).
+4. task.toml description / subcategory and a test docstring still described v2 supersession: rewritten.
+5. The daily-shape bound (1.8 within any hour) was never tested at its edge (generated <= 1.216): instruction bound
+   tightened to 1.25 (a restriction every generated set satisfies; facts.py checks 1.25; ledger item 4).
+6. Invariants: the cosine shape form (hidden, restricted by the 1.25 bound; nobody uses it), B positive with a
+   dominant diagonal, eps > delta on the hidden files (not in dev_3: 0.10 < 0.11) added to the ledger (items 4, 12,
+   13) as patterns no method uses. Ledger items 1, 3, 4 re-quoted from the current instruction; item 11 "v2" fixed.
+7. indep passes 3/6 and approx_em misses two files narrowly: README states both exactly (no "wide" claim).
+8. README said approx_em "met every bound of v1.0.0 (external solver's estimator)": history removed from README and
+   collect_answers.py (kept here).
+9. Instruction padding suggestions (sentences that passed the v2 L1 writing checks): NOT changed, to avoid new
+   judge exposure on text that already passed.
+10. README numbers: "largely inside the 2-s window" -> "34-44 % of the delay mass"; CV max 0.855; the f change of
+   clustered jitter (0.021 = 0.53 of TOL_F) stated next to the q-only ship rule.
+11. hidden_1-3 near dev_1-3 (B x 0.97-0.99, delays within 1 s / 0.02): disclosed in the README Generation paragraph,
+   checked against SPECS (hidden_4-6 differ in B, rho, fast/slow assignment and burst laws, same level forms).
+12. edge_specs.py docstring fixed (three edges, K = 4). README length and the redundant 60,000 cap left as they are.
+Instruction changes for disclosure (Claude-drafted): the shape bound "at most 1.25 times its minimum" (was 1.8), and
+the tolerance sentence now reads 0.115 / 0.125 / 0.040 / 0.070.
+
+### Final validation v3.0.0 (2026-11-18, run_par_v3b.sh; final_validation.txt: ALL AS EXPECTED)
+Offline oracle (oracle_artifact_v3, first start, agent image unchanged): exit 0, 540 s. Five verifier runs on that
+artifact: reward 1 each, 34/34, sessions 770-1059 s (six lanes at once on the laptop), one diagnostics.json (sha256
+c503cf81d985...), one CTRF outcome set; oracle worst 0.054 / 0.058 / 0.015 / 0.043 (0.61 of the bounds at most).
+Alternatives live: alt_a reward 1 (748 s for six files), alt_b reward 1 (1342 s; every run under 600 s). Controls
+35/35 as expected. Fault probes, read-only probe, regeneration (byte for byte) and isolation (every path incl.
+cpu_pinned_long, cpu_thread_widen, late_exit, late_disk): ALL PASS. Fresh --no-cache --pull build: 6,789 / 7,259
+installed files identical, fresh offline oracle identical outputs, fresh verifier run reward 1 with identical
+diagnostics.json, package controls 8/8 (fresh_build.txt). The agent image id changed between the two starts (the
+stopped fresh build refreshed the layer cache); the fresh-build comparison shows identical installed files.
+compare_runs.py now reads CONTROLS_LOGS like run_controls.py (default unchanged).
+Zip uploads/task-404488.zip 2f8bbdcfbdfd (92 files) built and registered (--mark-uploaded --on 2026-11-18); the
+v2.0.1 platform copy bcf04bd9 moved to dev/task-404488/superseded/platform_copy_v2.0.1_bcf04bd9.zip.
+Not run (author's decision): blind / model trials.
+Open risk (reported to the author): no structurally independent correct method; both alternatives reuse ref_core's
+joint conditional (checked against brute force in gibbs_unit_test.txt).

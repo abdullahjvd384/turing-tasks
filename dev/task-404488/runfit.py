@@ -27,6 +27,10 @@ if method == "ref":
         ans = E.answer(E.fit(data, mode="merge2", level="none"))
     elif opt == "nolevel":
         ans = E.answer(E.fit(data, level="none"))
+    elif opt == "perfect":                       # exact recognition (eps = delta = 0): the crux-free control
+        ans = E.answer(E.fit(data, mode="perfect"))
+    elif opt == "indep":                         # three independent levels, no common factor
+        ans = E.answer(E.fit(data, level="indep"))
     elif opt.startswith("smooth:"):
         ans = E.answer(E.fit(data, level=opt))
     elif opt.startswith("seed:"):

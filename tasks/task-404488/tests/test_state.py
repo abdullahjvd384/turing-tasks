@@ -10,10 +10,11 @@ parameters. Its estimates are compared with the ground truth known by constructi
   * abandoned-reaction share of every instrument: within TOL_Q (absolute)
 The task passes only if every hidden dataset passes every check.
 Tolerance rule (README.md, Verification; solution/evidence/calibration_table.txt): each tolerance is the smallest
-multiple of 0.005 at least 1.25 x the worst absolute error of the correct methods (the reference on the six hidden files,
-three fresh realisations of each hidden specification and three of each of two class-edge specifications; the two
-correct alternatives on the hidden files and one fresh realisation each; 54 fits): worst 0.067139 / 0.068636 /
-0.027470 / 0.029243 -> 0.085 / 0.090 / 0.035 / 0.040.
+multiple of 0.005 at least 1.25 x the worst absolute error of the correct methods over the whole stated class (the
+reference on the six hidden files, three fresh realisations of each hidden specification and four of each of three
+class-edge specifications; the two correct alternatives on the hidden files, one fresh realisation each and two of
+each class edge, and the widest fit refitted with two more chain seeds and by both alternatives; 76 fits):
+worst 0.091850 / 0.097478 / 0.029441 / 0.054675 -> 0.115 / 0.125 / 0.040 / 0.070.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
@@ -69,10 +70,10 @@ PINNED_CPUS = (frozenset(sorted(os.sched_getaffinity(0))[:CPU_LIMIT]) if hasattr
 D = 3
 
 # calibration_table.txt: ceil(1.25 x worst error x 200) / 200 for each quantity
-TOL_A = 0.085
-TOL_RHO = 0.090
-TOL_F = 0.035
-TOL_Q = 0.040
+TOL_A = 0.115
+TOL_RHO = 0.125
+TOL_F = 0.040
+TOL_Q = 0.070
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -1191,8 +1192,8 @@ class _DatasetChecks:
 
     def test_abandoned_share(self, results):
         """The output first passes the complete contract (_contract); then every instrument's
-        abandoned-reaction share (pending reactions abandoned because a different trading decision traded
-        on the same instrument) is within TOL_Q of its true value."""
+        abandoned-reaction share (pending reactions abandoned because a later trade on the same instrument
+        was a cut and ended their parent's liveness) is within TOL_Q of its true value."""
         q = _contract(results, self.ds)[2]
         truth = np.asarray(TRUTH[self.ds]["abandoned_share"])
         err = np.abs(q - truth)

@@ -1,11 +1,13 @@
-"""Complete-information wall: with the TRUE decision partition and parents (re-simulated with the hidden
+"""Complete-information wall: with the TRUE decision partition, parents AND cuts (re-simulated with the hidden
 specifications' seeds by tests/generate_data.py's simulator), is the scored truth identified, and how far off are the
-two liveness shortcuts even with perfect labels?
+liveness shortcuts even with perfect labels?
 
 For each hidden specification: the delay laws (c_j, gamma_j) are fitted by maximum likelihood from the true parent
 lags with each parent's exposure G_j(e - t) up to the end of its liveness (or of the record); B = reactions /
-exposure; A = (I + M) B with the generating burst composition M. The same with the exposures of the two shortcuts:
-'linear' (every trade live for its whole support) and 'lastprint' (every later trade on the instrument supersedes).
+exposure; A = (I + M) B with the generating burst composition M. The same with the exposures of three shortcuts:
+'exact reading' (the true partition read without errors, eps = delta = 0: a trade ends at the first later trade of a
+different decision on its instrument; the perfect-recognition control), 'linear' (every trade live for its whole
+support) and 'lastprint' (every later trade on the instrument is a cut).
 Printed: worst |A error|, signed spectral-radius error and worst |abandoned-share error| (the shortcut's own share).
 
 usage: python complete_information.py
@@ -51,7 +53,7 @@ def fit_and_score(sp, t, inst, par, end_live, T):
 
 
 print(__doc__.split("usage")[0].strip()); print()
-print("file      | true partition: A err / rho err / q err | linear: A / rho / q | lastprint: A / rho / q")
+print("file      | true partition and cuts: A err / rho err / q err | exact reading: A / rho / q | linear | lastprint")
 worst = np.zeros(3)
 for h in range(1, 7):
     sp = G.SPECS[f"hidden/dataset_{h}"]
@@ -60,11 +62,18 @@ for h in range(1, 7):
     T = sp["days"] * G.DAY
     rec = G.truth_record(sp, sim)
     At = np.asarray(rec["branching_matrix"]); qt = np.asarray(rec["abandoned_share"]); rt = rec["spectral_radius"]
-    nxt = np.full(t.size, np.inf)
+    nxt = np.full(t.size, np.inf); exact = np.full(t.size, np.inf)
+    dec = sim["dec"]
     for j in range(D):
         idx = np.flatnonzero(inst == j); nxt[idx[:-1]] = t[idx[1:]]
+        cut = np.inf                                        # exact reading: next trade of another decision
+        for a in range(idx.size - 1, -1, -1):
+            exact[idx[a]] = cut
+            if a > 0 and dec[idx[a]] != dec[idx[a - 1]]:
+                cut = t[idx[a]]
     cells = []
-    for name, end_live in (("true", sup + LAT), ("linear", np.full(t.size, np.inf)), ("lastprint", nxt + LAT)):
+    for name, end_live in (("true", sup + LAT), ("exact", exact + LAT), ("linear", np.full(t.size, np.inf)),
+                           ("lastprint", nxt + LAT)):
         A, q = fit_and_score(sp, t, inst, par, end_live, T)
         e = (np.abs(A - At).max(), max(abs(np.linalg.eigvals(A))) - rt, np.abs(q - qt).max())
         if name == "true":

@@ -1,23 +1,23 @@
-"""Recognition sensitivity: how far do the realised scored quantities move if the reacting traders misread which
-prints on a pair belong to the parent order they follow?
+"""Recognition sensitivity: how far do the realised scored quantities move under departures from the stated
+recognition rule that a real venue could show?
 
-The stated model is the limit of perfect recognition: execution bots split each decision evenly, so every child of
-a decision on a pair shows the same size (clip) and side on the public trade feed (which the record omits), and the
-reacting traders link a pair's prints by clip and side. Two departures are simulated with tests/generate_data.py's
-own simulator, changed only in the key by which a print on a pair is matched against the parent order currently
-followed there:
-  delta : (inside the mechanism) when a decision first prints on a pair while another decision's run is followed
-          there, its clip and side coincide with that run's with probability delta (round lots); all its prints on
-          that pair are then read as a continuation of the followed parent and supersede nothing.
-  eps   : (outside the mechanism: children of varying size from randomised slicing, or children that fill at
-          several prices) each further trade (child) is read as a NEW parent with probability eps; it then
-          supersedes the run it interrupts, and the next regular child of its decision supersedes it in turn.
-eps = 1 is the latest-print (Wold) rule: every print supersedes. The potential matrix A = (I + M) B does not depend
-on liveness, so only the realised endogenous fractions f and abandoned shares q can move. Each hidden specification
-is simulated with its seed and two fresh realisations (seed + 1000 k, k = 0, 1, 2); recognition draws use a separate
-random stream (seed + 7), so every rule starts from the same random numbers. Printed: the mean over the three
-realisations of the change of f and q from perfect recognition (largest |change| over the three instruments), and
-the realisation spread of q under perfect recognition (largest standard deviation over instruments) for scale.
+Stated rule (tests/generate_data.py): every print on a pair after the first is a cut (read as a new parent order)
+with probability 1 - delta if its decision differs from the previous print's on that pair and with probability eps
+if it is the same, drawn independently per print given that comparison; a cut ends, 0.05 s later, the liveness of
+every earlier trade on the pair that is still live. Departures, each simulated with the generator's own simulator
+and the same random numbers (events on one stream, recognition draws on a second stream, seed + 7), changed only in
+the recognition step:
+  clustered jitter     misreads of a decision's own prints cluster by decision: half of the decisions (drawn once
+                       per decision) misread at rate 2 eps, the other half never, so the mean rate is eps as stated;
+  persistent clip      a coinciding clip belongs to a PAIR of decisions: whether a print of decision d that follows a
+                       print of decision d' is read as continuing is drawn once per ordered pair (d', d) and reused;
+  latency 0.02-0.2 s   the delay between a cut and the end of the liveness it causes is drawn uniformly on 0.02-0.2 s
+                       per cut instead of the stated 0.05 s (reactions keep their 0.05-s latency).
+The potential matrix A = (I + M) B does not depend on liveness, so only the realised endogenous fractions f and
+abandoned shares q can move. Each hidden specification is simulated with its seed and two fresh realisations
+(seed + 1000 k, k = 0, 1, 2). Printed: the mean over the three realisations of the change of f and q from the stated
+rule (largest |change| over the three instruments) and the realisation spread of q under the stated rule.
+Pre-registered ship rule (PROJECT_LOG section 14): every |mean change of q| at most 0.5 x TOL_Q.
 
 usage: python recognition_sensitivity.py OUT.txt
 """
@@ -33,53 +33,66 @@ spec_ = importlib.util.spec_from_file_location("gen", os.path.join(HERE, "..", "
 G = importlib.util.module_from_spec(spec_); spec_.loader.exec_module(G)
 D, LAT, DAY, EXO, EVO = G.D, G.LAT, G.DAY, G.EXO, G.EVO
 
-RULES = [("perfect", 0.0, 0.0), ("eps 0.05", 0.05, 0.0), ("eps 0.10", 0.10, 0.0), ("delta 0.05", 0.0, 0.05),
-         ("delta 0.10", 0.0, 0.10), ("eps+delta 0.10", 0.10, 0.10), ("latest print (eps 1)", 1.0, 0.0)]
+RULES = ["stated", "clustered jitter", "persistent clip", "latency 0.02-0.2 s"]
 
 
-def simulate(spec, rng, rng_rec, eps, delta):
-    """tests/generate_data.py simulate(), with a perceived parent key per print on its pair."""
+def simulate(spec, rng, rng_rec, rule):
+    """tests/generate_data.py simulate(), with the recognition step of `rule` (recognition draws on rng_rec)."""
     t_end = spec["days"] * DAY
     B = np.asarray(spec["B"], float)
     bl = spec["burst"]
     mix = np.asarray(bl["mix"], float)
+    eps, delta = spec["recog"]["eps"], spec["recog"]["delta"]
     heap, seq, ndec = [], 0, 0
+    cbr, cv = G.level_path(rng, spec["level"]["common"], t_end)
     for i in range(D):
-        br, v = G.level_path(rng, spec["level"], t_end)
-        lmax = v.max() * spec["m"][i] * (1 + spec["amp"][i])
+        br, v = G.level_path(rng, spec["level"]["idio"], t_end)
+        lmax = cv.max() * v.max() * spec["m"][i] * (1 + spec["amp"][i])
         x = np.sort(rng.uniform(0, t_end, rng.poisson(lmax * t_end)))
-        lam = v[np.searchsorted(br, x, side="right") - 1] * spec["m"][i] * \
-            G.day_shape((x % DAY) / 3600.0, spec["amp"][i], spec["peak"][i])
+        lam = (cv[np.searchsorted(cbr, x, side="right") - 1] * v[np.searchsorted(br, x, side="right") - 1]
+               * spec["m"][i] * G.day_shape((x % DAY) / 3600.0, spec["amp"][i], spec["peak"][i]))
         x = x[rng.uniform(size=x.size) < lam / lmax]
         for t0 in x:
             heapq.heappush(heap, (float(t0), seq, i, EXO, True, ndec, -1))
             seq += 1; ndec += 1
     times, inst, kind, sup = [], [], [], []
-    live = [[] for _ in range(D)]          # prints of the parent order currently followed on each pair
-    live_key = [None] * D
-    pair_key = {}                          # (decision, pair) -> key its regular prints are read under
-    fresh = -1
+    live = [[] for _ in range(D)]
+    lastdec = [-1] * D
+    jitter, pairdraw = {}, {}
     while heap:
         t, _, i, k, primary, d, par = heapq.heappop(heap)
         if t >= t_end:
             break
-        if par >= 0 and sup[par] + LAT <= t:
+        if par >= 0 and sup[par] <= t:
             continue
         x = len(times)
         times.append(t); inst.append(i); kind.append(k); sup.append(np.inf)
-        if (d, i) not in pair_key:
-            coincide = live_key[i] is not None and live_key[i] != d and delta > 0 and rng_rec.uniform() < delta
-            pair_key[(d, i)] = live_key[i] if coincide else d
-        key = pair_key[(d, i)]
-        if not primary and eps > 0 and rng_rec.uniform() < eps:
-            key = fresh; fresh -= 1
-        if live[i] and live_key[i] != key:
+        u = rng_rec.uniform()
+        if lastdec[i] < 0:
+            new = True
+        elif lastdec[i] == d:
+            if rule == "clustered jitter":
+                if d not in jitter:
+                    jitter[d] = rng_rec.uniform() < 0.5
+                new = jitter[d] and u < min(2 * eps, 1.0)
+            else:
+                new = u < eps
+        else:
+            if rule == "persistent clip":
+                key = (lastdec[i], d)
+                if key not in pairdraw:
+                    pairdraw[key] = u >= delta
+                new = pairdraw[key]
+            else:
+                new = u >= delta
+        lastdec[i] = d
+        if new:
+            lat = rng_rec.uniform(0.02, 0.2) if rule == "latency 0.02-0.2 s" else LAT
             for y in live[i]:
-                sup[y] = t
+                sup[y] = t + lat
             live[i] = [x]
         else:
             live[i].append(x)
-        live_key[i] = key
         if primary and rng.uniform() < bl["p"]:
             n = G.legs_draw(rng, bl)
             for r, dl in zip(rng.choice(D, n, p=mix[i]), G.window_draw(rng, bl["delay"], G.LEG_LO, G.LEG_HI, n)):
@@ -90,7 +103,7 @@ def simulate(spec, rng, rng_rec, eps, delta):
                 heapq.heappush(heap, (t + dl, seq, i2, EVO, True, ndec, x)); seq += 1; ndec += 1
     t, inst, kind, sup = np.asarray(times), np.asarray(inst), np.asarray(kind), np.asarray(sup)
     f = np.array([(kind[inst == j] == EVO).mean() for j in range(D)])
-    q = np.array([np.mean(1 - G.lomax_cdf(sup[inst == j] + LAT - t[inst == j], spec["c"][j], spec["g"][j]))
+    q = np.array([np.mean(1 - G.lomax_cdf(sup[inst == j] - t[inst == j], spec["c"][j], spec["g"][j]))
                   for j in range(D)])
     return f, q
 
@@ -100,29 +113,29 @@ def main(out):
     L = [__doc__.split("usage:")[0].rstrip(), "",
          "file      | rule                 | mean change of f (worst instrument) | mean change of q (worst instrument)"
          " | realisation sd of q"]
-    worst = {r[0]: [0.0, 0.0] for r in RULES}
+    worst = {r: [0.0, 0.0] for r in RULES[1:]}
     for name in names:
         sp = G.SPECS[name]
         res = {}
-        for lab, eps, delta in RULES:
+        for rule in RULES:
             fs, qs = [], []
             for kk in range(3):
                 seed = sp["seed"] + 1000 * kk
-                f, q = simulate(sp, np.random.default_rng(seed), np.random.default_rng(seed + 7), eps, delta)
+                f, q = simulate(sp, np.random.default_rng(seed), np.random.default_rng(seed + 7), rule)
                 fs.append(f); qs.append(q)
-            res[lab] = (np.array(fs), np.array(qs))
-        f0, q0 = res["perfect"]
+            res[rule] = (np.array(fs), np.array(qs))
+        f0, q0 = res["stated"]
         sdq = float(q0.std(axis=0, ddof=1).max())
-        for lab, _, _ in RULES[1:]:
-            f1, q1 = res[lab]
+        for rule in RULES[1:]:
+            f1, q1 = res[rule]
             df = (f1 - f0).mean(axis=0); dq = (q1 - q0).mean(axis=0)
             jf, jq = int(np.argmax(np.abs(df))), int(np.argmax(np.abs(dq)))
-            worst[lab][0] = max(worst[lab][0], abs(df[jf])); worst[lab][1] = max(worst[lab][1], abs(dq[jq]))
-            L.append(f"{name.split('/')[1].replace('dataset_', 'hidden_'):9s} | {lab:20s} | {df[jf]:+.4f} (pair {jf})"
+            worst[rule][0] = max(worst[rule][0], abs(df[jf])); worst[rule][1] = max(worst[rule][1], abs(dq[jq]))
+            L.append(f"{name.split('/')[1].replace('dataset_', 'hidden_'):9s} | {rule:20s} | {df[jf]:+.4f} (pair {jf})"
                      f"                      | {dq[jq]:+.4f} (pair {jq})                      | {sdq:.4f}")
         print(name, "done", flush=True)
     L += ["", "worst over the six hidden specifications (|mean change|): f / q"]
-    L += [f"  {lab:20s}  f {worst[lab][0]:.4f}   q {worst[lab][1]:.4f}" for lab, _, _ in RULES[1:]]
+    L += [f"  {rule:20s}  f {worst[rule][0]:.4f}   q {worst[rule][1]:.4f}" for rule in RULES[1:]]
     open(out, "w", encoding="utf-8", newline="\n").write("\n".join(L) + "\n")
     print("\n".join(L))
 

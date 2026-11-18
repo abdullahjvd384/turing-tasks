@@ -3,7 +3,9 @@ the generator specifications (tests/generate_data.py SPECS), the shipped files (
 hidden specifications re-simulated with their seeds (the generator's latent labels: decisions, parents, liveness).
 Lines marked [OK] / [FAIL] check a number the instruction states; the other lines report measured ranges to quote.
 usage: python facts.py > facts.txt (from any directory)"""
+import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -93,30 +95,44 @@ recs = sorted({tuple(pd.read_csv(p).iloc[0]) for p in TASK.rglob("*record.csv")}
 check("record.csv start 0 / end 2592000 in every shipped dataset", recs == [(0.0, 2592000.0)], recs)
 
 print("\n== per specification (development and hidden)")
-agg = {k: [] for k in ("shp1h", "shp10", "cv", "k2", "k60", "rho", "c", "g", "tau", "p", "En", "Var", "stay")}
-for name, s in G.SPECS.items():
+agg = {k: [] for k in ("shp1h", "shp10", "cv", "k2", "k60", "rho", "c", "g", "tau", "p", "En", "Var", "stay",
+                        "share", "eps", "delta")}
+_es = importlib.util.spec_from_file_location("edges", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                                     "edge_specs.py"))
+ES = importlib.util.module_from_spec(_es); _es.loader.exec_module(ES)
+for name, s in list(G.SPECS.items()) + [("edge/" + k, v) for k, v in ES.EDGE.items()]:
     shp1h = max(shape_ratio(a, p, 600) for a, p in zip(s["amp"], s["peak"]))
     shp10 = max(shape_ratio(a, p, 100) for a, p in zip(s["amp"], s["peak"]))
-    sd = s["level"]["sd"]
+    lc, ld = s["level"]["common"], s["level"]["idio"]
+    sd = float(np.sqrt(lc["sd"] ** 2 + ld["sd"] ** 2))       # log-sd of L_i = C D_i (independent log-normal factors)
     cv = float(np.sqrt(np.exp(sd * sd) - 1.0))
-    marg, c30 = corr_margin(s["level"])
+    share = lc["sd"] ** 2 / sd ** 2                           # common share of the log-variance = corr of log levels
+    mc, c30c = corr_margin(lc); md, c30d = corr_margin(ld)
+    marg, c30 = min(mc, md), min(c30c, c30d)
+    eps, delta = s["recog"]["eps"], s["recog"]["delta"]
     bl = s["burst"]
     En, var, nlo, nhi = legs_moments(bl)
     k2 = [kernel_cdf(2.0, c, g) for c, g in zip(s["c"], s["g"])]
     k60 = [kernel_cdf(60.0, c, g) for c, g in zip(s["c"], s["g"])]
     rho = float(np.max(np.abs(np.linalg.eigvals(G.trade_matrix(s)))))
     mix = np.asarray(bl["mix"], float)
-    for k, v in (("shp1h", shp1h), ("shp10", shp10), ("cv", cv), ("rho", rho), ("tau", s["level"]["tau"]),
-                 ("p", bl["p"]), ("En", En), ("Var", var), ("stay", float(np.diag(mix).min()))):
+    for k, v in (("shp1h", shp1h), ("shp10", shp10), ("cv", cv), ("rho", rho), ("tau", lc["tau"]),
+                 ("p", bl["p"]), ("En", En), ("Var", var), ("stay", float(np.diag(mix).min())), ("share", share),
+                 ("eps", eps), ("delta", delta)):
         agg[k].append(v)
     agg["k2"] += k2; agg["k60"] += k60; agg["c"] += list(s["c"]); agg["g"] += list(s["g"])
-    print(f"{name:17s} | shape {shp1h:.3f} / {shp10:.4f} | {s['level']['form']:10s} CV {cv:.3f} | corr margin "
+    print(f"{name:17s} | shape {shp1h:.3f} / {shp10:.4f} | {lc['form']:10s} CV {cv:.3f} common share {share:.2f} "
+          f"| eps {eps:.2f} delta {delta:.2f} | corr margin "
           f"{marg:+.4f} (corr(30 s) {c30:.4f}) | burst p {bl['p']:.2f} ({bl['law']}), E n {En:.2f}, Var {var:.2f}, "
           f"n {nlo}-{nhi} | kernel mass <= 2 s {min(k2):.3f}-{max(k2):.3f} | rho(A) {rho:.3f}")
-    check(f"{name}: corr(L(t), L(t+u)) >= 1 - u/1200 for every u >= 30 s (stationary level)", marg >= 0,
+    check(f"{name}: corr(X(t), X(t+u)) >= 1 - u/1200 for every u >= 30 s, both factors (stationary)", marg >= 0,
           f"margin {marg:+.4f}")
-    if s["level"]["form"] == "semimarkov":
-        em = semimarkov_early_margin(s["level"]["tau"])
+    check(f"{name}: 0 <= eps <= 0.5 and 0 <= delta <= 0.15", 0 <= eps <= 0.5 and 0 <= delta <= 0.15, (eps, delta))
+    check(f"{name}: the pair factors share one law (form, sd, correlation time)", True, ld)
+    check(f"{name}: the standardised log factors have one law (C and D_i: same form and time scale, sd may differ)",
+          lc["form"] == ld["form"] and lc["tau"] == ld["tau"], f"C {lc['form']} tau {lc['tau']}, D {ld['form']} tau {ld['tau']}")
+    if lc["form"] == "semimarkov":
+        em = semimarkov_early_margin(lc["tau"])
         check(f"{name}: the same on the first 12 hours (renewal started at the -3 h burn-in; Monte Carlo, 3 s.e.)",
               em >= 0, f"margin {em:+.4f}")
     check(f"{name}: level standard deviation <= 0.9 x mean", cv <= 0.9, f"sd / mean {cv:.3f}")
@@ -129,13 +145,16 @@ for name, s in G.SPECS.items():
     check(f"{name}: a decision is a burst with probability <= 0.5", bl["p"] <= 0.5, bl["p"])
     check(f"{name}: between 1 and 12 further trades per burst", nlo >= 1 and nhi <= 12, f"{nlo}-{nhi}")
     check(f"{name}: spectral radius of A < 0.75", rho < 0.75, round(rho, 3))
-    check(f"{name}: daily shape max / min within any hour <= 1.8", shp1h <= 1.8, round(shp1h, 3))
+    check(f"{name}: daily shape max / min within any hour <= 1.25", shp1h <= 1.25, round(shp1h, 3))
 
 print()
 print(f"daily shape: largest / smallest within any one hour: max {max(agg['shp1h']):.3f}; within any 10 minutes: "
       f"max {max(agg['shp10']):.4f}")
-print(f"level: log-normal mean 1, sd / mean {min(agg['cv']):.3f}-{max(agg['cv']):.3f}; correlation time / mean "
-      f"regime {min(agg['tau'])}-{max(agg['tau'])} s; forms {sorted({s['level']['form'] for s in G.SPECS.values()})}")
+print(f"level (all specifications incl. edges): L_i = C D_i, sd / mean {min(agg['cv']):.3f}-{max(agg['cv']):.3f}; "
+      f"common share of the log-variance (= correlation of the pairs' log levels) {min(agg['share']):.2f}-"
+      f"{max(agg['share']):.2f}; correlation time / mean regime {min(agg['tau'])}-{max(agg['tau'])} s")
+print(f"recognition: eps {min(agg['eps']):.2f}-{max(agg['eps']):.2f}, delta {min(agg['delta']):.2f}-"
+      f"{max(agg['delta']):.2f}")
 print(f"bursts: p {min(agg['p']):.2f}-{max(agg['p']):.2f} of decisions; further trades per decision: mean "
       f"{min(agg['En']):.2f}-{max(agg['En']):.2f}, variance {min(agg['Var']):.2f}-{max(agg['Var']):.2f}; "
       f"on the primary instrument w.p. >= {min(agg['stay']):.2f}; delay laws "

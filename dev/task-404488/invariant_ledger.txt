@@ -9,7 +9,8 @@ item 9) and the role codes EXO / EVO are internal.
 1. Decisions and causes: every trade belongs to one decision; a decision is exogenous or evoked by one earlier trade
    (its parent), which is the parent of every trade of the decision; trades of evoked decisions are endogenous,
    trades of exogenous decisions exogenous; the record marks nothing.
-   -> paragraph 3 ("Every trade is part of one trading decision, which the record does not mark; ...").
+   -> paragraph 3 ("Each trade belongs to exactly one trading decision, and the record does not say which. ...
+      The trades of an evoked decision are endogenous; the trades of an exogenous decision are exogenous.").
 2. Bursts: one count law per dataset for every primary instrument and both kinds of decision; 1 to 12 further trades
    (generated laws truncated at 12); burst probability <= 0.5 (generated 0.38-0.50); further trades 0.01-2 s after the
    primary on the true clock; further trades never lead bursts; given the count and the primary's instrument,
@@ -24,31 +25,47 @@ item 9) and the role codes EXO / EVO are internal.
       and their laws depend on $ i $ only" and the other clauses.
 3. Exogenous decisions: one Cox process per instrument with rate L_i(t) s_i(t), independent of all trades (the level
    is exogenous; exogenous decisions do not depend on the history).
-   -> "Exogenous decisions on instrument $ i $ arise at rate $ L_i(t) \, s_i(t) $ ..." and "it is exogenous, so no
-      trade or decision affects its path."
-4. Daily shape: identical on every day, may differ by instrument and dataset; max / min within any hour <= 1.8
-   (generated amplitude 0.4-0.6 cosines: at most 1.216, facts.txt).
-   -> "The daily shape is the same on every day, may differ between instruments and datasets, and within any
-      one-hour window its largest value is at most 1.8 times its smallest."
-5. Level: the three instruments' levels are independent with one law (same form, sd and persistence), log-normal
-   with the same law at every time (stationary start), SD <= 0.9 x mean (generated 0.80-0.85),
-   corr(L(t), L(t+u)) >= 1 - u/1200 for u >= 30 s; forms (jump / logou / semimarkov) not given.
-   -> the level sentences of paragraph 5.
+   -> "On instrument $ i $, exogenous decisions occur at rate $ L_i(t) \, s_i(t) $ ..." and "The four factor paths
+      ... are mutually independent and exogenous: no trade or decision influences them." (paragraph 5).
+4. Daily shape: identical on every day, may differ by instrument and dataset; max / min within any hour <= 1.25
+   (tightened from 1.8 on 2026-11-18 so that the generated sets cover the class: amplitude 0.4-0.6 cosines, at most
+   1.216 within any hour, edges included, facts.txt). The shape's form (one 24-h cosine in every dataset) is hidden and
+   restricted by this bound (CLAUDE.md identifiability: hiding a form is allowed, leaving it unrestricted is not); the
+   reference uses a free 24-bin hourly profile, alt_b 48 half-hour bins, nobody the cosine.
+   -> "The shape is identical on every day, may differ by instrument and dataset, and over any one-hour window its
+      maximum is at most 1.25 times its minimum."
+5. Level (v3): L_i = C D_i, a common factor C times instrument factors D_i; the four paths mutually independent and
+   exogenous; the three D_i one law (same form, sd and persistence); C has the same form and time-scale parameter
+   as the D_i and may differ only in sd (stated exactly: the standardised log factors have one law as processes;
+   true for every hidden and edge file: one form and one tau per dataset, the same 10-s grid and 3-h burn-in);
+   every factor log-normal with the same law at every time
+   (stationary start), corr(X(t), X(t+u)) >= 1 - u/1200 for u >= 30 s; SD of L_i <= 0.9 x mean (generated
+   0.80-0.85; edges 0.90); forms (jump / logou / semimarkov) not given; the common share of the log-variance (0.5-0.7
+   hidden) is not stated and varies.
+   -> "The level is random and is the product $ L_i(t) = C(t) \, D_i(t) $ ... Within a dataset, the instrument
+      factors share one law, and for the four factors $ X $ the standardised log factors ... have the same law as
+      processes; $ s_C $ may differ from the common $ s_D $ of the instrument factors. Each factor $ X $
+      is log-normal ... at most 0.9 times its mean." (paragraph 5).
 6. Evocation: one rule for every trade whatever its decision and its place in it; a live trade on j adds
    B[i][j] g_j(t - t0) to the rate of evoked primaries on i; contributions add up (potential reactions are
    independent Poisson draws per trade and target instrument); the delay density depends only on the parent's
    instrument; truncated Lomax shifted by 0.05 s on [0.05, 600.05] s with 2 <= c_j <= 20 (generated 2-20) and
    0.4 <= gamma_j <= 0.9 (generated 0.40-0.90).
    -> paragraph 6, sentences 1 and 4-5.
-7. Liveness (the crux): a trade is live until 0.05 s (true clock) after the first later trade on ITS OWN instrument
-   that belongs to a DIFFERENT decision; trades of one decision never end each other's liveness; a trade that is not
-   superseded stays live; a trade adds nothing once not live (abandoned reactions never happen).
-   -> paragraph 6, sentences 2-3 ("A trade on instrument $ j $ at time $ t_0 $ is live from $ t_0 $ until 0.05
-      seconds ... Trades of one decision never end each other's liveness. ... a trade adds nothing once it is no
-      longer live, so the reactions it would have evoked later are abandoned.").
+7. Liveness (the crux, v3): every trade on an instrument except the first is a cut with probability 1 - delta if
+   its decision differs from the previous trade's on that instrument, eps if it is the same; the cut draw is made at
+   the trade's time, independently of the other cut draws, of the earlier trade times and of the levels, given that
+   comparison; eps and delta one pair per dataset for the three instruments (generated eps 0.12-0.38, delta
+   0.03-0.12 hidden; edges eps 0 / 0.5, delta 0 / 0.15), stated 0 <= eps <= 0.5, 0 <= delta <= 0.15; a trade is live
+   until 0.05 s (true clock) after the first later cut on its own instrument, else to the end; a trade adds nothing
+   once not live (abandoned reactions never happen); the first trade on an instrument has no draw (nothing is live
+   before it).
+   -> paragraph 6: "Every trade on instrument $ j $ except the first one is a cut or not ... $ 0 \le \delta \le
+      0.15 $. A trade on instrument $ j $ at time $ t_0 $ is live from $ t_0 $ until 0.05 seconds, in true time,
+      after the first later cut on instrument $ j $; ...".
 8. Scored quantities: A = (I + M) B stated as a formula with M defined (the trades a parent would evoke if it
    stayed live over the whole support); spectral radius < 0.75 (generated
-   0.640-0.720); abandoned share per trade 1 - G_j(e - t0), 0 if never superseded, averaged over the instrument's
+   0.640-0.720; edges up to 0.719); abandoned share per trade 1 - G_j(e - t0) with e the end of liveness, 0 if never cut, averaged over the instrument's
    recorded trades; endogenous share = share of recorded trades that are endogenous.
    -> paragraph 7 and the output paragraph.
 9. Record: complete between start and end; no trade or decision before start (the generator starts the cascade
@@ -56,14 +73,22 @@ item 9) and the role codes EXO / EVO are internal.
    recorded ("nothing happens after end"; a trade with no superseding trade before end stays live); start 0, end
    2592000; times rounded to the millisecond.
    -> paragraph 2.
-10. Sizes: hidden 45,347-57,888 trades; largest development dataset 54,143; ratio 1.0692.
+10. Sizes (v3): hidden 39,616-50,169 trades; largest development dataset 52,071; 1.08 x 52,071 = 56,237.
    -> "between 39,000 and 60,000 trades, at most 1.08 times as many as the largest development dataset."
 
-11. Parameter pattern (not a relation): in every v2 dataset one instrument has a fast delay law (c 2-3 s, gamma
+11. Parameter pattern (not a relation): in every hidden and development dataset one instrument has a fast delay law (c 2-3 s, gamma
    0.8-0.9) and one a slow one (c 15-20 s, gamma 0.40-0.45). Values inside the stated class, chosen per instrument;
    no method uses the pattern (the reference and both alternatives fit c_j, gamma_j of each instrument freely within
    the stated bounds), and the class-edge specifications break it (edge_1: every c_j = 2; edge_2: every c_j = 20)
    with the reference inside the bounds there. Not a relation the oracle may use, so not stated.
    -> the stated bounds 2 <= c_j <= 20, 0.4 <= gamma_j <= 0.9 (paragraph 6).
+12. Parameter pattern (not a relation): B has positive entries and a dominant diagonal in every dataset. A free
+   non-negative matrix in every method (reference and alternatives); the stated quantity is A = (I + M) B with spectral
+   radius < 0.75, nothing else; not used, so not stated.
+13. Parameter pattern (not a relation): eps > delta in every hidden file (eps 0.12-0.38, delta 0.03-0.12), but not in
+   every dataset: development dataset_3 has eps 0.10 < delta 0.11, and edge_3 has eps = delta = 0. Every method fits
+   eps and delta freely within the stated bounds (reference: counts clipped to the bounds; alt_a / alt_b posterior
+   mean / mode). Not used, so not stated.
+   -> "... satisfy $ 0 \le arepsilon \le 0.5 $ and $ 0 \le \delta \le 0.15 $." (paragraph 6).
 
 ALL STATED
