@@ -342,3 +342,217 @@ description, the subcategory, version 1.0.2.
 ## 9. Auto Review PASSED (2026-11-02)
 
 v1.0.2 (rework zip of b8f30f0) passed Auto Review; recorded with --mark-uploaded. Not run (author's decision): blind / model trials.
+
+## 10. L2 review REJECTED (score 4.73, 2026-11-18) and rework v1.1.0
+
+Reviewer feedback: every item 5 except "tests - Correctness, Coverage, and Determinism" (1): "the two claimed correct
+alternatives were graded through cached-answer replay, not through complete live executions of their alternative
+estimators under the stated two-CPU, 1,200-second-per-dataset contract ... Provide successful full-verifier execution
+evidence for two defensible correct alternative implementations, including their rewards and numerical
+diagnostics." (The #393474 finding; this platform copy, v1.0.2 of 2026-11-02, predates the live-alternatives rule.)
+
+Session-start `make_upload --check 381775`: REFUSED by 24 rules added since v1.0.2. On a rework every current rule
+applies, so v1.1.0 fixes all of them, not only the reviewer's item:
+- live alternatives within the per-run limit (the review item; README said "graded by replay");
+- independent load levels of the three types (#392762 L2 2026-11-14, Physical premise): a stated common factor
+  L_i = C D_i, which changes the generator, the data, the reference, both alternatives, every calibration fit and
+  every control. The check accepts only a stated common factor (no README-justification route); the three streams
+  share the cluster's client-load stress, the argument the #392762 judge used;
+- whole-class tolerance rule (#392762 L2 2026-11-17): edge fits enter the rule (reference 4 per edge, alternatives 2);
+- verifier template (runtime gate, exact CPU limit, atomic reward publish, kernel-enforced package rule, one CTRF
+  record per check, no parametrize), pinned dependency closure in both Dockerfiles;
+- instruction: variant-15 pass/fail sentence, `socket` system-call wording, no regex metacharacters in code spans,
+  permitted dependencies named, `HOME` wording;
+- invariant ledger, synthetic-data text plot with the reference comparison in the README.
+
+### Specification v1.1.0 (pre-registered before any fit on the shipped seeds)
+Level: L_i = C D_i, C and the D_i each a mean-1 log-normal factor of its own form (jump / logou / semimarkov), the
+D_i one law, the four paths mutually independent and exogenous, fresh per epoch. Per dataset (common | type):
+dev_1 jump .45/2400 | logou .40/1800; dev_2 logou .50/3000 | semimarkov .30/2000; dev_3 semimarkov .45/2000 | jump
+.45/2400; hidden_1 jump .50/2700 | semimarkov .35/1800; hidden_2 logou .55/3000 | jump .35/2400; hidden_3
+semimarkov .40/1600 | logou .40/2000; hidden_4 jump .40/1500 | logou .40/3000; hidden_5 logou .45/2000 | semimarkov
+.40/1500; hidden_6 semimarkov .55/3600 | jump .40/2700 (log-sd / tau s). Total log-sd 0.57-0.68 (v1.0.2: 0.55-0.70),
+cross-type correlation of log levels 0.50-0.71. Every other parameter of every specification unchanged.
+New seeds: development 51-53, hidden 4121-4126, edges 4911-4912 (v1.0.2: 41-43 / 4101-4106 / 4901-4902, superseded).
+Bench realisations (seed offset 9, i.e. seed + 9000): never shipped, never in the tolerance rule.
+v1.0.2 files kept in dev/task-381775/superseded/v1.0.2_indeplevel/ (generator, solution, README, instruction,
+ground truth, verifier) and superseded/v1.0.2_harness/.
+
+Physical premise: a read-only strict check-10 reviewer (subagent) read the generator and the planned premise row:
+no parameter change needed; wording fixes (dev/task-381775/v2/premise_draft.txt): C is the cluster's client-load
+stress (failure rates rise more than in proportion with workload, Iyer et al. 1986), scheduled maintenance belongs to
+D_2 only, "magnitudes: stated design", idealisations and Difficulty item 2 name the common factor, diurnal-row note.
+
+Estimators: solution/estimate.py gets `JumpFactor` (free jump law per factor on the 41-point grid; Gibbs within the
+sweep: the D_i given C, then C given the D_i; the C/D split pinned by moving whole grid steps from C to the D_i so
+that C's mean log value stays 0; the product is unchanged); `--level indep` is the v1.0.2 model (control).
+grid_comparator.py: the same structure with log-normal jump laws centred at 0 (`LogNormalFactor`).
+fine_variant.py is derived from estimate.py by dev/task-381775/v2/make_fine.py (constants only).
+
+### instruction.md v1.1.0 (drafted by Claude, author's standing choice): disclose these sentences
+Every other sentence is unchanged from v1.0.2 (sections 5, 7, 8). Changed:
+1. Level (replaces "$ L_i $ is a load level that fluctuates randomly inside each epoch, with a law that is not
+   disclosed and need not agree between sets. Each level is unaffected by the events. Within a set, the thirty levels
+   (three types times ten epochs) are independent processes with one common law, the distribution of $ L_i(t) $ is the
+   same at every time $ t $ of an epoch, its standard deviation is no larger than 0.9 times its mean, and corr(...) >=
+   1 - u/1200 for every lag u >= 30 seconds within an epoch."), five sentences:
+   "$ L_i $ is a random load level, the product $ L_i(t) = C(t) \, D_i(t) $ of a common factor $ C $, shared by the
+   three types, and a type factor $ D_i $." / "In each epoch the four factor paths $ C $, $ D_0 $, $ D_1 $ and $ D_2 $
+   are mutually independent and exogenous: no event influences them." / "Paths of different epochs are independent
+   and follow the same laws." / "The forms of the factors are not given and may differ between sets and between $ C $
+   and the type factors, which share one law." / "Each factor $ X $ is log-normal with the same distribution at every
+   time $ t $ of an epoch, and corr(X(t), X(t+u)) >= 1 - u/1200 for every lag u >= 30 seconds within an epoch; the
+   standard deviation of $ L_i(t) $ is at most 0.9 times its mean." (log-normal: true of every factor in every
+   dataset, now stated per the input-domain coverage rule; the reference does not use it.)
+2. Output contract: "whose entry `cascade_matrix[i][j]` estimates" -> "in which entry $ j $ of inner list $ i $
+   estimates" (no regex metacharacters in code spans).
+3. "the writer rule" -> "the confirmation gate" (stale v1.0.0 term).
+4. Sandbox: "in an empty working directory that is also `$HOME`" -> "in an empty working directory, which the `HOME`
+   environment variable also names"; "`socket()` fails ... and so do `io_uring_setup()` and ..." -> "the `socket`
+   system call fails ... and so do the `io_uring_setup` system call and ...".
+5. Packages: added "together with the packages these four install as their own dependencies (`llvmlite`,
+   `python-dateutil`, `six`, `pytz` and `tzdata`)".
+6. Pass/fail: variant 13 ("The task is solved only if ...; meeting only some bounds does not satisfy the task.") ->
+   variant 15 "The deliverable must meet every listed bound on each of the six additional datasets; meeting only some
+   bounds is insufficient."
+7. Tolerance numbers: written from the calibration (below).
+The event-count sentence ("17,400 to 21,400 events each, fewer than the largest development dataset") still holds
+for the new files (hidden 17,588-20,830; largest development file 23,805) and is unchanged.
+
+### Bench (seed offset 9, not shipped) and the alternatives' run time (the review item)
+Agent-image containers, 2 CPUs per fit as in the verifier, the 10-CPU Docker VM fully booked (so slower than idle).
+Worst check / v1.0.2 tolerance (0.055 / 0.030 / 0.050) on the six bench files:
+- reference (factor level) 0.33-0.72; v1.0.2 model `indep` (three independent levels) 0.79-2.32, fails 4 of 6
+  (spectral radius high by up to 0.07: slow co-movement read as cross-excitation, the #392762 reviewer's mechanism).
+- Determinism: the reference with 1 and with 2 numba threads gives identical answers and traces (parallel loops are
+  over epochs, with pre-drawn random numbers), so calibration fits run single-threaded, several at once.
+- Timing on the largest bench file (21,945 events), 2 CPUs: reference 247 s; fine_variant (1500 sweeps) 907 s;
+  grid comparator (exact grid Gibbs, 400 sweeps) 1280 s: OVER the 1200-s limit. This is what the v1.0.2 replay hid
+  (its README: "715 to 1500 s per file ... graded by replay, so its run time does not enter the verifier").
+Fixes (method changes for speed, not tuning to the data; both stay correct):
+- grid_comparator.py: 94 % of its time was the grid update of the latent times (about 350 candidate points per action).
+  The grid density is now an independence proposal corrected by a Metropolis-Hastings step (pi(new) q(old) /
+  (pi(old) q(new)), q piecewise constant between midpoints), so the conditional is sampled exactly whatever the grid,
+  and the grid is coarser (15-s coarse spacing, 6 offsets up to 5 s around nearby events, one point per duration-
+  histogram edge). 2.5x faster; still structurally different from the reference (grid proposals vs random walks and
+  observation-model proposals; log-normal factor laws; 18-bin histogram). Bench: 404-710 s per file (fully booked
+  VM), worst check 0.22-0.87.
+- fine_variant.py: 1000 sweeps (the reference's number) instead of 1500; it still checks the approximations (finer
+  level grid, more proposals). Bench: 759-785 s per file (VM overbooked), 0.33-0.79.
+The live verifier runs record the per-dataset run times (run_times.json) of both alternatives.
+
+### Shipped data (pre-registered seeds 51-53 / 4121-4126, generated once, before any fit on them)
+Hidden 17,588-20,830 events, development 17,371-23,805 (instruction sentence unchanged). facts.py: every stated
+restriction holds; premise_facts.py: every factor of every specification meets corr >= 1 - u/1200 for u >= 30 s
+(log-OU at the worst 10-s alignment: shortfall only below 22 s); sd / mean of L_i 0.61-0.77; correlation of the log
+levels of two types 0.50-0.71. Calibration realisations: k = 1, 2 of every hidden specification (17,573-23,347
+events), edges k = 0-3 (18,954-21,750 events); k0 regenerated byte-identical to the shipped hidden files.
+Class edges (solution/evidence/edge_specs.py, seeds 4911-4912): both with sd of L_i exactly 0.9 x mean; edge_1 sharp
+kernels, D piled at 300 s, the level mostly common (jump / semi-Markov factors at tau 1200 s); edge_2 slow heavy
+kernels, D overlapping the kernel core, the level mostly type-specific (log-OU factors at 1.4 x 1200 kappa, so the
+bound holds at every grid alignment from 30 s).
+Calibration jobs (dev/task-381775/v2/jobs_*.txt, dock.sh): reference hidden k0-2 + edges k0-3 + development; grid and
+fine hidden k0-1 + edges k0-1; controls on the shipped files (naive, iid, busystart, nolevel, indep, smooth 5/15/45).
+
+### Audit of the other tasks for the reviewer's defect (CLAUDE.md: audit every task when a review flags one)
+`make_upload --check all` (2026-11-18): the README of #392739, #393492, #393534 and #404460 still says the correct
+alternatives were graded by replay (all four REFUSED for it; #404460 never uploaded). None is in the register's
+PLATFORM COPY AT RISK list. Not patched here (another session may own them): reported to the author.
+
+### Calibration v2a stopped; v2b estimators (2026-11-18 evening)
+The first calibration (v2a; fits kept in dev/task-381775/superseded/v2a_fits/) showed matrix errors up to 0.079-0.080
+for BOTH correct methods on the shipped hidden_1 (A[0][2] about 0.63 for 0.55), 0.065-0.070 on hidden_3 k1, and slow
+drifts: on hidden_3 k1 and hidden_6 k1 the estimated P(D <= 2) climbed for 600+ sweeps from near 0 and stayed below
+the STATED floor 0.25; the type factors' log values wandered (log-sd 1.4-1.5: the C-to-D recentring pushed the whole
+offset into the D_i). Changes (v2b), all within the stated model:
+1. the stated restriction P(D <= 2) >= 0.25 enforced in the duration M-step (projection of the histogram);
+2. a neutral start instead of the naive one: initial duration law with half its mass in [0, 2] s, initial action
+   times drawn from the gate rule with that law (the old start put every action 0.5 s before its record with
+   P(D <= 2) = 0.007, the "recorded order is causal order" corner);
+3. reference: every level factor recentred to mean log 0 each sweep (the profile M-step absorbs the constant).
+Same for grid_comparator.py (1, 2; its centred log-normal factor laws already pin the scale) and fine_variant.py
+(derived). Effect on the problem files: hidden_6 k1 0.034 -> 0.024, hidden_3 k1 0.065 -> 0.060 (reference) and
+0.070 -> 0.038 (comparator); hidden_1 k0 unchanged (0.0795 reference, 0.070 comparator; 0.067 with 2000 sweeps).
+Diagnosis of hidden_1 k0 (dev/task-381775/v2/diag/):
+- with the TRUE action start times given (mode naive on a copy whose type-2 rows sit at their true starts) the same
+  model is off by 0.021 (A[0][2] by 0.012): the level model and the cascade fit are fine on this file;
+- started at the TRUE action times (diag/estimate_truestart.py), the chain walks to A[0][2] 0.61 (sweeps 500-1000)
+  while P(D <= 2) falls from 0.43 to 0.36: a fixed point of the method on this realisation, not a start effect;
+- over 53 fits of both correct methods (v2a hidden, edges, bench) the signed matrix errors scatter around 0 (A[0][2]
+  mean +0.007, positive in 58 %), and the two structurally different methods agree file by file (hidden_1 k0 +0.079 /
+  +0.079, hidden_3 k1 +0.063 / +0.067): the error is the precision of the recorded data on that realisation
+  (information lost to the recording), not a defect of either method.
+Consequence: the whole-class tolerance rule must cover it (the shipped file is kept: a graded file is never replaced
+after an estimator result), so TOL_A widens to about 0.10 (v1.0.2: 0.055). Full v2b calibration and controls:
+jobs_v2bA.txt / jobs_v2bB.txt (102 fits) + the 7 v2b experiment fits.
+
+### v2b calibration and tolerances (2026-11-18 23:17)
+102 fits (jobs_v2bA 40, jobs_v2bB 62), none failed; with the 7 reused v2b fits, 58 correct-method fits enter the
+rule (reference 18 hidden + 8 edge, grid 12 + 4, fine 12 + 4). Tolerances (calibration_table.txt, apply_tol.py
+wrote tests/test_state.py and the instruction's tolerance sentence): TOL_A 0.100 (worst 0.0795, ref hidden_1 k0),
+TOL_RHO 0.045 (0.0353, grid edge2 k1), TOL_F 0.085 (0.0645, grid edge1 k1); v1.0.2: 0.055 / 0.030 / 0.050. The edges
+set TOL_RHO and TOL_F (hidden specifications alone: 0.035 / 0.065). Instruction change to disclose: the three numbers
+in the tolerance sentence (mechanical, from the rule). Control margins (worst check / tolerance per hidden file):
+naive 5.38-7.60, busy_start 6.08-8.76, iid_delay 1.21-4.46, nolevel 1.43-3.06, smoothers 1.34-3.09 (all 6 of 6
+failed); indep 4 of 6 failed (0.71-1.32; hidden_1 1.02 and hidden_3 1.01 are narrow misses: disclosed in the
+README, the common-factor crux is the weaker one); reference 0.12-0.79, independent 0.18-0.70, fine 0.18-0.70. No
+science control passes every file, so none became an approximation.
+
+### Final validation v1.1.0 (2026-11-18 23:17 - 2026-11-19 00:25, run_final.sh)
+- offline oracle (agent image, --network none, solve.sh): exit 0, 734 s, artifact = solution/estimate.py (sha256).
+- five verifier runs on that artifact: reward 1 each, 28/28, one diagnostics.json (sha 9b5bb08ecc6db42c), 110-237 s
+  per hidden file (limit 1200).
+- correct alternatives graded LIVE in the real verifier (the review item): independent (grid_comparator.py) reward 1,
+  28/28, 239-452 s per file, worst 0.0695 / 0.0156 / 0.0298; fine_variant reward 1, 28/28, 284-474 s per file, worst
+  0.0697 / 0.0116 / 0.0290. Shipped: alternatives_results.json, logs/<name>/diagnostics.json + run_times.json.
+- 32 controls as expected (control_results.json), science controls by replay, the rest live.
+- probes: the first run gave the isolation container ISO_CPUSET=8,9 (2 CPUs), so cpu_widen / cpu_thread_widen had no
+  CPU to widen to and were not stopped (harness error: the probe needs >= 3 CPUs). run_final.sh fixed (no cpuset for
+  the isolation container), probes re-run alone: ALL PASS (both widening paths stopped). The 2-CPU log is kept as
+  dev/task-381775/evidence/logs/probes_isocpuset89_superseded.txt and not shipped.
+- README placeholders filled from these files (fill script kept in the session scratchpad; values: control_margins.txt,
+  calibration_table.txt, validation.txt, alternatives_results.json). make_upload --check 381775: OK.
+
+### REVIEW_CHECKS audit (read-only subagent, 2026-11-19 00:35) and changes
+Confirmed: the reviewer's defect is fixed (both alternatives live, rewards 1, run_times < 1200 s, diagnostics
+shipped; no text says replayed). Findings acted on:
+- B1.8 ("a re-discretisation of the reference is a sensitivity check, and must be called that"): fine_variant is
+  exactly that, so it is now called the sensitivity check, and a second genuinely different correct alternative is
+  added: solution/evidence/ou_level.py (generated by dev/task-381775/v2/make_ou.py from estimate.py): the level
+  factors as Gaussian AR(1) chains of log L (discretised log-OU) on 5-min blocks and a 61-point grid, sigma and a
+  from the sampled paths, banded FFBS; the reference's sampler, labels, histogram and M-step. First try on the 60-s,
+  41-point grid froze (innovation smaller than a grid step: sigma collapsed to 0.05 in a 40-sweep smoke test); the
+  5-min block keeps an innovation about two grid points wide (smoke test: sigma 0.35 / 0.46, dwell 2200 / 2700 s).
+  Calibration: jobs_ou.txt (16 fits: hidden k0, k1, edges k0-1), then live grading in the verifier.
+- README: development history removed (GPT-6 plug-in remark, "the v1.0 model", the chain-start history); the
+  unshipped "true action start times" diagnosis removed from the hidden_1 sentence.
+- instruction.md (Claude's minimal corrections, to disclose):
+  1. "after each epoch the cluster is drained for 6 hours while another region carries the traffic, and" -> "...
+     drained for 6 hours, and" (story clause, #404404 Writing check 1);
+  2. "between $ C $ and the type factors, which share one law." -> "between $ C $ and the type factors; the three
+     type factors share one law." (ambiguous antecedent);
+  3. "independently of all other quantities, including what caused the action," -> "independently of the load
+     factors, of every event, including the one that caused the action, and of the other actions' durations,"
+     (CLAUDE.md independence wording: exact list, not "everything else");
+  4. "with no timeout (persisting alerts page the on-call engineer instead), so" -> "with no timeout, so" (story).
+  invariant_ledger.txt quotes updated (items 1 and 8).
+- Not changed (reported to the author): the profile edge (instruction allows a within-hour ratio of 1.8, all data
+  and edges are cosines <= 1.22; the reference's 24-bin profile does not assume a cosine), the common-factor spread
+  >= type-factor spread in every shipped set (reversed at edge_2), the controller/audit-store sentences that carry
+  contract content.
+
+### ou_level calibration and live grading; fresh-build check; zip (2026-11-19)
+- ou_level fits (jobs_ou.txt, 16, rc 0, 192-281 s each on 2 threads): hidden worst 0.0735 / 0.0193 / 0.0473, edges
+  0.0502 / 0.0250 / 0.0494. calibration_table.txt now covers 74 fits (ref 26, grid 16, ou 16, fine 16); the
+  tolerances are unchanged (0.100 / 0.045 / 0.085), so the five verifier runs and the controls stay valid.
+- ou_level graded LIVE in the verifier image (cpus 4,5): reward 1, 28/28, 108-158 s per hidden file; errors equal its
+  calibration k0 fits. alternatives_results.json and logs/ou_level shipped; compare_runs -> validation.txt (prefixed
+  by a note on the unshipped raw logs and on the isolation check's zombie count).
+- fresh_build_check.sh (ported from #392762): both images rebuilt --no-cache --pull, every distribution and all 7259
+  verifier files identical to the validated images; offline oracle on the fresh agent image exit 0 (563 s), artifact
+  identical; verifier run on the fresh image reward 1, diagnostics.json identical to determinism/run_1; 8/8 package
+  controls as expected (logs/fresh_build/).
+- fine_variant.py keeps its "Correct alternative" header line (changing it would change the file the live run graded);
+  README, evidence README and run_controls call it the sensitivity check.
+- Zip: uploads/task-381775.zip sha256 8a7f6390f729..., 60 files, built and registered (--mark-uploaded 381775 --on
+  2026-11-19); no earlier submitted copy was on disk to move aside. --check 381775: OK.

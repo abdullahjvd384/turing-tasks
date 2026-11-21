@@ -8,14 +8,17 @@ Generative model (per dataset: one production web service, N_EPOCHS consecutive 
     is written, see below).
   * Exogenous events of type i (not caused by an earlier event): a Cox process with intensity
         L_i(t) * m_i * s_i(hour of day),   s_i(h) = 1 + amp_i * cos(2 pi (h - peak_i) / 24)
-    times a hidden LOAD LEVEL L_i(t) (mean 1, exogenous, independent between types and between epochs, drawn
-    afresh for every epoch). Its form differs between datasets:
-      jump        Markov jump: a fresh log-normal level at the times of a Poisson process (mean spacing tau)
+    times a hidden LOAD LEVEL L_i(t) = C(t) * D_i(t): a COMMON factor C shared by the three types (the cluster's
+    client traffic) times a TYPE factor D_i (each type's own sources). In every epoch the four paths C, D_0, D_1, D_2
+    are drawn afresh and mutually independent, exogenous (no event influences them); the D_i share one law, C has
+    its own. Each factor has mean 1, a log-normal marginal, and a form that differs between datasets and between C
+    and the D_i:
+      jump        Markov jump: a fresh log-normal value at the times of a Poisson process (mean spacing tau)
       logou       exp of a stationary Ornstein-Uhlenbeck process (correlation time tau), exact on a 10-s grid
-      semimarkov  semi-Markov: gamma(shape 3) regimes with mean tau, a fresh log-normal level per regime
-    Every form satisfies corr(L_i(t), L_i(t + u)) >= 1 - u / 1200 for all u >= 0 within an epoch (jump and
+      semimarkov  semi-Markov: gamma(shape 3) regimes with mean tau, a fresh log-normal value per regime
+    Every factor X satisfies corr(X(t), X(t + u)) >= 1 - u / 1200 for all u >= 30 s within an epoch (jump and
     semimarkov: P(no switch in u) >= 1 - u / tau with tau >= 1500; logou: slope kappa(sigma) / tau at 0 with
-    tau >= 1200 kappa). The level is started stationary at the beginning of each epoch.
+    tau >= 1200 kappa). Every factor is started stationary at the beginning of each epoch.
   * Cascades: every event (whatever its cause) of type j causes Poisson(A[i, j]) events of type i at delays drawn
     from the truncated Lomax density g_j(s) proportional to (1 + s / c_j)^(-(1 + gamma_j)), 0 <= s <= 600 s,
     1 <= c_j <= 10 s, 0.4 <= gamma_j <= 0.9. Events after the end of the epoch do not occur (the service is drained).
@@ -65,41 +68,41 @@ def epochs():
 
 SPECS = {
     # A: rows caused type, columns causing type; m: exogenous base rate (per s); audit: law of the action duration D0
-    "dev/dataset_1": dict(seed=41, A=[[.15, .05, .45], [.05, .10, .25], [.30, .20, .05]], c=[6, 8, 1.5], g=[.6, .5, .7],
+    "dev/dataset_1": dict(seed=51, A=[[.15, .05, .45], [.05, .10, .25], [.30, .20, .05]], c=[6, 8, 1.5], g=[.6, .5, .7],
                           m=[.0015, .0010, .0012], amp=[.4, .3, .5], peak=[14, 13, 11],
-                          level=dict(form="jump", sd=.6, tau=1800),
+                          level=dict(common=dict(form="jump", sd=.45, tau=2400), idio=dict(form="logou", sd=.40, tau=1800)),
                           audit=dict(w=.45, rt=1.0, form="unif", lo=30.0, hi=240.0)),
-    "dev/dataset_2": dict(seed=42, A=[[.20, .10, .15], [.05, .15, .50], [.25, .30, .10]], c=[4, 9, 2.5], g=[.5, .7, .6],
+    "dev/dataset_2": dict(seed=52, A=[[.20, .10, .15], [.05, .15, .50], [.25, .30, .10]], c=[4, 9, 2.5], g=[.5, .7, .6],
                           m=[.0018, .0009, .0010], amp=[.5, .4, .4], peak=[15, 12, 10],
-                          level=dict(form="logou", sd=.55, tau=2400),
+                          level=dict(common=dict(form="logou", sd=.50, tau=3000), idio=dict(form="semimarkov", sd=.30, tau=2000)),
                           audit=dict(w=.40, rt=2.0, form="gamma", lo=10.0, k=2.0, scale=45.0)),
-    "dev/dataset_3": dict(seed=43, A=[[.10, .05, .30], [.00, .10, .10], [.45, .15, .00]], c=[3, 5, 1.2], g=[.7, .6, .8],
+    "dev/dataset_3": dict(seed=53, A=[[.10, .05, .30], [.00, .10, .10], [.45, .15, .00]], c=[3, 5, 1.2], g=[.7, .6, .8],
                           m=[.0012, .0012, .0014], amp=[.3, .5, .6], peak=[13, 14, 12],
-                          level=dict(form="semimarkov", sd=.65, tau=2000),
+                          level=dict(common=dict(form="semimarkov", sd=.45, tau=2000), idio=dict(form="jump", sd=.45, tau=2400)),
                           audit=dict(w=.55, rt=0.5, form="lognormal", lo=5.0, mlog=4.2, slog=.5)),
-    "hidden/dataset_1": dict(seed=4101, A=[[.15, .05, .55], [.05, .10, .20], [.25, .20, .05]], c=[5, 7, 1.3], g=[.6, .5, .75],
+    "hidden/dataset_1": dict(seed=4121, A=[[.15, .05, .55], [.05, .10, .20], [.25, .20, .05]], c=[5, 7, 1.3], g=[.6, .5, .75],
                              m=[.0014, .0010, .0011], amp=[.4, .4, .5], peak=[14, 12, 11],
-                             level=dict(form="jump", sd=.6, tau=2700),
+                             level=dict(common=dict(form="jump", sd=.50, tau=2700), idio=dict(form="semimarkov", sd=.35, tau=1800)),
                              audit=dict(w=.40, rt=1.0, form="unif", lo=20.0, hi=270.0)),
-    "hidden/dataset_2": dict(seed=4102, A=[[.25, .05, .10], [.05, .20, .45], [.10, .35, .05]], c=[3, 9, 2.0], g=[.45, .7, .6],
+    "hidden/dataset_2": dict(seed=4122, A=[[.25, .05, .10], [.05, .20, .45], [.10, .35, .05]], c=[3, 9, 2.0], g=[.45, .7, .6],
                              m=[.0016, .0010, .0012], amp=[.3, .5, .4], peak=[15, 13, 10],
-                             level=dict(form="logou", sd=.65, tau=3000),
+                             level=dict(common=dict(form="logou", sd=.55, tau=3000), idio=dict(form="jump", sd=.35, tau=2400)),
                              audit=dict(w=.50, rt=1.5, form="gamma", lo=15.0, k=1.5, scale=60.0)),
-    "hidden/dataset_3": dict(seed=4103, A=[[.10, .10, .25], [.05, .05, .15], [.40, .25, .10]], c=[2, 4, 3.0], g=[.55, .45, .65],
+    "hidden/dataset_3": dict(seed=4123, A=[[.10, .10, .25], [.05, .05, .15], [.40, .25, .10]], c=[2, 4, 3.0], g=[.55, .45, .65],
                              m=[.0013, .0011, .0010], amp=[.6, .4, .5], peak=[13, 15, 12],
-                             level=dict(form="semimarkov", sd=.6, tau=1600),
+                             level=dict(common=dict(form="semimarkov", sd=.40, tau=1600), idio=dict(form="logou", sd=.40, tau=2000)),
                              audit=dict(w=.35, rt=2.0, form="lognormal", lo=5.0, mlog=4.0, slog=.6)),
-    "hidden/dataset_4": dict(seed=4104, A=[[.20, .00, .35], [.10, .15, .35], [.15, .15, .15]], c=[8, 6, 1.0], g=[.8, .6, .5],
+    "hidden/dataset_4": dict(seed=4124, A=[[.20, .00, .35], [.10, .15, .35], [.15, .15, .15]], c=[8, 6, 1.0], g=[.8, .6, .5],
                              m=[.0012, .0009, .0012], amp=[.5, .3, .6], peak=[14, 14, 11],
-                             level=dict(form="jump", sd=.55, tau=1500),
+                             level=dict(common=dict(form="jump", sd=.40, tau=1500), idio=dict(form="logou", sd=.40, tau=3000)),
                              audit=dict(w=.60, rt=0.8, form="unif", lo=40.0, hi=200.0)),
-    "hidden/dataset_5": dict(seed=4105, A=[[.10, .05, .60], [.05, .10, .10], [.20, .10, .00]], c=[4, 3, 1.6], g=[.5, .8, .85],
+    "hidden/dataset_5": dict(seed=4125, A=[[.10, .05, .60], [.05, .10, .10], [.20, .10, .00]], c=[4, 3, 1.6], g=[.5, .8, .85],
                              m=[.0016, .0012, .0013], amp=[.4, .6, .3], peak=[15, 13, 12],
-                             level=dict(form="logou", sd=.6, tau=2000),
+                             level=dict(common=dict(form="logou", sd=.45, tau=2000), idio=dict(form="semimarkov", sd=.40, tau=1500)),
                              audit=dict(w=.45, rt=1.2, form="gamma", lo=5.0, k=3.0, scale=30.0)),
-    "hidden/dataset_6": dict(seed=4106, A=[[.05, .05, .20], [.05, .05, .20], [.40, .40, .05]], c=[6, 6, 4.0], g=[.6, .6, .6],
+    "hidden/dataset_6": dict(seed=4126, A=[[.05, .05, .20], [.05, .05, .20], [.40, .40, .05]], c=[6, 6, 4.0], g=[.6, .6, .6],
                              m=[.0013, .0013, .0011], amp=[.5, .5, .5], peak=[14, 14, 11],
-                             level=dict(form="semimarkov", sd=.7, tau=3600),
+                             level=dict(common=dict(form="semimarkov", sd=.55, tau=3600), idio=dict(form="jump", sd=.40, tau=2700)),
                              audit=dict(w=.35, rt=1.0, form="lognormal", lo=10.0, mlog=4.4, slog=.4)),
 }
 
@@ -158,13 +161,16 @@ def simulate_epoch(spec, rng, t0, t1):
     A = np.asarray(spec["A"], float)
     T = t1 - t0
     times, types, cause = [], [], []
+    cts, clv = level_path(rng, spec["level"]["common"], T)          # common factor C, shared by the three types
     for i in range(D):
-        ts, lv = level_path(rng, spec["level"], T)
-        lam_max = lv.max() * spec["m"][i] * (1.0 + spec["amp"][i]) * 1.0001
+        ts, lv = level_path(rng, spec["level"]["idio"], T)           # type factor D_i
+        lam_max = clv.max() * lv.max() * spec["m"][i] * (1.0 + spec["amp"][i]) * 1.0001
         n = rng.poisson(lam_max * T)
         x = np.sort(rng.uniform(0.0, T, n))
         reg = np.searchsorted(ts, x, side="right") - 1
-        lam = lv[reg] * spec["m"][i] * shape(((x + t0) % DAY) / 3600.0, spec["amp"][i], spec["peak"][i])
+        creg = np.searchsorted(cts, x, side="right") - 1
+        lam = (clv[creg] * lv[reg] * spec["m"][i]
+               * shape(((x + t0) % DAY) / 3600.0, spec["amp"][i], spec["peak"][i]))
         keep = rng.uniform(0.0, 1.0, n) < lam / lam_max
         for tt in x[keep]:
             times.append(tt); types.append(i); cause.append(0)

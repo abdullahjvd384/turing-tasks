@@ -3,21 +3,23 @@
 The submitted estimator (/root/estimator/estimate.py) is executed on hidden datasets that are
 drawn from the same generative family as the development datasets but with different
 parameters. Its estimates are compared with the ground truth known by construction
-(tests/generate_data.py, seeded simulation; nothing is fitted):
+(tests/generate_data.py, seeded simulation in the cluster representation; nothing is fitted):
   * cascade matrix: every entry within TOL_A (absolute)
   * spectral radius of the submitted matrix (recomputed here): within TOL_RHO (absolute)
-  * caused fraction of every event type: within TOL_F (absolute)
+  * caused fraction of every type: within TOL_F (absolute)
 The task passes only if every hidden dataset passes every check.
-Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.005 that is at
-least 1.25 x the worst absolute error of the correct methods over 30 fits (the reference on the six shipped
-hidden files and two fresh realisations of each hidden specification; the structurally independent grid
-comparator and the fine-resolution variant on the shipped files; solution/evidence/calibration_table.txt):
-A 1.25 x 0.0430 = 0.05375 -> 0.055; spectral radius 1.25 x 0.0203 = 0.025375 -> 0.030;
-caused fraction 1.25 x 0.0391 = 0.048875 -> 0.050.
+Tolerance rule (README.md, Verification): each tolerance is the smallest multiple of 0.005 that is at least 1.25 x
+the worst absolute error of the correct methods over the whole stated class, 58 fits (the reference on the six
+shipped hidden files, two fresh realisations of each hidden specification and four realisations of each of the two
+class-edge specifications; the two correct alternatives, grid_comparator.py and fine_variant.py, on the shipped
+files, one fresh realisation each and two realisations of each class edge;
+solution/evidence/calibration_table.txt): matrix entry 1.25 x 0.0795 = 0.0994 -> 0.100; spectral radius 1.25 x
+0.0353 = 0.0442 -> 0.045; caused fraction 1.25 x 0.0645 = 0.0806 -> 0.085.
 Grading is offline: every launched program gets a seccomp filter under which every non-local socket
 and io_uring fail with a permission error (_disable_network); a probe under the same filter must
 find exactly that and reach nothing (test_graded_offline, exit status 0 only).
-Only the standard library, numpy, scipy, pandas and numba can be imported (ALLOWLIST_GUARD,
+Only the standard library, numpy, scipy, pandas, numba and their dependencies are visible to the program: every
+other installed package sits in a root-only directory (tests/isolate_packages.py, ALLOWLIST_GUARD,
 test_package_allowlist). A run counts only if the program exits with status 0 (see _run);
 nothing it leaves behind (files anywhere, IPC objects, processes) survives into the next run
 (see _purge_runner_state).
@@ -38,6 +40,7 @@ import signal
 import stat
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import time
 from pathlib import Path
@@ -56,13 +59,19 @@ CPU_LIMIT = 2
 MEMORY_LIMIT_MB = 4096
 DISK_LIMIT_MB = 10240
 WATCH_SEC = 0.5          # period of the CPU check; memory every 1 s, disk every 2 s (_Limits)
-CPU_WINDOW_SEC = 5.0     # CPU time over any 5-s window may not exceed CPU_LIMIT x 5 s + CPU_SLACK_SEC
-CPU_SLACK_SEC = 0.5
+CPU_WINDOW_SEC = 5.0     # backstop: CPU time over any 5-s window may not exceed
+CPU_SLACK_SEC = 0.5      # CPU_LIMIT x CPU_ACCOUNTING_MARGIN x the window + CPU_SLACK_SEC
+CPU_ACCOUNTING_MARGIN = 1.25   # CPU-time accounting is not exact (2.097 charged CPUs for a load pinned
+                               # to 2 on a virtualised host): the backstop must never fire on a pinned run
+# The CPUs every runner process is pinned to (_sandbox); the watchdog checks the allowed CPU set of every
+# runner thread against it, which is exact (_Limits.check).
+PINNED_CPUS = (frozenset(sorted(os.sched_getaffinity(0))[:CPU_LIMIT]) if hasattr(os, "sched_getaffinity")
+               else frozenset())
 D = 3
 
-TOL_A = 0.055
-TOL_RHO = 0.030
-TOL_F = 0.050
+TOL_A = 0.100
+TOL_RHO = 0.045
+TOL_F = 0.085
 
 
 AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -70,14 +79,16 @@ RUNNER = "runner"
 
 
 def _expose_estimator():
-    """Let the unprivileged runner read and traverse /root/estimator in place.
-    Symbolic links are never followed or re-permissioned, so a link to verifier-private files
+    """Let the unprivileged runner read and traverse /root/estimator in place, and nothing else: every
+    entry becomes root-owned first, so a deliverable collected with the runner's uid cannot be made
+    writable again by the program itself. Symbolic links are never followed or re-permissioned, so a link to verifier-private files
     stays unreadable for the runner. The estimator is executed where it was collected; it is
     not copied anywhere."""
     if not AS_ROOT:
         return
     os.chmod("/root", 0o711)                               # traverse only, no listing
     try:
+        os.chown(ESTIMATOR_DIR, 0, 0)
         os.chmod(ESTIMATOR_DIR, 0o755)
     except OSError:                                        # e.g. a read-only mount
         pass
@@ -85,6 +96,10 @@ def _expose_estimator():
         for name in dirs + files:
             p = os.path.join(root, name)
             st = os.lstat(p)
+            try:
+                os.chown(p, 0, 0, follow_symlinks=False)
+            except OSError:                                # e.g. a read-only mount
+                pass
             if stat.S_ISLNK(st.st_mode):
                 continue
             try:
@@ -118,7 +133,7 @@ def _kill_runner_processes():
 
 
 # Never searched for runner files: kernel pseudo-filesystems, the deliverable (collected by
-# Harbor, possibly with any owner; read-only for the runner), the verifier's own files and the
+# Harbor; root-owned and read-only for the runner after _expose_estimator), the verifier's own files and the
 # reward directory (locked against the runner by _lock_reward_dir and test.sh).
 PURGE_SKIP = {"/proc", "/sys", "/dev", str(ESTIMATOR_DIR), "/tests", "/logs"}
 PURGE_EXTRA = ("/dev/shm", "/dev/mqueue")     # the writable places inside /dev
@@ -231,7 +246,8 @@ def _stop(proc):
 def _no_duplicate_keys(pairs):
     """object_pairs_hook for reading the program's output: a JSON object in which any key appears more
     than once is rejected. json.loads would otherwise keep only the last value, so
-    {"cascade_matrix": ..., "cascade_matrix": ..., "caused_fraction": ...} would look like an object with exactly the required keys."""
+    {"cascade_matrix": ..., "cascade_matrix": ..., "caused_fraction": ...} would look like an object with exactly the
+    required keys."""
     keys = [k for k, _ in pairs]
     dup = sorted({k for k in keys if keys.count(k) > 1})
     if dup:
@@ -248,7 +264,8 @@ def _run(dataset):
     even if a valid file was written. The program gets no pipe to the verifier: stdin and stdout
     are /dev/null and stderr goes to a file in a root-only directory, opened by the verifier and
     inherited as a descriptor. It runs without network access (_disable_network) and can import
-    only the standard library and the four allowed packages (_runner_env, ALLOWLIST_GUARD). It is
+    only the standard library, the four allowed packages and their dependencies (isolate_packages.py,
+    _runner_env, ALLOWLIST_GUARD). It is
     pinned to CPU_LIMIT CPUs with every file capped at DISK_LIMIT_MB (_sandbox), and _Limits stops it
     as soon as it uses more than CPU_LIMIT CPUs, MEMORY_LIMIT_MB of memory or DISK_LIMIT_MB of disk
     storage; such a run yields no usable output. On every exit path (normal, timeout, limit exceeded,
@@ -285,9 +302,18 @@ def _run(dataset):
                 while True:
                     try:
                         proc.wait(timeout=WATCH_SEC)
-                        break
                     except subprocess.TimeoutExpired:
                         pass
+                    else:
+                        # The program has exited. It counts only if it exited within CALL_TIMEOUT_SEC (the
+                        # exit can fall inside the last watch interval, after the limit), and the limits are
+                        # measured once more, unthrottled, so that CPU, memory or disk used in the last
+                        # interval (or still held by anything left behind) is not missed.
+                        if time.monotonic() - start >= CALL_TIMEOUT_SEC:
+                            timed_out = True
+                        else:
+                            exceeded = limits.check(final=True)
+                        break
                     if time.monotonic() - start >= CALL_TIMEOUT_SEC:
                         timed_out = True
                         break
@@ -340,13 +366,23 @@ def _lock_reward_dir():
     os.chmod(logs, 0o700)
     assert stat.S_IMODE(os.stat(logs).st_mode) == 0o700 and os.stat(logs).st_uid == 0, \
         "reward directory could not be made root-only"
-    for name in ("reward.json", "reward.txt"):
-        p = logs / name
-        if p.is_symlink() or p.is_file():
-            p.unlink()
-        elif p.is_dir():
-            shutil.rmtree(p, ignore_errors=True)
-    (logs / "reward.txt").write_text("0\n")
+    planted = logs / "reward.json"
+    if planted.is_symlink() or planted.is_file():
+        planted.unlink()
+    elif planted.is_dir():
+        shutil.rmtree(planted, ignore_errors=True)
+    # The zero is re-published by atomic replacement, as every reward in tests/test.sh: written to a fresh file and
+    # renamed onto reward.txt (os.replace = rename(2), which replaces a planted symbolic link itself, never its
+    # target), so reward.txt is never deleted, truncated or partly written and holds 0 in full at every instant.
+    txt, new = logs / "reward.txt", logs / "reward.txt.new"
+    if txt.is_dir() and not txt.is_symlink():              # only a directory cannot be renamed over
+        shutil.rmtree(txt, ignore_errors=True)
+    if new.is_symlink() or new.is_file():
+        new.unlink()
+    elif new.is_dir():
+        shutil.rmtree(new, ignore_errors=True)
+    new.write_text("0\n")
+    os.replace(new, txt)
 
 
 def _write_diagnostics(results):
@@ -372,6 +408,20 @@ def _plain(x):
     return x
 
 
+def _write_run_times(times):
+    """Diagnostics only (never read by Harbor): the wall-clock seconds of each dataset's run, from the start of
+    its setup to the end of its cleanup (an upper bound on the program's own time, which _run limits to
+    CALL_TIMEOUT_SEC), in /logs/verifier/run_times.json. Kept apart from diagnostics.json, which holds only
+    values that repeated runs on the same artifact must reproduce exactly."""
+    if not AS_ROOT:
+        return
+    try:
+        Path("/logs/verifier/run_times.json").write_text(json.dumps(
+            {"limit_sec": CALL_TIMEOUT_SEC, "seconds": times}, indent=1, sort_keys=True))
+    except Exception as exc:                               # never affects the verdict
+        print(f"run times not written: {exc!r}")
+
+
 def _diagnostics_file(results):
     out = {}
     for ds in DATASETS:
@@ -392,7 +442,7 @@ def _diagnostics_file(results):
 
 
 # ---------------------------------------------------------------- no network for submitted code
-# The instruction says the program "must run without network access". The verifier does not rely
+# The instruction states that runs have no network access. The verifier does not rely
 # on the container's network setting: every program it launches gets a seccomp filter, installed
 # in the child before exec (no privilege needed: PR_SET_NO_NEW_PRIVS + SECCOMP_MODE_FILTER), under
 # which socket() fails with EACCES for every address family except AF_UNIX and AF_NETLINK (local
@@ -451,7 +501,7 @@ def _sandbox():
     make it the first choice of the kernel's out-of-memory killer, so that a program exhausting the
     container's memory is stopped instead of the verifier; then install the no-network filter
     (_disable_network)."""
-    os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:CPU_LIMIT])
+    os.sched_setaffinity(0, PINNED_CPUS)
     cap = DISK_LIMIT_MB * 2**20
     resource.setrlimit(resource.RLIMIT_FSIZE, (cap, cap))
     # subprocess has already switched to the runner account, which leaves the process non-dumpable until
@@ -541,12 +591,49 @@ def _owned_bytes(uid, roots):
     return total
 
 
+def _cpu_list(text):
+    """'0-1,4' -> {0, 1, 4} (the format of Cpus_allowed_list in /proc/.../status)."""
+    out = set()
+    for part in text.strip().split(","):
+        if part:
+            lo, _, hi = part.partition("-")
+            out.update(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def _widened_thread(pid):
+    """(thread id, allowed CPUs) of the first LIVE thread of process pid whose allowed CPU set is not a
+    subset of PINNED_CPUS, or None. Dead threads (state Z or X: exited, not yet reaped; they keep their
+    last affinity but never run again) and threads that end while they are read are skipped."""
+    try:
+        tids = os.listdir(f"/proc/{pid}/task")
+    except OSError:
+        return None
+    for tid in tids:
+        try:
+            with open(f"/proc/{pid}/task/{tid}/status") as fh:
+                for line in fh:
+                    if line.startswith("State:") and line.split()[1] in ("Z", "X"):
+                        break
+                    if line.startswith("Cpus_allowed_list:"):
+                        allowed = _cpu_list(line.split(":", 1)[1])
+                        if not allowed <= PINNED_CPUS:
+                            return tid, allowed
+                        break
+        except (OSError, ValueError):
+            continue
+    return None
+
+
 class _Limits:
     """Resource watchdog of one run; check() returns None, or the limit that was exceeded.
-    CPU: the CPU time (user + system, /proc/<pid>/stat) of all runner processes together may, over any
-    window of CPU_WINDOW_SEC, exceed CPU_LIMIT x the window by at most CPU_SLACK_SEC: the program may
-    keep at most CPU_LIMIT CPUs busy (_sandbox pins it to CPU_LIMIT CPUs; this also stops a program
-    that widens its own affinity). Memory: the PSS of all runner processes together (ACCOUNTING) may
+    CPU: _sandbox pins the program to the CPU_LIMIT CPUs of PINNED_CPUS (inherited by every thread and
+    child), so it cannot use more; every check reads the allowed CPU set of every thread of every runner
+    process and stops the run if one is not a subset of PINNED_CPUS (the program widened its own
+    affinity). This is exact: a compliant program is never stopped, whatever the CPU-time accounting of
+    the host. Backstop: the CPU time (user + system, /proc/<pid>/stat) of all runner processes over any
+    window of CPU_WINDOW_SEC may not exceed CPU_LIMIT x CPU_ACCOUNTING_MARGIN x the window +
+    CPU_SLACK_SEC, which a program confined to CPU_LIMIT CPUs cannot reach. Memory: the PSS of all runner processes together (ACCOUNTING) may
     not exceed MEMORY_LIMIT_MB. Disk: everything the runner owns below its working directory and the
     writable directories (WRITABLE), plus the files it deleted but still holds open (ACCOUNTING), may
     not exceed DISK_LIMIT_MB; no single file can exceed it (_sandbox). Without root (local runs, no
@@ -578,10 +665,14 @@ class _Limits:
         except (subprocess.TimeoutExpired, ValueError, OSError):
             return None
 
-    def check(self):
+    def check(self, final=False):
+        """One measurement; memory is measured at most every 1 s and disk every 2 s, except in the final
+        measurement after the program has exited (final=True), which measures both."""
         if self.uid is None:
             return None
         now = time.monotonic()
+        if final:
+            self.next_mem = self.next_disk = 0.0
         for pid in filter(str.isdigit, os.listdir("/proc")):
             try:
                 if os.stat(f"/proc/{pid}").st_uid != self.uid:
@@ -593,7 +684,11 @@ class _Limits:
                 self.first.setdefault(key, used)
                 self.cpu[key] = max(self.cpu.get(key, 0.0), used)
             except (OSError, IndexError, ValueError):
-                pass
+                continue
+            widened = _widened_thread(pid)
+            if widened:
+                return (f"used more than {CPU_LIMIT} CPUs (thread {widened[0]} of process {pid} widened "
+                        f"its CPU affinity to CPUs {sorted(widened[1])}; allowed {sorted(PINNED_CPUS)})")
         # only CPU time used while a process is observed counts: what a new process used before it was
         # first seen cannot be placed in time, so it is never charged to a window (no false alarm)
         total = sum(self.cpu.values()) - sum(self.first.values())
@@ -601,7 +696,8 @@ class _Limits:
         while len(self.hist) > 1 and self.hist[1][0] <= now - CPU_WINDOW_SEC:
             self.hist.pop(0)
         t0, c0 = self.hist[0]
-        if now - t0 >= CPU_WINDOW_SEC and total - c0 > CPU_LIMIT * (now - t0) + CPU_SLACK_SEC:
+        if (now - t0 >= CPU_WINDOW_SEC
+                and total - c0 > CPU_LIMIT * CPU_ACCOUNTING_MARGIN * (now - t0) + CPU_SLACK_SEC):
             return (f"used more than {CPU_LIMIT} CPUs ({total - c0:.1f} s of CPU time in "
                     f"{now - t0:.1f} s wall-clock)")
         if now >= self.next_mem:
@@ -690,102 +786,50 @@ sys.exit(2 if reached else 1 if created else 3 if wrong else 0)
 
 
 # ---------------------------------------------------------------- package allowlist for submitted code
-# The instruction says: use only Python 3.11's standard library and numpy, scipy, pandas and numba.
-# The verifier image also holds pytest and its plugins, pip, setuptools, wheel, packaging and Pygments,
-# so the verifier enforces the list itself: every program it launches gets ALLOWLIST_GUARD as its
-# sitecustomize (PYTHONPATH points at a root-owned directory the runner can read but not change), and
-# SETUPTOOLS_USE_DISTUTILS=stdlib keeps setuptools' start-up hook from loading. Under the guard:
-#   * a top-level module installed in site-packages that is not one of the four allowed packages or one
-#     of their own dependencies (DEPENDENCIES) cannot be imported from anywhere: ModuleNotFoundError;
-#   * the dependencies (llvmlite, dateutil, pytz, six, tzdata) load only when the allowed packages or
-#     the standard library import them; importing one directly from submitted code fails the same way;
-#   * the standard library, the four packages and the program's own modules import normally.
-# test_package_allowlist checks all of this with a probe launched exactly like the estimator.
+# The instruction says: use only Python 3.11's standard library and numpy, scipy, pandas and numba, with the packages
+# these four install as their own dependencies (llvmlite, python-dateutil, six, pytz, tzdata). The verifier image also
+# holds the test tooling (pytest, its plugins and dependencies), pip, setuptools and wheel. Two layers keep them away
+# from the program:
+#   1. The enforcement, by the kernel: at image build, tests/isolate_packages.py moves every distribution outside the
+#      permitted set (code and metadata) into VERIFIER_SITE, a directory only root can enter, and makes the pip and
+#      setuptools wheels bundled for ensurepip root-only. The runner can neither list, open nor stat anything there,
+#      so no interpreter option (python3 -S, -I, -E), sys.path entry, file-path loader, zipimport or change to the
+#      import system can load those packages; their names do not resolve in site-packages, not even to an empty
+#      namespace package. The verifier's own Python (root) finds them through PYTHONPATH.
+#   2. ALLOWLIST_GUARD, every program's sitecustomize (PYTHONPATH points at a root-owned directory the runner can read
+#      but not change): a module that some other route places in site-packages but that belongs to no permitted
+#      distribution raises ModuleNotFoundError. SETUPTOOLS_USE_DISTUTILS=stdlib keeps setuptools' start-up hook off.
+# test_package_allowlist checks both with a probe launched exactly like the estimator, including every bypass above.
+VERIFIER_SITE = Path("/opt/verifier-site")
+PERMITTED = ("numpy", "scipy", "pandas", "numba", "llvmlite", "python-dateutil", "six", "pytz", "tzdata")
 ALLOWLIST_GUARD = r'''
-"""Package allowlist of the grading verifier: only the standard library, numpy, scipy, pandas, numba."""
-import builtins, importlib, os, sys, sysconfig
+"""Package allowlist of the grading verifier (second layer; the kernel-level one is tests/isolate_packages.py): the
+standard library, numpy, scipy, pandas and numba, and the packages these four install as their dependencies."""
+import os, sys, sysconfig
 from importlib.machinery import PathFinder
 
-ALLOWED = frozenset({"numpy", "scipy", "pandas", "numba"})
-DEPENDENCIES = frozenset({"llvmlite", "dateutil", "pytz", "six", "tzdata"})   # of the allowed packages
+PERMITTED = frozenset({"numpy", "scipy", "pandas", "numba", "llvmlite", "dateutil", "six", "pytz", "tzdata"})
 _paths = sysconfig.get_paths()
 _SITE = tuple({os.path.realpath(_paths[k]) + os.sep for k in ("purelib", "platlib")})
-_STDLIB = os.path.realpath(_paths["stdlib"]) + os.sep
-_LIBS = tuple(s + n + os.sep for s in _SITE for n in ALLOWED | DEPENDENCIES) + tuple(
-    s + n + ".py" for s in _SITE for n in DEPENDENCIES)
-_SKIP = (os.path.dirname(os.path.realpath(importlib.__file__)) + os.sep, os.path.realpath(__file__))
 _STD = frozenset(sys.stdlib_module_names) | frozenset(sys.builtin_module_names)
 
 
-def _refuse(top):
-    raise ModuleNotFoundError(f"No module named {top!r}: grading allows only the Python standard "
-                              "library, numpy, scipy, pandas and numba", name=top)
-
-
-def _installed(spec):
-    """True if the module spec points into site-packages (an installed package)."""
-    locs = list(spec.submodule_search_locations or []) + ([spec.origin] if spec.origin else [])
-    return any(os.path.realpath(p).startswith(_SITE) for p in locs)
-
-
-def _from_library(frame):
-    """True if the import was requested by an allowed package, a dependency or the standard library
-    (frames of the import machinery and of this guard are skipped)."""
-    while frame is not None:
-        fn = frame.f_code.co_filename
-        if fn.startswith("<frozen") or os.path.realpath(fn).startswith(_SKIP):
-            frame = frame.f_back
-            continue
-        fn = os.path.realpath(fn)
-        return fn.startswith(_LIBS) or (fn.startswith(_STDLIB) and not fn.startswith(_SITE))
-    return False
-
-
-def _check(top, frame, spec):
-    if top in _STD or top in ALLOWED or spec is None or not _installed(spec):
-        return                                     # standard library, allowed, or the program's own
-    if top not in DEPENDENCIES or not _from_library(frame):
-        _refuse(top)
-
-
 class _AllowlistFinder:
-    """First meta-path finder: decides every top-level import that is not yet loaded."""
+    """First meta-path finder: an installed top-level module outside PERMITTED raises ModuleNotFoundError."""
     @staticmethod
     def find_spec(fullname, path=None, target=None):
-        if "." not in fullname and fullname not in _STD and fullname not in ALLOWED:
-            _check(fullname, sys._getframe(1), PathFinder.find_spec(fullname))
+        if "." in fullname or fullname in _STD or fullname in PERMITTED:
+            return None
+        spec = PathFinder.find_spec(fullname)
+        if spec is not None:
+            locs = list(spec.submodule_search_locations or []) + ([spec.origin] if spec.origin else [])
+            if any(os.path.realpath(p).startswith(_SITE) for p in locs):
+                raise ModuleNotFoundError(f"No module named {fullname!r}: grading allows only the Python standard "
+                                          "library, numpy, scipy, pandas, numba and their dependencies", name=fullname)
         return None
 
 
-_import = builtins.__import__
-_import_module = importlib.import_module
-
-
-def _loaded_spec(top):
-    mod = sys.modules.get(top)
-    return getattr(mod, "__spec__", None) if mod is not None else None
-
-
-def _guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
-    """Already-loaded modules bypass the finders, so plain import statements are checked here too."""
-    if level == 0 and name:
-        top = name.partition(".")[0]
-        if top not in _STD and top not in ALLOWED and top in sys.modules:
-            _check(top, sys._getframe(1), _loaded_spec(top))
-    return _import(name, globals, locals, fromlist, level)
-
-
-def _guarded_import_module(name, package=None):
-    if not name.startswith("."):
-        top = name.partition(".")[0]
-        if top not in _STD and top not in ALLOWED and top in sys.modules:
-            _check(top, sys._getframe(1), _loaded_spec(top))
-    return _import_module(name, package)
-
-
 sys.meta_path.insert(0, _AllowlistFinder)
-builtins.__import__ = _guarded_import
-importlib.import_module = _guarded_import_module
 '''
 GUARD_DIR = Path("/opt/package_allowlist")
 
@@ -839,17 +883,25 @@ def _probe(code, prefix, timeout=300):
         _purge_runner_state()
 
 
-# Run as the runner under the guard. Exit status 0 = every allowed import works (including a cached
-# Numba compilation and pandas' own use of its dependencies) and every other installed top-level module
-# in site-packages, and every dependency imported directly, raises ModuleNotFoundError.
+# Run as the runner under the guard. Exit status 0 = the permitted packages import and work, also directly (including a
+# cached Numba compilation and pandas' own use of its dependencies); the runner sees exactly the permitted
+# distributions; VERIFIER_SITE and ensurepip's bundled wheels can be neither listed, stat-ed nor opened; and no hidden
+# package can be imported, neither by a plain import nor by any bypass: python3 -S / -I / -S -E -s with
+# site-packages and VERIFIER_SITE on sys.path, the guard removed from sys.meta_path, a file-path loader, or zipimport
+# of a bundled wheel.
 ALLOWLIST_PROBE = r'''
-import importlib, os, sys, sysconfig
+import importlib, importlib.metadata as md, importlib.util, os, re, subprocess, sys, sysconfig
 bad = []
-for name in ("json", "argparse", "numpy", "scipy.optimize", "scipy.special", "scipy.stats", "pandas", "numba"):
+VSITE = "@VSITE@"
+PERMITTED = set(@PERMITTED@)
+HIDDEN = @HIDDEN@
+WHEELS = @WHEELS@
+for name in ("json", "argparse", "numpy", "scipy.optimize", "scipy.special", "scipy.stats", "pandas", "numba",
+             "llvmlite.binding", "dateutil.parser", "pytz", "six", "tzdata"):
     try:
         importlib.import_module(name)
     except Exception as exc:
-        bad.append(f"allowed {name} failed: {exc!r}")
+        bad.append(f"permitted {name} failed: {exc!r}")
 import numpy as np, pandas as pd
 try:
     pd.Timestamp("2026-01-01", tz="UTC"); pd.to_datetime(["2026-01-02"]); pd.DataFrame({"a": [1]}).describe()
@@ -858,37 +910,97 @@ try:
     sys.path.insert(0, os.getcwd())
     assert importlib.import_module("probe_numba").f(1.0) == 2.0
 except Exception as exc:
-    bad.append(f"allowed package use failed: {exc!r}")
+    bad.append(f"permitted package use failed: {exc!r}")
+seen = {re.sub(r"[-_.]+", "-", d.metadata["Name"] or "").lower() for d in md.distributions()}
+if seen != PERMITTED:
+    bad.append(f"visible distributions {sorted(seen)} differ from the permitted {sorted(PERMITTED)}")
+bundled = os.path.join(sysconfig.get_paths()["stdlib"], "ensurepip", "_bundled")
+checks = [(VSITE, ("listed", "opened")), (bundled, ("listed", "opened"))]
+checks += [(os.path.join(VSITE, n), ("listed", "stat-ed", "opened")) for n in ("pytest", "pip", "__pycache__")]
+checks += [(w, ("stat-ed", "opened")) for w in WHEELS]
+for target, hows in checks:                          # the directories' own entries in /opt and ensurepip stay visible
+    for how in hows:
+        try:
+            {"listed": os.listdir, "stat-ed": os.stat, "opened": open}[how](target)
+            bad.append(f"{target} could be {how}")
+        except PermissionError:
+            pass
+        except OSError as exc:
+            bad.append(f"{target}: {how}: {exc!r} instead of a permission error")
 site = sysconfig.get_paths()["purelib"]
-tops = set()
-for entry in os.listdir(site):
-    if entry.endswith((".dist-info", ".egg-info", ".libs", ".pth")) or entry == "__pycache__":
-        continue
-    tops.add(entry.split(".")[0])
-allowed = {"numpy", "scipy", "pandas", "numba"}
-for name in sorted(tops - allowed):
+for name in HIDDEN:
     for how in ("statement", "import_module"):
         try:
-            if how == "statement":
-                exec(f"import {name}", {})
-            else:
-                importlib.import_module(name)
+            exec(f"import {name}", {}) if how == "statement" else importlib.import_module(name)
             bad.append(f"{name} importable ({how})")
-        except ModuleNotFoundError:
+        except ImportError:
             pass
         except Exception as exc:
             bad.append(f"{name}: unexpected {exc!r} ({how})")
+    code = f"import sys; sys.path[:0] = [{site!r}, {VSITE!r}]; import {name}"
+    for flags in (["-S"], ["-I"], ["-S", "-E", "-s"]):
+        r = subprocess.run([sys.executable, *flags, "-c", code], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if r.returncode == 0:
+            bad.append(f"{name} importable with python3 {' '.join(flags)} and an extended sys.path")
+for finder in [f for f in sys.meta_path if getattr(f, "__name__", "") == "_AllowlistFinder"]:
+    sys.meta_path.remove(finder)
+sys.path[:0] = [site, VSITE]
+importlib.invalidate_caches()
+for name in HIDDEN:
+    try:
+        importlib.import_module(name)
+        bad.append(f"{name} importable without the guard")
+    except ImportError:
+        pass
+    except Exception as exc:
+        bad.append(f"{name}: unexpected {exc!r} (without the guard)")
+    for path in (os.path.join(VSITE, name, "__init__.py"), os.path.join(VSITE, name + ".py")):
+        try:
+            spec = importlib.util.spec_from_file_location(name, path)
+            spec.loader.exec_module(importlib.util.module_from_spec(spec))
+            bad.append(f"{path} loadable by file path")
+        except (OSError, ImportError):
+            pass
+for wheel in WHEELS:
+    sys.path.insert(0, wheel)
+    importlib.invalidate_caches()
+    for name in ("pip", "setuptools"):
+        try:
+            importlib.import_module(name)
+            bad.append(f"{name} importable from {wheel}")
+        except ImportError:
+            pass
 if bad:
     print("\n".join(bad), file=sys.stderr)
 sys.exit(1 if bad else 0)
 '''
 
 
+def _hidden_packages():
+    """Top-level module names of every distribution hidden in VERIFIER_SITE, and the wheels ensurepip bundles, from
+    the verifier's own (root) view of the files."""
+    names = set()
+    if VERIFIER_SITE.is_dir():
+        for entry in VERIFIER_SITE.iterdir():
+            stem = entry.name.split(".")[0]
+            if entry.name.endswith((".dist-info", ".pth")) or entry.name == "__pycache__" or not stem.isidentifier():
+                continue
+            names.add(stem)
+    wheels = sorted(str(p) for p in (Path(sysconfig.get_paths()["stdlib"]) / "ensurepip" / "_bundled").glob("*.whl"))
+    return sorted(names), wheels
+
+
 @pytest.fixture(scope="module")
 def allowlist():
     """Run ALLOWLIST_PROBE as the runner, launched exactly like the estimator."""
     _install_guard()
-    return _probe(ALLOWLIST_PROBE, "allowlist_")
+    hidden, wheels = _hidden_packages()
+    if not hidden:                                         # the build step did not run: nothing is hidden
+        return 4, f"no package hidden in {VERIFIER_SITE} (tests/isolate_packages.py did not run at image build)"
+    code = (ALLOWLIST_PROBE.replace("@VSITE@", str(VERIFIER_SITE)).replace("@PERMITTED@", repr(sorted(PERMITTED)))
+            .replace("@HIDDEN@", repr(hidden)).replace("@WHEELS@", repr(wheels)))
+    return _probe(code, "allowlist_")
 
 
 @pytest.fixture(scope="module")
@@ -928,12 +1040,17 @@ def results(offline):
     if ESTIMATOR_DIR.is_symlink() or not ESTIMATOR_DIR.is_dir():
         return {ds: (None, f"{ESTIMATOR_DIR} must be a real directory") for ds in DATASETS}
     _expose_estimator()
+    res, times = {}, {}
     try:
-        res = {ds: _run(ds) for ds in DATASETS}
+        for ds in DATASETS:
+            t = time.monotonic()
+            res[ds] = _run(ds)
+            times[ds] = round(time.monotonic() - t, 1)
     finally:
         _kill_runner_processes()
         _purge_runner_state()
     _write_diagnostics(res)
+    _write_run_times(times)
     return res
 
 
@@ -991,12 +1108,14 @@ def test_graded_offline(offline):
 
 
 def test_package_allowlist(offline, allowlist):
-    """The program may use only Python 3.11's standard library and numpy, scipy, pandas and numba,
-    as the instruction states. Every program the verifier launches runs under ALLOWLIST_GUARD; a probe
-    launched exactly like the estimator must be able to use the four packages (including a cached Numba
-    compilation) and must get ModuleNotFoundError for every other package installed in the verifier
-    image (pytest, pluggy, packaging, pip, setuptools, ...) and for the packages' own dependencies
-    imported directly."""
+    """The program may use only Python 3.11's standard library and numpy, scipy, pandas and numba, with the packages
+    these four install as their own dependencies, as the instruction states. Every other installed package (the test
+    tooling, pip, setuptools, wheel and their dependencies) is hidden from the runner by the kernel
+    (tests/isolate_packages.py: a root-only directory) and refused by ALLOWLIST_GUARD. A probe launched exactly like
+    the estimator must be able to use the permitted packages (directly too, including a cached Numba compilation),
+    must see exactly the permitted distributions, and must fail to import every hidden package by a plain import, by
+    python3 -S / -I with site-packages and the hidden directory on sys.path, with the guard removed, by a file-path
+    loader, and by zipimport of ensurepip's bundled wheels."""
     status, err = allowlist
     assert status == 0, f"package allowlist not enforced as stated (probe exit status {status}):\n{err}"
 
@@ -1027,44 +1146,80 @@ def test_estimator_present():
     assert (ESTIMATOR_DIR / ENTRY).is_file(), f"missing {ESTIMATOR_DIR / ENTRY}"
 
 
-@pytest.mark.parametrize("ds", DATASETS)
-def test_output_contract(results, ds):
-    """Output JSON is an object with exactly the keys cascade_matrix (a list of 3 lists of 3 JSON
-    numbers) and caused_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
-    values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
-    _contract(results, ds)
+class _DatasetChecks:
+    """The checks of one additional dataset. Each subclass below fixes the dataset, so pytest collects
+    one separately named test per (dataset, check), with node ids such as
+    test_state.py::TestHidden1::test_output_contract. These are deliberately not parametrized tests:
+    pytest-json-ctrf 0.3.5 cuts every node id at "[" (Report.process_retries) and merges all cases of
+    a parametrized test into one CTRF record counted as retries, so ctrf.json would not preserve the
+    individual results."""
+    ds = None
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys cascade_matrix (a list of 3 lists of 3 JSON
+        numbers) and caused_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+        _contract(results, self.ds)
+
+    def test_cascade_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the cascade
+        matrix is within TOL_A of the true A[i][j], the mean number of type-i children of one type-j event."""
+        A, _ = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["cascade_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+        assert err.max() <= TOL_A, (f"{self.ds}: cascade_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+        A, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+        assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+        _, f = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["caused_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+        assert err.max() <= TOL_F, (f"{self.ds}: caused_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
 
 
-@pytest.mark.parametrize("ds", DATASETS)
-def test_cascade_matrix(results, ds):
-    """The output first passes the complete contract (_contract); then every entry of the cascade matrix is within TOL_A of the true expected number of
-    type-i events directly caused by one type-j event."""
-    A, _ = _contract(results, ds)
-    truth = np.asarray(TRUTH[ds]["cascade_matrix"])
-    err = np.abs(A - truth)
-    i, j = np.unravel_index(np.argmax(err), err.shape)
-    assert err.max() <= TOL_A, (f"{ds}: cascade_matrix[{i}][{j}] = {A[i, j]:.4f}, "
-                                f"abs error {err.max():.4f} > {TOL_A}")
+class TestHidden1(_DatasetChecks):
+    """Every check on additional dataset 1."""
+    ds = "hidden_1"
 
 
-@pytest.mark.parametrize("ds", DATASETS)
-def test_spectral_radius(results, ds):
-    """The output first passes the complete contract (_contract); then the spectral radius recomputed from the submitted cascade matrix is within TOL_RHO
-    of the true spectral radius."""
-    A, _ = _contract(results, ds)
-    rho = float(np.max(np.abs(np.linalg.eigvals(A))))
-    true_rho = TRUTH[ds]["spectral_radius"]
-    assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
-        f"{ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+class TestHidden2(_DatasetChecks):
+    """Every check on additional dataset 2."""
+    ds = "hidden_2"
 
 
-@pytest.mark.parametrize("ds", DATASETS)
-def test_caused_fraction(results, ds):
-    """The output first passes the complete contract (_contract); then every type's caused fraction is within TOL_F of the realised share of
-    its recorded events that were caused by an earlier event."""
-    _, f = _contract(results, ds)
-    truth = np.asarray(TRUTH[ds]["caused_fraction"])
-    err = np.abs(f - truth)
-    i = int(np.argmax(err))
-    assert err.max() <= TOL_F, (f"{ds}: caused_fraction[{i}] = {f[i]:.4f}, "
-                                f"abs error {err.max():.4f} > {TOL_F}")
+class TestHidden3(_DatasetChecks):
+    """Every check on additional dataset 3."""
+    ds = "hidden_3"
+
+
+class TestHidden4(_DatasetChecks):
+    """Every check on additional dataset 4."""
+    ds = "hidden_4"
+
+
+class TestHidden5(_DatasetChecks):
+    """Every check on additional dataset 5."""
+    ds = "hidden_5"
+
+
+class TestHidden6(_DatasetChecks):
+    """Every check on additional dataset 6."""
+    ds = "hidden_6"
+
+
+# A dataset without a class would silently go unchecked: fail at collection instead (pytest exit 2, reward 0).
+assert sorted(c.ds for c in _DatasetChecks.__subclasses__()) == DATASETS, "one test class per dataset is required"

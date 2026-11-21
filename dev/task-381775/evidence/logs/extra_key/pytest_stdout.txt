@@ -1,0 +1,1000 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 28 items
+
+tests/test_state.py ....FFFFFFFFFFFFFFFFFFFFFFFF                         [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_output_contract _______________________
+
+self = <test_state.TestHidden1 object at 0x787551d89510>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys cascade_matrix (a list of 3 lists of 3 JSON
+        numbers) and caused_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden1.test_cascade_matrix ________________________
+
+self = <test_state.TestHidden1 object at 0x78754e1c11d0>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_cascade_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the cascade
+        matrix is within TOL_A of the true A[i][j], the mean number of type-i children of one type-j event."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x78754e1c0750>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden1.test_caused_fraction _______________________
+
+self = <test_state.TestHidden1 object at 0x78754e1c1790>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_1'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_1: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden2.test_output_contract _______________________
+
+self = <test_state.TestHidden2 object at 0x78754e1c1c50>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys cascade_matrix (a list of 3 lists of 3 JSON
+        numbers) and caused_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden2.test_cascade_matrix ________________________
+
+self = <test_state.TestHidden2 object at 0x78754e1c2210>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_cascade_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the cascade
+        matrix is within TOL_A of the true A[i][j], the mean number of type-i children of one type-j event."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x78754e1c2810>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden2.test_caused_fraction _______________________
+
+self = <test_state.TestHidden2 object at 0x78754e1c2e50>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_2'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_2: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden3.test_output_contract _______________________
+
+self = <test_state.TestHidden3 object at 0x78754e1c3690>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys cascade_matrix (a list of 3 lists of 3 JSON
+        numbers) and caused_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden3.test_cascade_matrix ________________________
+
+self = <test_state.TestHidden3 object at 0x78754e1c3c90>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_cascade_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the cascade
+        matrix is within TOL_A of the true A[i][j], the mean number of type-i children of one type-j event."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x78754e1cc2d0>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden3.test_caused_fraction _______________________
+
+self = <test_state.TestHidden3 object at 0x78754e1cc990>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_3'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_3: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden4.test_output_contract _______________________
+
+self = <test_state.TestHidden4 object at 0x78754e1cd190>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys cascade_matrix (a list of 3 lists of 3 JSON
+        numbers) and caused_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden4.test_cascade_matrix ________________________
+
+self = <test_state.TestHidden4 object at 0x78754e1cd7d0>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_cascade_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the cascade
+        matrix is within TOL_A of the true A[i][j], the mean number of type-i children of one type-j event."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x78754e1cde90>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden4.test_caused_fraction _______________________
+
+self = <test_state.TestHidden4 object at 0x78754e1ce590>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_4'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_4: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden5.test_output_contract _______________________
+
+self = <test_state.TestHidden5 object at 0x78754e1ced50>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys cascade_matrix (a list of 3 lists of 3 JSON
+        numbers) and caused_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden5.test_cascade_matrix ________________________
+
+self = <test_state.TestHidden5 object at 0x78754e1cf390>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_cascade_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the cascade
+        matrix is within TOL_A of the true A[i][j], the mean number of type-i children of one type-j event."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x78754e1cfa50>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden5.test_caused_fraction _______________________
+
+self = <test_state.TestHidden5 object at 0x78754e1d8190>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_5'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_5: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden6.test_output_contract _______________________
+
+self = <test_state.TestHidden6 object at 0x78754e1d8950>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_output_contract(self, results):
+        """Output JSON is an object with exactly the keys cascade_matrix (a list of 3 lists of 3 JSON
+        numbers) and caused_fraction (a list of 3 JSON numbers); strings and booleans are rejected;
+        values finite, matrix entries non-negative, fractions in [0, 1] (see _contract)."""
+>       _contract(results, self.ds)
+
+tests/test_state.py:1162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden6.test_cascade_matrix ________________________
+
+self = <test_state.TestHidden6 object at 0x78754e1d8f90>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_cascade_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the cascade
+        matrix is within TOL_A of the true A[i][j], the mean number of type-i children of one type-j event."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x78754e1cf110>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+>       A, _ = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+_______________________ TestHidden6.test_caused_fraction _______________________
+
+self = <test_state.TestHidden6 object at 0x78754e1c3a50>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+>       _, f = _contract(results, self.ds)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_state.py:1186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1241'), Decimal('0.0307'), Decimal('0.6295')], [Decimal('0.0338'), Decim...'), Decimal('0.4775')], 'spectral_radius': Decimal('0.5123813793735338')}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+ds = 'hidden_6'
+
+    def _contract(results, ds):
+        """The complete output contract, checked in this order before any value is used: an output was
+        produced; it is a JSON object with exactly the keys cascade_matrix and caused_fraction;
+        cascade_matrix is a list of 3 lists of 3 JSON numbers and caused_fraction a list of 3 JSON
+        numbers (integers or decimal literals, never strings or booleans, checked before any conversion);
+        every value is finite; matrix entries are non-negative and fractions lie in [0, 1], both checked
+        on the exact written value (so -1e-324, which a float would round to -0.0, is negative). Returns (A, f) only if
+        every check holds. Every test that grades accuracy calls this first, so no correctness comparison
+        ever runs on a non-conforming artifact."""
+        res, log = results[ds]
+        assert res is not None, f"{ds}: estimator produced no usable output: {log}"
+        assert isinstance(res, dict), f"{ds}: top-level JSON must be an object"
+        expected = {"cascade_matrix", "caused_fraction"}
+>       assert set(res) == expected, (f"{ds}: keys must be exactly {sorted(expected)}; "
+                                      f"missing {sorted(expected - set(res))}, extra {sorted(set(res) - expected)}")
+E       AssertionError: hidden_6: keys must be exactly ['cascade_matrix', 'caused_fraction']; missing [], extra ['spectral_radius']
+E       assert {'cascade_mat...ctral_radius'} == {'cascade_mat...sed_fraction'}
+E         
+E         Extra items in the left set:
+E         'spectral_radius'
+E         Use -v to get more diff
+
+tests/test_state.py:1081: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+FAILED tests/test_state.py::TestHidden1::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_cascade_matrix - AssertionError...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_caused_fraction - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_cascade_matrix - AssertionError...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_caused_fraction - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_cascade_matrix - AssertionError...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_caused_fraction - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_cascade_matrix - AssertionError...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_caused_fraction - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_cascade_matrix - AssertionError...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_caused_fraction - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_output_contract - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_cascade_matrix - AssertionError...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_caused_fraction - AssertionErro...
+======================== 24 failed, 4 passed in 18.42s =========================

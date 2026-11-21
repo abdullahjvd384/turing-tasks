@@ -1,0 +1,65 @@
+1. Events per 6-hour block over the ten 72-h epochs (drains left out; min .. max of the blocks)
+   dataset_1 type 0 |=-:-==..-= --: -:. -@= :. =:.:=::.-*:+=-:#:::*+.==.:*-.:-=.:+: -:: :-:-=..+=.:=*.::. --:.=:. -::=+:.-=-.-----.::-.-:= :=| 19..202
+   dataset_1 type 1 |-..==-.:==.-:. -.:.:@: :..-:.:=:.::*::+:.+::.@+:--.:+-:-==-:+. --: :=.++::**.:*+:.--.--..=:. =:.-=::::.:--:--.-:::-:=.:+| 11..130
+   dataset_1 type 2 |--.==-..== -:..:::.-@-.:..=:.:=:..-+:==-.+-::*+.--.-+-.--=.-=. =:..:-.=+.:*+.:*+::-:.--..=: .=:.=-.::-:.--:--...: =:=.:+| 12..184
+   dataset_2 type 0 |:+:=:*+:-==-*..== :+-:.=::===-=* .=*.--::++..-+-=*::=== -*:.=-:+*-.-+-:-=-+-=:=..:%-:=-::*=--=-.++::*+..-#::=:--@..-::.:| 14..175
+   dataset_2 type 1 |.= =.-=:=-:.= .-- :+: .-.:*-::++ .=+.--..*-  +-::= :=== ==..-::+=:.--.-::=+:-.-..-@-.+-.-+-:+=: *::-*+.:-*.-:.-:*..=...-| 18..176
+   dataset_2 type 2 |:-.=:=+:==::+..=- :*: :-.:*=--++ .=+.--..#-..+---*.:*=- =+.:---*=::----:-++:--=:.=@-:=-::*:==+:.*-:=*+::-*:=-.=:#:.+:.:-| 12..167
+   dataset_3 type 0 |-#:.=. -.:-:+..*=:-*-.:+..=-+--: :::-++. ==.+*+-+*:.-:.-@=: #. *=:.=*.:: .**.-*+:-==.-=:.:#:=+-.:+:.-*::+=-.#:.--::+=.=*| 19..112
+   dataset_3 type 1 |:#..=:-.:- :%:.+-: +-:.:: =*::....---=+. :: .-=--=: :..:=:..% .--:.=+:::::++..=+::=:.-=.::+::-=:++.:=-. -%- @.:@:..+:.:=| 11..96
+   dataset_3 type 2 |-+..=.:::-: = .#:.-%- .- .===::..:-::++  -- =+-.==: =: :@=..= .*-.:=* .- .*#.:+*.-+=.-:. .*.-=-.-+. ==.:+*:.*..=:::=+ :+| 24..144
+
+1b. The common load factor in the data: correlation between types of their 30-minute counts, each divided by
+    its own mean for that half-hour of the day (daily cycle removed); the generator's correlation of log L_i and
+    log L_k for comparison (cross-excitation also correlates the counts; type 2 is counted at its record time)
+    dataset    pairs (0,1)  (0,2)  (1,2)   design corr(log L_i, log L_k)
+    dataset_1         0.563  0.747  0.635   0.559
+    dataset_2         0.626  0.660  0.810   0.735
+    dataset_3         0.400  0.745  0.444   0.500
+
+2. Alerts per second at signed lags (alert time - record time) around the type-2 rows, relative to the mean
+   alert rate (1 = no association). Recorded order is not causal order: alerts pile up BEFORE the records.
+   lag bin (s)        dataset_1  dataset_2  dataset_3
+     -120 .. -90         4.06       4.69       4.02  ################
+      -90 .. -60.5       4.83       4.72       5.68  ###################
+    -60.5 .. -59.5      97.52      98.07     133.50  ############################################################
+    -59.5 .. -45         0.00       0.00       0.00  
+      -45 .. -30         0.00       0.00       0.00  
+      -30 .. -15         0.00       0.00       0.00  
+      -15 .. -5          0.00       0.00       0.00  
+       -5 .. -1          0.00       0.00       0.00  
+       -1 .. 0           0.00       0.00       0.00  
+        0 .. 1           5.59       3.07       7.84  ######################
+        1 .. 5           3.29       2.05       3.63  #############
+        5 .. 15          2.05       1.89       1.91  ########
+       15 .. 30          1.78       1.73       1.67  #######
+       30 .. 60          1.63       1.58       1.52  #######
+       60 .. 120         1.62       1.60       1.49  ######
+   dataset_1: 0.513 of the type-2 rows lie exactly 60.000 s after an alert (held by the gate)
+   dataset_2: 0.597 of the type-2 rows lie exactly 60.000 s after an alert (held by the gate)
+   dataset_3: 0.515 of the type-2 rows lie exactly 60.000 s after an alert (held by the gate)
+
+3. The recording delay depends on the cascade (generator re-simulation: true start times known)
+   record - true start (s) of actions with an alert within 30 s after their start vs actions without one;
+   reversed: share of action-caused alerts recorded BEFORE their parent's record (nearest action before the
+   alert in true time as the parent proxy, among alerts caused within 30 s of an action start)
+   dataset_1 (re-simulation reproduces the file: True): followed by an alert (4346): median  107.6, 75th pct  173.8; not followed (2830): median   61.5, 75th pct  160.6; reversed 0.879
+   dataset_2 (re-simulation reproduces the file: True): followed by an alert (4539): median  101.7, 75th pct  151.1; not followed (3189): median   59.1, 75th pct  119.9; reversed 0.911
+   dataset_3 (re-simulation reproduces the file: True): followed by an alert (3122): median   72.5, 75th pct  101.8; not followed (3913): median   54.4, 75th pct   81.6; reversed 0.820
+
+4. Truth on the hidden files
+   hidden_1  events  20530  rho 0.543  caused fraction 0.584 0.466 0.552
+   hidden_2  events  20830  rho 0.563  caused fraction 0.389 0.656 0.535
+   hidden_3  events  17588  rho 0.498  caused fraction 0.455 0.352 0.632
+   hidden_4  events  18187  rho 0.511  caused fraction 0.524 0.590 0.467
+   hidden_5  events  19004  rho 0.434  caused fraction 0.510 0.310 0.404
+   hidden_6  events  18776  rho 0.476  caused fraction 0.389 0.396 0.611
+
+5. Reference (solution/estimate.py) against the truth on the shipped hidden files (laptop fits)
+   file      rho true  rho est  max|dA|  A[0][2] true/est  A[2][0] true/est  caused fraction true / est
+   hidden_1  0.543     0.541    0.079    0.55 / 0.629     0.25 / 0.227     [0.584, 0.466, 0.552] / [0.598, 0.489, 0.512]
+   hidden_2  0.563     0.566    0.043    0.10 / 0.085     0.10 / 0.108     [0.389, 0.656, 0.535] / [0.402, 0.644, 0.558]
+   hidden_3  0.498     0.517    0.030    0.25 / 0.268     0.40 / 0.391     [0.455, 0.352, 0.632] / [0.48, 0.37, 0.631]
+   hidden_4  0.511     0.512    0.012    0.35 / 0.358     0.15 / 0.157     [0.524, 0.59, 0.467] / [0.519, 0.592, 0.478]
+   hidden_5  0.434     0.444    0.016    0.60 / 0.603     0.20 / 0.205     [0.51, 0.31, 0.404] / [0.513, 0.309, 0.419]
+   hidden_6  0.476     0.481    0.046    0.20 / 0.181     0.40 / 0.447     [0.389, 0.396, 0.611] / [0.365, 0.414, 0.631]

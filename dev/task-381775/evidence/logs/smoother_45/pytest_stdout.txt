@@ -1,0 +1,280 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.16, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 28 items
+
+tests/test_state.py .....FFF..FF..FF..F...FF..FF                         [100%]
+
+=================================== FAILURES ===================================
+_______________________ TestHidden1.test_cascade_matrix ________________________
+
+self = <test_state.TestHidden1 object at 0x73c48b1c9610>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_cascade_matrix(self, results):
+        """The output first passes the complete contract (_contract); then every entry of the cascade
+        matrix is within TOL_A of the true A[i][j], the mean number of type-i children of one type-j event."""
+        A, _ = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["cascade_matrix"])
+        err = np.abs(A - truth)
+        i, j = np.unravel_index(np.argmax(err), err.shape)
+>       assert err.max() <= TOL_A, (f"{self.ds}: cascade_matrix[{i}][{j}] = {A[i, j]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_A}")
+E       AssertionError: hidden_1: cascade_matrix[0][2] = 0.6698, abs error 0.1198 > 0.1
+E       assert 0.1197999999999999 <= 0.1
+E        +  where 0.1197999999999999 = <built-in method max of numpy.ndarray object at 0x73c48b18ff30>()
+E        +    where <built-in method max of numpy.ndarray object at 0x73c48b18ff30> = array([[0.0271, 0.0036, 0.1198],\n       [0.0076, 0.0625, 0.0326],\n       [0.0051, 0.0412, 0.0493]]).max
+
+tests/test_state.py:1171: AssertionError
+_______________________ TestHidden1.test_spectral_radius _______________________
+
+self = <test_state.TestHidden1 object at 0x73c48b1c8b50>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+        A, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_1: spectral radius 0.6443, abs error 0.1013 > 0.045
+E       assert (True and 0.10126545337737192 <= 0.045)
+E        +  where True = <built-in function isfinite>(0.6443495982193357)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.10126545337737192 = abs((0.6443495982193357 - 0.5430841448419638))
+
+tests/test_state.py:1180: AssertionError
+_______________________ TestHidden1.test_caused_fraction _______________________
+
+self = <test_state.TestHidden1 object at 0x73c48b1c9bd0>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+        _, f = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["caused_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: caused_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_1: caused_fraction[1] = 0.5866, abs error 0.1210 > 0.085
+E       assert 0.12101879637262986 <= 0.085
+E        +  where 0.12101879637262986 = <built-in method max of numpy.ndarray object at 0x73c48870e190>()
+E        +    where <built-in method max of numpy.ndarray object at 0x73c48870e190> = array([0.10815197, 0.1210188 , 0.07571509]).max
+
+tests/test_state.py:1190: AssertionError
+_______________________ TestHidden2.test_spectral_radius _______________________
+
+self = <test_state.TestHidden2 object at 0x73c48b1cac90>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+        A, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_2: spectral radius 0.6615, abs error 0.0987 > 0.045
+E       assert (True and 0.09874204833562217 <= 0.045)
+E        +  where True = <built-in function isfinite>(0.6614781780820208)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.09874204833562217 = abs((0.6614781780820208 - 0.5627361297463986))
+
+tests/test_state.py:1180: AssertionError
+_______________________ TestHidden2.test_caused_fraction _______________________
+
+self = <test_state.TestHidden2 object at 0x73c48b1cb2d0>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+        _, f = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["caused_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: caused_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_2: caused_fraction[0] = 0.5147, abs error 0.1258 > 0.085
+E       assert 0.1258355957102983 <= 0.085
+E        +  where 0.1258355957102983 = <built-in method max of numpy.ndarray object at 0x73c48870e730>()
+E        +    where <built-in method max of numpy.ndarray object at 0x73c48870e730> = array([0.1258356 , 0.08118852, 0.12398893]).max
+
+tests/test_state.py:1190: AssertionError
+_______________________ TestHidden3.test_spectral_radius _______________________
+
+self = <test_state.TestHidden3 object at 0x73c48b1d0750>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+        A, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_3: spectral radius 0.5717, abs error 0.0740 > 0.045
+E       assert (True and 0.07401288204907053 <= 0.045)
+E        +  where True = <built-in function isfinite>(0.5716769671427231)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.07401288204907053 = abs((0.5716769671427231 - 0.49766408509365256))
+
+tests/test_state.py:1180: AssertionError
+_______________________ TestHidden3.test_caused_fraction _______________________
+
+self = <test_state.TestHidden3 object at 0x73c48b1d0e10>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+        _, f = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["caused_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: caused_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_3: caused_fraction[0] = 0.5413, abs error 0.0868 > 0.085
+E       assert 0.08675454545454547 <= 0.085
+E        +  where 0.08675454545454547 = <built-in method max of numpy.ndarray object at 0x73c48870ed90>()
+E        +    where <built-in method max of numpy.ndarray object at 0x73c48870ed90> = array([0.08675455, 0.08478732, 0.05385111]).max
+
+tests/test_state.py:1190: AssertionError
+_______________________ TestHidden4.test_spectral_radius _______________________
+
+self = <test_state.TestHidden4 object at 0x73c48b1d2290>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+        A, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_4: spectral radius 0.5761, abs error 0.0651 > 0.045
+E       assert (True and 0.06510158539723487 <= 0.045)
+E        +  where True = <built-in function isfinite>(0.5761022617659949)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.06510158539723487 = abs((0.5761022617659949 - 0.51100067636876))
+
+tests/test_state.py:1180: AssertionError
+_______________________ TestHidden5.test_spectral_radius _______________________
+
+self = <test_state.TestHidden5 object at 0x73c48b1d3e10>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+        A, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_5: spectral radius 0.5397, abs error 0.1053 > 0.045
+E       assert (True and 0.10533342000550794 <= 0.045)
+E        +  where True = <built-in function isfinite>(0.5396664475150844)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.10533342000550794 = abs((0.5396664475150844 - 0.4343330275095765))
+
+tests/test_state.py:1180: AssertionError
+_______________________ TestHidden5.test_caused_fraction _______________________
+
+self = <test_state.TestHidden5 object at 0x73c48b1e0550>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+        _, f = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["caused_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: caused_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_5: caused_fraction[2] = 0.5153, abs error 0.1111 > 0.085
+E       assert 0.11110945558739255 <= 0.085
+E        +  where 0.11110945558739255 = <built-in method max of numpy.ndarray object at 0x73c48870f690>()
+E        +    where <built-in method max of numpy.ndarray object at 0x73c48870f690> = array([0.09612642, 0.10275517, 0.11110946]).max
+
+tests/test_state.py:1190: AssertionError
+_______________________ TestHidden6.test_spectral_radius _______________________
+
+self = <test_state.TestHidden6 object at 0x73c48b1d2690>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_spectral_radius(self, results):
+        """The output first passes the complete contract (_contract); then the spectral radius recomputed
+        from the submitted cascade matrix is within TOL_RHO of the true spectral radius."""
+        A, _ = _contract(results, self.ds)
+        rho = float(np.max(np.abs(np.linalg.eigvals(A))))
+        true_rho = TRUTH[self.ds]["spectral_radius"]
+>       assert math.isfinite(rho) and abs(rho - true_rho) <= TOL_RHO, (
+            f"{self.ds}: spectral radius {rho:.4f}, abs error {abs(rho - true_rho):.4f} > {TOL_RHO}")
+E       AssertionError: hidden_6: spectral radius 0.6144, abs error 0.1386 > 0.045
+E       assert (True and 0.13861470981846324 <= 0.045)
+E        +  where True = <built-in function isfinite>(0.6143951983654982)
+E        +    where <built-in function isfinite> = math.isfinite
+E        +  and   0.13861470981846324 = abs((0.6143951983654982 - 0.4757804885470349))
+
+tests/test_state.py:1180: AssertionError
+_______________________ TestHidden6.test_caused_fraction _______________________
+
+self = <test_state.TestHidden6 object at 0x73c48b1cb090>
+results = {'hidden_1': ({'cascade_matrix': [[Decimal('0.1771'), Decimal('0.0536'), Decimal('0.6698')], [Decimal('0.0576'), Decim...used_fraction': [Decimal('0.5798'), Decimal('0.654'), Decimal('0.5426')]}, 'exit=0\nstderr (last 4000 bytes):\n'), ...}
+
+    def test_caused_fraction(self, results):
+        """The output first passes the complete contract (_contract); then every type's caused fraction is
+        within TOL_F of the realised share of its rows in events.csv that have a parent event."""
+        _, f = _contract(results, self.ds)
+        truth = np.asarray(TRUTH[self.ds]["caused_fraction"])
+        err = np.abs(f - truth)
+        i = int(np.argmax(err))
+>       assert err.max() <= TOL_F, (f"{self.ds}: caused_fraction[{i}] = {f[i]:.4f}, "
+                                    f"abs error {err.max():.4f} > {TOL_F}")
+E       AssertionError: hidden_6: caused_fraction[1] = 0.5579, abs error 0.1618 > 0.085
+E       assert 0.1618379023097311 <= 0.085
+E        +  where 0.1618379023097311 = <built-in method max of numpy.ndarray object at 0x73c488787ed0>()
+E        +    where <built-in method max of numpy.ndarray object at 0x73c488787ed0> = array([0.13017206, 0.1618379 , 0.13425941]).max
+
+tests/test_state.py:1190: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_state.py::test_graded_offline
+PASSED tests/test_state.py::test_package_allowlist
+PASSED tests/test_state.py::test_run_limits
+PASSED tests/test_state.py::test_estimator_present
+PASSED tests/test_state.py::TestHidden1::test_output_contract
+PASSED tests/test_state.py::TestHidden2::test_output_contract
+PASSED tests/test_state.py::TestHidden2::test_cascade_matrix
+PASSED tests/test_state.py::TestHidden3::test_output_contract
+PASSED tests/test_state.py::TestHidden3::test_cascade_matrix
+PASSED tests/test_state.py::TestHidden4::test_output_contract
+PASSED tests/test_state.py::TestHidden4::test_cascade_matrix
+PASSED tests/test_state.py::TestHidden4::test_caused_fraction
+PASSED tests/test_state.py::TestHidden5::test_output_contract
+PASSED tests/test_state.py::TestHidden5::test_cascade_matrix
+PASSED tests/test_state.py::TestHidden6::test_output_contract
+PASSED tests/test_state.py::TestHidden6::test_cascade_matrix
+FAILED tests/test_state.py::TestHidden1::test_cascade_matrix - AssertionError...
+FAILED tests/test_state.py::TestHidden1::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden1::test_caused_fraction - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden2::test_caused_fraction - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden3::test_caused_fraction - AssertionErro...
+FAILED tests/test_state.py::TestHidden4::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden5::test_caused_fraction - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_spectral_radius - AssertionErro...
+FAILED tests/test_state.py::TestHidden6::test_caused_fraction - AssertionErro...
+======================== 12 failed, 16 passed in 16.22s ========================

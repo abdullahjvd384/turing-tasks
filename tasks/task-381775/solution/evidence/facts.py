@@ -26,13 +26,16 @@ for name, sp in gen.SPECS.items():
         for k in range(0, len(s) - w, 10):
             seg = s[k:k + w + 1]
             worst = max(worst, seg.max() / seg.min())
-    lev = sp["level"]; sd = lev["sd"]
-    cv = np.sqrt(np.exp(sd * sd) - 1.0)
-    if lev["form"] == "logou":
-        kappa = sd * sd * np.exp(sd * sd) / (np.exp(sd * sd) - 1.0)
-        slope = kappa / lev["tau"]                 # corr is convex in u, slope at 0
-    else:
-        slope = 1.0 / lev["tau"]                   # corr = P(no switch in u) >= 1 - u / tau
+    lev = sp["level"]
+    sc, sdd = lev["common"]["sd"], lev["idio"]["sd"]
+    cv = np.sqrt(np.exp(sc * sc + sdd * sdd) - 1.0)            # sd / mean of L_i = C D_i (independent log-normals)
+    slope = 0.0
+    for f in (lev["common"], lev["idio"]):
+        if f["form"] == "logou":
+            kappa = f["sd"] ** 2 * np.exp(f["sd"] ** 2) / (np.exp(f["sd"] ** 2) - 1.0)
+            slope = max(slope, kappa / f["tau"])          # corr is convex in u, slope at 0
+        else:
+            slope = max(slope, 1.0 / f["tau"])            # corr = P(no switch in u) >= 1 - u / tau
     ch = sp["audit"]
     d0 = gen.draw_d0(rng, ch, 400000)
     A = np.asarray(sp["A"])
@@ -42,7 +45,7 @@ for name, sp in gen.SPECS.items():
                      rho=round(float(max(abs(np.linalg.eigvals(A)))), 3)))
 for r in rows:
     print(json.dumps(r))
-print("stated: shape ratio <= 1.8; level sd <= 0.9 mean; corr >= 1 - u/1200 (slope x 1200 <= 1); P(D <= 2) >= 0.25;"
+print("stated: shape ratio <= 1.8; sd of L_i <= 0.9 mean; corr of every factor >= 1 - u/1200 (largest slope x 1200 <= 1); P(D <= 2) >= 0.25;"
       " D <= 300; 1 <= c <= 10; 0.4 <= gamma <= 0.9")
 ok = all(r["shape_hour_ratio"] <= 1.8 and r["level_cv"] <= 0.9 and r["corr_slope_x1200"] <= 1.0 and
          r["p_d0_le2"] >= 0.25 and r["d0_max"] <= 300 and all(1 <= c <= 10 for c in r["c"]) and

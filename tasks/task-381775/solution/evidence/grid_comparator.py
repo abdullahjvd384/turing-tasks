@@ -1,29 +1,30 @@
-"""Structurally independent comparator for remediation-audit-cascades (grid Gibbs for the latent action
-times, log-normal level jump law, 18-bin delay histogram; the reference uses Metropolis-Hastings, a free jump law and
-29 bins).
-
-Model and fit:
+"""Structurally independent comparator for remediation-audit-cascades (grid-proposal Metropolis-Hastings for the
+latent action times, log-normal jump laws of the level factors, 18-bin duration histogram, 400 sweeps; the reference
+uses random-walk and observation-model proposals, free jump laws, 29 bins and 1000 sweeps).
 
 Model (the stated one, with the unstated parts made flexible):
   * cascades: every event of type j causes Poisson(A[i, j]) events of type i at delays from the stated truncated
     power law g_j (1 <= c_j <= 10 s, 0.4 <= gamma_j <= 0.9, support [0, 600] s), within the epoch;
-  * exogenous events: Cox process L_i(t) * phi_i(hour of day) per epoch, phi a 24-bin daily profile, L_i a hidden
-    load level modelled as a Markov jump process on a 41-point log grid (keep with probability 1 - p per 60-s
-    step, otherwise redraw from a log-normal prior; p and the log-sd are estimated);
-  * audit records: the write attempt of an action is made D0 after it, D0 iid on [0, 300] s with a free histogram
-    law; a held audit writer (an alert in the preceding 60 s) defers the write to the end of the hold period. So a
-    recorded write time r is either a free write (r = tau + D0) or the end of a hold period [b, r) (the attempt
-    tau + D0 fell in it); which one is read off the alert record. Audited actions have tau known.
+  * exogenous events: Cox process L_i(t) * phi_i(hour of day) per epoch, phi a 24-bin daily profile, L_i = C D_i
+    the stated product of a common factor and a type factor (the D_i one law), each factor a Markov jump process on
+    a 41-point log grid (keep with probability 1 - p per 60-s step, otherwise redraw from a log-normal jump law
+    centred at log 0; p and the log-sd are estimated per factor);
+  * audit records: the confirmation attempt of an action is made D after it, D iid on [0, 300] s with a free
+    histogram law; while the gate fails (an alert in the preceding 60 s) the record waits for the end of the hold
+    period. So a recorded insertion time r is either a free write (r = tau + D) or the end of a hold period [b, r)
+    (the attempt tau + D fell in it); which one is read off the alert record.
 
-Fit: stochastic EM. Latent: the true time tau of every unaudited action (exact Gibbs update on an
-event-refined grid given all other times, the cause labels integrated out), the cause of every event (background or
-an earlier event), the level paths (forward filtering / backward sampling from the background events). Each sweep
-ends with the M-step (A and (c_j, gamma_j) by the truncated likelihood with end-of-epoch censoring, the delay
-histogram, the profile, the level parameters). Estimates are averaged over the second half of the sweeps; the
-caused fraction is the average label probability (Rao-Blackwellised). Epochs never interact (separated by more than
-the kernel support), so the latent updates run in parallel over epochs.
+Fit: stochastic EM. Latent: the true time tau of every action (given all other times, the cause labels integrated
+out: an independence proposal from the conditional density evaluated on an event-refined grid, corrected by a
+Metropolis-Hastings step, so exact whatever the grid), the cause of every event (background or an earlier event), the
+level factor paths (forward filtering / backward sampling from the background events: the type factors given the
+common factor, then the common factor given the type factors). Each sweep ends with the M-step (A and
+(c_j, gamma_j) by the truncated likelihood with end-of-epoch censoring, the duration histogram, the profile, the
+level parameters). Estimates are averaged over the second half of the sweeps; the caused fraction is the average
+label probability (Rao-Blackwellised). Epochs never interact (separated by more than the kernel support), so the
+latent updates run in parallel over epochs.
 
-usage: python3 estimate.py --data-dir DIR --output FILE.json
+usage: python3 grid_comparator.py --data-dir DIR --output FILE.json
 """
 import os
 
@@ -51,9 +52,8 @@ DMAX = 300.0
 C_LO, C_HI, G_LO, G_HI = 1.0, 10.0, 0.4, 0.9
 EDGES = np.array([0, .25, .5, 1, 2, 4, 8, 15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 270, 300.0])
 NB = len(EDGES) - 1
-OFFS = np.array([1e-3, 4e-3, .015, .04, .1, .2, .4, .7, 1.1, 1.7, 2.6, 4.0, 6.0, 9.0, 13.0, 18.0, 25.0, 35.0,
-                 50.0])
-COARSE = 5.0
+OFFS = np.array([1e-3, .02, .15, .6, 2.0, 5.0])
+COARSE = 15.0
 TAB_SPLIT, TAB_H1, TAB_H2 = 20.0, 0.002, 0.1
 TAB_N1 = int(TAB_SPLIT / TAB_H1) + 1
 TAB_N2 = int((L_CUT - TAB_SPLIT) / TAB_H2) + 2
@@ -131,20 +131,20 @@ def dpdf(p, d):
 
 
 @njit(cache=True)
-def bgrate(u, typ, st, t_start, soff, nst, Lq, Lidx, phi):
+def bgrate(u, typ, st, t_start, soff, nst, Lv, phi):
     s = int((u - t_start[st]) / DT)
     if s >= nst[st]:
         s = nst[st] - 1
     if s < 0:
         s = 0
     b = int((u % DAY) / 3600.0) % K
-    return Lq[Lidx[typ, soff[st] + s]] * phi[typ, b]
+    return Lv[typ, soff[st] + s] * phi[typ, b]
 
 
 @njit(cache=True)
-def lam_at(u, excl, dst, st, ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi):
+def lam_at(u, excl, dst, st, ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lv, phi):
     """Intensity of type dst at time u from the events strictly before u (action excl left out)."""
-    v = bgrate(u, dst, st, t_start, soff, nst, Lq, Lidx, phi)
+    v = bgrate(u, dst, st, t_start, soff, nst, Lv, phi)
     lo = np.searchsorted(ta, u - L_CUT)
     for q in range(lo, len(ta)):
         if ta[q] >= u:
@@ -161,35 +161,69 @@ def lam_at(u, excl, dst, st, ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, L
 
 
 @njit(cache=True, parallel=True)
-def all_lams(ta, ka, sta, tau, r, sti, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi, lam_a, lam_i):
+def all_lams(ta, ka, sta, tau, r, sti, wmax, A, tab, t_start, soff, nst, Lv, phi, lam_a, lam_i):
     for q in prange(len(ta)):
-        lam_a[q] = lam_at(ta[q], -1, ka[q], sta[q], ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi)
+        lam_a[q] = lam_at(ta[q], -1, ka[q], sta[q], ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lv, phi)
     for q in prange(len(r)):
-        lam_i[q] = lam_at(tau[q], q, 2, sti[q], ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi)
+        lam_i[q] = lam_at(tau[q], q, 2, sti[q], ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lv, phi)
 
 
 @njit(cache=True)
-def move_one(k, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2, g2, p, t_start, soff, nst, Lq, Lidx,
-             phi, lam_a, lam_i, uq, ul):
+def log_target(k, u, told, st, ta, ka, tau, r, wmax, cut, A, tab, c2, g2, defer, sa, p, t_start, soff, nst, Lv, phi,
+               lam_a, lam_i):
+    """Log conditional density of the true time u of action k given all other times (up to a constant): the
+    cascade likelihood with the cause labels integrated out plus the recording term (duration density for a free
+    write, P(attempt in the hold period) for a held one)."""
+    csum = A[0, 2] + A[1, 2] + A[2, 2]
+    ll = np.log(lam_at(u, k, 2, st, ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lv, phi))
+    lo_u = min(u, told); hi_u = max(u, told) + L_CUT
+    q0 = np.searchsorted(ta, lo_u)
+    for q in range(q0, len(ta)):
+        if ta[q] > hi_u:
+            break
+        base = lam_a[q] - A[ka[q], 2] * kt(tab, 2, ta[q] - told)
+        ll += np.log(base + A[ka[q], 2] * kt(tab, 2, ta[q] - u)) - np.log(lam_a[q])
+    q0 = np.searchsorted(r, lo_u)
+    q1 = np.searchsorted(r, hi_u + wmax)
+    for q in range(q0, q1):
+        if q == k:
+            continue
+        if tau[q] > lo_u and tau[q] <= hi_u:
+            base = lam_i[q] - A[2, 2] * kt(tab, 2, tau[q] - told)
+            ll += np.log(base + A[2, 2] * kt(tab, 2, tau[q] - u)) - np.log(lam_i[q])
+    ll -= csum * kcdf(c2, g2, cut[k] - u)
+    if defer[k]:
+        ob = dcdf(p, r[k] - u) - dcdf(p, sa[k] - u)
+    else:
+        ob = dpdf(p, r[k] - u)
+    return ll + np.log(ob + 1e-300)
+
+
+@njit(cache=True)
+def move_one(k, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2, g2, p, t_start, soff, nst, Lv,
+             phi, lam_a, lam_i, uq, ul, ua):
+    """Grid-proposal Metropolis-Hastings for the true time of action k. The log conditional density is evaluated on
+    an event-refined grid (a 15-s coarse grid over the admissible window, points just before and after every nearby
+    event, the edges of the duration histogram); the piecewise-constant density through these points (cells between
+    midpoints) is the proposal, and the drawn point is accepted with the Metropolis-Hastings ratio
+    pi(new) q(old) / (pi(old) q(new)), so the conditional is sampled exactly whatever the grid."""
     lo_w, hi_w = wlo[k], whi[k]
     if hi_w - lo_w <= 0.0:
         return
     st = sti[k]
-    csum = A[0, 2] + A[1, 2] + A[2, 2]
     ng = int((hi_w - lo_w) / COARSE) + 2
-    a0 = np.searchsorted(ta, lo_w - 51.0); a1 = np.searchsorted(ta, hi_w + 51.0)
-    i0 = np.searchsorted(r, lo_w - L_CUT); i1 = np.searchsorted(r, hi_w + 51.0 + wmax)
-    cand = np.empty(ng + 2 * len(OFFS) * (a1 - a0 + i1 - i0) + 4 * len(EDGES) + 2)
+    a0 = np.searchsorted(ta, lo_w - 6.0); a1 = np.searchsorted(ta, hi_w + 6.0)
+    i0 = np.searchsorted(r, lo_w - L_CUT); i1 = np.searchsorted(r, hi_w + 6.0 + wmax)
+    cand = np.empty(ng + 2 * len(OFFS) * (a1 - a0 + i1 - i0) + 2 * len(EDGES) + 2)
     m = 0
     for e in range(len(EDGES)):
-        for eps in (-1e-4, 1e-4):
-            x = r[k] - EDGES[e] + eps
+        x = r[k] - EDGES[e]
+        if lo_w <= x <= hi_w:
+            cand[m] = x; m += 1
+        if defer[k]:
+            x = sa[k] - EDGES[e]
             if lo_w <= x <= hi_w:
                 cand[m] = x; m += 1
-            if defer[k]:
-                x = sa[k] - EDGES[e] + eps
-                if lo_w <= x <= hi_w:
-                    cand[m] = x; m += 1
     for z in range(ng):
         x = min(lo_w + z * COARSE, hi_w)
         cand[m] = x; m += 1
@@ -202,7 +236,7 @@ def move_one(k, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2,
             if qq == k:
                 continue
             tq = tau[qq]
-        if tq < lo_w - 51.0 or tq > hi_w + 51.0:
+        if tq < lo_w - 6.0 or tq > hi_w + 6.0:
             continue
         for off in OFFS:
             for sgn in (-1.0, 1.0):
@@ -210,32 +244,11 @@ def move_one(k, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2,
                 if lo_w <= x <= hi_w:
                     cand[m] = x; m += 1
     cand = np.sort(cand[:m])
-    logw = np.empty(m)
     told = tau[k]
+    logw = np.empty(m)
     for z in range(m):
-        u = cand[z]
-        ll = np.log(lam_at(u, k, 2, st, ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi))
-        lo_u = min(u, told); hi_u = max(u, told) + L_CUT
-        q0 = np.searchsorted(ta, lo_u)
-        for q in range(q0, len(ta)):
-            if ta[q] > hi_u:
-                break
-            base = lam_a[q] - A[ka[q], 2] * kt(tab, 2, ta[q] - told)
-            ll += np.log(base + A[ka[q], 2] * kt(tab, 2, ta[q] - u)) - np.log(lam_a[q])
-        q0 = np.searchsorted(r, lo_u)
-        q1 = np.searchsorted(r, hi_u + wmax)
-        for q in range(q0, q1):
-            if q == k:
-                continue
-            if tau[q] > lo_u and tau[q] <= hi_u:
-                base = lam_i[q] - A[2, 2] * kt(tab, 2, tau[q] - told)
-                ll += np.log(base + A[2, 2] * kt(tab, 2, tau[q] - u)) - np.log(lam_i[q])
-        ll -= csum * kcdf(c2, g2, cut[k] - u)
-        if defer[k]:
-            ob = dcdf(p, r[k] - u) - dcdf(p, sa[k] - u)
-        else:
-            ob = dpdf(p, r[k] - u)
-        logw[z] = ll + np.log(ob + 1e-300)
+        logw[z] = log_target(k, cand[z], told, st, ta, ka, tau, r, wmax, cut, A, tab, c2, g2, defer, sa, p, t_start,
+                             soff, nst, Lv, phi, lam_a, lam_i)
     wt = np.empty(m)
     mx = logw.max()
     for z in range(m):
@@ -256,6 +269,19 @@ def move_one(k, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2,
     left = 0.5 * (cand[zsel] + cand[zsel - 1]) if zsel > 0 else cand[zsel]
     right = 0.5 * (cand[zsel] + cand[zsel + 1]) if zsel < m - 1 else cand[zsel]
     tnew = left + ul * (right - left)
+    # Metropolis-Hastings correction: the proposal density in a cell is exp(logw[cell]) / tot
+    zold = 0
+    for z in range(m - 1):
+        if told >= 0.5 * (cand[z] + cand[z + 1]):
+            zold = z + 1
+        else:
+            break
+    lt_new = log_target(k, tnew, told, st, ta, ka, tau, r, wmax, cut, A, tab, c2, g2, defer, sa, p, t_start, soff,
+                        nst, Lv, phi, lam_a, lam_i)
+    lt_old = log_target(k, told, told, st, ta, ka, tau, r, wmax, cut, A, tab, c2, g2, defer, sa, p, t_start, soff,
+                        nst, Lv, phi, lam_a, lam_i)
+    if not np.log(max(ua, 1e-300)) < (lt_new - lt_old) - (logw[zsel] - logw[zold]):
+        return
     lo_u = min(told, tnew)
     q0 = np.searchsorted(ta, lo_u)
     for q in range(q0, len(ta)):
@@ -269,24 +295,24 @@ def move_one(k, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2,
             continue
         lam_i[q] += A[2, 2] * (kt(tab, 2, tau[q] - tnew) - kt(tab, 2, tau[q] - told))
     tau[k] = tnew
-    lam_i[k] = lam_at(tnew, k, 2, st, ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi)
+    lam_i[k] = lam_at(tnew, k, 2, st, ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lv, phi)
 
 
 @njit(cache=True, parallel=True)
-def move_taus(i_lo, i_hi, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2, g2, p, t_start, soff, nst, Lq,
-              Lidx, phi, lam_a, lam_i, uq, ul):
+def move_taus(i_lo, i_hi, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2, g2, p, t_start, soff, nst, Lv,
+              phi, lam_a, lam_i, uq, ul, ua):
     """One Gibbs pass over the actions; epochs (index ranges i_lo..i_hi) run in parallel."""
     for s in prange(len(i_lo)):
         for k in range(i_lo[s], i_hi[s]):
-            move_one(k, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2, g2, p, t_start, soff, nst, Lq,
-                     Lidx, phi, lam_a, lam_i, uq[k], ul[k])
+            move_one(k, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut, A, tab, c2, g2, p, t_start, soff, nst, Lv,
+                     phi, lam_a, lam_i, uq[k], ul[k], ua[k])
 
 
 @njit(cache=True)
-def label_one(u, dst, st, excl, x01, ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi):
+def label_one(u, dst, st, excl, x01, ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lv, phi):
     """Sample the cause of one event at time u of type dst: returns (parent type or -1, lag, P(caused))."""
     na = len(ta)
-    b0 = bgrate(u, dst, st, t_start, soff, nst, Lq, Lidx, phi)
+    b0 = bgrate(u, dst, st, t_start, soff, nst, Lv, phi)
     tot = b0
     lo = np.searchsorted(ta, u - L_CUT)
     for q in range(lo, na):
@@ -323,17 +349,17 @@ def label_one(u, dst, st, excl, x01, ta, ka, tau, r, wmax, A, tab, t_start, soff
 
 
 @njit(cache=True, parallel=True)
-def sample_labels(ta, ka, sta, tau, r, sti, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi, ua, ui, par_t, lag_e, pch):
+def sample_labels(ta, ka, sta, tau, r, sti, wmax, A, tab, t_start, soff, nst, Lv, phi, ua, ui, par_t, lag_e, pch):
     """Cause of every event (alerts first, then actions): par_t = -1 background, else the parent's type;
     lag_e the parent lag; pch the probability of being caused."""
     na = len(ta)
     for e in prange(na):
-        res, lag, pc = label_one(ta[e], ka[e], sta[e], -1, ua[e], ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lq,
-                                 Lidx, phi)
+        res, lag, pc = label_one(ta[e], ka[e], sta[e], -1, ua[e], ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lv,
+                                 phi)
         par_t[e] = res; lag_e[e] = lag; pch[e] = pc
     for e in prange(len(r)):
-        res, lag, pc = label_one(tau[e], 2, sti[e], e, ui[e], ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lq,
-                                 Lidx, phi)
+        res, lag, pc = label_one(tau[e], 2, sti[e], e, ui[e], ta, ka, tau, r, wmax, A, tab, t_start, soff, nst, Lv,
+                                 phi)
         par_t[na + e] = res; lag_e[na + e] = lag; pch[na + e] = pc
 
 
@@ -364,11 +390,12 @@ def ffbs(cnt, expo, Lq, pri, p, u_jump, u_pick, Lidx, soff, nst):
     Qn = Lq.shape[0]
     logL = np.log(Lq)
     ns = len(nst)
+    R = cnt.shape[0]
     nmax = 0
     for s in range(ns):
         nmax = max(nmax, nst[s])
-    stats = np.zeros((D * ns, 4))
-    for job in prange(D * ns):
+    stats = np.zeros((R * ns, 4))
+    for job in prange(R * ns):
         i = job // ns; s = job % ns
         al = np.zeros((nmax, Qn))
         o = soff[s]; n = nst[s]
@@ -456,7 +483,28 @@ def load(data_dir):
     return t[o], k[o], aud[o], ep["start"].to_numpy(float), ep["end"].to_numpy(float)
 
 
-def fit(data_dir, sweeps=400, seed=0, burn=None, mode="exact", level=True, smooth=0.0, accel=0.0):
+class LogNormalFactor:
+    """One factor of the level, `rows` paths with one law: a Markov jump chain on the 41-point log grid (per 60-s
+    step keep the value with probability 1 - pj, else redraw it from a log-normal jump law centred at log 0); the
+    log-sd and pj are re-estimated from the draws. The centred prior fixes the split of a constant between factors."""
+
+    def __init__(self, rows, NS, Lq):
+        self.Lq = Lq; self.logL = np.log(Lq)
+        self.idx = np.full((rows, NS), len(Lq) // 2, np.int64)
+        self.sigma = 0.35; self.pj = 1.0 - np.exp(-DT / 1800.0)
+
+    def values(self):
+        return self.Lq[self.idx]
+
+    def sample(self, cnt, expo, rng, soff, nst):
+        rows, NS = cnt.shape
+        pri = np.exp(-0.5 * (self.logL / self.sigma) ** 2); pri /= pri.sum()
+        jumps, ss2, ndraw, ntr = ffbs(cnt, expo, self.Lq, pri, self.pj, rng.uniform(size=(rows, NS)),
+                                      rng.uniform(size=(rows, NS)), self.idx, soff, nst)
+        self.sigma = float(min(max(np.sqrt(ss2 / ndraw), 0.02), 1.5)); self.pj = min(max(jumps / ntr, 1e-6), 0.5)
+
+
+def fit(data_dir, sweeps=400, seed=0, burn=None, mode="exact", level="factor", smooth=0.0, accel=0.0):
     """mode: exact (the reference) | naive (actions at their write times) | iid (latent times, iid delay, no
     deferral) | busystart (held records at the start of their hold period, free ones at the write time).
     level=False: no load level (daily profile only). The non-default settings are the shortcut controls."""
@@ -486,7 +534,17 @@ def fit(data_dir, sweeps=400, seed=0, burn=None, mode="exact", level=True, smoot
     wlo = np.where(known, ar, wlo); whi = np.where(known, ar, whi)
     wmax = float(max((r - wlo).max(), 0.0)) + 1.0
     cut_i = t_end[sti]
-    tau = np.where(known, ar, np.maximum(r - 0.5, wlo))
+    wid = np.diff(EDGES)
+    short = EDGES[1:] <= 2.0                 # bins inside [0, 2] s (the stated floor P(D <= 2) >= 0.25)
+    p = np.where(short, 0.5 * wid / wid[short].sum(), 0.5 * wid / wid[~short].sum())
+    # start: every unknown action time drawn from the gate rule with the initial duration law (free write: r - D;
+    # held: an attempt uniform on the hold period minus D; D by inverse CDF of the histogram), inside its window
+    u0 = rng.uniform(size=(len(r), 2))
+    cdf = np.r_[0.0, np.cumsum(p)]
+    b0 = np.minimum(np.searchsorted(cdf, u0[:, 1], side="right") - 1, len(p) - 1)
+    dd = EDGES[b0] + (u0[:, 1] - cdf[b0]) / p[b0] * wid[b0]
+    x0 = np.where(defer, sa + u0[:, 0] * (r - sa), r)
+    tau = np.where(known, ar, np.minimum(np.maximum(x0 - dd, wlo), whi))
     i_lo = np.searchsorted(sti, np.arange(len(t_start))); i_hi = np.searchsorted(sti, np.arange(len(t_start)), side="right")
     n_typ = np.bincount(k, minlength=D).astype(float)
     Ttot = float((t_end - t_start).sum())
@@ -496,10 +554,10 @@ def fit(data_dir, sweeps=400, seed=0, burn=None, mode="exact", level=True, smoot
         steplen[soff[s] + nst[s] - 1] = (t_end[s] - t_start[s]) - (nst[s] - 1) * DT
     phi = np.repeat((0.5 * n_typ / Ttot)[:, None], K, 1)
     logL = np.linspace(-LOG_RANGE, LOG_RANGE, NQ); Lq = np.exp(logL)
-    Lidx = np.full((D, NS), NQ // 2, np.int64)
-    sigma = 0.5; pj = 1.0 - np.exp(-DT / 1800.0)
+    typf = LogNormalFactor(D, NS, Lq)                               # type factors D_i (one law)
+    comf = LogNormalFactor(1, NS, Lq) if level == "factor" else None # common factor C
+    Lv = np.ones((D, NS))
     A = np.full((D, D), 0.1); cpar = np.full(D, 4.0); gpar = np.full(D, 0.6)
-    wid = np.diff(EDGES); p = wid / wid.sum()
     lam_a = np.zeros(len(ta)); lam_i = np.zeros(len(r))
     na = len(ta); N = na + len(r)
     par_t = np.zeros(N, np.int64); lag_e = np.zeros(N); pch = np.zeros(N)
@@ -511,10 +569,11 @@ def fit(data_dir, sweeps=400, seed=0, burn=None, mode="exact", level=True, smoot
     trace = []
     for sw in range(sweeps):
         tab = make_tab(cpar, gpar)
-        all_lams(ta, ka, sta, tau, r, sti, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi, lam_a, lam_i)
+        all_lams(ta, ka, sta, tau, r, sti, wmax, A, tab, t_start, soff, nst, Lv, phi, lam_a, lam_i)
         move_taus(i_lo, i_hi, ta, ka, tau, r, sti, wlo, whi, defer, sa, wmax, cut_i, A, tab, cpar[2], gpar[2], p, t_start,
-                  soff, nst, Lq, Lidx, phi, lam_a, lam_i, rng.uniform(size=len(r)), rng.uniform(size=len(r)))
-        sample_labels(ta, ka, sta, tau, r, sti, wmax, A, tab, t_start, soff, nst, Lq, Lidx, phi,
+                  soff, nst, Lv, phi, lam_a, lam_i, rng.uniform(size=len(r)), rng.uniform(size=len(r)),
+                  rng.uniform(size=len(r)))
+        sample_labels(ta, ka, sta, tau, r, sti, wmax, A, tab, t_start, soff, nst, Lv, phi,
                       rng.uniform(size=na), rng.uniform(size=len(r)), par_t, lag_e, pch)
         # ---- levels and profile from the background events
         alltime = np.r_[ta, tau]; allst = np.r_[sta, sti]
@@ -522,7 +581,6 @@ def fit(data_dir, sweeps=400, seed=0, burn=None, mode="exact", level=True, smoot
         stp = np.minimum(((alltime[bg] - t_start[allst[bg]]) / DT).astype(np.int64), nst[allst[bg]] - 1) + soff[allst[bg]]
         cnt = np.zeros((D, NS)); np.add.at(cnt, (alltyp[bg], stp), 1.0)
         expo = phi[:, sbin] * steplen[None, :]
-        pri = np.exp(-0.5 * (logL / sigma) ** 2); pri /= pri.sum()
         if smooth > 0:
             # shortcut control: plug-in level = Gaussian-smoothed background counts / expected counts per type and
             # epoch (width `smooth` steps of 60 s, prior weight 2 events), snapped to the level grid
@@ -531,15 +589,20 @@ def fit(data_dir, sweeps=400, seed=0, burn=None, mode="exact", level=True, smoot
                 sl = slice(soff[s_], soff[s_] + nst[s_])
                 lv = ((gaussian_filter1d(cnt[:, sl], smooth, axis=1, mode="nearest") + 2.0)
                       / (gaussian_filter1d(expo[:, sl], smooth, axis=1, mode="nearest") + 2.0))
-                Lidx[:, sl] = np.clip(np.rint((np.log(lv) + LOG_RANGE) / (2 * LOG_RANGE / (NQ - 1))), 0, NQ - 1)
-        elif level:
-            jumps, ss2, ndraw, ntr = ffbs(cnt, expo, Lq, pri, pj, rng.uniform(size=(D, NS)),
-                                          rng.uniform(size=(D, NS)), Lidx, soff, nst)
-            sigma = float(np.sqrt(ss2 / ndraw)); pj = min(max(jumps / ntr, 1e-6), 0.5)
+                Lv[:, sl] = Lq[np.clip(np.rint((np.log(lv) + LOG_RANGE) / (2 * LOG_RANGE / (NQ - 1))), 0,
+                                       NQ - 1).astype(np.int64)]
+        elif level == "factor":
+            # Gibbs within the sweep: the type factors given C, then C given the type factors (summed counts)
+            typf.sample(cnt, expo * comf.values(), rng, soff, nst)
+            comf.sample(cnt.sum(0, keepdims=True), (expo * typf.values()).sum(0, keepdims=True), rng, soff, nst)
+            Lv = comf.values() * typf.values()
+        elif level == "indep":
+            typf.sample(cnt, expo, rng, soff, nst)
+            Lv = typf.values()
         num = np.zeros((D, K)); den = np.zeros((D, K))
         for i in range(D):
             np.add.at(num[i], sbin, cnt[i])
-            np.add.at(den[i], sbin, Lq[Lidx[i]] * steplen)
+            np.add.at(den[i], sbin, Lv[i] * steplen)
         phi = np.maximum(num / np.maximum(den, 1e-12), 1e-12)
         # ---- cascade M-step
         ch = par_t >= 0
@@ -558,6 +621,9 @@ def fit(data_dir, sweeps=400, seed=0, burn=None, mode="exact", level=True, smoot
         sample_d0(tau, r, defer, sa, p, rng.uniform(size=len(r)), d0)
         h = np.histogram(np.clip(d0, 0, DMAX - 1e-9), bins=EDGES)[0]
         p = (h + 5.0 * wid / wid.sum()) / (h.sum() + 5.0)
+        ps = p[short].sum()
+        if ps < 0.25:                        # the stated restriction: project onto P(D <= 2) >= 0.25
+            p = np.where(short, p * 0.25 / ps, p * 0.75 / (1.0 - ps))
         trace.append([sw, round(float(A[0, 2]), 4), round(float(A[2, 0]), 4), round(float(p[:4].sum()), 4)])
         if accel > 0 and sw < burn:
             # parameter extrapolation along the slow drift (burn-in only): every 20 sweeps compare the means of the
@@ -578,7 +644,10 @@ def fit(data_dir, sweeps=400, seed=0, burn=None, mode="exact", level=True, smoot
     A = accA / nacc; f = accF / nacc
     return dict(A=A.round(4).tolist(), rho=float(max(abs(np.linalg.eigvals(A)))), f=f.round(4).tolist(),
                 c=cpar.round(3).tolist(), gamma=gpar.round(3).tolist(), p=p.round(4).tolist(),
-                sigma=round(sigma, 3), dwell=round(DT / pj, 1), deferred=float(defer.mean()), trace=trace)
+                type_sigma=round(typf.sigma, 3), type_dwell=round(DT / typf.pj, 1),
+                common_sigma=None if comf is None else round(comf.sigma, 3),
+                common_dwell=None if comf is None else round(DT / comf.pj, 1),
+                deferred=float(defer.mean()), trace=trace)
 
 
 def estimate(data_dir):
@@ -595,7 +664,7 @@ if __name__ == "__main__":
     ap.add_argument("--output", required=True)
     ap.add_argument("--diag", action="store_true")
     ap.add_argument("--mode", default="exact")
-    ap.add_argument("--nolevel", action="store_true")
+    ap.add_argument("--level", default="factor", choices=["factor", "indep", "none"])
     ap.add_argument("--smooth", type=float, default=0.0)
     ap.add_argument("--accel", type=float, default=0.0)
     ap.add_argument("--sweeps", type=int, default=400)
@@ -604,7 +673,7 @@ if __name__ == "__main__":
     if args.diag:
         import time
         t0 = time.time()
-        est = fit(args.data_dir, sweeps=args.sweeps, seed=args.seed, mode=args.mode, level=not args.nolevel,
+        est = fit(args.data_dir, sweeps=args.sweeps, seed=args.seed, mode=args.mode, level=args.level,
                   smooth=args.smooth, accel=args.accel)
         est["seconds"] = round(time.time() - t0, 1)
         with open(args.output, "w") as fh:

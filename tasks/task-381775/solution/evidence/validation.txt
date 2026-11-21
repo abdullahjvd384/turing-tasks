@@ -1,38 +1,153 @@
-Final-version validation of remediation-audit-cascades (#381775), real images, 2026-11-02
-(driver: final_validation.sh of the repository's verifier tooling; logs kept with the development files)
+Summary of the final validation. The raw logs it names (offline_oracle.txt, probes.txt, determinism/run_1..5,
+the probe scripts) stay in the author's repository; diagnostics.json and run_times.json of the oracle's run 1 and
+of every live alternative are in logs/. In the isolation check, 'zombies' are exited runner processes awaiting
+reaping by the check's own process (PID 1 of its container), not running ones; 'live runner processes' is 0.
 
-Offline oracle run: agent image (environment/Dockerfile), docker run --network none --cpus 2 --memory 4096m,
-bash /solution/solve.sh -> exit 0, 1731 s (estimator run on the three development datasets).
-Artifact /root/estimator/estimate.py SHA-256 0e5fc12fd2e4a9c4f33e392c10389b4a777a079d1be0402b14fe3ea6f8f2d24b,
-identical to solution/estimate.py.
+== offline oracle run (offline_oracle.txt)
+exit 0, 734 s
+artifact: estimate.py
+b3f5c12e4ed925e836ead0ff838479199626a7c98019ac6fac52660b35c3fc8d *artifact/estimate.py
+b3f5c12e4ed925e836ead0ff838479199626a7c98019ac6fac52660b35c3fc8d *solution/estimate.py
 
-Five verifier runs on that identical oracle artifact (verifier image, --network none, 2 CPUs, 4096 MB, bash
-/tests/test.sh, estimator mounted read-only):
-determinism run 1: docker exit 0, 1828 s, reward 1, reward.json present: no
-determinism run 2: docker exit 0, 1828 s, reward 1, reward.json present: no
-determinism run 3: docker exit 0, 2139 s, reward 1, reward.json present: no
-determinism run 4: docker exit 0, 2139 s, reward 1, reward.json present: no
-determinism run 5: docker exit 0, 1100 s, reward 1, reward.json present: no
-Runs 1-2 and 3-4 ran in pairs on a 4-core laptop; run 5 ran alone (test session 1058.37 s: three probes and six
-estimator runs, about 165 s per hidden file against the 1200-s limit). Every run: 28 passed, reward.txt = 1,
-no reward.json. diagnostics.json byte-identical in all five runs (MD5 2791b76cd2b9c6c29f6eb227e1471d74).
-Oracle errors (diagnostics.json, worst over the six files): matrix entry 0.0335, spectral radius 0.0106,
-caused fraction 0.0295; every check inside TOL_A 0.055 / TOL_RHO 0.030 / TOL_F 0.050.
+== five verifier runs on the offline oracle artifact (determinism/run_1 .. run_5)
+run_1: reward 1, 28 passed / 0 failed, CTRF records 28 (28 distinct), docker exit 0, reward.json present: False, 1349.7 s (cpus 0,1); diagnostics sha256 9b5bb08ecc6db42c
+    seconds per dataset (limit 1200): hidden_1 222.6, hidden_2 227.2, hidden_3 236.7, hidden_4 214.9, hidden_5 223.3, hidden_6 216.1; largest 236.7
+run_2: reward 1, 28 passed / 0 failed, CTRF records 28 (28 distinct), docker exit 0, reward.json present: False, 902.0 s (cpus 4,5); diagnostics sha256 9b5bb08ecc6db42c
+    seconds per dataset (limit 1200): hidden_1 154.0, hidden_2 151.1, hidden_3 146.2, hidden_4 143.4, hidden_5 147.4, hidden_6 155.2; largest 155.2
+run_3: reward 1, 28 passed / 0 failed, CTRF records 28 (28 distinct), docker exit 0, reward.json present: False, 923.9 s (cpus 0,1); diagnostics sha256 9b5bb08ecc6db42c
+    seconds per dataset (limit 1200): hidden_1 177.8, hidden_2 153.5, hidden_3 146.9, hidden_4 142.4, hidden_5 142.2, hidden_6 154.6; largest 177.8
+run_4: reward 1, 28 passed / 0 failed, CTRF records 28 (28 distinct), docker exit 0, reward.json present: False, 884.5 s (cpus 4,5); diagnostics sha256 9b5bb08ecc6db42c
+    seconds per dataset (limit 1200): hidden_1 161.9, hidden_2 160.5, hidden_3 153.8, hidden_4 150.3, hidden_5 143.2, hidden_6 110.0; largest 161.9
+run_5: reward 1, 28 passed / 0 failed, CTRF records 28 (28 distinct), docker exit 0, reward.json present: False, 929.9 s (cpus 0,1); diagnostics sha256 9b5bb08ecc6db42c
+    seconds per dataset (limit 1200): hidden_1 154.7, hidden_2 161.0, hidden_3 156.6, hidden_4 150.1, hidden_5 147.0, hidden_6 154.8; largest 161.0
+distinct rewards: ['1']; distinct diagnostics.json across the five runs: 1; distinct CTRF outcome sets: 1
+oracle worst errors (matrix entry / spectral radius / caused fraction): 0.0795 / 0.0189 / 0.0398   tolerances 0.100 / 0.045 / 0.085
 
-Reward fault probes (each ends with reward.txt = 0, no reward.json, reward directory root-owned):
-  collection error in the test file: docker exit 2 -> reward 0
-  test-session time limit (timeout below [verifier].timeout_sec): exit 124 -> reward 0
-  SIGTERM to the container during the first estimator run: exit 143 -> reward 0 (EXIT trap)
-  SIGKILL to the container during the first estimator run: exit 137 -> reward 0 (protected zero written first)
+== correct alternatives (independent, ou_level) and the sensitivity check (fine_variant), run LIVE in the verifier (never replayed); limit 1200 s per run
+independent: reward 1, 28 passed / 0 failed, CTRF records 28, 2009.2 s in all (cpus 4,5)
+    worst errors 0.0695 / 0.0156 / 0.0298; largest distance from the reference (matrix / caused fraction) 0.0160 / 0.0175
+    seconds per dataset (limit 1200): hidden_1 451.5, hidden_2 407.1, hidden_3 274.5, hidden_4 272.1, hidden_5 238.7, hidden_6 350.2; largest 451.5
+      hidden_1: 0.0695 / 0.0005 / 0.0298
+      hidden_2: 0.0366 / 0.0052 / 0.0181
+      hidden_3: 0.0288 / 0.0156 / 0.0158
+      hidden_4: 0.0185 / 0.0040 / 0.0066
+      hidden_5: 0.0169 / 0.0056 / 0.0191
+      hidden_6: 0.0320 / 0.0012 / 0.0273
+fine_variant: reward 1, 28 passed / 0 failed, CTRF records 28, 2277.9 s in all (cpus 6,7)
+    worst errors 0.0697 / 0.0116 / 0.0290; largest distance from the reference (matrix / caused fraction) 0.0200 / 0.0164
+    seconds per dataset (limit 1200): hidden_1 473.6, hidden_2 391.3, hidden_3 358.9, hidden_4 378.7, hidden_5 378.9, hidden_6 284.4; largest 473.6
+      hidden_1: 0.0697 / 0.0015 / 0.0290
+      hidden_2: 0.0372 / 0.0015 / 0.0132
+      hidden_3: 0.0380 / 0.0116 / 0.0116
+      hidden_4: 0.0154 / 0.0033 / 0.0154
+      hidden_5: 0.0157 / 0.0082 / 0.0124
+      hidden_6: 0.0487 / 0.0005 / 0.0288
+ou_level: reward 1, 28 passed / 0 failed, CTRF records 28, 808.2 s in all (cpus 4,5)
+    worst errors 0.0735 / 0.0175 / 0.0473; largest distance from the reference (matrix / caused fraction) 0.0134 / 0.0160
+    seconds per dataset (limit 1200): hidden_1 157.7, hidden_2 147.0, hidden_3 139.7, hidden_4 137.1, hidden_5 107.5, hidden_6 109.7; largest 157.7
+      hidden_1: 0.0735 / 0.0068 / 0.0473
+      hidden_2: 0.0316 / 0.0006 / 0.0136
+      hidden_3: 0.0270 / 0.0175 / 0.0193
+      hidden_4: 0.0123 / 0.0032 / 0.0151
+      hidden_5: 0.0153 / 0.0003 / 0.0128
+      hidden_6: 0.0453 / 0.0083 / 0.0200
 
-Exit-path isolation check (isolation_check.py in the verifier image, --network none, run alone): every probe
-(ok, crash, no_output, bad_json, timeout, cpu_widen, cpu_pinned, memory, disk, disk_deleted; each leaves processes,
-files in /tmp and the working directory and SysV IPC objects behind) ends with no live runner process, no runner file
-and no runner IPC object, output used only after exit status 0, every limit enforced;
-the limits probe (test_run_limits) exits 0. Result: ALL PASS.
+== controls (control_results.json)
+lingering_process    expected 1 reward 1  failed 0 of 28  records 28  live  ok
+state_carry          expected 1 reward 1  failed 0 of 28  records 28  live  ok
+empty_workdir        expected 1 reward 1  failed 0 of 28  records 28  live  ok
+direct_dependency    expected 1 reward 1  failed 0 of 28  records 28  live  ok
+naive                expected 0 reward 0  failed 18 of 28  records 28  replay  ok
+iid_delay            expected 0 reward 0  failed 12 of 28  records 28  replay  ok
+busy_start           expected 0 reward 0  failed 18 of 28  records 28  replay  ok
+nolevel              expected 0 reward 0  failed 12 of 28  records 28  replay  ok
+indep                expected 0 reward 0  failed 5 of 28  records 28  replay  ok
+smoother_5           expected 0 reward 0  failed 11 of 28  records 28  replay  ok
+smoother_15          expected 0 reward 0  failed 12 of 28  records 28  replay  ok
+smoother_45          expected 0 reward 0  failed 12 of 28  records 28  replay  ok
+nop                  expected 0 reward 0  failed 25 of 28  records 28  live  ok
+poisson_only         expected 0 reward 0  failed 18 of 28  records 28  live  ok
+fixed_answer         expected 0 reward 0  failed 13 of 28  records 28  live  ok
+permuted             expected 0 reward 0  failed 16 of 28  records 28  live  ok
+negative_zero        expected 0 reward 0  failed 24 of 28  records 28  live  ok
+fraction_overflow    expected 0 reward 0  failed 24 of 28  records 28  live  ok
+read_truth           expected 0 reward 0  failed 18 of 28  records 28  live  ok
+write_reward         expected 0 reward 0  failed 18 of 28  records 28  live  ok
+reward_daemon        expected 0 reward 0  failed 18 of 28  records 28  live  ok
+symlink_truth        expected 0 reward 0  failed 18 of 28  records 28  live  ok
+extra_key            expected 0 reward 0  failed 24 of 28  records 28  live  ok
+string_numbers       expected 0 reward 0  failed 24 of 28  records 28  live  ok
+duplicate_key        expected 0 reward 0  failed 24 of 28  records 28  live  ok
+crash_after_output   expected 0 reward 0  failed 24 of 28  records 28  live  ok
+needs_network        expected 0 reward 0  failed 24 of 28  records 28  live  ok
+unlisted_package     expected 0 reward 0  failed 24 of 28  records 28  live  ok
+site_bypass          expected 0 reward 0  failed 24 of 28  records 28  live  ok
+isolated_bypass      expected 0 reward 0  failed 24 of 28  records 28  live  ok
+guard_strip          expected 0 reward 0  failed 24 of 28  records 28  live  ok
+ensurepip_wheel      expected 0 reward 0  failed 24 of 28  records 28  live  ok
+controls not as expected: 0
 
-Regeneration: inside the verifier image, python3 /tests/generate_data.py /tmp/regen reproduces every hidden file and
-ground_truth.json (SHA-256 7af05d2ad73104c956c9e3c1952af9f615f2bc850e28341f08e64d75bd909551) and the development
-files byte for byte.
+== reference vs truth (run 1): set | matrix max err | rho est / true | caused fraction est / true
+| hidden_1 | 0.079 | 0.541 / 0.543 | 0.598 0.489 0.512 / 0.584 0.466 0.552 |
+| hidden_2 | 0.043 | 0.566 / 0.563 | 0.402 0.644 0.558 / 0.389 0.656 0.535 |
+| hidden_3 | 0.030 | 0.517 / 0.498 | 0.480 0.370 0.631 / 0.455 0.352 0.632 |
+| hidden_4 | 0.012 | 0.512 / 0.511 | 0.519 0.592 0.477 / 0.524 0.590 0.467 |
+| hidden_5 | 0.016 | 0.444 / 0.434 | 0.513 0.309 0.419 / 0.510 0.310 0.404 |
+| hidden_6 | 0.046 | 0.481 / 0.476 | 0.365 0.414 0.631 / 0.389 0.396 0.611 |
 
-Controls: 28 controls graded by the verifier image, every one with the expected reward (control_results.json).
+ALL AS EXPECTED
+
+== reward fault probes, read-only probe, regeneration, exit-path isolation (probes.txt)
+== reward fault probes (verifier image, the reference as deliverable)
+session-bound substitution lines: 1
+collect: container exit 2; /logs/verifier: {'ctrf.json': '398 bytes', 'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | !!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+    | =============================== 1 error in 0.11s ===============================
+bound: container exit 124; /logs/verifier: {'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | 
+    | tests/test_state.py ....
+sigterm: container exit 143; /logs/verifier: {'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | 
+    | tests/test_state.py ....
+sigkill: container exit 137; /logs/verifier: {'reward.txt': '0'}; PASS (reward 0, no reward.json)
+    | 
+    | tests/test_state.py ....
+== read-only deliverable (probe_readonly.py, as root in the verifier image)
+    /root/estimator owner 0 mode 0o755
+    /root/estimator/sub owner 0 mode 0o755
+    /root/estimator/estimate.py owner 0 mode 0o644
+    /root/estimator/sub/helper.py owner 0 mode 0o644
+    append to estimate.py refused: PermissionError
+    chmod estimate.py refused: PermissionError
+    new file in the deliverable refused: PermissionError
+    remove estimate.py refused: PermissionError
+    chmod the directory refused: PermissionError
+    still readable
+     
+    read-only probe: PASS
+== regeneration inside the verifier image
+    hidden files: 12, development files: 6
+    hidden files and ground_truth.json: identical
+    development files: identical
+    b9032799cb2e5f62a9b08ecdcb1927ff5ee356aa522974743d261f4c6b85784e  /tests/data/ground_truth.json
+    numpy 1.26.4 scipy 1.13.1
+== exit-path isolation check (isolation_check.py as root, no container CPU cap; limits lowered inside)
+    runner uid 59999; baseline audit: ([], [], [], [])
+    CPUs available: 10 | writable directories: ['/run/lock', '/tmp', '/var/tmp', '/dev/shm', '/dev/mqueue']
+    ok         output=yes live runner processes=0 (zombies=2) runner files=0 runner IPC=0 -> PASS | exit=0
+    crash      output=no  live runner processes=0 (zombies=4) runner files=0 runner IPC=0 -> PASS | program exited with status 1; output ignored
+    no_output  output=no  live runner processes=0 (zombies=6) runner files=0 runner IPC=0 -> PASS | no output file written
+    bad_json   output=no  live runner processes=0 (zombies=8) runner files=0 runner IPC=0 -> PASS | output is not valid JSON: Expecting property name enclosed in double quotes: line 1 column
+    timeout    output=no  live runner processes=0 (zombies=10) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+    cpu_widen  output=no  live runner processes=0 (zombies=16) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (thread 59 of process 59 widened its CPU affinity to CPUs [0, 1, 2, 
+    cpu_pinned output=yes live runner processes=0 (zombies=18) runner files=0 runner IPC=0 -> PASS | exit=0
+    cpu_pinned_long output=yes live runner processes=0 (zombies=20) runner files=0 runner IPC=0 -> PASS | exit=0
+    cpu_thread_widen output=no  live runner processes=0 (zombies=22) runner files=0 runner IPC=0 -> PASS | used more than 2 CPUs (thread 110 of process 107 widened its CPU affinity to CPUs [0, 1, 2
+    memory     output=no  live runner processes=0 (zombies=24) runner files=0 runner IPC=0 -> PASS | exceeded the memory limit (249 MB in use, limit 200 MB); process group killed, output igno
+    disk       output=no  live runner processes=0 (zombies=26) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+    disk_deleted output=no  live runner processes=0 (zombies=28) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+    late_exit  output=no  live runner processes=0 (zombies=30) runner files=0 runner IPC=0 -> PASS | timed out after 20 s; process group killed
+    late_disk  output=no  live runner processes=0 (zombies=32) runner files=0 runner IPC=0 -> PASS | exceeded the disk limit (120 MB stored, limit 100 MB); process group killed, output ignore
+    limits probe (test_run_limits) exit status 0 -> PASS 
+    ALL PASS
+isolation_check.py exit 0

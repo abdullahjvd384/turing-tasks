@@ -1,0 +1,38 @@
+Planned premise changes for #381775 v1.1.0 (common load factor), to be reviewed before the shipped data are generated.
+
+Instruction (planned level paragraph, replaces "L_i is a load level ... Within a set, the thirty levels (three types
+times ten epochs) are independent processes with one common law ..."):
+  "The load level is the product L_i(t) = C(t) D_i(t) of a common factor C, shared by the three types, and a type
+   factor D_i. In each epoch the four factor paths C, D_0, D_1 and D_2 are mutually independent and exogenous: no
+   event influences them. Paths of different epochs are independent and follow the same laws. The forms of the
+   factors are not given and may differ between sets and between C and the type factors, which share one law. Each
+   factor X is log-normal with the same distribution at every time t of an epoch and corr(X(t), X(t+u)) >= 1 - u/1200
+   for every lag u >= 30 seconds within an epoch, and the standard deviation of L_i(t) is at most 0.9 times its mean."
+
+README physical premise, planned replacement of the "load level" row:
+| load level | L_i = C D_i: common factor C (the cluster's client traffic) of log-sd 0.40-0.55 and correlation time
+  25-60 min; type factor D_i (dependency incidents for type 0, platform faults for type 1, scheduled and
+  threshold-driven work for type 2) of log-sd 0.35-0.40 (dev 0.30-0.45), correlation time 25-50 min; total log-sd
+  0.57-0.68; correlation of the log levels of two types 0.50-0.71 | client load drives application errors,
+  resource pressure on the platform and threshold-triggered repairs together (failure rates rise with workload);
+  each source also has its own episodes | Iyer, Rossetti and Hsueh 1986; Schroeder and Gibson 2006; Meisner et al.
+  2011 |
+
+README text (planned): "Client traffic is common to the three streams: it raises failed requests, resource pressure
+on the platform and the metric thresholds that start scheduled repairs, so the exogenous rates of the three types
+share a common factor C; each type also has its own sources (a failing dependency, a hardware or kernel fault, a
+maintenance window), the type factor D_i."
+
+Generator: tests/generate_data.py (C, D_i as in the docstring; the D_i one law; forms jump / logou / semimarkov).
+
+== Strict check-10 review (read-only subagent, 2026-11-18): no generator change needed; wording fixes to apply
+1. C is "client-load stress" (traffic surges, heavy or retrying clients, failover traffic), not "client traffic":
+   failure rates rise steeply, more than in proportion, with workload (Iyer et al. 1986 load hazard), so moderate
+   load swings give large swings in the alert rate. Source cell: add "magnitudes: stated design (no published law)".
+2. C drives the resource thresholds that trigger proactive repairs (memory, latency, error-budget burn); scheduled
+   maintenance windows belong to D_2 only.
+3. README idealisations: "a common load factor and one law for the three type factors, exogenous to the events"
+   (not "independent load levels per type"); Difficulty item 2 and the premise paragraph name the common factor.
+4. Diurnal row: "the profiles share the daytime traffic peak; scheduled work runs earlier in business hours".
+5. Optional: runbook steps bounded by fixed timeouts and grace periods, so D does not depend on load.
+PASS: D_i mutually independent; D independent of load; levels independent across epochs (6-h gap >= 6 tau).

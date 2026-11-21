@@ -1,0 +1,75 @@
+Invariant ledger for #381775 remediation-audit-cascades v1.1.0 (CLAUDE.md "Input-domain coverage": relations the
+generator tests/generate_data.py fixes in EVERY dataset, each with the instruction sentence that states it).
+The reference (solution/estimate.py) and both alternatives use only the relations listed here.
+python dev/shared/invariant_audit.py tasks/task-381775 (2026-11-18): no parameter with one value in every
+specification; the module constants D = 3, N_EPOCHS = 10, Q_BUSY = 60, D0_MAX = 300, L_CUT = 600, EPOCH_DAYS = 3,
+GAP = 6 h are stated (items 2, 6, 8, 9 below); the forms (level factors, duration law) vary between datasets.
+
+ 1. Level: L_i = C D_i, a common factor C shared by the three types times a type factor D_i; the four paths
+    mutually independent and exogenous (no event influences them); D_0, D_1, D_2 one law; C's form and law may
+    differ from the D_i's (generated: separate form, log-sd and tau per factor); fresh, independent paths in every
+    epoch with the same laws.
+    -> "$ L_i $ is a random load level, the product $ L_i(t) = C(t) \, D_i(t) $ of a common factor $ C $, shared by
+       the three types, and a type factor $ D_i $. In each epoch the four factor paths $ C $, $ D_0 $, $ D_1 $ and
+       $ D_2 $ are mutually independent and exogenous: no event influences them. Paths of different epochs are
+       independent and follow the same laws. The forms of the factors are not given and may differ between sets and
+       between $ C $ and the type factors; the three type factors share one law."
+ 2. Factor marginals and dependence: each factor log-normal (mean 1), the same distribution at every time (started
+    stationary in every epoch), corr(X(t), X(t+u)) >= 1 - u/1200 for u >= 30 s (premise_facts.txt: every factor,
+    every lag 30..7200 s); sd of L_i <= 0.9 mean (generated 0.61-0.77).
+    -> "Each factor $ X $ is log-normal with the same distribution at every time $ t $ of an epoch, and
+       $ \operatorname{corr}(X(t), X(t+u)) \ge 1 - u/1200 $ for every lag $ u \ge 30 $ seconds within an epoch; the
+       standard deviation of $ L_i(t) $ is at most 0.9 times its mean."
+ 3. Exogenous events: a Cox process per type with rate L_i(t) s_i(t), conditionally independent between types given
+    the levels; s_i = 1 + amp_i cos(2 pi (h - peak_i)/24), the same every day, per type and dataset; largest /
+    smallest within any hour <= 1.8 (generated <= 1.22).
+    -> "Exogenous events, those without a parent event, of type $ i $ arrive at rate $ L_i(t) \, s_i(t) $ during an
+       epoch. Here $ s_i $ is a diurnal profile that repeats every day, may depend on the type and on the set, and
+       never varies by more than a factor of 1.8 between its highest and lowest value inside any window of one hour."
+ 4. Cascades: every event (exogenous or caused, any type) causes Poisson(A[i][j]) children of type i at iid delays
+    from g_j, the delay law depending on the parent's type only (the same for every child type); truncated Lomax
+    on [0, 600] s, 1 <= c_j <= 10, 0.4 <= gamma_j <= 0.9; the cluster representation is the stated linear Hawkes
+    intensity in true time; an action acts from its true start.
+    -> "In true time this is a linear Hawkes process with three types: an event of type $ j $ at time $ t_0 $ raises
+       the rate of type $ i $ by $ A[i][j] \, g_j(t - t_0) $ for all later $ t $ in the epoch, the true time of an
+       action being its start. Each $ g_j $ is a probability density over delays $ s $ in seconds that depends on the
+       parent's type alone, equal up to normalisation to ... on $ 0 \le s \le 600 $ and zero above 600, with unknown
+       $ c_j \in [1, 10] $ seconds and $ \gamma_j \in [0.4, 0.9] $."
+ 5. No children after the epoch end; nothing crosses a drain (epochs never interact).
+    -> "Children that would fall after the end of the epoch never happen." / "nothing occurs or is logged during a
+       drain."
+ 6. Epoch schedule: ten 72-h epochs from 07:00 of day 1, 6-h drains (identical in every dataset; epochs.csv).
+    -> "In each of the three sets the cluster serves ten operating epochs of exactly 72 hours, the first beginning
+       at 07:00 of day one; after each epoch the cluster is drained for 6 hours ..." / "share ... the epoch schedule"
+ 7. Alerts recorded completely at their true times (millisecond rounding).
+    -> "Both are raw alert events ... and carry the moment the alert fired." / "All alerts of an epoch are present."
+       / "Clock: seconds after midnight of day one, with three decimals."
+ 8. Runbook duration D: iid per action, independent of the cause, the cascade, the level and time; one law per
+    dataset (an instantaneous part uniform on [0, rt] of weight 0.35-0.60 plus a longer part of varying shape),
+    0 <= D <= 300, P(D <= 2) >= 0.25 (generated 0.35-0.60).
+    -> "Every trigger starts the same runbook, so $ D $ is drawn for each action independently of the load
+       factors, of every event, including the one that caused the action, and of the other actions' durations,
+       from a law that is not disclosed and may change between sets;
+       always $ 0 \le D \le 300 $ (the per-action timeout), and $ P(D \le 2) \ge 0.25 $."
+ 9. Gate rule (deterministic given the alerts): the record is inserted at the earliest instant >= start + D with no
+    alert of type 0 or 1 in the preceding 60 s, every alert counted (including the triggering and the provoked ones);
+    actions never hold the gate.
+    -> "the gate passes only when no alert of type 0 or 1 has fired anywhere in the cluster within the previous 60
+       seconds, including the alert that triggered the action and alerts the action itself provoked. ... so the
+       record is inserted at the earliest instant at or after the finish with no alert in the 60 seconds before."
+10. Records whose insertion would fall after the epoch end are lost; the action still acts.
+    -> "so an action whose confirmation would come after its epoch's end is never recorded, although it still had
+       its effects."
+11. One row per inserted record at the insertion time; no start time, hold flag or cause in the files.
+    -> "Every inserted record is exactly one type-2 row at its insertion time: nothing in the files tells when an
+       action began, whether its confirmation waited, or which event caused which."
+12. Graded caused fraction: share of each type's RECORDED rows whose event has a parent (lost records excluded).
+    -> "each estimating the proportion of that type's rows in `events.csv` that have a parent event"
+13. Parameter values (A, c, gamma, base rates, profiles, duration law, level factors) vary per dataset within the
+    stated ranges; the hidden files hold 17,588-20,830 events (stated 17,400 to 21,400, fewer than the largest
+    development dataset, 23,805).
+    -> "The program must handle six additional datasets from the same family, which share the file layout, the epoch
+       schedule, the confirmation gate and every bound stated here but use other parameters, and hold 17,400 to
+       21,400 events each, fewer than the largest development dataset."
+
+ALL STATED

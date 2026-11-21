@@ -27,9 +27,30 @@ def kernel_q(c, g, q):
 
 
 def logou_worst_corr(sd, tau, u, dt=10.0):
-    """Smallest corr(L(t), L(t + u)) over the position of t in the 10-s grid (piecewise-constant exp-OU level)."""
+    """Smallest corr(X(t), X(t + u)) over the position of t in the 10-s grid (piecewise-constant exp-OU factor)."""
     m = np.ceil(u / dt)                               # worst alignment: the most grid steps apart
     return (np.exp(sd * sd * np.exp(-m * dt / tau)) - 1.0) / (np.exp(sd * sd) - 1.0)
+
+
+def factor_corr(f, u):
+    """corr(X(t), X(t + u)) of one factor (worst grid alignment for log-OU). Jump: P(no jump in u) = exp(-u/tau);
+    semi-Markov (gamma(3) regimes of mean tau, stationary): P(no switch in u) = (1/tau) int_u^inf S(x) dx, computed
+    numerically; a fresh independent value at every switch, so the correlation is that probability."""
+    if f["form"] == "logou":
+        return logou_worst_corr(f["sd"], f["tau"], u)
+    if f["form"] == "jump":
+        return np.exp(-u / f["tau"])
+    from scipy.stats import gamma as G
+    x = np.linspace(0.0, 20.0 * f["tau"], 400001); S = G.sf(x, 3.0, scale=f["tau"] / 3.0)
+    tail = np.cumsum(S[::-1])[::-1] * (x[1] - x[0]) / f["tau"]
+    return np.interp(u, x, tail)
+
+
+def factor_ok(f):
+    """Largest lag u >= 1 s at which corr(X(t), X(t + u)) < 1 - u/1200 (0 if none)."""
+    u = np.arange(1.0, 7201.0)
+    bad = u[factor_corr(f, u) < 1.0 - u / 1200.0 - 1e-12]
+    return float(bad.max()) if len(bad) else 0.0
 
 
 rows = []
@@ -62,12 +83,9 @@ for name, sp in gen.SPECS.items():
                           beyond120=round(1.0 - float(kernel_cdf(sp["c"][j], sp["g"][j], 120.0)), 3))
             for j in range(3)}
     lev = sp["level"]
-    corr_ok = None
-    if lev["form"] == "logou":
-        u = np.arange(1.0, 7201.0)
-        bad = u[logou_worst_corr(lev["sd"], lev["tau"], u) < 1.0 - u / 1200.0]
-        corr_ok = dict(pointwise_violations_up_to_s=float(bad.max()) if len(bad) else 0.0,
-                       holds_for_all_u_ge_30=bool(len(bad) == 0 or bad.max() < 30.0))
+    sc, sd_ = lev["common"]["sd"], lev["idio"]["sd"]
+    corr_ok = dict(common_shortfall_up_to_s=factor_ok(lev["common"]), type_shortfall_up_to_s=factor_ok(lev["idio"]))
+    corr_ok["holds_for_all_u_ge_30"] = bool(max(corr_ok.values()) < 30.0)
     A = np.asarray(sp["A"])
     rows.append(dict(
         name=name,
@@ -80,8 +98,11 @@ for name, sp in gen.SPECS.items():
         held_time_share=round(cover / tot, 3), held_record_share=round(float(held.mean()), 3),
         hold_median=round(float(np.median(hl)), 1), hold_p99=round(float(np.quantile(hl, 0.99)), 1),
         hold_max=round(float(hl.max()), 1),
-        amp=sp["amp"], peak_h=sp["peak"], level=dict(form=lev["form"], sd=lev["sd"], tau=lev["tau"]),
-        logou_corr_check=corr_ok,
+        amp=sp["amp"], peak_h=sp["peak"], level=lev,
+        level_total_logsd=round(float(np.hypot(sc, sd_)), 3),
+        level_cv=round(float(np.sqrt(np.exp(sc * sc + sd_ * sd_) - 1.0)), 3),
+        cross_type_log_corr=round(sc * sc / (sc * sc + sd_ * sd_), 3),
+        factor_corr_check=corr_ok,
         rho=round(float(max(abs(np.linalg.eigvals(A)))), 3), A02=A[0, 2], A20=A[2, 0], A01=A[0, 1],
         caused_fraction=[round(float(np.mean(c[k == i] == 1)), 3) for i in range(3)]))
 for row in rows:
@@ -112,12 +133,19 @@ print("  writer holding (share of time)", rng_of("held_time_share"), "; records 
 print("  rho", rng_of("rho"), "; A[0][2]", rng_of("A02"), "; A[2][0]", rng_of("A20"), "; A[0][1]", rng_of("A01"))
 for i in range(3):
     print(f"  caused fraction type {i}: " + "-".join(str(f(x["caused_fraction"][i] for x in rows)) for f in (min, max)))
-print("  log-OU levels: corr(L(t), L(t+u)) >= 1 - u/1200 for every u >= 30 s at every grid alignment:",
-      all(x["logou_corr_check"]["holds_for_all_u_ge_30"] for x in rows if x["logou_corr_check"]))
-u = np.arange(1.0, 7201.0)
+print("  level: total log-sd", rng_of("level_total_logsd"), "; sd / mean of L_i", rng_of("level_cv"),
+      "; correlation of the log levels of two types", rng_of("cross_type_log_corr"))
+print("  common factor log-sd", "-".join(str(f(x["level"]["common"]["sd"] for x in rows)) for f in (min, max)),
+      ", tau", "-".join(str(f(x["level"]["common"]["tau"] for x in rows)) for f in (min, max)), "s; type factor log-sd",
+      "-".join(str(f(x["level"]["idio"]["sd"] for x in rows)) for f in (min, max)), ", tau",
+      "-".join(str(f(x["level"]["idio"]["tau"] for x in rows)) for f in (min, max)), "s")
+print("every factor of every specification (development included): corr(X(t), X(t+u)) >= 1 - u/1200 checked for "
+      "u = 1..7200 s (log-OU at the worst 10-s grid alignment); largest lag with a shortfall:")
+allok = True
 for name, sp in gen.SPECS.items():
-    lev = sp["level"]
-    if lev["form"] == "logou":
-        bad = u[logou_worst_corr(lev["sd"], lev["tau"], u) < 1.0 - u / 1200.0]
-        print(f"  {name} (log-OU, sd {lev['sd']}, tau {lev['tau']} s): pointwise shortfall only for u <= "
-              f"{bad.max() if len(bad) else 0:.0f} s")
+    for which in ("common", "idio"):
+        f = sp["level"][which]
+        b = factor_ok(f)
+        allok &= b < 30.0
+        print(f"  {name} {which} ({f['form']}, sd {f['sd']}, tau {f['tau']} s): {b:.0f} s")
+print("  bound holds for every u >= 30 s in every factor:", allok)
